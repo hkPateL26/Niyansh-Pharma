@@ -710,14 +710,14 @@ export default function Checkout({ cartItems = [], updateQuantity, removeFromCar
                   <div style={{ flex: 1 }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                       <span style={{ fontWeight: '800', fontSize: '0.92rem', color: 'var(--text-dark)', display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-                        <Landmark size={15} color="#16a34a" /> Pay via UPI QR / NEFT / Cheque (PDC)
+                        <Landmark size={15} color="#16a34a" /> Pay via UPI QR / NEFT / RTGS
                       </span>
                       <span style={{ fontSize: '0.72rem', fontWeight: '800', padding: '2px 8px', borderRadius: '10px', backgroundColor: '#dcfce7', color: '#15803d' }}>
                         Zero-Fee Priority Dispatch
                       </span>
                     </div>
                     <p style={{ margin: '4px 0 0', fontSize: '0.78rem', color: 'var(--text-medium)' }}>
-                      Scan Kotak UPI QR &amp; submit 12-digit UTR, transfer via NEFT/RTGS, or log your Cheque / PDC details with photo proof for verification.
+                      Scan Kotak UPI QR &amp; submit 12-digit UTR, or transfer via NEFT/RTGS/IMPS with payment proof for verification.
                     </p>
                   </div>
                 </label>

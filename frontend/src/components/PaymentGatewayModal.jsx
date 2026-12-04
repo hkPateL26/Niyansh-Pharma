@@ -20,7 +20,6 @@ import {
   BadgeCheck,
   Upload,
   Image as ImageIcon,
-  Calendar,
   RefreshCw,
   Trash2,
   Info
@@ -81,7 +80,7 @@ async function compressImageIfNeeded(file, maxBytes = 420 * 1024) {
   });
 }
 
-// Reusable proof uploader (used across UPI Screenshot, Cheque Photo, NEFT Receipt)
+// Reusable proof uploader (used across UPI Screenshot and NEFT Receipt)
 function ProofUploadBox({ proofUrl, proofName, onUploadSuccess, onClear, label, hint, uploading, setUploading, onError }) {
   const inputRef = useRef(null);
 
@@ -230,22 +229,15 @@ export default function PaymentGatewayModal({
   const [customAmount, setCustomAmount] = useState(initialDue.toString());
   const [amountToPay, setAmountToPay] = useState(initialDue);
 
-  // Payment method tab: 'upi' | 'cheque' | 'neft' | 'card'
+  // Payment method tab: 'upi' | 'neft' | 'card'
   const [activeTab, setActiveTab] = useState('upi');
 
   // 1. Direct UPI QR + UTR state
   const [upiUtrNumber, setUpiUtrNumber] = useState('');
   const [copiedUpi, setCopiedUpi] = useState(false);
 
-  // 2. Cheque / PDC state
+  // 2. NEFT / RTGS state
   const todayStr = new Date().toISOString().split('T')[0];
-  const [chequeNumber, setChequeNumber] = useState('');
-  const [chequeDate, setChequeDate] = useState(todayStr);
-  const [chequeBankName, setChequeBankName] = useState('');
-  const [chequeIfsc, setChequeIfsc] = useState('');
-  const [chequeNotes, setChequeNotes] = useState('');
-
-  // 3. NEFT / RTGS state
   const [copiedAccount, setCopiedAccount] = useState(false);
   const [copiedIfsc, setCopiedIfsc] = useState(false);
   const [neftUtrNumber, setNeftUtrNumber] = useState('');
@@ -291,15 +283,11 @@ export default function PaymentGatewayModal({
       setPayAmountType('full');
       setCustomAmount(amt.toString());
       setAmountToPay(amt);
+      setActiveTab('upi');
       setGatewayStage('input');
       setErrorMessage('');
       setCompletedReceipt(null);
       setUpiUtrNumber('');
-      setChequeNumber('');
-      setChequeDate(new Date().toISOString().split('T')[0]);
-      setChequeBankName('');
-      setChequeIfsc('');
-      setChequeNotes('');
       setNeftUtrNumber('');
       setNeftTransferDate(new Date().toISOString().split('T')[0]);
       setNeftBankName('');
@@ -399,9 +387,7 @@ export default function PaymentGatewayModal({
     return '₹' + num.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   };
 
-  const isPdcSelected = activeTab === 'cheque' && Boolean(chequeDate && chequeDate > todayStr);
-
-  // Validate and submit payment proof / cheque details to backend (NO fake auto-clearing!)
+  // Validate and submit payment proof to backend (NO fake auto-clearing!)
   const handleSubmitPaymentSubmission = async (e) => {
     if (e) e.preventDefault();
     if (isUploadingProof) {
@@ -434,37 +420,6 @@ export default function PaymentGatewayModal({
       extraMeta.notes = invoiceNumber
         ? `Direct UPI QR UTR submitted for Invoice ${invoiceNumber}`
         : `Direct UPI QR payment submitted (${merchantUpiId})`;
-    } else if (activeTab === 'cheque') {
-      const chqDigits = chequeNumber.replace(/\D/g, '');
-      if (chqDigits.length < 5) {
-        setErrorMessage('Please enter a valid 6-digit Cheque Number.');
-        return;
-      }
-      if (!chequeBankName.trim()) {
-        setErrorMessage('Please enter the Drawer Bank Name printed on the cheque.');
-        return;
-      }
-      if (!chequeDate) {
-        setErrorMessage('Please select the Cheque Date (or PDC future realization date).');
-        return;
-      }
-      methodName = 'Cheque';
-      cleanRef = `CHQ-${chqDigits}`;
-      extraMeta = {
-        bankName: chequeBankName.trim(),
-        ifscCode: chequeIfsc.trim().toUpperCase(),
-        chequeDate,
-        isPdc: isPdcSelected,
-        proofUrl: proofUrl || '',
-        notes: [
-          isPdcSelected ? `PDC dated ${chequeDate}` : `Current cheque dated ${chequeDate}`,
-          chequeBankName.trim(),
-          invoiceNumber ? `Against ${invoiceNumber}` : '',
-          chequeNotes.trim()
-        ]
-          .filter(Boolean)
-          .join(' • ')
-      };
     } else if (activeTab === 'neft') {
       cleanRef = neftUtrNumber.trim().toUpperCase();
       if (cleanRef.length < 6) {
@@ -492,15 +447,11 @@ export default function PaymentGatewayModal({
 
     setErrorMessage('');
     setGatewayStage('processing');
-    setProcessingMessage(
-      methodName === 'Cheque'
-        ? 'Logging Cheque / PDC details into clearing register...'
-        : 'Submitting payment UTR & proof to Niyansh Pharma Accounts Desk...'
-    );
+    setProcessingMessage('Submitting payment UTR & proof to Niyansh Pharma Accounts Desk...');
 
     const paymentId = `PMT-${Date.now().toString().slice(-6)}-${Math.floor(100 + Math.random() * 900)}`;
     const targetMobile = (retailerInfo.retailerMobile || '').toString().replace(/\D/g, '').slice(-10) || '9825012345';
-    const expectedStatus = methodName === 'Cheque' ? 'In Clearing' : 'Pending Verification';
+    const expectedStatus = 'Pending Verification';
 
     if (checkoutMode) {
       const checkoutReceipt = {
@@ -601,23 +552,17 @@ export default function PaymentGatewayModal({
     const isCleared = completedReceipt.status === 'Cleared';
     const statusText = isCleared
       ? '✅ Payment Cleared & Reconciled'
-      : completedReceipt.status === 'In Clearing'
-      ? `📝 CHEQUE IN CLEARING ${completedReceipt.isPdc ? '(PDC)' : '(CTS T+0)'}`
       : '⏳ SUBMITTED — PENDING BANK VERIFICATION';
 
-    const bankLine = completedReceipt.bankName ? `*Drawer / Bank:* ${completedReceipt.bankName}\n` : '';
-    const chqDateLine =
-      completedReceipt.method === 'Cheque' && completedReceipt.chequeDate
-        ? `*Cheque Date:* ${new Date(completedReceipt.chequeDate).toLocaleDateString('en-IN')}\n`
-        : '';
+    const bankLine = completedReceipt.bankName ? `*Bank:* ${completedReceipt.bankName}\n` : '';
 
     const msg = `🧾 *NIYANSH PHARMA - PAYMENT SUBMISSION*
 ━━━━━━━━━━━━━━━━━━━━
 *Submission ID:* ${completedReceipt.paymentId}
 *Amount:* ${formatINR(completedReceipt.amount)}
 *Payment Mode:* ${completedReceipt.method}
-*UTR / Cheque No.:* ${completedReceipt.transactionRef}
-${bankLine}${chqDateLine}*Submitted On:* ${new Date(completedReceipt.date).toLocaleString('en-IN')}
+*UTR / Ref No.:* ${completedReceipt.transactionRef}
+${bankLine}*Submitted On:* ${new Date(completedReceipt.date).toLocaleString('en-IN')}
 
 *Retailer:* ${completedReceipt.shopName} (${completedReceipt.retailerMobile})
 ${completedReceipt.invoiceNumber ? `*Against Invoice:* ${completedReceipt.invoiceNumber}\n` : ''}*Current Outstanding:* ${formatINR(completedReceipt.remainingBalance)}
@@ -634,7 +579,6 @@ _Accounts Support: +91 99099 23130_`;
   if (!isOpen) return null;
 
   const isClearedStatus = completedReceipt?.status === 'Cleared';
-  const isChequeClearing = completedReceipt?.status === 'In Clearing';
 
   return (
     <div
@@ -881,7 +825,7 @@ _Accounts Support: +91 99099 23130_`;
         <div style={{ padding: '16px', overflowY: 'auto', flex: 1 }}>
           {gatewayStage === 'input' && (
             <div>
-              {/* 4 Clean B2B Payment Tabs */}
+              {/* 3 Clean B2B Payment Tabs */}
               <div
                 style={{
                   display: 'grid',
@@ -895,7 +839,6 @@ _Accounts Support: +91 99099 23130_`;
               >
                 {[
                   { id: 'upi', icon: QrCode, label: '⚡ UPI / QR' },
-                  { id: 'cheque', icon: FileText, label: '📝 Cheque / PDC' },
                   { id: 'neft', icon: Landmark, label: '🏛️ NEFT / RTGS' },
                   { id: 'card', icon: CreditCard, label: '💳 Card / NetBank' }
                 ].map((tab) => {
@@ -1146,126 +1089,7 @@ _Accounts Support: +91 99099 23130_`;
                 </div>
               )}
 
-              {/* TAB 2: REAL-WORLD CHEQUE & PDC SYSTEM */}
-              {activeTab === 'cheque' && (
-                <form onSubmit={handleSubmitPaymentSubmission} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                  <div style={{ backgroundColor: '#f8fafc', border: '1px solid #cbd5e1', borderRadius: '10px', padding: '12px 14px', display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                    <div style={{ fontSize: '0.82rem', fontWeight: 800, color: '#0c3d6c', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                      <Building2 size={15} /> Draw Crossed A/C Payee Cheque in favour of: &quot;{merchantName}&quot;
-                    </div>
-                    <div style={{ fontSize: '0.76rem', color: '#475569', lineHeight: 1.45 }}>
-                      Per <strong>RBI CTS Continuous Clearing (Same-Day T+0)</strong>, cheques are logged as <strong>In Clearing {isPdcSelected ? '(PDC)' : ''}</strong>. Your wholesale ledger balance &amp; credit limit clear as soon as funds realize in our bank account.
-                    </div>
-                  </div>
-
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 190px), 1fr))', gap: '10px' }}>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                      <label style={{ fontSize: '0.78rem', fontWeight: 700, color: '#334155' }}>
-                        Cheque Number (6 Digits) <span className="required-star">*</span>
-                      </label>
-                      <input
-                        type="text"
-                        required
-                        inputMode="numeric"
-                        maxLength={10}
-                        placeholder="e.g. 482910"
-                        value={chequeNumber}
-                        onChange={(e) => setChequeNumber(e.target.value.replace(/\D/g, ''))}
-                        style={{ padding: '9px 11px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '0.9rem', fontFamily: 'monospace', fontWeight: 700, boxSizing: 'border-box' }}
-                      />
-                    </div>
-
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                      <label style={{ fontSize: '0.78rem', fontWeight: 700, color: '#334155', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                        <span>Cheque Date / PDC Date <span className="required-star">*</span></span>
-                        {isPdcSelected && (
-                          <span style={{ fontSize: '0.68rem', backgroundColor: '#dbeafe', color: '#1d4ed8', padding: '1px 6px', borderRadius: '6px', fontWeight: 800 }}>
-                            PDC
-                          </span>
-                        )}
-                      </label>
-                      <input
-                        type="date"
-                        required
-                        value={chequeDate}
-                        onChange={(e) => setChequeDate(e.target.value)}
-                        style={{ padding: '9px 11px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '0.88rem', boxSizing: 'border-box', width: '100%' }}
-                      />
-                    </div>
-                  </div>
-
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 190px), 1fr))', gap: '10px' }}>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                      <label style={{ fontSize: '0.78rem', fontWeight: 700, color: '#334155' }}>
-                        Drawer Bank Name <span className="required-star">*</span>
-                      </label>
-                      <input
-                        type="text"
-                        required
-                        placeholder="e.g. HDFC Bank, Kalawad Rd"
-                        value={chequeBankName}
-                        onChange={(e) => setChequeBankName(e.target.value)}
-                        style={{ padding: '9px 11px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '0.88rem', boxSizing: 'border-box', width: '100%' }}
-                      />
-                    </div>
-
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                      <label style={{ fontSize: '0.78rem', fontWeight: 700, color: '#334155' }}>
-                        IFSC / Branch Code (Optional)
-                      </label>
-                      <input
-                        type="text"
-                        maxLength={11}
-                        placeholder="e.g. HDFC0000123"
-                        value={chequeIfsc}
-                        onChange={(e) => setChequeIfsc(e.target.value.toUpperCase())}
-                        style={{ padding: '9px 11px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '0.88rem', fontFamily: 'monospace', textTransform: 'uppercase', boxSizing: 'border-box', width: '100%' }}
-                      />
-                    </div>
-                  </div>
-
-                  <ProofUploadBox
-                    proofUrl={proofUrl}
-                    proofName={proofName}
-                    onUploadSuccess={(url, name) => { setProofUrl(url); setProofName(name); }}
-                    onClear={() => { setProofUrl(''); setProofName(''); }}
-                    label="Cheque Front Photo (Recommended for CTS / Verification)"
-                    hint="Upload Photo of Signed Cheque"
-                    uploading={isUploadingProof}
-                    setUploading={setIsUploadingProof}
-                    onError={setErrorMessage}
-                  />
-
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                    <label style={{ fontSize: '0.78rem', fontWeight: 700, color: '#334155' }}>
-                      Handover / Deposit Note (Optional)
-                    </label>
-                    <input
-                      type="text"
-                      placeholder="e.g. Given to Rajkot delivery driver / Deposited at branch"
-                      value={chequeNotes}
-                      onChange={(e) => setChequeNotes(e.target.value)}
-                      style={{ padding: '9px 11px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '0.85rem', boxSizing: 'border-box', width: '100%' }}
-                    />
-                  </div>
-
-                  <button
-                    type="submit"
-                    disabled={isUploadingProof}
-                    style={{
-                      width: '100%', padding: '13px', minHeight: '46px', borderRadius: '10px',
-                      background: 'linear-gradient(135deg, #0c3d6c 0%, #1b75bc 100%)',
-                      color: '#ffffff', fontWeight: 800, fontSize: '0.94rem',
-                      display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px',
-                      border: 'none', cursor: 'pointer', boxShadow: '0 4px 14px rgba(12, 61, 108, 0.25)'
-                    }}
-                  >
-                    <Calendar size={17} /> Submit {isPdcSelected ? 'PDC ' : ''}Cheque for Clearing ({formatINR(amountToPay)})
-                  </button>
-                </form>
-              )}
-
-              {/* TAB 3: NEFT / RTGS / IMPS BANK TRANSFER */}
+              {/* TAB 2: NEFT / RTGS / IMPS BANK TRANSFER */}
               {activeTab === 'neft' && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
                   <div style={{ backgroundColor: '#f8fafc', borderRadius: '12px', padding: '12px 14px', border: '1px solid #e2e8f0', display: 'flex', flexDirection: 'column', gap: '8px' }}>
@@ -1415,13 +1239,6 @@ _Accounts Support: +91 99099 23130_`;
                       >
                         🏛️ NEFT / RTGS Transfer
                       </button>
-                      <button
-                        type="button"
-                        onClick={() => setActiveTab('cheque')}
-                        style={{ padding: '10px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', backgroundColor: '#ffffff', color: '#334155', fontWeight: 800, fontSize: '0.8rem', cursor: 'pointer' }}
-                      >
-                        📝 Submit Cheque / PDC
-                      </button>
                     </div>
                   </div>
                 </div>
@@ -1468,7 +1285,7 @@ _Accounts Support: +91 99099 23130_`;
                     width: '54px',
                     height: '54px',
                     borderRadius: '50%',
-                    backgroundColor: isClearedStatus ? '#dcfce7' : isChequeClearing ? '#dbeafe' : '#fef3c7',
+                    backgroundColor: isClearedStatus ? '#dcfce7' : '#fef3c7',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
@@ -1478,23 +1295,19 @@ _Accounts Support: +91 99099 23130_`;
                   {isClearedStatus ? (
                     <CheckCircle2 size={30} color="#16a34a" />
                   ) : (
-                    <Clock size={30} color={isChequeClearing ? '#1d4ed8' : '#d97706'} />
+                    <Clock size={30} color="#d97706" />
                   )}
                 </div>
 
-                <h3 style={{ margin: '0 0 4px', color: isClearedStatus ? '#16a34a' : isChequeClearing ? '#1d4ed8' : '#b45309', fontSize: '1.2rem', fontWeight: 900 }}>
+                <h3 style={{ margin: '0 0 4px', color: isClearedStatus ? '#16a34a' : '#b45309', fontSize: '1.2rem', fontWeight: 900 }}>
                   {isClearedStatus
                     ? 'Payment Cleared & Reconciled!'
-                    : isChequeClearing
-                    ? `Cheque Logged for Clearing ${completedReceipt.isPdc ? '(PDC)' : ''}`
                     : 'Submitted — Pending Bank Verification'}
                 </h3>
 
                 <p style={{ margin: 0, fontSize: '0.82rem', color: '#475569', maxWidth: '480px', lineHeight: 1.45 }}>
                   {isClearedStatus
                     ? 'Transaction cleared and applied to oldest unpaid invoices FIFO.'
-                    : isChequeClearing
-                    ? 'Your cheque has been queued for CTS bank clearing. Invoices and credit limit update automatically once realized.'
                     : 'Your UTR reference has been queued with Accounts Desk. Your outstanding dues will clear as soon as credit is matched in our bank.'}
                 </p>
               </div>
@@ -1524,10 +1337,10 @@ _Accounts Support: +91 99099 23130_`;
                   </div>
                   <div>
                     <span style={{ color: '#64748b', fontSize: '0.7rem', display: 'block' }}>Payment Mode</span>
-                    <strong>{completedReceipt.method}{completedReceipt.isPdc ? ' (PDC)' : ''}</strong>
+                    <strong>{completedReceipt.method}</strong>
                   </div>
                   <div>
-                    <span style={{ color: '#64748b', fontSize: '0.7rem', display: 'block' }}>UTR / Cheque No.</span>
+                    <span style={{ color: '#64748b', fontSize: '0.7rem', display: 'block' }}>UTR / Reference No.</span>
                     <span style={{ fontFamily: 'monospace', fontWeight: 700, wordBreak: 'break-all' }}>{completedReceipt.transactionRef}</span>
                   </div>
                   {completedReceipt.bankName && (
@@ -1556,7 +1369,7 @@ _Accounts Support: +91 99099 23130_`;
 
                 <div style={{ marginTop: '10px', paddingTop: '8px', borderTop: '1px dashed #cbd5e1', fontSize: '0.72rem', color: '#64748b', display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '4px' }}>
                   <span>Accounts Desk Reconciliation Queue</span>
-                  <span style={{ fontWeight: 800, color: isClearedStatus ? '#16a34a' : isChequeClearing ? '#1d4ed8' : '#b45309' }}>
+                  <span style={{ fontWeight: 800, color: isClearedStatus ? '#16a34a' : '#b45309' }}>
                     ● Status: {completedReceipt.status.toUpperCase()}
                   </span>
                 </div>
