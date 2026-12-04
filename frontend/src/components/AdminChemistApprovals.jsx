@@ -145,7 +145,7 @@ export default function AdminChemistApprovals({ token, showNotification }) {
     const cleanPhone = (chemist.phone || '').replace(/\D/g, '').replace(/^91/, '');
     const pwd = (customPassword !== undefined ? customPassword : getChemistDefaultPassword(chemist)).trim();
     const pwdLine = pwd || 'Password set by you during registration';
-    const msg = `*NIYANSH PHARMA - ACCOUNT APPROVED & ACTIVE* 🏥\n\nDear ${chemist.name || 'Valued Chemist'},\n\nYour retail chemist wholesale registration for *${chemist.companyName || 'Retail Pharmacy'}* has been officially APPROVED & ACTIVATED!\n\n🔑 *Your B2B Wholesale Login Credentials:*\n🌐 *Portal:* https://niyanshpharma.com\n👤 *Username / Email:* ${chemist.email}\n🔐 *Password:* ${pwdLine}\n\n✅ *Status:* Active & Wholesale Verified\n📋 *Drug Licenses:* Form 20 & 21 Verified\n\n*Unlocked Privileges:*\n• Confidential PTR Wholesale Rates\n• Trade Schemes (10+1 / 10+2)\n• Express Dispatch Across Saurashtra\n• GST Tax Invoicing & Credit Ledger\n\nDirect Login: https://niyanshpharma.com/?action=login\n\nWholesale Support: +91 99099 23130\n*Niyansh Pharma, Rajkot (Gujarat)*`;
+    const msg = `*NIYANSH PHARMA - ACCOUNT APPROVED & ACTIVE*\n\nDear ${chemist.name || 'Valued Chemist'},\n\nYour retail chemist wholesale registration for *${chemist.companyName || 'Retail Pharmacy'}* has been officially APPROVED & ACTIVATED.\n\n*Your B2B Wholesale Login Credentials:*\n*Portal:* https://niyanshpharma.com\n*Username / Email:* ${chemist.email}\n*Password:* ${pwdLine}\n\n*Status:* Active & Wholesale Verified\n*Drug Licenses:* Form 20 & 21 Verified\n\n*Unlocked Privileges:*\n• Confidential PTR Wholesale Rates\n• Trade Schemes (10+1 / 10+2)\n• Express Dispatch Across Saurashtra\n• GST Tax Invoicing & Credit Ledger\n\nDirect Login: https://niyanshpharma.com/?action=login\n\nWholesale Support: +91 99099 23130\n*Niyansh Pharma, Rajkot (Gujarat)*`;
     return `https://api.whatsapp.com/send?phone=91${cleanPhone}&text=${encodeURIComponent(msg)}`;
   };
 
@@ -232,8 +232,8 @@ export default function AdminChemistApprovals({ token, showNotification }) {
 
     notify(
       pwdToSend
-        ? `🎉 Wholesale credentials email sent to ${chemist.email}! (Password updated)`
-        : `🎉 Wholesale approval email sent to ${chemist.email}! (User keeps registration password)`,
+        ? `Wholesale credentials email sent to ${chemist.email} (Password updated)`
+        : `Wholesale approval email sent to ${chemist.email} (User keeps registration password)`,
       'success'
     );
     return delivered;
@@ -531,9 +531,9 @@ export default function AdminChemistApprovals({ token, showNotification }) {
             }}
           >
             <option value="All">All Registrations ({totalCount})</option>
-            <option value="pending">⏳ Pending Verification ({pendingCount})</option>
-            <option value="approved">✅ Approved Active ({approvedCount})</option>
-            <option value="rejected">❌ Rejected ({rejectedCount})</option>
+            <option value="pending">Pending Verification ({pendingCount})</option>
+            <option value="approved">Approved Active ({approvedCount})</option>
+            <option value="rejected">Rejected ({rejectedCount})</option>
           </select>
         </div>
       </div>
@@ -1027,7 +1027,7 @@ export default function AdminChemistApprovals({ token, showNotification }) {
                       }}
                     >
                       <FileText size={15} />
-                      <span>📄 Drug License 1 (Form 20)</span>
+                      <span>Drug License 1 (Form 20)</span>
                     </button>
 
                     {/* Drug License 2 Doc */}
@@ -1050,7 +1050,7 @@ export default function AdminChemistApprovals({ token, showNotification }) {
                         }}
                       >
                         <FileText size={15} />
-                        <span>📄 Drug License 2 (Form 21)</span>
+                        <span>Drug License 2 (Form 21)</span>
                       </button>
                     )}
 
@@ -1074,7 +1074,7 @@ export default function AdminChemistApprovals({ token, showNotification }) {
                         }}
                       >
                         <FileText size={15} />
-                        <span>📄 PAN Card Photo</span>
+                        <span>PAN Card Photo</span>
                       </button>
                     )}
 
@@ -1098,7 +1098,7 @@ export default function AdminChemistApprovals({ token, showNotification }) {
                         }}
                       >
                         <FileText size={15} />
-                        <span>📄 GSTIN Certificate</span>
+                        <span>GSTIN Certificate</span>
                       </button>
                     )}
                   </div>
@@ -1419,7 +1419,7 @@ export default function AdminChemistApprovals({ token, showNotification }) {
                   />
                 </div>
                 <span style={{ fontSize: '0.73rem', color: '#64748b', marginTop: '4px', display: 'block' }}>
-                  💡 If left blank, the chemist logs in with the exact password they set during registration. Enter text only if you want to reset their password.
+                  If left blank, the chemist logs in with the exact password they set during registration. Enter text only if you want to reset their password.
                 </span>
               </div>
             </div>
@@ -1448,7 +1448,7 @@ export default function AdminChemistApprovals({ token, showNotification }) {
                   }}
                 >
                   <Send size={15} className={dispatchingEmail ? 'animate-spin' : ''} />
-                  {dispatchingEmail ? 'Dispatching...' : '📧 Send Official Email'}
+                  {dispatchingEmail ? 'Dispatching...' : 'Send Official Email'}
                 </button>
 
                 {/* Send WhatsApp Button */}
@@ -1473,7 +1473,7 @@ export default function AdminChemistApprovals({ token, showNotification }) {
                     boxShadow: '0 4px 12px rgba(37, 211, 102, 0.25)'
                   }}
                 >
-                  <MessageSquare size={16} /> 💬 Send on WhatsApp
+                  <MessageSquare size={16} /> Send on WhatsApp
                 </a>
               </div>
 

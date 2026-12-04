@@ -129,8 +129,8 @@ export function buildWhatsAppCartMessage(summary, { storeName, phone, orderNumbe
     .join('\n');
 
   const header = orderNumber
-    ? `📦 *WHOLESALE ORDER #${orderNumber} - NIYANSH PHARMA*`
-    : `📦 *WHOLESALE CART ORDER - NIYANSH PHARMA*`;
+    ? `*WHOLESALE ORDER #${orderNumber} - NIYANSH PHARMA*`
+    : `*WHOLESALE CART ORDER - NIYANSH PHARMA*`;
 
   const bonusLine = summary?.totalBonusUnits > 0
     ? `\n*Scheme Bonus:* +${summary.totalBonusUnits} Free Units (~₹${summary.totalSchemeSavings.toFixed(2)} value)`

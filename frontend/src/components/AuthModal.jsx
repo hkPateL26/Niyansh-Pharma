@@ -675,7 +675,7 @@ function AuthModal({ isOpen, onClose, onSuccess }) {
               fontWeight: '700',
               marginBottom: '18px'
             }}>
-              ⏳ Status: KYC & Drug Licenses Under Review (Within 24 Hours)
+              Status: KYC &amp; Drug Licenses Under Review (Within 24 Hours)
             </div>
 
             <div style={{
@@ -729,7 +729,7 @@ function AuthModal({ isOpen, onClose, onSuccess }) {
               alignItems: 'center',
               gap: '8px'
             }}>
-              <span style={{ fontSize: '1.1rem' }}>🔒</span>
+              <Lock size={16} style={{ flexShrink: 0 }} />
               <span><strong>Document Security Guarantee:</strong> Your uploaded Form 20, Form 21, and PAN documents are 256-Bit SSL encrypted and stored in our secure compliance vault. Documents are strictly used for FDCA wholesale authorization and never shared with external parties.</span>
             </div>
 
@@ -966,7 +966,7 @@ function AuthModal({ isOpen, onClose, onSuccess }) {
               textAlign: 'center'
             }}>
               <div style={{ fontSize: '0.86rem', fontWeight: '800', color: 'var(--text-dark)', marginBottom: '3px' }}>
-                🏪 New Retail Chemist or Hospital?
+                New Retail Chemist or Hospital?
               </div>
               <p style={{ fontSize: '0.78rem', color: 'var(--text-medium, #64748b)', margin: '0 0 10px 0', lineHeight: '1.4' }}>
                 Join Niyansh Pharma's B2B distribution network for live PTR pricing, 10+1 bonus schemes, credit billing, and same-day delivery across Gujarat.

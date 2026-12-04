@@ -272,8 +272,8 @@ function EnquiryCartModal({ isOpen, onClose, cartItems, updateQuantity, removeFr
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px', gap: '6px' }}>
                     <span style={{ fontSize: '0.8rem', fontWeight: '800', color: cartSummary.freeDeliveryUnlocked ? '#15803d' : '#166534' }}>
                       {cartSummary.freeDeliveryUnlocked
-                        ? t('cart.freeDeliveryUnlocked', '🎉 Free Cold-Chain Dispatch across Gujarat Unlocked!')
-                        : t('cart.addMoreForFree', `🚚 Add ₹${cartSummary.remainingForFreeDelivery.toFixed(2)} more for Free Dispatch`)}
+                        ? t('cart.freeDeliveryUnlocked', 'Free Cold-Chain Dispatch across Gujarat Unlocked')
+                        : t('cart.addMoreForFree', `Add ₹${cartSummary.remainingForFreeDelivery.toFixed(2)} more for Free Dispatch`)}
                     </span>
                     <span style={{ fontSize: '0.74rem', fontWeight: '800', color: '#15803d', flexShrink: 0 }}>
                       {cartSummary.freeDeliveryProgress}%
@@ -438,8 +438,8 @@ function EnquiryCartModal({ isOpen, onClose, cartItems, updateQuantity, removeFr
                       <span className="tabular-nums">+₹{cartSummary.totalGstAmount.toFixed(2)}</span>
                     </div>
                     {cartSummary.totalBonusUnits > 0 && (
-                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.78rem', color: '#15803d', fontWeight: '700' }}>
-                        <span>🎁 Trade Scheme Bonus</span>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.78rem', color: '#0f766e', fontWeight: '700' }}>
+                        <span>Trade Scheme Bonus</span>
                         <span className="tabular-nums">+{cartSummary.totalBonusUnits} Free (~₹{cartSummary.totalSchemeSavings.toFixed(2)})</span>
                       </div>
                     )}

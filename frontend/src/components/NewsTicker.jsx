@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { 
   Flame, 
   TrendingDown, 
-  Sparkles, 
+  PackagePlus, 
   Bell, 
   Globe, 
   ChevronLeft, 
@@ -173,7 +173,7 @@ function NewsTicker() {
         };
       case 'New Launch':
         return {
-          icon: <Sparkles size={13} />,
+          icon: <PackagePlus size={13} />,
           label: t('news.catLaunch', 'New Launch'),
           bgColor: '#f5f3ff',
           textColor: '#6d28d9',
@@ -231,15 +231,15 @@ function NewsTicker() {
       ? new Date(newsItem.expiryDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
       : 'Limited Time Offer';
 
-    const message = `📢 *NIYANSH PHARMA - ${newsItem.category.toUpperCase()} UPDATE* 📢\n\n` +
-      `📌 *${newsItem.title}*\n` +
-      `🏢 *Company / Brand:* ${newsItem.company || 'General'}\n` +
-      `🏷️ *Category:* ${newsItem.category}\n` +
-      `⏳ *Validity:* ${expiryText}\n\n` +
-      `📝 *Details:*\n${newsItem.content}\n\n` +
-      `📞 *Order / Enquiries:* +91 99099 23130\n` +
-      `📍 Niyansh Pharma, Rajkot, Gujarat\n` +
-      `🌐 https://niyanshpharma.com/news`;
+    const message = `*NIYANSH PHARMA - ${newsItem.category.toUpperCase()} UPDATE*\n\n` +
+      `*${newsItem.title}*\n` +
+      `*Company / Brand:* ${newsItem.company || 'General'}\n` +
+      `*Category:* ${newsItem.category}\n` +
+      `*Validity:* ${expiryText}\n\n` +
+      `*Details:*\n${newsItem.content}\n\n` +
+      `*Order / Enquiries:* +91 99099 23130\n` +
+      `Niyansh Pharma, Rajkot, Gujarat\n` +
+      `https://niyanshpharma.com/news`;
 
     const encoded = encodeURIComponent(message);
     window.open(`https://wa.me/919909923130?text=${encoded}`, '_blank');
@@ -690,7 +690,7 @@ function NewsTicker() {
 
               {/* Order Guidance */}
               <div style={{ fontSize: '0.85rem', color: 'var(--text-medium)', marginBottom: '25px', lineHeight: '1.5' }}>
-                💡 <strong>{t('news.howToClaim', 'How to claim:')}</strong> {t('news.claimInstructions', 'Mention this scheme notice when placing your purchase order through WhatsApp, phone booking, or via our online Enquiry Cart.')}
+                <strong>{t('news.howToClaim', 'How to claim:')}</strong> {t('news.claimInstructions', 'Mention this scheme notice when placing your purchase order through WhatsApp, phone booking, or via our online Enquiry Cart.')}
               </div>
 
               {/* Action Buttons */}

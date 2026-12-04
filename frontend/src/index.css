@@ -1,71 +1,75 @@
 /* Global Styling and Design System - Niyansh Pharma */
 
 :root {
-  /* Niyansh Pharma Corporate Identity Design Tokens */
-  --primary-navy: #08111f;
-  --corporate-blue: #123f6b;
-  --accent-green: #22c55e;
-  --accent-green-hover: #16a34a;
-  --text-secondary: #64748b;
-  --bg-corporate-light: #f5f8fc;
+  /* Niyansh Pharma Corporate Identity Design Tokens (Clinical Navy + Surgical Teal) */
+  --primary-navy: #07223B;
+  --corporate-blue: #0A365C;
+  --accent-green: #0F766E;
+  --accent-green-hover: #0D9488;
+  --pharma-teal: #0F766E;
+  --pharma-teal-bright: #0D9488;
+  --pharma-amber: #B45309;
+  --text-secondary: #475569;
+  --bg-corporate-light: #F3F6FA;
 
   /* Color Palette */
-  --primary-blue: #0c3d6c;
-  --primary-blue-rgb: 12, 61, 108;
-  --secondary-green: #388e3c;
-  --secondary-green-rgb: 56, 142, 60;
-  --accent-blue: #1b75bc;
+  --primary-blue: #0A365C;
+  --primary-blue-rgb: 10, 54, 92;
+  --secondary-green: #0F766E;
+  --secondary-green-rgb: 15, 118, 110;
+  --accent-blue: #155E95;
   
-  /* Light Mode (Clean White / Soft Slate Background with Dark Text) */
-  --bg-main: #f8fafc;
-  --bg-surface: #ffffff;
-  --bg-surface-elevated: #ffffff;
-  --bg-surface-alt: #f1f5f9;
-  --bg-card: #ffffff;
-  --bg-card-hover: #f8fafc;
-  --bg-input: #ffffff;
+  /* Light Mode (Sterile Neutral Clinical Surfaces) */
+  --bg-main: #F6F8FA;
+  --bg-surface: #FFFFFF;
+  --bg-surface-elevated: #FFFFFF;
+  --bg-surface-alt: #EEF2F7;
+  --bg-card: #FFFFFF;
+  --bg-card-hover: #F8FAFC;
+  --bg-input: #FFFFFF;
   
-  --text-dark: #0f172a;
+  --text-dark: #0F172A;
   --text-medium: #334155;
-  --text-light: #64748b;
-  --text-white: #ffffff;
+  --text-light: #64748B;
+  --text-white: #FFFFFF;
   
-  --border-light: #e2e8f0;
-  --border-medium: #cbd5e1;
-  --border-subtle: #f1f5f9;
+  --border-light: #DCE3EC;
+  --border-medium: #C5D0DF;
+  --border-subtle: #EBF0F5;
   
   /* Layout & Shadows */
-  --card-shadow: 0 10px 30px rgba(0, 0, 0, 0.05);
-  --card-shadow-hover: 0 20px 40px rgba(12, 61, 108, 0.1);
-  --header-shadow: 0 4px 20px rgba(0, 0, 0, 0.05);
-  --border-radius: 12px;
+  --card-shadow: 0 1px 3px rgba(7, 34, 59, 0.05), 0 4px 12px rgba(7, 34, 59, 0.03);
+  --card-shadow-hover: 0 8px 20px rgba(7, 34, 59, 0.08);
+  --header-shadow: 0 2px 10px rgba(7, 34, 59, 0.06);
+  --border-radius: 10px;
   
-  /* Fonts */
-  --font-family-headings: 'Outfit', sans-serif;
-  --font-family-body: 'Inter', sans-serif;
+  /* Enterprise Typography */
+  --font-family-headings: 'Plus Jakarta Sans', 'Noto Sans Gujarati', 'Noto Sans Devanagari', sans-serif;
+  --font-family-body: 'IBM Plex Sans', 'Noto Sans Gujarati', 'Noto Sans Devanagari', sans-serif;
+  --font-family-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
   
   /* Transitions */
-  --transition-smooth: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  --theme-transition: background-color 0.3s cubic-bezier(0.4, 0, 0.2, 1),
-                      color 0.3s cubic-bezier(0.4, 0, 0.2, 1),
-                      border-color 0.3s cubic-bezier(0.4, 0, 0.2, 1),
-                      box-shadow 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  --transition-smooth: all 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+  --theme-transition: background-color 0.25s ease,
+                      color 0.25s ease,
+                      border-color 0.25s ease,
+                      box-shadow 0.25s ease;
 }
 
 /* Multi-Language Typography - Gujarati & Hindi Fonts */
 :root[lang="gu"], html[lang="gu"], body[lang="gu"] {
-  --font-family-headings: 'Noto Sans Gujarati', 'Outfit', sans-serif;
-  --font-family-body: 'Noto Sans Gujarati', 'Inter', sans-serif;
-  letter-spacing: 0.15px;
-  line-height: 1.68;
+  --font-family-headings: 'Noto Sans Gujarati', 'Plus Jakarta Sans', sans-serif;
+  --font-family-body: 'Noto Sans Gujarati', 'IBM Plex Sans', sans-serif;
+  letter-spacing: 0.1px;
+  line-height: 1.65;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
 }
 
 :root[lang="hi"], html[lang="hi"], body[lang="hi"] {
-  --font-family-headings: 'Noto Sans Devanagari', 'Outfit', sans-serif;
-  --font-family-body: 'Noto Sans Devanagari', 'Inter', sans-serif;
+  --font-family-headings: 'Noto Sans Devanagari', 'Plus Jakarta Sans', sans-serif;
+  --font-family-body: 'Noto Sans Devanagari', 'IBM Plex Sans', sans-serif;
   letter-spacing: 0.15px;
   line-height: 1.68;
   -webkit-font-smoothing: antialiased;
@@ -265,19 +269,20 @@ button {
 
 .section-title {
   text-align: center;
-  font-size: 2.1rem;
-  margin-bottom: 12px;
+  font-size: 1.95rem;
+  font-weight: 800;
+  margin-bottom: 10px;
   position: relative;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
+  text-transform: none;
+  letter-spacing: -0.025em;
 }
 
 .section-title::after {
   content: '';
   display: block;
-  width: 50px;
-  height: 3.5px;
-  background: var(--secondary-green);
+  width: 40px;
+  height: 3px;
+  background: var(--pharma-teal, #0f766e);
   margin: 10px auto 0 auto;
   border-radius: 2px;
 }
@@ -285,9 +290,10 @@ button {
 .section-subtitle {
   text-align: center;
   color: var(--text-medium);
-  max-width: 600px;
+  max-width: 620px;
   margin: 0 auto 24px auto;
-  font-size: 1.02rem;
+  font-size: 0.98rem;
+  line-height: 1.55;
 }
 
 /* Button Utilities */
@@ -296,22 +302,24 @@ button {
   align-items: center;
   justify-content: center;
   gap: 8px;
-  padding: 12px 28px;
+  padding: 11px 22px;
   font-weight: 600;
-  border-radius: 30px;
-  font-size: 0.95rem;
+  border-radius: 8px;
+  font-size: 0.92rem;
   transition: var(--transition-smooth);
 }
 
 .btn-primary {
-  background: linear-gradient(135deg, var(--primary-blue), var(--accent-blue));
+  background: var(--primary-blue);
   color: var(--text-white);
-  box-shadow: 0 4px 15px rgba(12, 61, 108, 0.2);
+  border: 1px solid var(--primary-blue);
+  box-shadow: 0 1px 2px rgba(7, 34, 59, 0.12);
 }
 
 .btn-primary:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 6px 20px rgba(12, 61, 108, 0.3);
+  background: var(--primary-navy);
+  border-color: var(--primary-navy);
+  box-shadow: 0 4px 12px rgba(7, 34, 59, 0.16);
 }
 
 /* Required Field Indicators in Red across the entire website */
@@ -339,9 +347,9 @@ textarea:user-invalid {
 /* All Submit Buttons align with website brand theme */
 button[type="submit"]:not(.btn-outline):not(.search-button),
 input[type="submit"] {
-  background: linear-gradient(135deg, var(--primary-blue), var(--accent-blue)) !important;
+  background: var(--primary-blue) !important;
   color: var(--text-white) !important;
-  box-shadow: 0 4px 15px rgba(12, 61, 108, 0.2);
+  box-shadow: 0 1px 2px rgba(7, 34, 59, 0.12);
   transition: var(--transition-smooth);
 }
 
@@ -510,14 +518,14 @@ input[type="submit"]:disabled {
 .card {
   background-color: var(--bg-card);
   border-radius: var(--border-radius);
-  padding: 30px;
+  padding: 24px;
   box-shadow: var(--card-shadow);
-  border: 1px solid rgba(0, 0, 0, 0.02);
-  transition: var(--transition-smooth);
+  border: 1px solid var(--border-light);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
 }
 
 .card:hover {
-  transform: translateY(-5px);
+  border-color: var(--border-medium);
   box-shadow: var(--card-shadow-hover);
 }
 
@@ -548,7 +556,7 @@ input[type="submit"]:disabled {
   position: relative;
   z-index: 10;
   border-bottom: 1px solid rgba(255, 255, 255, 0.12);
-  font-family: 'Inter', 'Poppins', -apple-system, BlinkMacSystemFont, sans-serif;
+  font-family: var(--font-family-body);
   font-size: 14.5px;
   font-weight: 600;
   line-height: 1.4;
@@ -2135,34 +2143,36 @@ input[type="submit"]:disabled {
    ENTERPRISE THEME SYSTEM (Light Mode & Dark Mode)
    ========================================================================== */
 
-/* Dark Mode Theme Variables - Modern Deep Slate & Charcoal (No Pure Black Harshness) */
+/* Dark Mode Theme Variables - Deep Clinical Navy & Slate (Zero Pure Black Harshness) */
 [data-theme="dark"],
 html.dark,
 body.dark-theme {
-  --bg-main: #0b0f19;
-  --bg-surface: #111827;
-  --bg-surface-elevated: #162032;
-  --bg-surface-alt: #1a2436;
-  --bg-card: #131c2e;
-  --bg-card-hover: #19253d;
-  --bg-input: #0e1626;
+  --bg-main: #07111e;
+  --bg-surface: #0c1727;
+  --bg-surface-elevated: #112036;
+  --bg-surface-alt: #13233b;
+  --bg-card: #0e1a2b;
+  --bg-card-hover: #14253d;
+  --bg-input: #0a1422;
   
   --text-dark: #f8fafc;
   --text-medium: #cbd5e1;
   --text-light: #94a3b8;
   --text-white: #ffffff;
   
-  --border-light: #243049;
-  --border-medium: #334155;
-  --border-subtle: #1e293b;
+  --border-light: #1e3148;
+  --border-medium: #2c435f;
+  --border-subtle: #152438;
   
-  --card-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
-  --card-shadow-hover: 0 20px 40px rgba(0, 0, 0, 0.6);
-  --header-shadow: 0 4px 20px rgba(0, 0, 0, 0.5);
+  --card-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+  --card-shadow-hover: 0 12px 28px rgba(0, 0, 0, 0.5);
+  --header-shadow: 0 4px 20px rgba(0, 0, 0, 0.45);
   
   --primary-blue: #38bdf8;
   --accent-blue: #60a5fa;
-  --secondary-green: #34d399;
+  --secondary-green: #2dd4bf;
+  --pharma-teal: #2dd4bf;
+  --pharma-teal-bright: #14b8a6;
 }
 
 /* Black & White High-Contrast Pharmaceutical Corporate Mode */
@@ -2843,35 +2853,35 @@ body.dark-theme {
 
 /* Dark Mode Buttons */
 [data-theme="dark"] .btn-primary {
-  background: #2563eb !important;
+  background: #155E95 !important;
   color: #ffffff !important;
-  border: 1px solid #2563eb !important;
+  border: 1px solid #1d70ad !important;
 }
 
 [data-theme="dark"] .btn-primary:hover {
-  background: #1d4ed8 !important;
-  border-color: #1d4ed8 !important;
+  background: #0A365C !important;
+  border-color: #155E95 !important;
   color: #ffffff !important;
 }
 
 [data-theme="dark"] button[type="submit"]:not(.btn-outline):not(.search-button),
 [data-theme="dark"] input[type="submit"] {
-  background: #2563eb !important;
+  background: #155E95 !important;
   color: #ffffff !important;
-  border: 1px solid #2563eb !important;
+  border: 1px solid #1d70ad !important;
 }
 
 [data-theme="dark"] button[type="submit"]:not(.btn-outline):not(.search-button):hover:not(:disabled),
 [data-theme="dark"] input[type="submit"]:hover:not(:disabled) {
-  background: #1d4ed8 !important;
-  border-color: #1d4ed8 !important;
+  background: #0A365C !important;
+  border-color: #155E95 !important;
   color: #ffffff !important;
 }
 
 [data-theme="dark"] .btn-secondary {
-  background: #16a34a !important;
+  background: #0F766E !important;
   color: #ffffff !important;
-  border: 1px solid #16a34a !important;
+  border: 1px solid #0D9488 !important;
 }
 
 [data-theme="dark"] .btn-secondary:hover {
@@ -3230,47 +3240,46 @@ body.dark-theme {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 10px 22px;
+  padding: 8px 16px;
   background: var(--bg-card, #ffffff);
-  border: 1.5px solid var(--border-light, #e2e8f0);
-  border-radius: 30px;
-  font-weight: 700;
-  font-size: 0.92rem;
-  color: var(--primary-blue, #0c3d6c);
-  box-shadow: 0 2px 8px rgba(12, 61, 108, 0.04);
-  transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+  border: 1px solid var(--border-light, #dce3ec);
+  border-radius: 8px;
+  font-weight: 600;
+  font-size: 0.875rem;
+  color: var(--primary-blue, #07223b);
+  box-shadow: 0 1px 2px rgba(7, 34, 59, 0.04);
+  transition: border-color 0.18s ease, background-color 0.18s ease, color 0.18s ease;
   text-decoration: none;
   white-space: nowrap;
   user-select: none;
 }
 
 .brand-pill-card:hover {
-  background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
-  color: #ffffff !important;
-  transform: translateY(-4px) scale(1.05);
-  box-shadow: 0 10px 25px rgba(2, 132, 199, 0.35);
-  border-color: #0284c7;
+  background: #f0f7fa;
+  color: #07223b !important;
+  box-shadow: 0 2px 8px rgba(7, 34, 59, 0.08);
+  border-color: #0f766e;
 }
 
 [data-theme="dark"] .brand-pill-card {
-  background: #1e293b;
-  border-color: #334155;
-  color: #38bdf8;
+  background: #0f1b2d;
+  border-color: #1e3148;
+  color: #cbd5e1;
 }
 
 [data-theme="dark"] .brand-pill-card:hover {
-  background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
+  background: #14253d;
   color: #ffffff !important;
+  border-color: #2dd4bf;
 }
 
 /* Category Card Interactive Polish */
 .category-card-hover {
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
 }
 .category-card-hover:hover {
-  transform: translateY(-6px);
-  box-shadow: 0 18px 36px -10px rgba(12, 61, 108, 0.14);
-  border-color: #0284c7 !important;
+  box-shadow: 0 8px 20px rgba(7, 34, 59, 0.08);
+  border-color: #0f766e !important;
 }
 
 /* Admin Workspace Fluid Container */
@@ -5162,37 +5171,34 @@ html[lang="gu"] .nav-link, html[lang="hi"] .nav-link {
 .hero-quick-order-btn,
 [data-theme="dark"] .hero-quick-order-btn,
 [data-theme="bw"] .hero-quick-order-btn {
-  background: linear-gradient(135deg, #ffffff 0%, #e0f2fe 100%) !important;
-  background-image: linear-gradient(135deg, #ffffff 0%, #e0f2fe 100%) !important;
-  color: #0c3d6c !important;
-  border: 1.5px solid #ffffff !important;
-  box-shadow: 0 4px 15px rgba(255, 255, 255, 0.2) !important;
+  background: #0F766E !important;
+  background-image: none !important;
+  color: #ffffff !important;
+  border: 1px solid #14B8A6 !important;
+  box-shadow: 0 2px 10px rgba(7, 34, 59, 0.25) !important;
 }
 .hero-quick-order-btn:hover,
 [data-theme="dark"] .hero-quick-order-btn:hover,
 [data-theme="bw"] .hero-quick-order-btn:hover {
-  background: #ffffff !important;
+  background: #0D9488 !important;
   background-image: none !important;
-  color: #071e3d !important;
-  transform: translateY(-2px);
+  color: #ffffff !important;
 }
 .hero-whatsapp-btn,
 [data-theme="dark"] .hero-whatsapp-btn,
 [data-theme="bw"] .hero-whatsapp-btn {
-  background: rgba(16, 185, 129, 0.2) !important;
+  background: rgba(255, 255, 255, 0.08) !important;
   background-image: none !important;
-  color: #ffffff !important;
-  border: 1.5px solid rgba(255, 255, 255, 0.85) !important;
-  backdrop-filter: blur(6px);
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18) !important;
+  color: #E2E8F0 !important;
+  border: 1px solid rgba(255, 255, 255, 0.28) !important;
+  box-shadow: none !important;
 }
 .hero-whatsapp-btn:hover,
 [data-theme="dark"] .hero-whatsapp-btn:hover,
 [data-theme="bw"] .hero-whatsapp-btn:hover {
-  background: #16a34a !important;
-  border-color: #22c55e !important;
+  background: rgba(255, 255, 255, 0.16) !important;
+  border-color: rgba(255, 255, 255, 0.5) !important;
   color: #ffffff !important;
-  transform: translateY(-2px);
 }
 
 /* 2. Floating B2B Action Widget Ripple Rings */
@@ -5245,51 +5251,15 @@ body:has(.admin-container) .floating-b2b-widget {
   display: none !important;
 }
 
-/* 3. High-End Pharma Product & Category Card 3D Lift & Glow */
+/* 3. Enterprise Pharma Card Refined Border Hover */
 .card-hover-pharma {
-  transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.28s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.28s ease !important;
+  transition: box-shadow 0.2s ease, border-color 0.2s ease, background-color 0.2s ease !important;
   position: relative;
-  overflow: hidden;
 }
 
 .card-hover-pharma:hover {
-  transform: translateY(-6px) scale(1.008) !important;
-  box-shadow: 0 20px 35px -8px rgba(12, 61, 108, 0.16), 0 8px 16px -6px rgba(0, 0, 0, 0.06) !important;
-  border-color: rgba(37, 99, 235, 0.38) !important;
-}
-
-/* Diagonal glass shine effect on hover */
-.card-hover-pharma::after {
-  content: '';
-  position: absolute;
-  top: -50%;
-  left: -70%;
-  width: 50%;
-  height: 200%;
-  background: linear-gradient(
-    to right,
-    rgba(255, 255, 255, 0) 0%,
-    rgba(255, 255, 255, 0.18) 50%,
-    rgba(255, 255, 255, 0) 100%
-  );
-  transform: rotate(30deg);
-  pointer-events: none;
-  opacity: 0;
-  transition: opacity 0.2s ease;
-}
-
-.card-hover-pharma:hover::after {
-  opacity: 1;
-  animation: shineSwipe 0.85s ease-out;
-}
-
-@keyframes shineSwipe {
-  0% {
-    left: -70%;
-  }
-  100% {
-    left: 140%;
-  }
+  box-shadow: 0 8px 20px rgba(7, 34, 59, 0.08) !important;
+  border-color: var(--pharma-teal, #0f766e) !important;
 }
 
 /* 4. Bi-Directional Continuous Infinite Pharma Brand Streaming */
@@ -5345,24 +5315,20 @@ body:has(.admin-container) .floating-b2b-widget {
   }
 }
 
-/* Brand Pill Card High-End Visual Effects */
+/* Brand Tag Card Clean Enterprise Styles */
 .brand-pill-card {
   display: inline-flex;
   align-items: center;
-  gap: 9px;
-  padding: 8px 18px;
+  gap: 8px;
+  padding: 8px 16px;
   background: var(--bg-card);
-  border: 1.5px solid var(--border-light);
-  border-radius: 30px;
-  font-weight: 700;
-  font-size: 0.88rem;
+  border: 1px solid var(--border-light);
+  border-radius: 8px;
+  font-weight: 600;
+  font-size: 0.875rem;
   color: var(--text-dark);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
-  transition: transform 0.26s cubic-bezier(0.16, 1, 0.3, 1), 
-              box-shadow 0.26s cubic-bezier(0.16, 1, 0.3, 1), 
-              border-color 0.26s ease, 
-              background 0.26s ease, 
-              color 0.26s ease;
+  box-shadow: 0 1px 2px rgba(7, 34, 59, 0.04);
+  transition: box-shadow 0.2s ease, border-color 0.2s ease, background-color 0.2s ease, color 0.2s ease;
   position: relative;
   overflow: hidden;
   white-space: nowrap;
@@ -5372,55 +5338,54 @@ body:has(.admin-container) .floating-b2b-widget {
 }
 
 .brand-pill-emblem {
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
-  background: rgba(12, 61, 108, 0.08);
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  background: rgba(10, 54, 92, 0.08);
   color: var(--primary-blue);
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 0.74rem;
-  font-weight: 800;
+  font-family: var(--font-family-mono);
+  font-size: 0.72rem;
+  font-weight: 700;
   flex-shrink: 0;
-  transition: background 0.25s ease, color 0.25s ease, transform 0.25s ease;
+  transition: background-color 0.2s ease, color 0.2s ease;
 }
 
 .brand-pill-card:hover {
-  transform: translateY(-4px) scale(1.04);
-  background: linear-gradient(135deg, #0c3d6c 0%, #1e40af 100%) !important;
-  color: #ffffff !important;
-  border-color: #2563eb !important;
-  box-shadow: 0 10px 24px -4px rgba(12, 61, 108, 0.28), 0 0 14px rgba(37, 99, 235, 0.2) !important;
+  background: #f0f7fa !important;
+  color: #07223b !important;
+  border-color: #0f766e !important;
+  box-shadow: 0 4px 12px rgba(7, 34, 59, 0.08) !important;
 }
 
 .brand-pill-card:hover .brand-pill-emblem {
-  background: rgba(255, 255, 255, 0.25);
+  background: #0f766e;
   color: #ffffff;
-  transform: scale(1.12);
 }
 
 [data-theme="dark"] .brand-pill-card {
   background: var(--bg-card);
   border-color: var(--border-light);
-  color: #f8fafc;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+  color: #e2e8f0;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
 }
 
 [data-theme="dark"] .brand-pill-emblem {
-  background: rgba(56, 189, 248, 0.15);
-  color: #38bdf8;
+  background: rgba(45, 212, 191, 0.12);
+  color: #2dd4bf;
 }
 
 [data-theme="dark"] .brand-pill-card:hover {
-  background: linear-gradient(135deg, #0284c7 0%, #2563eb 100%) !important;
+  background: #14253d !important;
   color: #ffffff !important;
-  border-color: #38bdf8 !important;
-  box-shadow: 0 12px 28px -4px rgba(0, 0, 0, 0.7), 0 0 18px rgba(56, 189, 248, 0.3) !important;
+  border-color: #2dd4bf !important;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.45) !important;
 }
 
 [data-theme="dark"] .brand-pill-card:hover .brand-pill-emblem {
-  background: rgba(255, 255, 255, 0.28);
+  background: #0f766e;
   color: #ffffff;
 }
 
@@ -5476,18 +5441,16 @@ body:has(.admin-container) .floating-b2b-widget {
   animation: floatGentle 4.5s ease-in-out infinite;
 }
 
-/* 6. High-Tech Glassmorphism Panel */
+/* 6. Architectural Translucent Operational Panel */
 .pharma-glass-card {
-  background: rgba(255, 255, 255, 0.12) !important;
-  backdrop-filter: blur(18px) !important;
-  -webkit-backdrop-filter: blur(18px) !important;
-  border: 1px solid rgba(255, 255, 255, 0.22) !important;
-  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.22) !important;
+  background: rgba(10, 46, 78, 0.65) !important;
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  box-shadow: 0 12px 32px rgba(4, 15, 28, 0.28) !important;
 }
 
 [data-theme="dark"] .pharma-glass-card {
-  background: rgba(15, 23, 42, 0.75) !important;
-  border-color: rgba(255, 255, 255, 0.12) !important;
+  background: rgba(15, 27, 45, 0.85) !important;
+  border-color: rgba(255, 255, 255, 0.1) !important;
 }
 
 /* ==========================================================================
@@ -5523,67 +5486,61 @@ body:has(.admin-container) .floating-b2b-widget {
 
 .pharma-step-card {
   position: relative;
-  padding: 34px 22px 24px 22px;
+  padding: 28px 20px 22px 20px;
   background-color: var(--bg-card);
   border: 1px solid var(--border-light);
-  border-radius: 16px;
-  text-align: center;
+  border-radius: 10px;
+  text-align: left;
   height: 100%;
   display: flex;
   flex-direction: column;
-  transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.28s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.28s ease;
-  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.03);
+  transition: box-shadow 0.2s ease, border-color 0.2s ease;
+  box-shadow: var(--card-shadow);
   overflow: visible !important;
 }
 
 .pharma-step-card:hover {
-  transform: translateY(-6px);
-  box-shadow: 0 18px 36px -8px rgba(12, 61, 108, 0.14), 0 4px 14px rgba(0, 0, 0, 0.04);
-  border-color: rgba(37, 99, 235, 0.45);
+  box-shadow: var(--card-shadow-hover);
+  border-color: var(--pharma-teal, #0f766e);
 }
 
 [data-theme="dark"] .pharma-step-card {
   background-color: var(--bg-card);
   border-color: var(--border-light);
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.4);
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.3);
 }
 
 [data-theme="dark"] .pharma-step-card:hover {
-  box-shadow: 0 18px 40px -8px rgba(0, 0, 0, 0.7), 0 0 24px rgba(56, 189, 248, 0.16);
-  border-color: rgba(56, 189, 248, 0.45);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.55);
+  border-color: #2dd4bf;
 }
 
 .pharma-step-badge {
-  position: absolute;
-  top: -18px;
-  left: 50%;
-  transform: translateX(-50%);
-  width: 38px;
-  height: 38px;
-  border-radius: 50%;
-  background: linear-gradient(135deg, #0c3d6c 0%, #1e40af 100%);
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  background: var(--primary-navy, #07223b);
   color: #ffffff;
-  display: flex;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-weight: 800;
-  font-size: 0.92rem;
-  letter-spacing: 0.5px;
-  box-shadow: 0 4px 14px rgba(12, 61, 108, 0.35);
-  border: 2.5px solid var(--bg-surface);
-  z-index: 2;
-  transition: transform 0.25s ease, background 0.25s ease, border-color 0.3s ease;
+  font-family: var(--font-family-mono);
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  font-size: 0.85rem;
+  letter-spacing: 0.02em;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  margin-bottom: 14px;
+  transition: background-color 0.2s ease;
 }
 
 .pharma-step-card:hover .pharma-step-badge {
-  transform: translateX(-50%) scale(1.12);
-  background: linear-gradient(135deg, #1b75bc 0%, #2563eb 100%);
+  background: var(--pharma-teal, #0f766e);
 }
 
 [data-theme="dark"] .pharma-step-badge {
-  background: linear-gradient(135deg, #0284c7 0%, #2563eb 100%);
-  border-color: var(--bg-surface);
-  box-shadow: 0 4px 16px rgba(37, 99, 235, 0.45);
+  background: #155E95;
+  border-color: rgba(255, 255, 255, 0.16);
 }
 
 .pharma-step-title {
@@ -5605,23 +5562,23 @@ body:has(.admin-container) .floating-b2b-widget {
 
 /* Dark Mode Brands Marquee Card Polish */
 [data-theme="dark"] .brand-pill-card {
-  background-color: var(--bg-card);
-  border-color: var(--border-light);
-  color: var(--text-dark);
+  background-color: #0f1b2d;
+  border-color: #1e3148;
+  color: #cbd5e1;
 }
 
 [data-theme="dark"] .brand-pill-card:hover {
-  background-color: var(--bg-card-hover);
-  border-color: var(--primary-blue);
-  color: var(--primary-blue);
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+  background-color: #14253d;
+  border-color: #2dd4bf;
+  color: #ffffff;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
 }
 
-/* 7. Animated Counter Glow */
+/* 7. Tabular Monospace Metric Figures */
 .animated-stat-glow {
-  text-shadow: 0 0 20px rgba(134, 239, 172, 0.35);
-  font-family: 'Outfit', sans-serif;
-  letter-spacing: -0.5px;
+  font-family: var(--font-family-mono);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.03em;
 }
 
 /* =========================================================================
@@ -6225,34 +6182,30 @@ html, body {
 
 /* Glass Stat Card with micro-interaction hover */
 .admin-stat-glass-card {
-  background: rgba(255, 255, 255, 0.88);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  border: 1px solid rgba(226, 232, 240, 0.85);
-  border-radius: 18px;
+  background: var(--bg-surface, #ffffff);
+  border: 1px solid var(--border-light, #dce3ec);
+  border-radius: 10px;
   padding: 20px;
-  box-shadow: 0 4px 16px rgba(12, 61, 108, 0.04);
-  transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.25s ease, border-color 0.25s ease;
+  box-shadow: 0 1px 3px rgba(7, 34, 59, 0.05);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
   position: relative;
   overflow: hidden;
 }
 
 .admin-stat-glass-card:hover {
-  transform: translateY(-4px);
-  box-shadow: 0 12px 28px rgba(12, 61, 108, 0.1);
-  border-color: rgba(2, 132, 199, 0.4);
+  box-shadow: 0 6px 16px rgba(7, 34, 59, 0.08);
+  border-color: var(--pharma-teal, #0f766e);
 }
 
 [data-theme="dark"] .admin-stat-glass-card {
-  background: rgba(15, 23, 42, 0.7);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.35);
+  background: #0f1b2d;
+  border: 1px solid #1e3148;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.3);
 }
 
 [data-theme="dark"] .admin-stat-glass-card:hover {
-  transform: translateY(-4px);
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5), 0 0 20px rgba(56, 189, 248, 0.12);
-  border-color: rgba(56, 189, 248, 0.35);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
+  border-color: #2dd4bf;
 }
 
 /* Search input glass styling */

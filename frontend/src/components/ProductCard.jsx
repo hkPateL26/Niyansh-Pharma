@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { 
   ShoppingBag, Eye, CheckCircle2, AlertTriangle, Lock, Check, Plus, Minus, 
-  Sparkles, ShieldCheck, Pill, Syringe, Droplets, Package, Activity, MessageCircle, ArrowRight
+  Tag, ShieldCheck, Pill, Syringe, Droplets, Package, Activity, MessageCircle, ArrowRight
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
@@ -322,7 +322,7 @@ function ProductCard({ product, addToCart }) {
                 whiteSpace: 'nowrap'
               }}
             >
-              <Sparkles size={10} /> {product.scheme}
+              <Tag size={10} /> {product.scheme}
             </span>
           ) : product.featured ? (
             <span 

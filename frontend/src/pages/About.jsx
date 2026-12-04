@@ -239,7 +239,7 @@ function About() {
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 155px), 1fr))', gap: 'clamp(14px, 3vw, 25px)', textAlign: 'center' }}>
             {stats.map((item, idx) => (
               <div key={idx} className="card-hover-pharma pharma-reveal" style={{ padding: '16px 12px', borderRadius: '14px', backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-light)' }}>
-                <div style={{ fontSize: '2.4rem', fontWeight: '800', color: 'var(--primary-blue)', lineHeight: '1', fontFamily: 'Outfit' }}>
+                <div style={{ fontSize: '2.4rem', fontWeight: '800', color: 'var(--primary-blue)', lineHeight: '1', fontFamily: 'var(--font-family-mono)', fontVariantNumeric: 'tabular-nums' }}>
                   <AnimatedCounter end={item.numeric} suffix={item.suffix} />
                 </div>
                 <div style={{ fontSize: '1.02rem', fontWeight: '700', color: 'var(--text-dark)', marginTop: '8px', marginBottom: '4px' }}>

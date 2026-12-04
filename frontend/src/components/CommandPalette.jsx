@@ -12,7 +12,7 @@ import {
   FileText,
   ShoppingCart,
   PhoneCall,
-  Sparkles,
+  Layers,
   Sun,
   Moon,
   Globe,
@@ -218,7 +218,7 @@ export default function CommandPalette({ onOpenCart }) {
 
               <Command.Item value="our products niyansh manufactured" onSelect={() => runAction(() => navigate('/our-products'))} className="np-cmdk-item">
                 <div className="np-cmdk-item-left">
-                  <Sparkles size={16} />
+                  <Layers size={16} />
                   <span>Our Products</span>
                 </div>
                 <span className="np-cmdk-item-meta">/our-products</span>

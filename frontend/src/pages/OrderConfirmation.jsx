@@ -143,7 +143,7 @@ export default function OrderConfirmation() {
       return;
     }
     if (!order) return;
-    const msg = `📦 *ORDER CONFIRMATION #${order.orderNumber}*\nStore: ${order.shopName}\nMobile: ${order.retailerMobile}\nGrand Total: ${formatINR(order.grandTotal)}\nStatus: ${order.orderStatus}`;
+    const msg = `*ORDER CONFIRMATION #${order.orderNumber}*\nStore: ${order.shopName}\nMobile: ${order.retailerMobile}\nGrand Total: ${formatINR(order.grandTotal)}\nStatus: ${order.orderStatus}`;
     window.open(`https://api.whatsapp.com/send?phone=919316566894&text=${encodeURIComponent(msg)}`, '_blank', 'noopener,noreferrer');
   };
 

@@ -5,7 +5,7 @@ import { useLiveSync, SYNC_EVENTS } from '../utils/liveSync';
 import { 
   Building2, Search, ExternalLink, ShieldCheck, MapPin, 
   Layers, Package, ChevronLeft, ChevronRight, X, ArrowUpDown,
-  Filter, Sparkles, CheckCircle2
+  Filter, CheckCircle2
 } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 import { queryClient } from '../utils/queryClient';

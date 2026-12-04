@@ -32,8 +32,7 @@ import {
   Zap,
   Receipt,
   X,
-  ExternalLink,
-  Sparkles
+  ExternalLink
 } from 'lucide-react';
 import PaymentGatewayModal from '../components/PaymentGatewayModal';
 import { getPaymentStatusMeta, getMethodLabel, isPaymentCleared, isPaymentPending } from '../utils/paymentStatusBadge';
@@ -511,7 +510,7 @@ export default function OutstandingLedger({ user }) {
         showToast('Statement formatted for WhatsApp dispatch');
       } else {
         // Fallback WhatsApp message generator
-        const statementText = `📊 *STATEMENT OF ACCOUNT - NIYANSH PHARMA*
+        const statementText = `*STATEMENT OF ACCOUNT - NIYANSH PHARMA*
 ━━━━━━━━━━━━━━━━━━━━
 *Retailer:* ${ledgerData.shopName}
 *Mobile:* ${ledgerData.retailerMobile}${ledgerData.gstin ? `\n*GSTIN:* ${ledgerData.gstin}` : ''}
@@ -647,7 +646,7 @@ Rajkot, Gujarat`);
             animation: 'fadeIn 0.3s ease'
           }}
         >
-          <Sparkles size={18} color="#4ade80" />
+          <Check size={16} color="#2dd4bf" />
           <span>{toastMessage}</span>
         </div>
       )}
@@ -672,7 +671,7 @@ Rajkot, Gujarat`);
               <span style={{ color: '#0f172a', fontWeight: 700 }}>{t('ledger.title', 'Retailer Ledger & Statement of Account')}</span>
             </div>
             <h1 style={{ margin: 0, fontSize: '1.8rem', color: '#0c3d6c', display: 'flex', alignItems: 'center', gap: '10px' }}>
-              <span>📊 {t('ledger.title', 'Retailer Outstanding Ledger')}</span>
+              <span>{t('ledger.title', 'Retailer Outstanding Ledger')}</span>
               <span style={{ fontSize: '0.8rem', backgroundColor: '#e0f2fe', color: '#0369a1', padding: '4px 10px', borderRadius: '20px', fontWeight: 700 }}>
                 Live Chemist Portal
               </span>
@@ -805,7 +804,7 @@ Rajkot, Gujarat`);
                   cursor: 'pointer'
                 }}
               >
-                🏬 Shanti Medico (9825012345) • ₹47.2k Due
+                Shanti Medico (9825012345) • ₹47.2k Due
               </button>
 
               <button
@@ -822,7 +821,7 @@ Rajkot, Gujarat`);
                   cursor: 'pointer'
                 }}
               >
-                🏬 Patel Pharmacy (9876543210) • ₹75k Overdue
+                Patel Pharmacy (9876543210) • ₹75k Overdue
               </button>
 
               <button
@@ -839,7 +838,7 @@ Rajkot, Gujarat`);
                   cursor: 'pointer'
                 }}
               >
-                🏬 City Chemist (9316566894) • ₹29.5k Due
+                City Chemist (9316566894) • ₹29.5k Due
               </button>
             </div>
           </div>
@@ -957,7 +956,7 @@ Rajkot, Gujarat`);
               </div>
               <div>
                 <div style={{ fontWeight: 800, color: '#991b1b', fontSize: '1rem' }}>
-                  ⚠️ {t('ledger.overdueAlertTitle', 'OVERDUE INVOICE ALERT:')} {overdueInvoices.length} Invoice(s) Overdue ({formatINR(totalOverdueAmount)})
+                  {t('ledger.overdueAlertTitle', 'OVERDUE INVOICE ALERT:')} {overdueInvoices.length} Invoice(s) Overdue ({formatINR(totalOverdueAmount)})
                 </div>
                 <p style={{ margin: '2px 0 0', fontSize: '0.84rem', color: '#b91c1c' }}>
                   {t('ledger.overdueAlertDesc', 'Overdue invoices may lead to dispatch hold on new wholesale orders. Kindly clear dues immediately.')}
@@ -1374,7 +1373,7 @@ Rajkot, Gujarat`);
                           {formatDate(inv.dueDate)}
                           {isOverdue && (
                             <span style={{ display: 'block', fontSize: '0.72rem', color: '#dc2626' }}>
-                              ⚠️ Overdue
+                              Overdue
                             </span>
                           )}
                         </td>
@@ -1962,7 +1961,7 @@ Rajkot, Gujarat`);
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', marginTop: '16px' }}>
               <button
                 onClick={() => {
-                  const msg = `🧾 *NIYANSH PHARMA - PAYMENT RECEIPT*\nReceipt: ${selectedReceipt.paymentId}\nAmount: ${formatINR(selectedReceipt.amount)}\nMethod: ${selectedReceipt.method}\nRef: ${selectedReceipt.transactionRef}\nShop: ${ledgerData.shopName}`;
+                  const msg = `*NIYANSH PHARMA - PAYMENT RECEIPT*\nReceipt: ${selectedReceipt.paymentId}\nAmount: ${formatINR(selectedReceipt.amount)}\nMethod: ${selectedReceipt.method}\nRef: ${selectedReceipt.transactionRef}\nShop: ${ledgerData.shopName}`;
                   window.open(`https://api.whatsapp.com/send?phone=91${ledgerData.retailerMobile.replace(/\D/g, '')}&text=${encodeURIComponent(msg)}`, '_blank');
                 }}
                 style={{

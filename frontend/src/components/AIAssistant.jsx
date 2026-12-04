@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useLocation } from 'react-router-dom';
 import {
-  Sparkles, X, Send, Bot, RefreshCw, ShoppingBag,
+  X, Send, Bot, RefreshCw, ShoppingBag,
   Check, Info, Package, Camera, ShieldCheck, Lock, Tag,
   Maximize2, Minimize2, Copy, RotateCcw, Plus, History, Trash2
 } from 'lucide-react';
@@ -687,7 +687,7 @@ export default function AIAssistant({ addToCart }) {
           className="ai-chat-trigger ai-smart-trigger-btn"
         >
           <div className="ai-smart-icon-wrapper">
-            <Sparkles size={20} className="ai-smart-sparkle" />
+            <Bot size={20} className="ai-smart-sparkle" />
             <span className="ai-smart-ping" />
             <span className="ai-smart-dot" />
           </div>

@@ -18,7 +18,6 @@ import {
   Gift,
   Lock,
   Building2,
-  Sparkles,
   Zap
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
@@ -676,12 +675,12 @@ export default function Checkout({ cartItems = [], updateQuantity, removeFromCar
                     </p>
                     {isBillingHold && (
                       <div style={{ marginTop: '6px', fontSize: '0.75rem', color: '#dc2626', fontWeight: '800', backgroundColor: '#fef2f2', padding: '6px 8px', borderRadius: '6px', border: '1px solid #fecaca' }}>
-                        🚫 Billing Hold Active: {ledgerInfo?.holdReason || 'Clear overdue/bounced balance or choose Pay via UPI/NEFT.'}
+                        Billing Hold Active: {ledgerInfo?.holdReason || 'Clear overdue/bounced balance or choose Pay via UPI/NEFT.'}
                       </div>
                     )}
                     {exceedsCredit && (
                       <div style={{ marginTop: '6px', fontSize: '0.75rem', color: '#b91c1c', fontWeight: '700' }}>
-                        ⚠️ Order exceeds available credit ({formatINR(availableCredit)}). Accounts desk may request partial settlement before dispatch, or pay online now.
+                        Order exceeds available credit ({formatINR(availableCredit)}). Accounts desk may request partial settlement before dispatch, or pay online now.
                       </div>
                     )}
                   </div>
@@ -864,8 +863,8 @@ export default function Checkout({ cartItems = [], updateQuantity, removeFromCar
                 <span>{summary.freeDeliveryUnlocked || deliveryMethod === 'Rajkot Hub Self-Pickup' ? 'FREE' : 'Standard Freight'}</span>
               </div>
               {summary.totalBonusUnits > 0 && (
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8rem', color: '#15803d', fontWeight: '700' }}>
-                  <span>🎁 Free Scheme Bonus</span>
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8rem', color: '#0f766e', fontWeight: '700' }}>
+                  <span>Free Scheme Bonus</span>
                   <span>+{summary.totalBonusUnits} Units (~{formatINR(summary.totalSchemeSavings)})</span>
                 </div>
               )}

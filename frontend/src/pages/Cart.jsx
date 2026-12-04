@@ -116,8 +116,8 @@ export default function Cart({ cartItems = [], updateQuantity, removeFromCart, c
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px', gap: '8px' }}>
                   <span style={{ fontSize: '0.86rem', fontWeight: '800', color: '#15803d' }}>
                     {summary.freeDeliveryUnlocked
-                      ? '🎉 Free Cold-Chain Dispatch across Gujarat Unlocked!'
-                      : `🚚 Add ${formatINR(summary.remainingForFreeDelivery)} more for Free Cold-Chain Dispatch`}
+                      ? 'Free Cold-Chain Dispatch across Gujarat Unlocked'
+                      : `Add ${formatINR(summary.remainingForFreeDelivery)} more for Free Cold-Chain Dispatch`}
                   </span>
                   <span style={{ fontSize: '0.78rem', fontWeight: '800', color: '#15803d' }}>{summary.freeDeliveryProgress}%</span>
                 </div>
@@ -259,8 +259,8 @@ export default function Cart({ cartItems = [], updateQuantity, removeFromCart, c
                   <span className="tabular-nums">+{formatINR(summary.totalGstAmount)}</span>
                 </div>
                 {summary.totalBonusUnits > 0 && (
-                  <div style={{ display: 'flex', justifyContent: 'space-between', color: '#15803d', fontWeight: '700' }}>
-                    <span>🎁 Trade Scheme Bonus</span>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', color: '#0f766e', fontWeight: '700' }}>
+                    <span>Trade Scheme Bonus</span>
                     <span>+{summary.totalBonusUnits} Free (~{formatINR(summary.totalSchemeSavings)})</span>
                   </div>
                 )}

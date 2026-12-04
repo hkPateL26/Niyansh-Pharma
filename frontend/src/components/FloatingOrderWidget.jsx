@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useLocation } from 'react-router-dom';
-import { MessageSquare, PhoneCall, Package, X, Sparkles, Send } from 'lucide-react';
+import { MessageSquare, PhoneCall, Package, X, Send } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 
 /**

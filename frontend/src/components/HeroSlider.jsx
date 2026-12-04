@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import useEmblaCarousel from 'embla-carousel-react';
 import Autoplay from 'embla-carousel-autoplay';
 import Fade from 'embla-carousel-fade';
-import { ChevronLeft, ChevronRight, ArrowRight, Sparkles } from 'lucide-react';
+import { ChevronLeft, ChevronRight, ArrowRight, ShieldCheck } from 'lucide-react';
 
 export default function HeroSlider({
   slides = [],
@@ -147,7 +147,7 @@ export default function HeroSlider({
                     <div className="np-slide-overlay-content">
                       {slide.badge && (
                         <span className="np-slide-badge">
-                          <Sparkles size={12} /> {slide.badge}
+                          <ShieldCheck size={12} /> {slide.badge}
                         </span>
                       )}
                       {slide.title && <h2 className="np-slide-title">{slide.title}</h2>}
@@ -157,7 +157,7 @@ export default function HeroSlider({
                           to={slide.ctaLink || '/products'}
                           className="btn btn-secondary btn-sm"
                           style={{
-                            borderRadius: '999px',
+                            borderRadius: '8px',
                             padding: '8px 18px',
                             fontSize: '0.84rem',
                             fontWeight: '700',

@@ -294,7 +294,7 @@ export function buildWholesaleInvoiceHtml({
   <div class="toolbar">
     <span style="font-size:13px;font-weight:700;color:#475569;">Niyansh Pharma • Wholesale GST Tax Invoice Preview</span>
     <div style="display:flex;gap:8px;">
-      <button class="btn-print" onclick="window.print()">🖨️ Print / Save PDF</button>
+      <button class="btn-print" onclick="window.print()">Print / Save PDF</button>
       <button class="btn-close" onclick="window.close()">Close</button>
     </div>
   </div>

@@ -4,7 +4,7 @@ import { Drawer } from 'vaul';
 import { 
   ShoppingBag, Search, Phone, Mail, ChevronDown, ChevronRight, Menu, X, User, LogOut, LogIn, ShieldCheck, FileText, Zap,
   Package, Flame, CreditCard, Factory, Handshake, Users, PhoneCall, Shield,
-  ArrowRight, MessageCircle, ExternalLink, Lock, Info, Building2, Store, Sparkles, RefreshCw, Globe,
+  ArrowRight, MessageCircle, ExternalLink, Lock, Info, Building2, Store, Tag, RefreshCw, Globe,
   Edit2, Crown, Download
 } from 'lucide-react';
 import ThemeToggle from './ThemeToggle';
@@ -728,7 +728,7 @@ function Header({
                               </span>
                               {prod.scheme && (
                                 <span style={{ fontSize: '0.68rem', fontWeight: '800', padding: '1px 6px', borderRadius: '4px', backgroundColor: '#fff7ed', color: '#ea580c' }}>
-                                  🎁 {prod.scheme}
+                                  {prod.scheme}
                                 </span>
                               )}
                             </div>
@@ -868,8 +868,8 @@ function Header({
                       <div style={{ fontSize: '0.94rem', fontWeight: '800', color: 'var(--text-dark)', marginTop: '2px' }}>
                         {chemistName}
                       </div>
-                      <div style={{ fontSize: '0.78rem', color: 'var(--text-medium)', marginTop: '2px' }}>
-                        👤 {user?.name || 'Hari Patel'}
+                      <div style={{ fontSize: '0.78rem', color: 'var(--text-medium)', marginTop: '2px', display: 'flex', alignItems: 'center', gap: '5px' }}>
+                        <User size={13} /> {user?.name || 'Hari Patel'}
                       </div>
                       {user?.gstin && (
                         <div style={{ fontSize: '0.72rem', color: '#0369a1', fontWeight: '700', marginTop: '4px' }}>
@@ -915,7 +915,7 @@ function Header({
                       onClick={() => setIsUserMenuOpen(false)}
                       style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '10px 16px', fontSize: '0.85rem', color: 'var(--text-dark)', textDecoration: 'none', fontWeight: '600', borderBottom: '1px solid var(--border-light, #f1f5f9)' }}
                     >
-                      <Sparkles size={16} color="#f59e0b" /> <span>{t('nav.marginSchemes', 'Schemes & Deals (10+1 & 15+2)')}</span>
+                      <Tag size={16} color="#f59e0b" /> <span>{t('nav.marginSchemes', 'Schemes & Deals (10+1 & 15+2)')}</span>
                     </Link>
 
                     <a 
@@ -1095,7 +1095,9 @@ function Header({
               <div style={{ backgroundColor: isDark ? 'rgba(16, 185, 129, 0.14)' : '#ecfdf5', border: '1px solid rgba(16, 185, 129, 0.35)', borderRadius: '12px', padding: '12px' }}>
                 <div style={{ fontSize: '0.72rem', color: isDark ? '#34d399' : '#059669', fontWeight: '800', textTransform: 'uppercase' }}>● {t('retailerDashboard.verifiedPartner', 'Verified Retailer')}</div>
                 <div style={{ fontSize: '0.95rem', fontWeight: '800', color: 'var(--text-dark)', marginTop: '2px' }}>{chemistName}</div>
-                <div style={{ fontSize: '0.78rem', color: 'var(--text-medium)', marginTop: '2px' }}>👤 {user?.name || 'Verified Partner'}</div>
+                <div style={{ fontSize: '0.78rem', color: 'var(--text-medium)', marginTop: '2px', display: 'flex', alignItems: 'center', gap: '5px' }}>
+                  <User size={13} /> {user?.name || 'Verified Partner'}
+                </div>
               </div>
 
               {/* Quick Cart & Command Search Buttons inside Drawer */}
@@ -1165,7 +1167,7 @@ function Header({
                   <Building2 size={18} /> {t('nav.companies', 'Companies & Brands')}
                 </Link>
                 <Link to="/news" onClick={() => setIsMobileMenuOpen(false)} style={{ padding: '10px', borderRadius: '8px', fontWeight: '600', color: 'var(--text-medium)', textDecoration: 'none', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <Sparkles size={18} color="#ea580c" /> {t('nav.marginSchemes', 'Margin Schemes')}
+                  <Tag size={18} color="#ea580c" /> {t('nav.marginSchemes', 'Margin Schemes')}
                 </Link>
                 {canInstall && (
                   <button
@@ -1330,7 +1332,7 @@ function Header({
                               </span>
                               {prod.scheme && (
                                 <span style={{ fontSize: '0.68rem', fontWeight: '800', padding: '1px 6px', borderRadius: '4px', backgroundColor: '#fff7ed', color: '#ea580c' }}>
-                                  🎁 {prod.scheme}
+                                  {prod.scheme}
                                 </span>
                               )}
                             </div>
@@ -1682,7 +1684,7 @@ function Header({
               </Link>
               <Link to="/our-products" onClick={() => setIsMobileMenuOpen(false)} style={{ padding: '8px 10px', borderRadius: '8px', fontWeight: '700', color: 'var(--primary-color)', textDecoration: 'none', display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '0.9rem' }}>
                 <span style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                  <Sparkles size={16} color="#16a34a" /> {t('nav.ourProducts', 'Our Products')}
+                  <Tag size={16} color="#0f766e" /> {t('nav.ourProducts', 'Our Products')}
                 </span>
                 <span style={{ fontSize: '0.66rem', backgroundColor: '#dcfce7', color: '#15803d', fontWeight: '800', padding: '1px 6px', borderRadius: '10px' }}>Exclusive</span>
               </Link>
@@ -1714,7 +1716,7 @@ function Header({
                   <Users size={15} color="#7c3aed" /> {t('nav.career', 'Career With Us')}
                 </Link>
                 <Link to="/news" onClick={() => setIsMobileMenuOpen(false)} style={{ padding: '7px 10px', borderRadius: '8px', fontWeight: '600', color: 'var(--text-dark)', textDecoration: 'none', display: 'flex', alignItems: 'center', gap: '10px', fontSize: '0.86rem' }}>
-                  <Sparkles size={15} color="#ea580c" /> {t('nav.marginSchemes', 'Margin Schemes & Bulletins')}
+                  <Tag size={15} color="#ea580c" /> {t('nav.marginSchemes', 'Margin Schemes & Bulletins')}
                 </Link>
               </div>
 

@@ -7,7 +7,7 @@ import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
 import { 
   Flame, 
   TrendingDown, 
-  Sparkles, 
+  PackagePlus, 
   Bell, 
   Globe, 
   Search, 
@@ -111,11 +111,11 @@ const FALLBACK_NEWS_ITEMS = [
 
 const CATEGORIES = [
   { id: 'All', label: 'All Updates', icon: Globe },
-  { id: 'Scheme', label: '🔥 Schemes', icon: Flame },
-  { id: 'Price Update', label: '📉 Price Updates', icon: TrendingDown },
-  { id: 'New Launch', label: '✨ New Launches', icon: Sparkles },
-  { id: 'Notice', label: '📢 Notices', icon: Bell },
-  { id: 'Market News', label: '🌐 Market News', icon: Globe },
+  { id: 'Scheme', label: 'Schemes', icon: Flame },
+  { id: 'Price Update', label: 'Price Updates', icon: TrendingDown },
+  { id: 'New Launch', label: 'New Launches', icon: PackagePlus },
+  { id: 'Notice', label: 'Notices', icon: Bell },
+  { id: 'Market News', label: 'Market News', icon: Globe },
 ];
 
 function NewsFeed() {
@@ -245,7 +245,7 @@ function NewsFeed() {
         };
       case 'New Launch':
         return {
-          icon: <Sparkles size={14} />,
+          icon: <PackagePlus size={14} />,
           label: 'New Launch',
           bgColor: '#f5f3ff',
           textColor: '#6d28d9',
@@ -330,15 +330,15 @@ function NewsFeed() {
       ? new Date(newsItem.expiryDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
       : 'Ongoing Scheme';
 
-    const message = `📢 *NIYANSH PHARMA - ${newsItem.category.toUpperCase()}* 📢\n\n` +
-      `📌 *${newsItem.title}*\n` +
-      `🏢 *Company / Brand:* ${newsItem.company || 'DAXIA Healthcare'}\n` +
-      `🏷️ *Category:* ${newsItem.category}\n` +
-      `⏳ *Validity:* ${expiryText}\n\n` +
-      `📝 *Scheme Details:*\n${newsItem.content}\n\n` +
-      `📞 *Wholesale Booking Desk:* +91 99099 23130\n` +
-      `📍 Niyansh Pharma, Rajkot, Gujarat\n` +
-      `🌐 https://niyanshpharma.com/news`;
+    const message = `*NIYANSH PHARMA - ${newsItem.category.toUpperCase()}*\n\n` +
+      `*${newsItem.title}*\n` +
+      `*Company / Brand:* ${newsItem.company || 'DAXIA Healthcare'}\n` +
+      `*Category:* ${newsItem.category}\n` +
+      `*Validity:* ${expiryText}\n\n` +
+      `*Scheme Details:*\n${newsItem.content}\n\n` +
+      `*Wholesale Booking Desk:* +91 99099 23130\n` +
+      `Niyansh Pharma, Rajkot, Gujarat\n` +
+      `https://niyanshpharma.com/news`;
 
     const encoded = encodeURIComponent(message);
     window.open(`https://wa.me/919909923130?text=${encoded}`, '_blank');
@@ -402,7 +402,7 @@ function NewsFeed() {
                 lineHeight: '1.2',
                 fontWeight: '800',
                 marginBottom: '15px',
-                fontFamily: 'Outfit'
+                fontFamily: 'var(--font-family-headings)'
               }}
             >
               Daily Pharma News & Manufacturer Schemes
@@ -460,7 +460,7 @@ function NewsFeed() {
                   border: '1px solid rgba(255, 255, 255, 0.15)'
                 }}
               >
-                <Sparkles size={16} color="#c084fc" />
+                <PackagePlus size={16} color="#c084fc" />
                 <span style={{ fontSize: '0.9rem', fontWeight: '600' }}>
                   <strong>{launchCount}</strong> New Launches
                 </span>
@@ -1247,7 +1247,7 @@ function NewsFeed() {
 
               {/* Order instructions */}
               <div style={{ fontSize: '0.88rem', color: 'var(--text-medium)', marginBottom: '25px', lineHeight: '1.5' }}>
-                📌 <strong>Order Instruction:</strong> Click the WhatsApp button below to instantly book with our wholesale logistics dispatch desk. Please mention your pharmacy name and DL number.
+                <strong>Order Instruction:</strong> Click the WhatsApp button below to instantly book with our wholesale logistics dispatch desk. Please mention your pharmacy name and DL number.
               </div>
 
               {/* Action Buttons */}

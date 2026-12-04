@@ -5,7 +5,7 @@ import {
   UserCheck,
   Package,
   Truck,
-  Sparkles,
+  RefreshCw,
   Copy,
   CheckCheck,
   Calendar,
@@ -332,7 +332,7 @@ export default function AdminDispatchModal({
               style={{ padding: '5px 10px', fontSize: '0.76rem', gap: '5px', display: 'inline-flex', alignItems: 'center' }}
               title="Generate a fresh Tracking ID"
             >
-              <Sparkles size={13} /> Regenerate
+              <RefreshCw size={13} /> Regenerate
             </button>
           </div>
         </div>
@@ -595,7 +595,7 @@ export default function AdminDispatchModal({
                         style={{ padding: '0 10px', fontSize: '0.74rem', whiteSpace: 'nowrap', gap: '4px', display: 'inline-flex', alignItems: 'center' }}
                         title="Auto-generate Tracking ID"
                       >
-                        <Sparkles size={13} /> Auto
+                        <RefreshCw size={13} /> Auto
                       </button>
                     </div>
                   </div>

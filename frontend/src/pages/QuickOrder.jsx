@@ -27,7 +27,7 @@ import {
   X,
   ShieldCheck,
   Store,
-  Sparkles,
+  Tag,
   ChevronDown,
   ChevronUp,
   RefreshCw,
@@ -1079,7 +1079,7 @@ function QuickOrder() {
       ? `\n*Estimated Scheme Bonus:* ${commercialBilling.totalSchemeBonusUnits} Units (~₹${(Number(commercialBilling.totalSchemeSavings) || 0).toFixed(2)} Free Value)`
       : '';
 
-    const text = `📦 *NEW B2B ORDER - NIYANSH PHARMA*
+    const text = `*NEW B2B ORDER - NIYANSH PHARMA*
 ━━━━━━━━━━━━━━━━━━━━
 *Order ID:* ${orderNo}
 *Store Name:* ${shopName.trim()}
@@ -1535,9 +1535,9 @@ _Rajkot Wholesale Hub | Support: +91 9316566894_`;
                   </span>
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '12px', fontSize: '0.78rem', color: '#64748b', marginTop: '1px', flexWrap: 'wrap' }}>
-                  <span>📱 <strong>{t('quickOrder.mobile', 'Mobile:')}</strong> {retailerMobile || 'Not configured'}</span>
-                  {gstin && <span>🏛️ <strong>{t('quickOrder.gstin', 'GSTIN:')}</strong> {gstin}</span>}
-                  <span>🚀 <strong>{t('quickOrder.dispatchDesk', 'Dispatch Desk:')}</strong> +91 {destinationWhatsApp}</span>
+                  <span><strong>{t('quickOrder.mobile', 'Mobile:')}</strong> {retailerMobile || 'Not configured'}</span>
+                  {gstin && <span><strong>{t('quickOrder.gstin', 'GSTIN:')}</strong> {gstin}</span>}
+                  <span><strong>{t('quickOrder.dispatchDesk', 'Dispatch Desk:')}</strong> +91 {destinationWhatsApp}</span>
                 </div>
               </div>
             </div>
@@ -1746,7 +1746,7 @@ _Rajkot Wholesale Hub | Support: +91 9316566894_`;
               >
                 {companiesList.map((comp) => (
                   <option key={comp} value={comp}>
-                    {comp === 'All' ? t('quickOrder.allCompanies', '🏢 All Companies') : comp}
+                    {comp === 'All' ? t('quickOrder.allCompanies', 'All Companies') : comp}
                   </option>
                 ))}
               </select>
@@ -2364,13 +2364,13 @@ _Rajkot Wholesale Hub | Support: +91 9316566894_`;
                                   cursor: 'pointer'
                                 }}
                               >
-                                🔒 Login for PTR
+                                <Lock size={11} style={{ marginRight: '3px', verticalAlign: 'middle' }} /> Login for PTR
                               </button>
                             </div>
                           )}
                           {product.scheme && (
                             <span style={{ fontSize: '0.70rem', fontWeight: '800', backgroundColor: '#ffedd5', color: '#ea580c', padding: '2px 6px', borderRadius: '4px', whiteSpace: 'nowrap' }}>
-                              🔥 {product.scheme}
+                              {product.scheme}
                             </span>
                           )}
                         </div>
@@ -2441,8 +2441,8 @@ _Rajkot Wholesale Hub | Support: +91 9316566894_`;
                             {isLoggedIn ? (
                               <span>₹{lineTotal.toFixed(2)} (inc. GST)</span>
                             ) : (
-                              <button onClick={openAuth} style={{ border: 'none', background: 'transparent', color: '#0c3d6c', fontWeight: '700', cursor: 'pointer', padding: 0 }}>
-                                🔒 Login for Total
+                              <button onClick={openAuth} style={{ border: 'none', background: 'transparent', color: '#0c3d6c', fontWeight: '700', cursor: 'pointer', padding: 0, display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                                <Lock size={11} /> Login for Total
                               </button>
                             )}
                           </div>
@@ -2683,7 +2683,7 @@ _Rajkot Wholesale Hub | Support: +91 9316566894_`;
                   }}
                 >
                   <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: '#047857', fontWeight: '800' }}>
-                    <Sparkles size={15} /> Trade Scheme Bonus Earned!
+                    <Tag size={15} /> Trade Scheme Bonus Earned
                   </div>
                   <div style={{ color: '#065f46', marginTop: '3px', fontSize: '0.78rem' }}>
                     • Free Bonus Units: <strong>+{commercialBilling.totalSchemeBonusUnits} Units</strong> ({commercialBilling.totalSchemeBonusBoxes} Free Boxes)
@@ -2743,8 +2743,8 @@ _Rajkot Wholesale Hub | Support: +91 9316566894_`;
                     {isLoggedIn ? (
                       `₹${commercialBilling.grandTotal.toFixed(2)}`
                     ) : (
-                      <button onClick={openAuth} style={{ border: 'none', background: '#dcfce7', color: '#166534', padding: '4px 10px', borderRadius: '6px', fontSize: '0.78rem', fontWeight: '800', cursor: 'pointer' }}>
-                        {t('quickOrder.loginForPtrTotal', '🔒 Login for PTR Total')}
+                      <button onClick={openAuth} style={{ border: 'none', background: '#dcfce7', color: '#166534', padding: '4px 10px', borderRadius: '6px', fontSize: '0.78rem', fontWeight: '800', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                        <Lock size={12} /> {t('quickOrder.loginForPtrTotal', 'Login for PTR Total')}
                       </button>
                     )}
                   </div>
@@ -2911,8 +2911,8 @@ _Rajkot Wholesale Hub | Support: +91 9316566894_`;
                   {isLoggedIn ? (
                     `₹${commercialBilling.grandTotal.toFixed(2)}`
                   ) : (
-                    <button onClick={openAuth} style={{ border: 'none', background: '#eff6ff', color: '#0c3d6c', padding: '2px 8px', borderRadius: '4px', fontSize: '0.75rem', fontWeight: '800', cursor: 'pointer' }}>
-                      🔒 Login for Total
+                    <button onClick={openAuth} style={{ border: 'none', background: '#eff6ff', color: '#0c3d6c', padding: '2px 8px', borderRadius: '4px', fontSize: '0.75rem', fontWeight: '800', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                      <Lock size={11} /> Login for Total
                     </button>
                   )}
                 </span>
@@ -3035,7 +3035,7 @@ _Rajkot Wholesale Hub | Support: +91 9316566894_`;
                         </div>
                         {item.bonusUnits > 0 && (
                           <div style={{ fontSize: '0.7rem', color: '#ea580c', fontWeight: '700' }}>
-                            🎁 +{item.bonusUnits} Free Bonus Units
+                            +{item.bonusUnits} Free Bonus Units
                           </div>
                         )}
                       </div>
@@ -3086,7 +3086,7 @@ _Rajkot Wholesale Hub | Support: +91 9316566894_`;
 
               {commercialBilling.totalSchemeSavings > 0 && (
                 <div style={{ backgroundColor: '#ecfdf5', padding: '6px 10px', borderRadius: '6px', fontSize: '0.75rem', color: '#065f46', marginBottom: '10px', display: 'flex', justifyContent: 'space-between' }}>
-                  <span>🎁 Free Scheme Benefit:</span>
+                  <span>Free Scheme Benefit:</span>
                   <span style={{ fontWeight: '800' }}>+{commercialBilling.totalSchemeBonusUnits} Units (₹{commercialBilling.totalSchemeSavings.toFixed(2)})</span>
                 </div>
               )}
@@ -3101,8 +3101,8 @@ _Rajkot Wholesale Hub | Support: +91 9316566894_`;
                   {isLoggedIn ? (
                     `₹${commercialBilling.grandTotal.toFixed(2)}`
                   ) : (
-                    <button onClick={openAuth} style={{ border: 'none', background: '#dcfce7', color: '#166534', padding: '4px 10px', borderRadius: '6px', fontSize: '0.78rem', fontWeight: '800', cursor: 'pointer' }}>
-                      🔒 Login for Total
+                    <button onClick={openAuth} style={{ border: 'none', background: '#dcfce7', color: '#166534', padding: '4px 10px', borderRadius: '6px', fontSize: '0.78rem', fontWeight: '800', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                      <Lock size={11} /> Login for Total
                     </button>
                   )}
                 </div>
@@ -3453,7 +3453,7 @@ _Rajkot Wholesale Hub | Support: +91 9316566894_`;
                   Retailer Outstanding Ledger
                 </h2>
                 <div style={{ fontSize: '0.8rem', color: '#64748b' }}>
-                  {ledgerData ? `${ledgerData.shopName} (📱 ${ledgerData.retailerMobile})` : 'Loading statement...'}
+                  {ledgerData ? `${ledgerData.shopName} (${ledgerData.retailerMobile})` : 'Loading statement...'}
                 </div>
               </div>
             </div>

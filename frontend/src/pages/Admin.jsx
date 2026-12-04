@@ -6,7 +6,7 @@ import {
   Plus, Edit2, Truck, Trash2, CheckCircle2, XCircle, ChevronDown, ChevronUp, Download, AlertCircle,
   Package, FileText, Flame, Phone, Search, RefreshCw, Filter, ExternalLink,
   Calendar, CreditCard, Check, X, Eye, Send, ArrowUpDown, User, Building2,
-  Tag, ShieldCheck, Sparkles, Clock, AlertTriangle, Printer, Share2, Receipt,
+  Tag, ShieldCheck, Clock, AlertTriangle, Printer, Share2, Receipt,
   TrendingUp, Percent, Upload, Image as ImageIcon, Star, Grid, List,
   FileSpreadsheet, ArrowLeft, ArrowRight, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Layers,
   Copy, CheckCheck, MapPin, Mail, Save, EyeOff, Shield, Users, Key, Crown, UserCheck, UserX, Camera, UserPlus,
@@ -1585,7 +1585,7 @@ function Admin() {
             // New live sync detected from Prompt daemon!
             const inc = latestLog.stockIncreasedCount || 0;
             const dec = latestLog.stockDecreasedCount || 0;
-            showToast(`⚡ Live Prompt ERP Sync! Updated ${latestLog.updated} items (${inc > 0 ? `+${inc} increased ` : ''}${dec > 0 ? `-${dec} reduced` : ''})`, 'success');
+            showToast(`Live Prompt ERP Sync Complete. Updated ${latestLog.updated} items (${inc > 0 ? `+${inc} increased ` : ''}${dec > 0 ? `-${dec} reduced` : ''})`, 'success');
             fetchDashboardData(false);
           }
           if (latestLog) {
@@ -1633,7 +1633,7 @@ function Admin() {
                 const newlyAdded = data.orders.filter(o => !prevIds.has(String(o._id)));
                 if (newlyAdded.length > 0) {
                   playOrderChime();
-                  setNewOrderAlert(`🔔 ${newlyAdded.length} New Wholesale Order${newlyAdded.length > 1 ? 's' : ''} Received!`);
+                  setNewOrderAlert(`${newlyAdded.length} New Wholesale Order${newlyAdded.length > 1 ? 's' : ''} Received`);
                   setTimeout(() => setNewOrderAlert(null), 6000);
                 }
               }
@@ -5831,7 +5831,7 @@ _Helpline: +91 9316566894_`;
                 )}
                 {importProgress.speedText && (
                   <span style={{ fontSize: '0.78rem', color: '#475569', backgroundColor: '#ffffff', padding: '2px 8px', borderRadius: '6px', border: '1px solid #cbd5e1', fontWeight: '700' }}>
-                    ⚡ {importProgress.speedText}
+                    {importProgress.speedText}
                   </span>
                 )}
               </div>
@@ -6819,7 +6819,7 @@ _Helpline: +91 9316566894_`;
                                         cursor: 'pointer',
                                       }}
                                     >
-                                      <Sparkles size={10} /> Gen Track ID
+                                      <RefreshCw size={10} /> Gen Track ID
                                     </button>
                                   )}
                                 </td>
@@ -7009,7 +7009,7 @@ _Helpline: +91 9316566894_`;
                                       cursor: 'pointer',
                                     }}
                                   >
-                                    <Sparkles size={10} /> Gen Track ID
+                                    <RefreshCw size={10} /> Gen Track ID
                                   </button>
                                 )}
                               </div>
@@ -7278,7 +7278,7 @@ _Helpline: +91 9316566894_`;
                                       )}
                                       {(ledger.pendingClearanceAmount || 0) > 0 && (
                                         <span style={{ fontSize: '0.65rem', padding: '2px 6px', borderRadius: '4px', backgroundColor: '#fef3c7', color: '#92400e', fontWeight: '800' }}>
-                                          ⏳ {formatCurrency(ledger.pendingClearanceAmount)}
+                                          {formatCurrency(ledger.pendingClearanceAmount)}
                                         </span>
                                       )}
                                     </div>
@@ -7391,17 +7391,17 @@ _Helpline: +91 9316566894_`;
                                   <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '4px' }}>
                                     {ledger.isBillingHold && (
                                       <span style={{ fontSize: '0.66rem', fontWeight: '800', backgroundColor: '#991b1b', color: '#ffffff', padding: '2px 7px', borderRadius: '10px', whiteSpace: 'nowrap' }}>
-                                        🚫 HOLD
+                                        HOLD
                                       </span>
                                     )}
                                     {(ledger.pendingClearanceAmount || 0) > 0 && (
                                       <span style={{ fontSize: '0.66rem', fontWeight: '800', backgroundColor: '#fef3c7', color: '#92400e', border: '1px solid #fde68a', padding: '2px 7px', borderRadius: '10px', whiteSpace: 'nowrap' }}>
-                                        ⏳ {formatCurrency(ledger.pendingClearanceAmount)}
+                                        {formatCurrency(ledger.pendingClearanceAmount)}
                                       </span>
                                     )}
                                     {hasOverdue ? (
                                       <span style={{ fontSize: '0.7rem', fontWeight: '800', backgroundColor: '#fee2e2', color: '#dc2626', border: '1px solid #fecaca', padding: '2px 8px', borderRadius: '12px', whiteSpace: 'nowrap' }}>
-                                        ⚠️ OVERDUE
+                                        OVERDUE
                                       </span>
                                     ) : hasDues ? (
                                       <span style={{ fontSize: '0.7rem', fontWeight: '700', backgroundColor: '#fef3c7', color: '#b45309', border: '1px solid #fde68a', padding: '2px 8px', borderRadius: '12px', whiteSpace: 'nowrap' }}>
@@ -7670,10 +7670,10 @@ _Helpline: +91 9316566894_`;
                             <span>Created: {formatDate(item.createdAt)}</span>
                             {item.expiryDate ? (
                               <span style={{ color: new Date(item.expiryDate) < new Date() ? '#ef4444' : 'var(--primary-blue)', fontWeight: '600' }}>
-                                ⏳ Valid till: {formatDate(item.expiryDate)}
+                                Valid till: {formatDate(item.expiryDate)}
                               </span>
                             ) : (
-                              <span>⏳ Valid indefinitely</span>
+                              <span>Valid indefinitely</span>
                             )}
                           </div>
                         </div>
@@ -9468,7 +9468,7 @@ _Helpline: +91 9316566894_`;
                           <Zap size={26} color="#d97706" /> Prompt ERP ↔ Cloud Live Sync Hub
                         </h2>
                         <span style={{ fontSize: '0.75rem', backgroundColor: '#dcfce7', color: '#15803d', border: '1px solid #bbf7d0', padding: '3px 10px', borderRadius: '12px', fontWeight: '700' }}>
-                          🟢 100% Operational & Live
+                          100% Operational & Live
                         </span>
                       </div>
                       <p style={{ color: 'var(--text-medium)', fontSize: '0.9rem', margin: 0 }}>
@@ -9643,7 +9643,7 @@ _Helpline: +91 9316566894_`;
                                 </span>
                               </td>
                               <td style={{ padding: '10px 12px', textAlign: 'center', fontWeight: '700', color: '#d97706' }}>
-                                🛡️ {log.duplicateRowsDetected ? `${log.duplicateRowsDetected} Merged` : `${log.duplicatesPrevented || log.itemsRead} Protected`}
+                                {log.duplicateRowsDetected ? `${log.duplicateRowsDetected} Merged` : `${log.duplicatesPrevented || log.itemsRead} Protected`}
                               </td>
                               <td style={{ padding: '10px 12px', textAlign: 'center', color: 'var(--text-medium)', fontFamily: 'monospace' }}>
                                 {log.durationMs}ms
@@ -9765,7 +9765,7 @@ _Helpline: +91 9316566894_`;
                               fontSize: '0.85rem'
                             }}
                           >
-                            📈 Stock Changes & Rates ({selectedSyncLog.stockChanges?.length || selectedSyncLog.matchedSample?.length || 0})
+                            Stock Changes & Rates ({selectedSyncLog.stockChanges?.length || selectedSyncLog.matchedSample?.length || 0})
                           </button>
                           <button
                             type="button"
@@ -9781,7 +9781,7 @@ _Helpline: +91 9316566894_`;
                               fontSize: '0.85rem'
                             }}
                           >
-                            🛡️ Duplicates Consolidated ({selectedSyncLog.duplicateItems?.length || 0})
+                            Duplicates Consolidated ({selectedSyncLog.duplicateItems?.length || 0})
                           </button>
                           <button
                             type="button"
@@ -9797,7 +9797,7 @@ _Helpline: +91 9316566894_`;
                               fontSize: '0.85rem'
                             }}
                           >
-                            ⚠️ Unmatched in Catalog ({selectedSyncLog.unmatchedCount || 0})
+                            Unmatched in Catalog ({selectedSyncLog.unmatchedCount || 0})
                           </button>
                         </div>
 
@@ -12141,7 +12141,7 @@ _Helpline: +91 9316566894_`;
                       className="btn btn-outline btn-sm"
                       style={{ padding: '4px 10px', fontSize: '0.76rem', gap: '5px', display: 'inline-flex', alignItems: 'center' }}
                     >
-                      <Sparkles size={13} /> Generate Tracking ID
+                      <RefreshCw size={13} /> Generate Tracking ID
                     </button>
                   )}
                 </div>
@@ -12424,7 +12424,7 @@ _Helpline: +91 9316566894_`;
                     color: selectedLedger.isBillingHold ? '#15803d' : '#dc2626'
                   }}
                 >
-                  {selectedLedger.isBillingHold ? '✓ Release Billing Hold' : '🚫 Place Billing Hold'}
+                  {selectedLedger.isBillingHold ? 'Release Billing Hold' : 'Place Billing Hold'}
                 </button>
               </div>
               <div style={{ overflowX: 'auto' }}>
@@ -12472,7 +12472,7 @@ _Helpline: +91 9316566894_`;
                             {formatCurrency(pmt.amount)}
                           </td>
                           <td style={{ padding: '8px 10px', color: 'var(--text-medium)', fontSize: '0.78rem' }}>
-                            <div>{pmt.rejectionReason ? `❌ ${pmt.rejectionReason}` : pmt.notes || '—'}</div>
+                            <div>{pmt.rejectionReason ? `Rejected: ${pmt.rejectionReason}` : pmt.notes || '—'}</div>
                             {isPending && (
                               <div style={{ display: 'inline-flex', gap: '4px', marginTop: '4px' }}>
                                 <button
@@ -12617,7 +12617,7 @@ _Helpline: +91 9316566894_`;
                     style={{ padding: '10px 12px', border: '1px solid #cbd5e1', borderRadius: '6px', fontSize: '0.85rem', backgroundColor: '#fff', fontWeight: '700', color: payStatusChoice === 'Cleared' ? '#15803d' : '#1d4ed8' }}
                   >
                     <option value="Cleared">✓ Cleared (Credit Immediately)</option>
-                    <option value="In Clearing">📝 In Clearing / PDC (Track Until Realized)</option>
+                    <option value="In Clearing">In Clearing / PDC (Track Until Realized)</option>
                   </select>
                 </div>
               </div>
@@ -12957,7 +12957,6 @@ _Helpline: +91 9316566894_`;
                               JPG, PNG, WebP up to 10MB
                             </span>
                             <span style={{ fontSize: '0.70rem', backgroundColor: '#ecfdf5', color: '#047857', padding: '2px 7px', borderRadius: '4px', fontWeight: '700', border: '1px solid #a7f3d0', display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
-                              <span>📋</span>
                               <span>Paste Image Supported</span>
                             </span>
                           </div>
@@ -13002,7 +13001,7 @@ _Helpline: +91 9316566894_`;
                           </>
                         ) : (
                           <>
-                            <Sparkles size={15} /> Auto-Find Photos
+                            <Search size={15} /> Auto-Find Photos
                           </>
                         )}
                       </button>
@@ -14156,7 +14155,7 @@ _Helpline: +91 9316566894_`;
                 </div>
 
                 <div style={{ fontSize: '0.8rem', color: '#64748b', fontWeight: '600' }}>
-                  ⚡ Auto-mapped • Name & Packing Duplicate Protection Active
+                  Auto-mapped • Name & Packing Duplicate Protection Active
                 </div>
               </div>
 
@@ -14873,12 +14872,12 @@ _Helpline: +91 9316566894_`;
                     </span>
                     {importProgress.etaText && (
                       <span style={{ fontSize: '0.82rem', fontWeight: '700', color: '#047857', backgroundColor: '#ecfdf5', padding: '3px 10px', borderRadius: '6px', border: '1px solid #a7f3d0' }}>
-                        ⏳ {importProgress.etaText}
+                        {importProgress.etaText}
                       </span>
                     )}
                     {importProgress.speedText && (
                       <span style={{ fontSize: '0.82rem', fontWeight: '700', color: '#475569', backgroundColor: '#f1f5f9', padding: '3px 10px', borderRadius: '6px', border: '1px solid #cbd5e1' }}>
-                        ⚡ {importProgress.speedText}
+                        {importProgress.speedText}
                       </span>
                     )}
                   </div>
@@ -15925,7 +15924,7 @@ _Helpline: +91 9316566894_`;
                         }}
                         style={{ fontSize: '0.72rem', color: '#2563eb', background: 'none', border: 'none', cursor: 'pointer', fontWeight: '700', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
                       >
-                        <Sparkles size={12} /> Generate Password
+                        <Key size={12} /> Generate Password
                       </button>
                     </div>
                     <div style={{ position: 'relative' }}>

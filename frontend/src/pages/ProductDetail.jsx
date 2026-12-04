@@ -8,7 +8,7 @@ import { useLiveSync, SYNC_EVENTS } from '../utils/liveSync';
 import { 
   ShoppingBag, ArrowLeft, CheckCircle2, AlertTriangle, 
   Check, Truck, ShieldCheck, FileText, MessageSquare, 
-  Sparkles, ChevronRight, Plus, Minus, Share2, 
+  ChevronRight, Plus, Minus, Share2, 
   Building2, Package, Tag, Pill, Factory, Receipt, 
   Clock, Info, Lock, LogIn, Syringe, Droplets, Activity
 } from 'lucide-react';

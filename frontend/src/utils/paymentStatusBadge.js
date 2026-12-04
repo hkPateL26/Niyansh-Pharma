@@ -10,10 +10,10 @@ export function getPaymentStatusMeta(status = 'Cleared') {
   const s = status || 'Cleared';
   if (s === 'Cleared' || s === 'Paid') {
     return {
-      bg: '#dcfce7',
-      color: '#15803d',
-      border: '#bbf7d0',
-      label: '✓ Cleared'
+      bg: '#ecfdf5',
+      color: '#0f766e',
+      border: '#99f6e4',
+      label: 'Cleared'
     };
   }
   if (s === 'In Clearing') {
@@ -21,7 +21,7 @@ export function getPaymentStatusMeta(status = 'Cleared') {
       bg: '#dbeafe',
       color: '#1d4ed8',
       border: '#bfdbfe',
-      label: '📝 In Clearing'
+      label: 'In Clearing'
     };
   }
   if (s === 'Pending Verification') {
@@ -29,7 +29,7 @@ export function getPaymentStatusMeta(status = 'Cleared') {
       bg: '#fef3c7',
       color: '#b45309',
       border: '#fde68a',
-      label: '⏳ Pending Verify'
+      label: 'Pending Verify'
     };
   }
   if (s === 'Bounced') {
@@ -37,7 +37,7 @@ export function getPaymentStatusMeta(status = 'Cleared') {
       bg: '#fee2e2',
       color: '#dc2626',
       border: '#fecaca',
-      label: '✕ Bounced'
+      label: 'Bounced'
     };
   }
   if (s === 'Rejected') {
@@ -45,7 +45,7 @@ export function getPaymentStatusMeta(status = 'Cleared') {
       bg: '#fef2f2',
       color: '#991b1b',
       border: '#fecaca',
-      label: '✕ Rejected'
+      label: 'Rejected'
     };
   }
   return {
@@ -57,11 +57,11 @@ export function getPaymentStatusMeta(status = 'Cleared') {
 }
 
 export function getMethodLabel(method = 'UPI') {
-  if (method === 'UPI') return '⚡ UPI';
-  if (method === 'Cheque') return '📝 Cheque';
-  if (method === 'NEFT' || method === 'RTGS') return `🏛️ ${method}`;
-  if (method === 'NetBanking' || method === 'Bank Transfer') return '🏛️ Bank';
-  if (method === 'Card') return '💳 Card';
-  if (method === 'Cash') return '💵 Cash';
+  if (method === 'UPI') return 'UPI';
+  if (method === 'Cheque') return 'Cheque';
+  if (method === 'NEFT' || method === 'RTGS') return method;
+  if (method === 'NetBanking' || method === 'Bank Transfer') return 'Bank Transfer';
+  if (method === 'Card') return 'Card';
+  if (method === 'Cash') return 'Cash';
   return method;
 }

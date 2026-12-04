@@ -4,7 +4,7 @@ import { useAutoAnimate } from '@formkit/auto-animate/react';
 import ProductCard from '../components/ProductCard';
 import SkeletonLoader from '../components/SkeletonLoader';
 import { 
-  Sparkles, Search, SlidersHorizontal, ShieldCheck, 
+  Tag, Search, SlidersHorizontal, ShieldCheck, 
   ArrowUpDown, RefreshCcw, CheckCircle2, Package, Award, ArrowRight, X, ChevronLeft, ChevronRight
 } from 'lucide-react';
 import { useLiveSync, SYNC_EVENTS } from '../utils/liveSync';
@@ -146,8 +146,8 @@ export default function OurProducts({ addToCart, searchTerm, setSearchTerm }) {
       <div className="container" style={{ maxWidth: '1200px', margin: '0 auto', padding: '14px 20px 10px 20px' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '14px', borderBottom: '1px solid var(--border-light)', paddingBottom: '16px' }}>
           <div>
-            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '0.78rem', fontWeight: '800', color: '#059669', textTransform: 'uppercase', marginBottom: '4px' }}>
-              <Sparkles size={14} />
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '0.78rem', fontWeight: '800', color: '#0f766e', textTransform: 'uppercase', marginBottom: '4px' }}>
+              <ShieldCheck size={14} />
               <span>{language === 'gu' ? 'વિશેષ ફોર્મ્યુલેશન્સ' : language === 'hi' ? 'विशेष फॉर्मूलेशन' : 'Exclusive Formulations'}</span>
             </div>
             <h1 style={{ fontSize: 'clamp(1.5rem, 3vw, 2.1rem)', fontWeight: '800', color: 'var(--text-dark)', margin: '0 0 4px 0', letterSpacing: '-0.02em' }}>

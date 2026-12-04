@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { 
   Heart, 
-  Sparkles, 
+  PlusCircle, 
   ShieldCheck, 
   CheckCircle2, 
   Percent, 
@@ -272,7 +272,7 @@ export default function NewLaunchSpotlight() {
               <span style={{ width: 8, height: 8, borderRadius: '50%', backgroundColor: '#22c55e', boxShadow: '0 0 10px #22c55e', display: 'inline-block' }} />
               <span>{data.badgeText || 'NEW LAUNCH SPOTLIGHT • RAJKOT DEPOT'}</span>
             </div>
-            <h2 style={{ fontSize: 'clamp(1.75rem, 3.8vw, 2.7rem)', fontWeight: '800', color: '#ffffff', lineHeight: 1.15, margin: 0, fontFamily: 'Outfit, sans-serif' }}>
+            <h2 style={{ fontSize: 'clamp(1.75rem, 3.8vw, 2.7rem)', fontWeight: '800', color: '#ffffff', lineHeight: 1.15, margin: 0, fontFamily: 'var(--font-family-headings)' }}>
               {data.heading || (language === 'gu' ? 'હૃદયની રક્ષા માટે નવીનતમ ફોર્મ્યુલેશન' : 'Advanced Cardiovascular Formulation')}
             </h2>
           </div>
@@ -325,7 +325,7 @@ export default function NewLaunchSpotlight() {
               <span style={{ fontSize: '0.85rem', fontWeight: '700', color: '#93c5fd', textTransform: 'uppercase', letterSpacing: '1px' }}>
                 By Niyansh Pharma
               </span>
-              <h3 style={{ fontSize: 'clamp(2.1rem, 4.5vw, 3.2rem)', fontWeight: '900', color: '#ffffff', margin: '4px 0 8px 0', fontFamily: 'Outfit, sans-serif', letterSpacing: '-0.5px' }}>
+              <h3 style={{ fontSize: 'clamp(2.1rem, 4.5vw, 3.2rem)', fontWeight: '800', color: '#ffffff', margin: '4px 0 8px 0', fontFamily: 'var(--font-family-headings)', letterSpacing: '-0.025em' }}>
                 {data.productName} <span style={{ color: '#4ade80' }}>{data.productHighlight || ''}</span>
               </h3>
               <p style={{ fontSize: '1.08rem', color: '#e2e8f0', fontWeight: '600', margin: '0 0 14px 0' }}>
@@ -566,7 +566,7 @@ export default function NewLaunchSpotlight() {
                         transition: 'all 0.25s ease'
                       }}
                     >
-                      <Sparkles size={isSelected ? 16 : 13} />
+                      <PlusCircle size={isSelected ? 16 : 13} />
                     </button>
                   );
                 })}
@@ -640,7 +640,7 @@ export default function NewLaunchSpotlight() {
 
             {/* Hint for visitor */}
             <div style={{ textAlign: 'center', marginTop: '10px', fontSize: '0.75rem', color: '#94a3b8' }}>
-              💡 {language === 'gu' ? '૩D ઇફેક્ટ જોવા માઉસ ફેરવો અને વિશેષતાઓ માટે સ્પૉટ્સ પર ક્લિક કરો' : 'Hover to tilt in 3D • Click glowing pins for clinical formulation details'}
+              {language === 'gu' ? '૩D ઇફેક્ટ જોવા માઉસ ફેરવો અને વિશેષતાઓ માટે સ્પૉટ્સ પર ક્લિક કરો' : 'Hover card to tilt • Click pins for clinical formulation details'}
             </div>
 
           </div>

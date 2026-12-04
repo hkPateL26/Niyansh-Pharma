@@ -30,7 +30,7 @@ import {
   ExternalLink,
   ChevronRight,
   LogOut,
-  Sparkles,
+  Tag,
   Lock,
   MessageCircle,
   Truck,
@@ -558,7 +558,7 @@ export default function RetailerDashboard({ reorderToCart }) {
                 {formatINR(outstandingBal)}
               </div>
               <div style={{ fontSize: '0.74rem', color: overdueTotal > 0 ? '#b91c1c' : 'var(--text-medium)', fontWeight: '600' }}>
-                {overdueTotal > 0 ? `⚠️ Overdue > 21 days: ${formatINR(overdueTotal)}` : 'Standard 21-day credit terms apply'}
+                {overdueTotal > 0 ? `Overdue > 21 days: ${formatINR(overdueTotal)}` : 'Standard 21-day credit terms apply'}
               </div>
             </div>
 
@@ -769,7 +769,7 @@ export default function RetailerDashboard({ reorderToCart }) {
                     justifyContent: 'center',
                     flexShrink: 0
                   }}>
-                    <Sparkles size={20} />
+                    <Tag size={20} />
                   </div>
                   <div>
                     <span style={{ fontSize: '0.74rem', fontWeight: '800', color: 'var(--text-light)', textTransform: 'uppercase', letterSpacing: '0.5px', display: 'block' }}>
@@ -786,7 +786,7 @@ export default function RetailerDashboard({ reorderToCart }) {
                 10+1 & 15+2
               </div>
               <div style={{ fontSize: '0.74rem', color: '#059669', fontWeight: '800' }}>
-                ✨ Up to 40% Chemist Margin
+                Up to 40% Chemist Margin
               </div>
             </div>
 
@@ -809,7 +809,7 @@ export default function RetailerDashboard({ reorderToCart }) {
                   gap: '6px'
                 }}
               >
-                <Sparkles size={14} /> View Margin Schemes
+                <Tag size={14} /> View Margin Schemes
               </button>
             </div>
           </div>
@@ -948,7 +948,7 @@ export default function RetailerDashboard({ reorderToCart }) {
                 }}
               />
             )}
-            <Sparkles size={15} style={{ position: 'relative', zIndex: 1 }} />
+            <Tag size={15} style={{ position: 'relative', zIndex: 1 }} />
             <span style={{ position: 'relative', zIndex: 1 }}>{t('retailerDashboard.tabHighMarginSchemes', 'High-Margin Schemes & PTR Rates')}</span>
           </button>
         </div>
@@ -1091,7 +1091,7 @@ export default function RetailerDashboard({ reorderToCart }) {
                       gap: '8px'
                     }}
                   >
-                    <Sparkles size={18} color="#ea580c" /> View 10+1 Schemes
+                    <Tag size={18} color="#ea580c" /> View 10+1 Schemes
                   </button>
                 </div>
               </div>
@@ -1518,7 +1518,7 @@ export default function RetailerDashboard({ reorderToCart }) {
                   </div>
                   {ledger.payments.some(isPaymentPending) && (
                     <span style={{ backgroundColor: '#fef3c7', color: '#b45309', border: '1px solid #fde68a', padding: '4px 10px', borderRadius: '14px', fontSize: '0.74rem', fontWeight: '800' }}>
-                      ⏳ {formatINR(ledger.payments.filter(isPaymentPending).reduce((s, p) => s + (p.amount || 0), 0))} Awaiting Bank Clearance
+                      {formatINR(ledger.payments.filter(isPaymentPending).reduce((s, p) => s + (p.amount || 0), 0))} Awaiting Bank Clearance
                     </span>
                   )}
                 </div>
@@ -1558,7 +1558,7 @@ export default function RetailerDashboard({ reorderToCart }) {
                               </span>
                             </td>
                             <td style={{ padding: '10px 12px', fontSize: '0.76rem', color: 'var(--text-medium)' }}>
-                              <div>{pmt.rejectionReason ? `❌ ${pmt.rejectionReason}` : pmt.notes || '—'}</div>
+                              <div>{pmt.rejectionReason ? `Rejected: ${pmt.rejectionReason}` : pmt.notes || '—'}</div>
                               {pmt.proofUrl && (
                                 <a href={pmt.proofUrl} target="_blank" rel="noopener noreferrer" style={{ fontWeight: '700', color: '#2563eb', display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
                                   Proof <ExternalLink size={11} />
@@ -1592,7 +1592,7 @@ export default function RetailerDashboard({ reorderToCart }) {
               <SkeletonLoader variant="product-grid" count={6} />
             ) : schemes.length === 0 ? (
               <div style={{ textAlign: 'center', padding: '50px 20px', backgroundColor: '#ffffff', borderRadius: '14px', border: '1px solid #e2e8f0' }}>
-                <Sparkles size={40} color="#94a3b8" style={{ marginBottom: '10px' }} />
+                <Tag size={36} color="#94a3b8" style={{ marginBottom: '10px' }} />
                 <h4 style={{ fontSize: '1.05rem', fontWeight: '800', color: 'var(--text-dark)', margin: 0 }}>No Active Schemes</h4>
                 <p style={{ marginTop: '6px', color: 'var(--text-medium)', fontSize: '0.86rem' }}>
                   New batch schemes and bonus offers will be listed here as soon as published by wholesale desk.
@@ -1644,7 +1644,7 @@ export default function RetailerDashboard({ reorderToCart }) {
 
                       {p.scheme && (
                         <div style={{ backgroundColor: '#fff7ed', color: '#ea580c', padding: '3px 8px', borderRadius: '4px', fontSize: '0.74rem', fontWeight: '800', display: 'inline-block', marginBottom: '8px' }}>
-                          🎁 Scheme: {p.scheme}
+                          Scheme: {p.scheme}
                         </div>
                       )}
                     </div>

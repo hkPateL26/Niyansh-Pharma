@@ -10,7 +10,6 @@ import {
   Eye,
   EyeOff,
   RotateCcw,
-  Sparkles,
   CheckCircle2,
   AlertCircle,
   ExternalLink

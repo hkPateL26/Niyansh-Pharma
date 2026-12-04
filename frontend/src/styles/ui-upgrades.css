@@ -501,8 +501,8 @@
 }
 
 .np-slider-dot.active {
-  width: 22px;
-  background: #22c55e;
+  width: 20px;
+  background: var(--pharma-teal-bright, #0d9488);
 }
 
 @media (max-width: 640px) {
@@ -555,9 +555,9 @@
 
 /* Embedded Hero Slider (Right Hero Column) & Synced Bottom Trust Strip */
 .np-hero-slider-shell.np-hero-slider-embedded {
-  border-radius: 20px;
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  box-shadow: 0 20px 44px rgba(4, 18, 36, 0.38), 0 0 0 1px rgba(134, 239, 172, 0.12);
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 16px 36px rgba(4, 18, 36, 0.36);
 }
 
 .np-hero-slider-embedded .np-embla-slide {
@@ -577,17 +577,15 @@
 }
 
 .hero-bottom-trust-strip {
-  margin-top: 26px;
-  border-radius: 16px;
+  margin-top: 24px;
+  border-radius: 10px;
   padding: 14px 18px;
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(220px, 1.3fr);
   gap: 12px;
   align-items: center;
-  background: rgba(255, 255, 255, 0.08);
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  background: rgba(5, 21, 38, 0.45);
+  border: 1px solid rgba(255, 255, 255, 0.14);
 }
 
 .hero-strip-stat {
@@ -1131,6 +1129,249 @@ body.dark-theme.standalone-pwa .np-ios-statusbar-cap {
   justify-content: center;
   gap: 8px;
   text-align: center;
+}
+
+/* ==========================================
+   CLINICAL ENTERPRISE HERO & SPEC ARCHITECTURE
+   ========================================== */
+.np-hero-clinical {
+  background: linear-gradient(145deg, #07223b 0%, #0a3052 55%, #072540 100%);
+  position: relative;
+  overflow: hidden;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.np-hero-clinical::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+  background-size: 48px 48px;
+  mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.85) 0%, transparent 100%);
+  -webkit-mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.85) 0%, transparent 100%);
+  pointer-events: none;
+}
+
+.np-hero-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border-left: 2px solid #2dd4bf;
+  padding-left: 11px;
+  color: #cbd5e1;
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  margin-bottom: 18px;
+}
+
+.np-hero-search-form {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 10px;
+  padding: 6px 6px 6px 14px;
+  box-shadow: 0 10px 28px rgba(4, 16, 32, 0.3);
+  max-width: 560px;
+  margin-bottom: 20px;
+}
+
+[data-theme="dark"] .np-hero-search-form {
+  background: #0f1b2d;
+  border-color: #2c435f;
+}
+
+.np-hero-search-input {
+  flex: 1;
+  min-width: 0;
+  border: none !important;
+  background: transparent !important;
+  color: #0f172a !important;
+  font-size: 0.94rem;
+  font-weight: 500;
+  outline: none !important;
+  box-shadow: none !important;
+  padding: 6px 4px;
+  text-transform: none !important;
+}
+
+[data-theme="dark"] .np-hero-search-input {
+  color: #f8fafc !important;
+}
+
+.np-hero-search-input::placeholder {
+  color: #64748b !important;
+}
+
+.np-hero-search-btn {
+  flex-shrink: 0;
+  background: #0f766e !important;
+  color: #ffffff !important;
+  border: none !important;
+  border-radius: 7px;
+  padding: 10px 18px;
+  font-size: 0.88rem;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  transition: background-color 0.16s ease;
+  box-shadow: none !important;
+}
+
+.np-hero-search-btn:hover {
+  background: #0d9488 !important;
+}
+
+.np-sla-strip {
+  margin-top: 28px;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border-top: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(5, 21, 38, 0.45);
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.np-sla-cell {
+  padding: 14px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  border-right: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.np-sla-cell:last-child {
+  border-right: none;
+}
+
+.np-sla-val {
+  font-family: var(--font-family-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: #ffffff;
+  line-height: 1.2;
+}
+
+.np-sla-label {
+  font-size: 0.78rem;
+  color: #94a3b8;
+  font-weight: 500;
+}
+
+.np-sla-sub {
+  font-size: 0.72rem;
+  color: #2dd4bf;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+/* 3x2 Hairline Distribution Specification Grid */
+.np-spec-matrix {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border: 1px solid var(--border-light, #dce3ec);
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--bg-surface, #ffffff);
+  box-shadow: var(--card-shadow);
+}
+
+.np-spec-cell {
+  padding: 26px 24px;
+  border-right: 1px solid var(--border-light, #dce3ec);
+  border-bottom: 1px solid var(--border-light, #dce3ec);
+  transition: background-color 0.18s ease;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.np-spec-cell:hover {
+  background: var(--bg-card-hover, #f8fafc);
+}
+
+.np-spec-cell:nth-child(3n) {
+  border-right: none;
+}
+
+.np-spec-cell:nth-last-child(-n+3) {
+  border-bottom: none;
+}
+
+@media (max-width: 900px) {
+  .np-spec-matrix {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .np-spec-cell:nth-child(3n) {
+    border-right: 1px solid var(--border-light, #dce3ec);
+  }
+  .np-spec-cell:nth-child(2n) {
+    border-right: none;
+  }
+  .np-spec-cell:nth-last-child(-n+3) {
+    border-bottom: 1px solid var(--border-light, #dce3ec);
+  }
+  .np-spec-cell:nth-last-child(-n+2) {
+    border-bottom: none;
+  }
+  .np-sla-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .np-sla-cell:nth-child(2n) {
+    border-right: none;
+  }
+  .np-sla-cell:nth-child(-n+2) {
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  }
+}
+
+@media (max-width: 600px) {
+  .np-spec-matrix {
+    grid-template-columns: 1fr;
+  }
+  .np-spec-cell {
+    border-right: none !important;
+    border-bottom: 1px solid var(--border-light, #dce3ec) !important;
+    padding: 20px 18px;
+  }
+  .np-spec-cell:last-child {
+    border-bottom: none !important;
+  }
+  .np-hero-search-form {
+    padding: 5px 5px 5px 10px;
+  }
+  .np-hero-search-btn {
+    padding: 9px 13px;
+    font-size: 0.82rem;
+  }
+  .np-sla-strip {
+    grid-template-columns: 1fr 1fr;
+  }
+  .np-sla-cell {
+    padding: 12px 12px;
+  }
+}
+
+/* Dark Mode Enterprise Overrides for Home Spec Matrix */
+[data-theme="dark"] .np-spec-matrix {
+  background: var(--bg-card, #0e1a2b);
+  border-color: var(--border-light, #1e3148);
+}
+
+[data-theme="dark"] .np-spec-cell {
+  border-color: var(--border-light, #1e3148) !important;
+}
+
+[data-theme="dark"] .np-spec-cell:hover {
+  background: var(--bg-card-hover, #14253d);
 }
 
 .np-offline-retry-btn {

@@ -548,12 +548,12 @@ export default function PaymentGatewayModal({
     if (!completedReceipt) return;
     const isCleared = completedReceipt.status === 'Cleared';
     const statusText = isCleared
-      ? '✅ Payment Cleared & Reconciled'
-      : '⏳ SUBMITTED — PENDING BANK VERIFICATION';
+      ? 'Payment Cleared & Reconciled'
+      : 'SUBMITTED - PENDING BANK VERIFICATION';
 
     const bankLine = completedReceipt.bankName ? `*Bank:* ${completedReceipt.bankName}\n` : '';
 
-    const msg = `🧾 *NIYANSH PHARMA - PAYMENT SUBMISSION*
+    const msg = `*NIYANSH PHARMA - PAYMENT SUBMISSION*
 ━━━━━━━━━━━━━━━━━━━━
 *Submission ID:* ${completedReceipt.paymentId}
 *Amount:* ${formatINR(completedReceipt.amount)}
@@ -853,8 +853,8 @@ _Accounts Support: +91 99099 23130_`;
                 }}
               >
                 {[
-                  { id: 'upi', icon: QrCode, label: '⚡ UPI / QR' },
-                  { id: 'neft', icon: Landmark, label: '🏛️ NEFT / RTGS' }
+                  { id: 'upi', icon: QrCode, label: 'UPI / QR' },
+                  { id: 'neft', icon: Landmark, label: 'NEFT / RTGS' }
                 ].map((tab) => {
                   const IconComp = tab.icon;
                   const active = activeTab === tab.id;

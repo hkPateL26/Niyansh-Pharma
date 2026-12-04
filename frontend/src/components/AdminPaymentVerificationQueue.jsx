@@ -271,7 +271,7 @@ export default function AdminPaymentVerificationQueue({
                             {item.status === 'Bounced' && (
                               <a
                                 href={`https://api.whatsapp.com/send?phone=91${item.retailerMobile}&text=${encodeURIComponent(
-                                  `⚠️ *CHEQUE RETURN NOTICE - NIYANSH PHARMA*\nDear ${item.shopName},\nYour cheque *${item.transactionRef}* for *${formatCurrency(item.amount)}* has been returned/bounced (${item.rejectionReason || 'Clearing return'}).\nKindly arrange immediate settlement via UPI/NEFT to restore billing.\n_Niyansh Pharma Accounts Desk_`
+                                  `*CHEQUE RETURN NOTICE - NIYANSH PHARMA*\nDear ${item.shopName},\nYour cheque *${item.transactionRef}* for *${formatCurrency(item.amount)}* has been returned/bounced (${item.rejectionReason || 'Clearing return'}).\nKindly arrange immediate settlement via UPI/NEFT to restore billing.\n_Niyansh Pharma Accounts Desk_`
                                 )}`}
                                 target="_blank"
                                 rel="noopener noreferrer"
