@@ -521,6 +521,14 @@ input[type="submit"]:disabled {
   box-shadow: var(--card-shadow-hover);
 }
 
+[role="dialog"].card:hover,
+.admin-modal-card:hover,
+.admin-modal-workspace:hover,
+.modal-content-card:hover,
+.np-modal-shell:hover {
+  transform: none !important;
+}
+
 /* =========================================================================
    WEBSITE TOP INFORMATION BAR (Full-Width Viewport, Edge-to-Edge, Zero Gaps)
    ========================================================================= */
@@ -1404,8 +1412,10 @@ input[type="submit"]:disabled {
 
 .sidebar-body {
   flex: 1;
+  min-height: 0;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
   padding: 20px;
 }
 
@@ -1536,7 +1546,8 @@ input[type="submit"]:disabled {
   align-items: center;
   justify-content: center;
   padding: 16px;
-  overflow-y: auto;
+  overflow: hidden;
+  overscroll-behavior: contain;
 }
 
 .modal-content-card {
@@ -1544,8 +1555,10 @@ input[type="submit"]:disabled {
   border-radius: var(--border-radius);
   max-width: 580px;
   width: 100%;
-  max-height: 90vh;
+  max-height: 90dvh;
   overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
   box-shadow: 0 25px 60px rgba(0, 0, 0, 0.25);
   animation: fadeIn 0.25s cubic-bezier(0.4, 0, 0.2, 1);
   position: relative;
@@ -3899,6 +3912,8 @@ body.dark-theme {
   display: flex;
   justify-content: center;
   align-items: center;
+  overflow: hidden;
+  overscroll-behavior: contain;
   padding: 20px;
   box-sizing: border-box;
 }
@@ -4078,8 +4093,10 @@ body.dark-theme {
 .admin-modal-card {
   width: 100%;
   max-width: min(94vw, 840px);
-  max-height: 92vh;
+  max-height: 92dvh;
   overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
   padding: clamp(16px, 3vw, 30px);
   border-radius: 14px;
 }
@@ -4094,19 +4111,24 @@ body.dark-theme {
 .admin-modal-workspace {
   width: 96vw;
   max-width: min(96vw, 1340px);
-  max-height: 90vh;
-  height: min(90vh, 900px);
+  max-height: 92dvh;
+  height: min(90dvh, 900px);
   display: flex !important;
   flex-direction: column !important;
   padding: 0 !important;
   border-radius: 16px !important;
   overflow: hidden !important;
+  overscroll-behavior: contain;
   box-shadow: 0 25px 65px -15px rgba(0, 0, 0, 0.75) !important;
   background-color: var(--bg-card);
   position: relative;
   margin: auto;
   border: 1px solid var(--border-light);
   box-sizing: border-box !important;
+}
+
+.admin-modal-workspace > form {
+  min-height: 0;
 }
 
 .admin-workspace-header {
@@ -4121,9 +4143,12 @@ body.dark-theme {
 }
 
 .admin-workspace-body {
-  flex: 1;
+  flex: 1 1 0%;
+  min-height: 0;
   overflow-y: auto !important;
   overflow-x: hidden !important;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
   padding: 24px;
   display: grid;
   grid-template-columns: clamp(330px, 28vw, 380px) minmax(0, 1fr);
@@ -4672,11 +4697,18 @@ html[lang="gu"] .nav-link, html[lang="hi"] .nav-link {
 
 @media (max-width: 480px) {
   .modal-dialog,
-  [role="dialog"]:not(.mobile-nav-drawer):not(.sidebar-panel):not(.np-vaul-drawer):not([data-vaul-drawer]) {
+  [role="dialog"]:not(.mobile-nav-drawer):not(.sidebar-panel):not(.np-vaul-drawer):not([data-vaul-drawer]):not(.np-modal-shell) {
     width: calc(100vw - 20px) !important;
     max-width: calc(100vw - 20px) !important;
     margin: 10px auto !important;
     padding: 16px !important;
+    border-radius: 14px !important;
+  }
+  [role="dialog"].np-modal-shell {
+    width: calc(100vw - 16px) !important;
+    max-width: calc(100vw - 16px) !important;
+    margin: 0 auto !important;
+    padding: 0 !important;
     border-radius: 14px !important;
   }
 

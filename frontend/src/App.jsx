@@ -7,6 +7,7 @@ import Lenis from 'lenis';
 const loadMotionFeatures = () => import('./utils/motionFeatures').then((mod) => mod.default);
 import { QueryClientProvider } from '@tanstack/react-query';
 import { queryClient } from './utils/queryClient';
+import { acquireBodyScrollLock } from './hooks/useBodyScrollLock';
 import { useCartStore } from './store/useCartStore';
 import { ThemeProvider, useTheme } from './context/ThemeContext';
 import { AuthProvider, useAuth } from './context/AuthContext';
@@ -285,7 +286,13 @@ function AppContent() {
       autoRaf: true,
       lerp: 0.1,
       smoothWheel: true,
-      anchors: true
+      anchors: true,
+      prevent: (node) =>
+        Boolean(
+          node?.closest?.(
+            '[data-lenis-prevent], [role="dialog"], [aria-modal="true"], .admin-modal-overlay, .admin-modal-card, .admin-modal-workspace, .modal-backdrop-center, .modal-content-card, .modal-overlay, .sidebar-backdrop, .sidebar-panel, .np-vaul-drawer, .np-vaul-overlay, .mobile-nav-drawer, .ai-chat-window, .np-cmdk-overlay'
+          )
+        )
     });
     lenisRef.current = lenis;
     window.__npLenis = lenis;
@@ -299,14 +306,71 @@ function AppContent() {
     };
   }, []);
 
-  // Pause Lenis inertia whenever any modal/drawer is open so background scroll never fights focus
+  // Global modal & drawer observer: keeps Lenis paused & background locked whenever ANY dialog/overlay is mounted
+  useEffect(() => {
+    if (typeof document === 'undefined' || typeof MutationObserver === 'undefined') return;
+
+    const OVERLAY_PAUSE_SELECTOR =
+      '[aria-modal="true"], [role="dialog"]:not(.ai-smart-trigger-btn), .admin-modal-overlay, .modal-backdrop-center, .sidebar-backdrop, [data-vaul-drawer], .np-vaul-overlay, .np-cmdk-overlay, [data-modal-lock="true"]';
+    const BODY_LOCK_SELECTOR =
+      '[aria-modal="true"]:not([data-vaul-drawer]):not(.mobile-nav-drawer), [role="dialog"]:not(.ai-smart-trigger-btn):not([data-vaul-drawer]):not(.mobile-nav-drawer), .admin-modal-overlay, .modal-backdrop-center, [data-modal-lock="true"]';
+
+    let releaseGlobalLock = null;
+
+    const syncModalScrollState = () => {
+      const hasAnyOverlay = Boolean(document.querySelector(OVERLAY_PAUSE_SELECTOR));
+      const hasBlockingModal = Boolean(document.querySelector(BODY_LOCK_SELECTOR));
+
+      if (hasBlockingModal && !releaseGlobalLock) {
+        releaseGlobalLock = acquireBodyScrollLock();
+      } else if (!hasBlockingModal && releaseGlobalLock) {
+        releaseGlobalLock();
+        releaseGlobalLock = null;
+      }
+
+      const lenis = lenisRef.current;
+      if (lenis) {
+        if (hasAnyOverlay || document.body.classList.contains('np-modal-open')) {
+          lenis.stop();
+        } else {
+          lenis.dimensions?.resize?.();
+          lenis.start();
+        }
+      }
+    };
+
+    syncModalScrollState();
+    const observer = new MutationObserver(syncModalScrollState);
+    observer.observe(document.body, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ['role', 'aria-modal', 'class', 'data-vaul-drawer', 'data-modal-lock']
+    });
+
+    return () => {
+      observer.disconnect();
+      if (releaseGlobalLock) {
+        releaseGlobalLock();
+        releaseGlobalLock = null;
+      }
+    };
+  }, []);
+
+  // Also ensure Lenis stops immediately when React header/cart drawer flags toggle
   useEffect(() => {
     const lenis = lenisRef.current;
     if (!lenis) return;
-    if (isCartOpen || isAuthOpen || isMobileMenuOpen) {
+    if (isCartOpen || isAuthOpen || isMobileMenuOpen || document.body.classList.contains('np-modal-open')) {
       lenis.stop();
     } else {
-      lenis.start();
+      const hasOverlay = Boolean(
+        document.querySelector('[aria-modal="true"], [role="dialog"]:not(.ai-smart-trigger-btn), [data-vaul-drawer], .sidebar-backdrop, .np-cmdk-overlay')
+      );
+      if (!hasOverlay) {
+        lenis.dimensions?.resize?.();
+        lenis.start();
+      }
     }
   }, [isCartOpen, isAuthOpen, isMobileMenuOpen]);
 

@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import SkeletonLoader from '../components/SkeletonLoader';
 import { useLiveSync, SYNC_EVENTS } from '../utils/liveSync';
 import { useLanguage } from '../context/LanguageContext';
+import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
 import { 
   Flame, 
   TrendingDown, 
@@ -132,6 +133,7 @@ function NewsFeed() {
   // Modal / Detail state
   const [activeModalNews, setActiveModalNews] = useState(null);
   const [copiedId, setCopiedId] = useState(null);
+  useBodyScrollLock(Boolean(activeModalNews));
 
   // Fetch all news updates
   const fetchNews = useCallback(async (isSilent = false) => {
@@ -1054,6 +1056,10 @@ function NewsFeed() {
       {/* Focus / Detail Modal */}
       {activeModalNews && (
         <div 
+          data-lenis-prevent
+          data-modal-lock="true"
+          role="dialog"
+          aria-modal="true"
           className="sidebar-backdrop"
           onClick={() => setActiveModalNews(null)}
           style={{
@@ -1061,18 +1067,25 @@ function NewsFeed() {
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            padding: '20px'
+            padding: '20px',
+            overflow: 'hidden',
+            overscrollBehavior: 'contain'
           }}
         >
           <div 
+            data-lenis-prevent
+            className="np-modal-shell"
             onClick={(e) => e.stopPropagation()}
             style={{
               backgroundColor: '#ffffff',
               borderRadius: '16px',
               maxWidth: '600px',
               width: '100%',
-              maxHeight: '90vh',
+              maxHeight: '90dvh',
               overflowY: 'auto',
+              overflowX: 'hidden',
+              WebkitOverflowScrolling: 'touch',
+              overscrollBehavior: 'contain',
               boxShadow: '0 25px 60px rgba(0,0,0,0.3)',
               animation: 'fadeIn 0.25s cubic-bezier(0.4, 0, 0.2, 1)',
               position: 'relative'

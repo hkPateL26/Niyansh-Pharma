@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
 import {
   XCircle,
   UserCheck,
@@ -61,6 +62,8 @@ export default function AdminDispatchModal({
   const [copiedId, setCopiedId] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  useBodyScrollLock(isOpen);
 
   // Hydrate modal fields when order opens
   useEffect(() => {
@@ -196,6 +199,7 @@ export default function AdminDispatchModal({
 
   return (
     <div
+      data-lenis-prevent
       role="dialog"
       aria-modal="true"
       aria-labelledby="dispatch-modal-title"
@@ -207,7 +211,7 @@ export default function AdminDispatchModal({
         top: 0,
         left: 0,
         width: '100vw',
-        height: '100vh',
+        height: '100dvh',
         backgroundColor: 'rgba(15, 23, 42, 0.62)',
         backdropFilter: 'blur(4px)',
         zIndex: 1200,
@@ -215,15 +219,20 @@ export default function AdminDispatchModal({
         justifyContent: 'center',
         alignItems: 'center',
         padding: '16px',
+        overflow: 'hidden',
+        overscrollBehavior: 'contain',
       }}
     >
       <div
+        data-lenis-prevent
         className="card admin-modal-card"
         style={{
           maxWidth: '620px',
           width: '100%',
-          maxHeight: '92vh',
+          maxHeight: '92dvh',
           overflowY: 'auto',
+          WebkitOverflowScrolling: 'touch',
+          overscrollBehavior: 'contain',
           borderRadius: '16px',
           padding: '22px',
           boxShadow: '0 24px 60px rgba(15, 23, 42, 0.28)',

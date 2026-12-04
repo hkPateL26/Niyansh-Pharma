@@ -1077,6 +1077,7 @@ function Header({
           <Drawer.Portal>
             <Drawer.Overlay className="np-vaul-overlay np-vaul-side-overlay" />
             <Drawer.Content
+              data-lenis-prevent
               className="mobile-nav-drawer np-vaul-side-drawer"
               aria-label="B2B Workstation Navigation Menu"
             >
@@ -1547,6 +1548,7 @@ function Header({
         <Drawer.Portal>
           <Drawer.Overlay className="np-vaul-overlay np-vaul-side-overlay" />
           <Drawer.Content
+            data-lenis-prevent
             className="mobile-nav-drawer np-vaul-side-drawer"
             aria-label="Mobile Navigation Menu"
           >

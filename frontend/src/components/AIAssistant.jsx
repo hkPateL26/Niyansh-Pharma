@@ -900,6 +900,7 @@ export default function AIAssistant({ addToCart }) {
 
       {isOpen && (
         <div
+          data-lenis-prevent
           className="ai-chat-window"
           style={{
             position: 'fixed',
@@ -908,7 +909,7 @@ export default function AIAssistant({ addToCart }) {
             width: isExpanded ? '680px' : '440px',
             maxWidth: 'calc(100vw - 32px)',
             height: isExpanded ? '720px' : '620px',
-            maxHeight: 'calc(100vh - 72px)',
+            maxHeight: 'calc(100dvh - 72px)',
             backgroundColor: '#ffffff',
             borderRadius: '16px',
             boxShadow: '0 20px 50px rgba(12, 61, 108, 0.24), 0 0 0 1px rgba(12, 61, 108, 0.08)',
@@ -916,6 +917,7 @@ export default function AIAssistant({ addToCart }) {
             flexDirection: 'column',
             zIndex: 10000,
             overflow: 'hidden',
+            overscrollBehavior: 'contain',
             fontFamily: 'Inter, system-ui, -apple-system, sans-serif',
             transition: 'width 0.22s ease, height 0.22s ease',
             animation: 'aiModalPop 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards',
@@ -931,6 +933,7 @@ export default function AIAssistant({ addToCart }) {
               alignItems: 'center',
               justifyContent: 'space-between',
               boxShadow: '0 2px 10px rgba(0, 0, 0, 0.1)',
+              flexShrink: 0,
             }}
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
@@ -1133,11 +1136,14 @@ export default function AIAssistant({ addToCart }) {
           {/* Optional Conversation History Drawer */}
           {showHistory && (
             <div
+              data-lenis-prevent
               style={{
                 backgroundColor: '#f1f5f9',
                 borderBottom: '1px solid #cbd5e1',
                 maxHeight: '190px',
                 overflowY: 'auto',
+                overscrollBehavior: 'contain',
+                flexShrink: 0,
                 padding: '10px 12px',
               }}
             >
@@ -1212,9 +1218,13 @@ export default function AIAssistant({ addToCart }) {
 
           {/* Messages Container */}
           <div
+            data-lenis-prevent
             style={{
               flex: 1,
+              minHeight: 0,
               overflowY: 'auto',
+              WebkitOverflowScrolling: 'touch',
+              overscrollBehavior: 'contain',
               padding: '14px',
               backgroundColor: '#f8fafc',
               display: 'flex',

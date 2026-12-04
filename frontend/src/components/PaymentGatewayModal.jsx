@@ -3,8 +3,6 @@ import QRCode from 'qrcode';
 import {
   X,
   ShieldCheck,
-  Lock,
-  CreditCard,
   Building2,
   QrCode,
   FileText,
@@ -21,8 +19,7 @@ import {
   Upload,
   Image as ImageIcon,
   RefreshCw,
-  Trash2,
-  Info
+  Trash2
 } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 import { useAuth } from '../context/AuthContext';
@@ -229,7 +226,7 @@ export default function PaymentGatewayModal({
   const [customAmount, setCustomAmount] = useState(initialDue.toString());
   const [amountToPay, setAmountToPay] = useState(initialDue);
 
-  // Payment method tab: 'upi' | 'neft' | 'card'
+  // Payment method tab: 'upi' | 'neft'
   const [activeTab, setActiveTab] = useState('upi');
 
   // 1. Direct UPI QR + UTR state
@@ -582,6 +579,7 @@ _Accounts Support: +91 99099 23130_`;
 
   return (
     <div
+      data-lenis-prevent
       onClick={(e) => {
         if (e.target === e.currentTarget && gatewayStage !== 'processing') {
           onClose();
@@ -592,7 +590,7 @@ _Accounts Support: +91 99099 23130_`;
         top: 0,
         left: 0,
         width: '100vw',
-        height: '100vh',
+        height: '100dvh',
         backgroundColor: 'rgba(15, 23, 42, 0.75)',
         backdropFilter: 'blur(8px)',
         zIndex: 1200,
@@ -600,7 +598,8 @@ _Accounts Support: +91 99099 23130_`;
         alignItems: 'center',
         justifyContent: 'center',
         padding: '12px',
-        overflowY: 'auto',
+        overflow: 'hidden',
+        overscrollBehavior: 'contain',
         boxSizing: 'border-box'
       }}
     >
@@ -608,11 +607,12 @@ _Accounts Support: +91 99099 23130_`;
         role="dialog"
         aria-modal="true"
         aria-label={t('payment.title', 'Wholesale Payment Desk')}
-        className="card animate-fade-in"
+        data-lenis-prevent
+        className="card animate-fade-in np-modal-shell"
         style={{
           width: '100%',
           maxWidth: '690px',
-          maxHeight: '94vh',
+          maxHeight: '92dvh',
           backgroundColor: 'var(--bg-card)',
           borderRadius: '16px',
           padding: 0,
@@ -621,7 +621,8 @@ _Accounts Support: +91 99099 23130_`;
           overflow: 'hidden',
           display: 'flex',
           flexDirection: 'column',
-          position: 'relative'
+          position: 'relative',
+          overscrollBehavior: 'contain'
         }}
       >
         {/* Gateway Header */}
@@ -634,7 +635,8 @@ _Accounts Support: +91 99099 23130_`;
             alignItems: 'center',
             justifyContent: 'space-between',
             borderBottom: '1px solid rgba(255, 255, 255, 0.1)',
-            gap: '10px'
+            gap: '10px',
+            flexShrink: 0
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px', minWidth: 0, flex: 1 }}>
@@ -704,132 +706,145 @@ _Accounts Support: +91 99099 23130_`;
           </button>
         </div>
 
-        {/* Amount Selection Strip */}
-        {gatewayStage === 'input' && (
-          <div
-            style={{
-              backgroundColor: 'var(--bg-surface-alt)',
-              borderBottom: '1px solid var(--border-light)',
-              padding: '12px 18px',
-              display: 'flex',
-              flexWrap: 'wrap',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: '10px'
-            }}
-          >
-            <div>
-              <div style={{ fontSize: '0.73rem', textTransform: 'uppercase', letterSpacing: '0.5px', color: 'var(--text-light)', fontWeight: 700 }}>
-                {t('payment.payableAmount', 'Payable Amount')}
+        {/* Modal Body (Scrollable inside fixed Header + Footer) */}
+        <div
+          data-lenis-prevent
+          style={{
+            padding: '16px',
+            overflowY: 'auto',
+            overflowX: 'hidden',
+            flex: '1 1 auto',
+            minHeight: 0,
+            WebkitOverflowScrolling: 'touch',
+            overscrollBehavior: 'contain'
+          }}
+        >
+          {/* Amount Selection Strip */}
+          {gatewayStage === 'input' && (
+            <div
+              style={{
+                backgroundColor: 'var(--bg-surface-alt)',
+                border: '1px solid var(--border-light)',
+                borderRadius: '12px',
+                padding: '12px 14px',
+                marginBottom: '14px',
+                display: 'flex',
+                flexWrap: 'wrap',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: '10px'
+              }}
+            >
+              <div>
+                <div style={{ fontSize: '0.73rem', textTransform: 'uppercase', letterSpacing: '0.5px', color: 'var(--text-light)', fontWeight: 700 }}>
+                  {t('payment.payableAmount', 'Payable Amount')}
+                </div>
+                <div style={{ fontSize: '1.4rem', fontWeight: 900, color: 'var(--primary-blue)' }} className="tabular-nums">
+                  {formatINR(amountToPay)}
+                </div>
               </div>
-              <div style={{ fontSize: '1.4rem', fontWeight: 900, color: 'var(--primary-blue)' }} className="tabular-nums">
-                {formatINR(amountToPay)}
-              </div>
-            </div>
 
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-              <button
-                type="button"
-                onClick={() => setPayAmountType('full')}
-                style={{
-                  padding: '6px 12px',
-                  borderRadius: '20px',
-                  fontSize: '0.78rem',
-                  fontWeight: 700,
-                  cursor: 'pointer',
-                  border: payAmountType === 'full' ? '2px solid var(--primary-blue)' : '1px solid var(--border-light)',
-                  backgroundColor: payAmountType === 'full' ? 'var(--primary-blue)' : 'var(--bg-card)',
-                  color: payAmountType === 'full' ? '#ffffff' : 'var(--text-medium)',
-                  minHeight: '34px'
-                }}
-              >
-                Full Due ({formatINR(initialDue)})
-              </button>
-
-              {!checkoutMode && (
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                 <button
                   type="button"
-                  onClick={() => setPayAmountType('custom')}
+                  onClick={() => setPayAmountType('full')}
                   style={{
                     padding: '6px 12px',
                     borderRadius: '20px',
                     fontSize: '0.78rem',
                     fontWeight: 700,
                     cursor: 'pointer',
-                    border: payAmountType === 'custom' ? '2px solid var(--primary-blue)' : '1px solid var(--border-light)',
-                    backgroundColor: payAmountType === 'custom' ? 'var(--primary-blue)' : 'var(--bg-card)',
-                    color: payAmountType === 'custom' ? '#ffffff' : 'var(--text-medium)',
+                    border: payAmountType === 'full' ? '2px solid var(--primary-blue)' : '1px solid var(--border-light)',
+                    backgroundColor: payAmountType === 'full' ? 'var(--primary-blue)' : 'var(--bg-card)',
+                    color: payAmountType === 'full' ? '#ffffff' : 'var(--text-medium)',
                     minHeight: '34px'
                   }}
                 >
-                  Custom / Partial
+                  Full Due ({formatINR(initialDue)})
                 </button>
+
+                {!checkoutMode && (
+                  <button
+                    type="button"
+                    onClick={() => setPayAmountType('custom')}
+                    style={{
+                      padding: '6px 12px',
+                      borderRadius: '20px',
+                      fontSize: '0.78rem',
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                      border: payAmountType === 'custom' ? '2px solid var(--primary-blue)' : '1px solid var(--border-light)',
+                      backgroundColor: payAmountType === 'custom' ? 'var(--primary-blue)' : 'var(--bg-card)',
+                      color: payAmountType === 'custom' ? '#ffffff' : 'var(--text-medium)',
+                      minHeight: '34px'
+                    }}
+                  >
+                    Custom / Partial
+                  </button>
+                )}
+              </div>
+
+              {payAmountType === 'custom' && (
+                <div style={{ width: '100%', marginTop: '4px', display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                  <div style={{ position: 'relative', flex: 1, minWidth: '160px' }}>
+                    <span style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', fontWeight: 700, color: '#64748b' }}>
+                      ₹
+                    </span>
+                    <input
+                      type="number"
+                      min="1"
+                      max="10000000"
+                      step="0.01"
+                      inputMode="decimal"
+                      value={customAmount}
+                      onChange={(e) => setCustomAmount(e.target.value)}
+                      placeholder="Enter payment amount"
+                      style={{
+                        width: '100%',
+                        padding: '8px 12px 8px 28px',
+                        borderRadius: '8px',
+                        border: '1px solid #0c3d6c',
+                        fontSize: '0.95rem',
+                        fontWeight: 700,
+                        color: '#0c3d6c',
+                        backgroundColor: '#ffffff',
+                        boxSizing: 'border-box'
+                      }}
+                    />
+                  </div>
+                  <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                    {[5000, 10000, 25000, 50000].map((preset) => (
+                      <button
+                        key={preset}
+                        type="button"
+                        onClick={() => setCustomAmount(preset.toString())}
+                        style={{
+                          padding: '6px 10px',
+                          fontSize: '0.75rem',
+                          fontWeight: 700,
+                          backgroundColor: '#e2e8f0',
+                          color: '#334155',
+                          borderRadius: '6px',
+                          border: 'none',
+                          cursor: 'pointer'
+                        }}
+                      >
+                        ₹{(preset / 1000)}k
+                      </button>
+                    ))}
+                  </div>
+                </div>
               )}
             </div>
+          )}
 
-            {payAmountType === 'custom' && (
-              <div style={{ width: '100%', marginTop: '4px', display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                <div style={{ position: 'relative', flex: 1, minWidth: '160px' }}>
-                  <span style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', fontWeight: 700, color: '#64748b' }}>
-                    ₹
-                  </span>
-                  <input
-                    type="number"
-                    min="1"
-                    max="10000000"
-                    step="0.01"
-                    inputMode="decimal"
-                    value={customAmount}
-                    onChange={(e) => setCustomAmount(e.target.value)}
-                    placeholder="Enter payment amount"
-                    style={{
-                      width: '100%',
-                      padding: '8px 12px 8px 28px',
-                      borderRadius: '8px',
-                      border: '1px solid #0c3d6c',
-                      fontSize: '0.95rem',
-                      fontWeight: 700,
-                      color: '#0c3d6c',
-                      backgroundColor: '#ffffff',
-                      boxSizing: 'border-box'
-                    }}
-                  />
-                </div>
-                <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
-                  {[5000, 10000, 25000, 50000].map((preset) => (
-                    <button
-                      key={preset}
-                      type="button"
-                      onClick={() => setCustomAmount(preset.toString())}
-                      style={{
-                        padding: '6px 10px',
-                        fontSize: '0.75rem',
-                        fontWeight: 700,
-                        backgroundColor: '#e2e8f0',
-                        color: '#334155',
-                        borderRadius: '6px',
-                        border: 'none',
-                        cursor: 'pointer'
-                      }}
-                    >
-                      ₹{(preset / 1000)}k
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* Modal Body */}
-        <div style={{ padding: '16px', overflowY: 'auto', flex: 1 }}>
           {gatewayStage === 'input' && (
             <div>
-              {/* 3 Clean B2B Payment Tabs */}
+              {/* 2 Clean B2B Payment Tabs */}
               <div
                 style={{
                   display: 'grid',
-                  gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 118px), 1fr))',
+                  gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
                   gap: '6px',
                   marginBottom: '16px',
                   backgroundColor: '#f1f5f9',
@@ -839,8 +854,7 @@ _Accounts Support: +91 99099 23130_`;
               >
                 {[
                   { id: 'upi', icon: QrCode, label: '⚡ UPI / QR' },
-                  { id: 'neft', icon: Landmark, label: '🏛️ NEFT / RTGS' },
-                  { id: 'card', icon: CreditCard, label: '💳 Card / NetBank' }
+                  { id: 'neft', icon: Landmark, label: '🏛️ NEFT / RTGS' }
                 ].map((tab) => {
                   const IconComp = tab.icon;
                   const active = activeTab === tab.id;
@@ -1204,45 +1218,6 @@ _Accounts Support: +91 99099 23130_`;
                   </form>
                 </div>
               )}
-
-              {/* TAB 4: CARDS & NETBANKING (ZERO-FAKE-OTP POLICY) */}
-              {activeTab === 'card' && (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', padding: '6px 0' }}>
-                  <div style={{ backgroundColor: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: '12px', padding: '16px', display: 'flex', gap: '12px', alignItems: 'flex-start' }}>
-                    <Lock size={22} color="#1d4ed8" style={{ flexShrink: 0, marginTop: '2px' }} />
-                    <div>
-                      <h4 style={{ margin: '0 0 6px', fontSize: '0.98rem', fontWeight: 800, color: '#0c3d6c' }}>
-                        3D Secure 2.0 Card &amp; NetBanking Gateway (RBI PA Activation Pending)
-                      </h4>
-                      <p style={{ margin: 0, fontSize: '0.82rem', color: '#334155', lineHeight: 1.55 }}>
-                        Per <strong>RBI Card-on-File &amp; PCI-DSS Security Guidelines</strong>, Credit/Debit Card numbers and real Bank 3DS2 OTPs can only be processed through a certified RBI Payment Aggregator (Razorpay / Cashfree / PayU). We never collect raw card numbers directly on this form.
-                      </p>
-                    </div>
-                  </div>
-
-                  <div style={{ backgroundColor: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '12px', padding: '14px' }}>
-                    <div style={{ fontSize: '0.82rem', fontWeight: 800, color: '#0f172a', marginBottom: '10px', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                      <Info size={15} color="#059669" /> Instant Zero-Fee Wholesale Payment Options Available Now:
-                    </div>
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: '8px' }}>
-                      <button
-                        type="button"
-                        onClick={() => setActiveTab('upi')}
-                        style={{ padding: '10px 12px', borderRadius: '8px', border: '1.5px solid #0c3d6c', backgroundColor: '#ffffff', color: '#0c3d6c', fontWeight: 800, fontSize: '0.8rem', cursor: 'pointer' }}
-                      >
-                        ⚡ Pay via UPI QR (0% Fee)
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setActiveTab('neft')}
-                        style={{ padding: '10px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', backgroundColor: '#ffffff', color: '#334155', fontWeight: 800, fontSize: '0.8rem', cursor: 'pointer' }}
-                      >
-                        🏛️ NEFT / RTGS Transfer
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              )}
             </div>
           )}
 
@@ -1414,7 +1389,8 @@ _Accounts Support: +91 99099 23130_`;
             fontSize: '0.72rem',
             color: '#64748b',
             flexWrap: 'wrap',
-            gap: '6px'
+            gap: '6px',
+            flexShrink: 0
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>

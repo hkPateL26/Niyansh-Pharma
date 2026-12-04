@@ -25,6 +25,7 @@ import {
   Copy,
   Check
 } from 'lucide-react';
+import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
 
 // Sample SVG document data for realistic offline preview
 const SAMPLE_DL_SVG = 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="600" height="400" viewBox="0 0 600 400"><rect width="100%" height="100%" fill="%23f8fafc" stroke="%230284c7" stroke-width="6"/><rect x="20" y="20" width="560" height="60" fill="%230284c7"/><text x="300" y="55" fill="%23ffffff" font-size="20" font-weight="bold" text-anchor="middle" font-family="sans-serif">FOOD %26 DRUGS CONTROL ADMINISTRATION, GUJARAT</text><text x="300" y="115" fill="%230f172a" font-size="18" font-weight="bold" text-anchor="middle" font-family="sans-serif">FORM 20 / 21 - LICENSE TO SELL, STOCK OR EXHIBIT</text><line x1="40" y1="130" x2="560" y2="130" stroke="%23cbd5e1" stroke-width="2"/><text x="50" y="170" fill="%23334155" font-size="14" font-weight="bold" font-family="sans-serif">Pharmacy Store: Shree Krishna Medical Store</text><text x="50" y="205" fill="%23334155" font-size="14" font-family="sans-serif">License No. 1 (20B): GJ-RAJ-198421</text><text x="50" y="240" fill="%23334155" font-size="14" font-family="sans-serif">License No. 2 (21B): GJ-RAJ-198422</text><text x="50" y="275" fill="%23334155" font-size="14" font-family="sans-serif">Jurisdiction: Rajkot Circle, Gujarat</text><text x="50" y="310" fill="%23334155" font-size="14" font-family="sans-serif">Valid Up to: 31-12-2028</text><circle cx="480" cy="270" r="45" fill="none" stroke="%2316a34a" stroke-width="4"/><text x="480" y="265" fill="%2316a34a" font-size="13" font-weight="bold" text-anchor="middle" font-family="sans-serif">VERIFIED</text><text x="480" y="285" fill="%2316a34a" font-size="11" font-weight="bold" text-anchor="middle" font-family="sans-serif">FDCA GUJ</text></svg>';
@@ -131,6 +132,8 @@ export default function AdminChemistApprovals({ token, showNotification }) {
   const [editingPassword, setEditingPassword] = useState('');
   const [dispatchingEmail, setDispatchingEmail] = useState(false);
   const [copiedKey, setCopiedKey] = useState(false);
+
+  useBodyScrollLock(Boolean(viewingDoc || rejectingChemist || credentialsModalChemist));
 
   // Helper to resolve optional admin-set password (never fabricates a fake default password)
   const getChemistDefaultPassword = (chemist) => {
@@ -1111,6 +1114,10 @@ export default function AdminChemistApprovals({ token, showNotification }) {
       {/* ============================================================== */}
       {viewingDoc && (
         <div 
+          data-lenis-prevent
+          data-modal-lock="true"
+          role="dialog"
+          aria-modal="true"
           onClick={() => setViewingDoc(null)}
           style={{
             position: 'fixed',
@@ -1124,16 +1131,19 @@ export default function AdminChemistApprovals({ token, showNotification }) {
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            padding: '20px'
+            padding: '20px',
+            overflow: 'hidden',
+            overscrollBehavior: 'contain'
           }}
         >
           <div 
+            data-lenis-prevent
             onClick={(e) => e.stopPropagation()}
-            className="card animate-fade-in"
+            className="card animate-fade-in np-modal-shell"
             style={{
               maxWidth: '850px',
               width: '100%',
-              maxHeight: '90vh',
+              maxHeight: '90dvh',
               display: 'flex',
               flexDirection: 'column',
               backgroundColor: '#ffffff',
@@ -1143,7 +1153,7 @@ export default function AdminChemistApprovals({ token, showNotification }) {
             }}
           >
             {/* Modal Header */}
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '16px 22px', borderBottom: '1px solid #e2e8f0', backgroundColor: '#f8fafc' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '16px 22px', borderBottom: '1px solid #e2e8f0', backgroundColor: '#f8fafc', flexShrink: 0 }}>
               <h3 style={{ margin: 0, fontSize: '1.15rem', fontWeight: '800', color: '#0c3d6c', display: 'flex', alignItems: 'center', gap: '8px' }}>
                 <FileText size={20} color="#0c3d6c" />
                 <span>{viewingDoc.title}</span>
@@ -1168,7 +1178,7 @@ export default function AdminChemistApprovals({ token, showNotification }) {
             </div>
 
             {/* Modal Content */}
-            <div style={{ padding: '20px', overflowY: 'auto', textAlign: 'center', backgroundColor: '#f1f5f9', minHeight: '360px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <div data-lenis-prevent style={{ padding: '20px', flex: 1, minHeight: 0, overflowY: 'auto', WebkitOverflowScrolling: 'touch', overscrollBehavior: 'contain', textAlign: 'center', backgroundColor: '#f1f5f9', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
               {viewingDoc.isPdf ? (
                 <iframe 
                   src={viewingDoc.url} 
@@ -1192,6 +1202,10 @@ export default function AdminChemistApprovals({ token, showNotification }) {
       {/* ============================================================== */}
       {rejectingChemist && (
         <div 
+          data-lenis-prevent
+          data-modal-lock="true"
+          role="dialog"
+          aria-modal="true"
           onClick={() => setRejectingChemist(null)}
           style={{
             position: 'fixed',
@@ -1205,15 +1219,22 @@ export default function AdminChemistApprovals({ token, showNotification }) {
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            padding: '20px'
+            padding: '20px',
+            overflow: 'hidden',
+            overscrollBehavior: 'contain'
           }}
         >
           <div 
+            data-lenis-prevent
             onClick={(e) => e.stopPropagation()}
             className="card animate-fade-in"
             style={{
               maxWidth: '500px',
               width: '100%',
+              maxHeight: '90dvh',
+              overflowY: 'auto',
+              WebkitOverflowScrolling: 'touch',
+              overscrollBehavior: 'contain',
               backgroundColor: '#ffffff',
               borderRadius: '16px',
               padding: '24px',
@@ -1274,6 +1295,10 @@ export default function AdminChemistApprovals({ token, showNotification }) {
       {/* ============================================================== */}
       {credentialsModalChemist && (
         <div 
+          data-lenis-prevent
+          data-modal-lock="true"
+          role="dialog"
+          aria-modal="true"
           onClick={() => setCredentialsModalChemist(null)}
           style={{
             position: 'fixed',
@@ -1287,15 +1312,22 @@ export default function AdminChemistApprovals({ token, showNotification }) {
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            padding: '16px'
+            padding: '16px',
+            overflow: 'hidden',
+            overscrollBehavior: 'contain'
           }}
         >
           <div 
+            data-lenis-prevent
             onClick={(e) => e.stopPropagation()}
             className="card animate-fade-in"
             style={{
               maxWidth: '520px',
               width: '100%',
+              maxHeight: '90dvh',
+              overflowY: 'auto',
+              WebkitOverflowScrolling: 'touch',
+              overscrollBehavior: 'contain',
               backgroundColor: '#ffffff',
               borderRadius: '16px',
               padding: '24px',

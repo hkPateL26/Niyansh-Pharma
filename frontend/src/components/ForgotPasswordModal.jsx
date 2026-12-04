@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { ArrowLeft, X, ShieldAlert, KeyRound, Mail, MessageCircle, Loader2, CheckCircle2 } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
+import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
 
 /**
  * Responsive, modern Forgot Password Modal Component
@@ -14,6 +15,7 @@ export default function ForgotPasswordModal({
   supportPhone = '9316566894',
 }) {
   const { t } = useLanguage();
+  useBodyScrollLock(Boolean(isOpen));
   const [emailOrPhone, setEmailOrPhone] = useState('');
   const [error, setError] = useState('');
   const [isLoading, setIsLoading] = useState(false);
@@ -110,14 +112,16 @@ export default function ForgotPasswordModal({
 
   return (
     <div
+      data-lenis-prevent
       onClick={handleBackdropClick}
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-fade-in"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-fade-in overflow-hidden overscroll-contain"
     >
       <div
         role="dialog"
         aria-modal="true"
+        data-lenis-prevent
         aria-label="Forgot Password Modal"
-        className="relative w-full max-w-md bg-white rounded-2xl sm:rounded-3xl border border-slate-100 shadow-2xl p-6 sm:p-8 overflow-hidden transition-all"
+        className="relative w-full max-w-md max-h-[90dvh] bg-white rounded-2xl sm:rounded-3xl border border-slate-100 shadow-2xl p-6 sm:p-8 overflow-y-auto overscroll-contain transition-all"
       >
         {/* Header & Navigation */}
         <div className="flex items-center justify-between mb-5">

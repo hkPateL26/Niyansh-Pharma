@@ -192,17 +192,9 @@ function Products({ addToCart, searchTerm, setSearchTerm }) {
     setSortOrder(sortVal);
   }, [searchParams]);
 
-  // Lock body scroll when mobile filter drawer is open
+  // Background scroll & Lenis pause are handled cleanly by Vaul + App's global modal observer
   useEffect(() => {
-    if (showMobileFilters) {
-      document.body.style.overflow = 'hidden';
-      document.body.style.touchAction = 'none';
-    } else {
-      document.body.style.overflow = '';
-      document.body.style.touchAction = '';
-    }
     return () => {
-      document.body.style.overflow = '';
       document.body.style.touchAction = '';
     };
   }, [showMobileFilters]);
@@ -619,7 +611,7 @@ function Products({ addToCart, searchTerm, setSearchTerm }) {
           >
             <Drawer.Portal>
               <Drawer.Overlay className="np-vaul-overlay" />
-              <Drawer.Content className="np-vaul-drawer np-filter-vaul-drawer" aria-label="Product Filters">
+              <Drawer.Content data-lenis-prevent className="np-vaul-drawer np-filter-vaul-drawer" aria-label="Product Filters">
                 <div className="np-vaul-handle-wrap">
                   <div className="np-vaul-handle" />
                 </div>
@@ -651,7 +643,7 @@ function Products({ addToCart, searchTerm, setSearchTerm }) {
                   </div>
                 </div>
 
-                <div style={{ flex: 1, overflowY: 'auto', padding: '16px 18px', WebkitOverflowScrolling: 'touch' }}>
+                <div data-lenis-prevent style={{ flex: 1, minHeight: 0, overflowY: 'auto', overscrollBehavior: 'contain', padding: '16px 18px', WebkitOverflowScrolling: 'touch' }}>
                   {filterFieldsContent}
                 </div>
 

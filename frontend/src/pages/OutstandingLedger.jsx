@@ -3,6 +3,7 @@ import { useSearchParams, Link } from 'react-router-dom';
 import SkeletonLoader from '../components/SkeletonLoader';
 import { useLanguage } from '../context/LanguageContext';
 import { useAuth } from '../context/AuthContext';
+import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
 import {
   FileText,
   CreditCard,
@@ -265,6 +266,7 @@ export default function OutstandingLedger({ user }) {
 
   // View Receipt Modal State
   const [selectedReceipt, setSelectedReceipt] = useState(null);
+  useBodyScrollLock(Boolean(selectedReceipt));
 
   // Notification Toast
   const [toastMessage, setToastMessage] = useState('');
@@ -1851,26 +1853,40 @@ Rajkot, Gujarat`);
       {/* View Historical Receipt Modal */}
       {selectedReceipt && (
         <div
+          data-lenis-prevent
+          data-modal-lock="true"
+          role="dialog"
+          aria-modal="true"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setSelectedReceipt(null);
+          }}
           style={{
             position: 'fixed',
             top: 0,
             left: 0,
             width: '100vw',
-            height: '100vh',
+            height: '100dvh',
             backgroundColor: 'rgba(15, 23, 42, 0.7)',
             backdropFilter: 'blur(4px)',
             zIndex: 1200,
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            padding: '20px'
+            padding: '20px',
+            overflow: 'hidden',
+            overscrollBehavior: 'contain'
           }}
         >
           <div
+            data-lenis-prevent
             className="card animate-fade-in"
             style={{
               width: '100%',
               maxWidth: '520px',
+              maxHeight: '90dvh',
+              overflowY: 'auto',
+              WebkitOverflowScrolling: 'touch',
+              overscrollBehavior: 'contain',
               backgroundColor: '#ffffff',
               borderRadius: '16px',
               padding: '24px',

@@ -14,6 +14,7 @@ import {
   Landmark
 } from 'lucide-react';
 import { getPaymentStatusMeta, getMethodLabel } from '../utils/paymentStatusBadge';
+import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
 
 export default function AdminPaymentVerificationQueue({
   items = [],
@@ -31,6 +32,7 @@ export default function AdminPaymentVerificationQueue({
   const [reasonInput, setReasonInput] = useState('');
   const [bounceFeeInput, setBounceFeeInput] = useState('500');
   const [holdAccountInput, setHoldAccountInput] = useState(true);
+  useBodyScrollLock(Boolean(proofModalItem || actionModal));
 
   const openActionDialog = (item, mode) => {
     setActionModal({ item, mode });
@@ -368,11 +370,15 @@ export default function AdminPaymentVerificationQueue({
       {/* Proof Image Lightbox */}
       {proofModalItem && (
         <div
+          data-lenis-prevent
+          data-modal-lock="true"
+          role="dialog"
+          aria-modal="true"
           onClick={(e) => { if (e.target === e.currentTarget) setProofModalItem(null); }}
-          style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(15, 23, 42, 0.8)', zIndex: 1400, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px' }}
+          style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(15, 23, 42, 0.8)', zIndex: 1400, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px', overflow: 'hidden', overscrollBehavior: 'contain' }}
         >
-          <div className="card" style={{ maxWidth: '640px', width: '100%', padding: '16px', backgroundColor: '#ffffff', borderRadius: '14px' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
+          <div data-lenis-prevent className="card" style={{ maxWidth: '640px', width: '100%', maxHeight: '90dvh', display: 'flex', flexDirection: 'column', overflow: 'hidden', padding: '16px', backgroundColor: '#ffffff', borderRadius: '14px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px', flexShrink: 0 }}>
               <div>
                 <h4 style={{ margin: 0, color: '#0c3d6c', fontWeight: '800' }}>{proofModalItem.shopName} — Payment Proof</h4>
                 <div style={{ fontSize: '0.78rem', color: '#64748b' }}>
@@ -383,7 +389,7 @@ export default function AdminPaymentVerificationQueue({
                 <X size={20} />
               </button>
             </div>
-            <div style={{ backgroundColor: '#f1f5f9', borderRadius: '10px', padding: '10px', textAlign: 'center', maxHeight: '65vh', overflow: 'auto' }}>
+            <div data-lenis-prevent style={{ backgroundColor: '#f1f5f9', borderRadius: '10px', padding: '10px', textAlign: 'center', flex: 1, minHeight: 0, overflow: 'auto', WebkitOverflowScrolling: 'touch', overscrollBehavior: 'contain' }}>
               <img src={proofModalItem.proofUrl} alt="Payment Proof" style={{ maxWidth: '100%', maxHeight: '58vh', objectFit: 'contain', borderRadius: '6px' }} />
             </div>
           </div>
@@ -393,10 +399,14 @@ export default function AdminPaymentVerificationQueue({
       {/* Bounce / Reject Reason Dialog */}
       {actionModal && (
         <div
+          data-lenis-prevent
+          data-modal-lock="true"
+          role="dialog"
+          aria-modal="true"
           onClick={(e) => { if (e.target === e.currentTarget) setActionModal(null); }}
-          style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(15, 23, 42, 0.7)', zIndex: 1400, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px' }}
+          style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(15, 23, 42, 0.7)', zIndex: 1400, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px', overflow: 'hidden', overscrollBehavior: 'contain' }}
         >
-          <form onSubmit={handleConfirmActionDialog} className="card" style={{ maxWidth: '460px', width: '100%', padding: '20px', backgroundColor: '#ffffff', borderRadius: '14px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+          <form data-lenis-prevent onSubmit={handleConfirmActionDialog} className="card" style={{ maxWidth: '460px', width: '100%', maxHeight: '90dvh', overflowY: 'auto', WebkitOverflowScrolling: 'touch', overscrollBehavior: 'contain', padding: '20px', backgroundColor: '#ffffff', borderRadius: '14px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <h4 style={{ margin: 0, color: '#dc2626', fontWeight: '800', display: 'flex', alignItems: 'center', gap: '6px' }}>
                 <AlertTriangle size={18} />

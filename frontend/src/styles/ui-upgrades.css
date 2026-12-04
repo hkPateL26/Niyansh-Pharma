@@ -727,8 +727,16 @@ html.lenis body {
   scroll-behavior: auto !important;
 }
 
-.lenis.lenis-smooth [data-lenis-prevent] {
+.lenis.lenis-smooth [data-lenis-prevent],
+[role="dialog"],
+[aria-modal="true"] {
   overscroll-behavior: contain;
+}
+
+html.np-modal-open,
+html.np-modal-open body {
+  overflow: hidden !important;
+  overscroll-behavior: none !important;
 }
 
 footer,

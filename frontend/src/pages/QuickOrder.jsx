@@ -3217,6 +3217,13 @@ _Rajkot Wholesale Hub | Support: +91 9316566894_`;
       {/* MODAL 1: ORDER BOOKING SUCCESS MODAL */}
       {successModalData && (
         <div
+          data-lenis-prevent
+          data-modal-lock="true"
+          role="dialog"
+          aria-modal="true"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setSuccessModalData(null);
+          }}
           style={{
             position: 'fixed',
             inset: 0,
@@ -3227,15 +3234,22 @@ _Rajkot Wholesale Hub | Support: +91 9316566894_`;
             justifyContent: 'center',
             zIndex: 999,
             padding: '20px',
+            overflow: 'hidden',
+            overscrollBehavior: 'contain',
             animation: 'fadeIn 0.25s ease'
           }}
         >
           <div
+            data-lenis-prevent
             style={{
               backgroundColor: '#ffffff',
               borderRadius: '16px',
               maxWidth: '520px',
               width: '100%',
+              maxHeight: '90dvh',
+              overflowY: 'auto',
+              WebkitOverflowScrolling: 'touch',
+              overscrollBehavior: 'contain',
               padding: '28px',
               boxShadow: '0 20px 40px rgba(0,0,0,0.2)',
               position: 'relative'
@@ -3385,6 +3399,13 @@ _Rajkot Wholesale Hub | Support: +91 9316566894_`;
       {/* MODAL 2: RETAILER OUTSTANDING LEDGER MODAL */}
       {isLedgerOpen && (
         <div
+          data-lenis-prevent
+          data-modal-lock="true"
+          role="dialog"
+          aria-modal="true"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setIsLedgerOpen(false);
+          }}
           style={{
             position: 'fixed',
             inset: 0,
@@ -3395,17 +3416,22 @@ _Rajkot Wholesale Hub | Support: +91 9316566894_`;
             justifyContent: 'center',
             zIndex: 999,
             padding: '20px',
+            overflow: 'hidden',
+            overscrollBehavior: 'contain',
             animation: 'fadeIn 0.25s ease'
           }}
         >
           <div
+            data-lenis-prevent
             style={{
               backgroundColor: '#ffffff',
               borderRadius: '16px',
               maxWidth: '680px',
               width: '100%',
-              maxHeight: '90vh',
+              maxHeight: '90dvh',
               overflowY: 'auto',
+              WebkitOverflowScrolling: 'touch',
+              overscrollBehavior: 'contain',
               padding: '26px',
               boxShadow: '0 20px 40px rgba(0,0,0,0.2)',
               position: 'relative'
@@ -3625,6 +3651,13 @@ _Rajkot Wholesale Hub | Support: +91 9316566894_`;
       {/* CONFIRMATION MODAL: CLEAR ORDER */}
       {showClearConfirm && (
         <div
+          data-lenis-prevent
+          data-modal-lock="true"
+          role="dialog"
+          aria-modal="true"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShowClearConfirm(false);
+          }}
           style={{
             position: 'fixed',
             inset: 0,
@@ -3634,16 +3667,22 @@ _Rajkot Wholesale Hub | Support: +91 9316566894_`;
             alignItems: 'center',
             justifyContent: 'center',
             zIndex: 999,
-            padding: '20px'
+            padding: '20px',
+            overflow: 'hidden',
+            overscrollBehavior: 'contain'
           }}
         >
           <div
+            data-lenis-prevent
             style={{
               backgroundColor: '#ffffff',
               borderRadius: '12px',
               padding: '24px',
               maxWidth: '400px',
               width: '100%',
+              maxHeight: '90dvh',
+              overflowY: 'auto',
+              overscrollBehavior: 'contain',
               textAlign: 'center',
               boxShadow: '0 20px 30px rgba(0,0,0,0.15)'
             }}

@@ -25,6 +25,7 @@ import {
 } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 import { useAuth } from '../context/AuthContext';
+import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
 
 const DEFAULT_SPOTLIGHT_DATA = {
   enabled: true,
@@ -80,6 +81,7 @@ export default function NewLaunchSpotlight() {
 
   // Admin Edit Modal State
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
+  useBodyScrollLock(isEditModalOpen);
   const [editForm, setEditForm] = useState(data);
   const [saveSuccess, setSaveSuccess] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
@@ -650,6 +652,10 @@ export default function NewLaunchSpotlight() {
       {/* Admin Edit Modal */}
       {isEditModalOpen && (
         <div 
+          data-lenis-prevent
+          data-modal-lock="true"
+          role="dialog"
+          aria-modal="true"
           style={{
             position: 'fixed',
             inset: 0,
@@ -659,11 +665,14 @@ export default function NewLaunchSpotlight() {
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            padding: '16px'
+            padding: '16px',
+            overflow: 'hidden',
+            overscrollBehavior: 'contain'
           }}
           onClick={() => setIsEditModalOpen(false)}
         >
           <div 
+            data-lenis-prevent
             style={{
               backgroundColor: '#0f172a',
               color: '#ffffff',
@@ -671,8 +680,10 @@ export default function NewLaunchSpotlight() {
               border: '1px solid rgba(74, 222, 128, 0.4)',
               width: '100%',
               maxWidth: '640px',
-              maxHeight: '92vh',
+              maxHeight: '92dvh',
               overflowY: 'auto',
+              WebkitOverflowScrolling: 'touch',
+              overscrollBehavior: 'contain',
               padding: '24px',
               boxShadow: '0 25px 60px rgba(0, 0, 0, 0.6)'
             }}

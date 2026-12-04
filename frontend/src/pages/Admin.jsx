@@ -9672,10 +9672,10 @@ _Helpline: +91 9316566894_`;
 
                   {/* Smart Inspection Modal for Selected Sync Run */}
                   {selectedSyncLog && (
-                    <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(15, 23, 42, 0.65)', backdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 9999, padding: '20px' }}>
-                      <div className="card" style={{ width: '100%', maxWidth: '880px', maxHeight: '90vh', display: 'flex', flexDirection: 'column', padding: 0, overflow: 'hidden', boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.25)' }}>
+                    <div data-lenis-prevent data-modal-lock="true" role="dialog" aria-modal="true" style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(15, 23, 42, 0.65)', backdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 9999, padding: '20px', overflow: 'hidden', overscrollBehavior: 'contain' }}>
+                      <div data-lenis-prevent className="card np-modal-shell" style={{ width: '100%', maxWidth: '880px', maxHeight: '90dvh', display: 'flex', flexDirection: 'column', padding: 0, overflow: 'hidden', boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.25)' }}>
                         {/* Modal Header */}
-                        <div style={{ padding: '16px 20px', borderBottom: '1px solid #e2e8f0', display: 'flex', justifyContent: 'space-between', alignItems: 'center', backgroundColor: '#f8fafc' }}>
+                        <div style={{ padding: '16px 20px', borderBottom: '1px solid #e2e8f0', display: 'flex', justifyContent: 'space-between', alignItems: 'center', backgroundColor: '#f8fafc', flexShrink: 0 }}>
                           <div>
                             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                               <span style={{ fontFamily: 'monospace', fontWeight: '800', color: 'var(--primary-blue)', fontSize: '1.05rem' }}>
@@ -9802,7 +9802,7 @@ _Helpline: +91 9316566894_`;
                         </div>
 
                         {/* Modal Body / Tab Content */}
-                        <div style={{ padding: '16px 20px', flex: 1, overflowY: 'auto', maxHeight: '420px' }}>
+                        <div data-lenis-prevent style={{ padding: '16px 20px', flex: 1, minHeight: 0, overflowY: 'auto', WebkitOverflowScrolling: 'touch', overscrollBehavior: 'contain' }}>
                           {syncDetailTab === 'changes' && (
                             <div>
                               {(selectedSyncLog.stockChanges?.length || selectedSyncLog.matchedSample?.length) ? (
@@ -12039,12 +12039,13 @@ _Helpline: +91 9316566894_`;
           MODAL 1: ORDER FULL ITEMS BREAKDOWN MODAL
           ========================================== */}
       {selectedOrder && (
-        <div style={{
-          position: 'fixed', top: 0, left: 0, width: '100vw', height: '100vh',
+        <div data-lenis-prevent data-modal-lock="true" role="dialog" aria-modal="true" style={{
+          position: 'fixed', top: 0, left: 0, width: '100vw', height: '100dvh',
           backgroundColor: 'rgba(0,0,0,0.5)', backdropFilter: 'blur(4px)', zIndex: 1000,
-          display: 'flex', justifyContent: 'center', alignItems: 'center', padding: '20px'
+          display: 'flex', justifyContent: 'center', alignItems: 'center', padding: '20px',
+          overflow: 'hidden', overscrollBehavior: 'contain'
         }}>
-          <div className="card admin-modal-card" style={{ maxWidth: '780px' }}>
+          <div data-lenis-prevent className="card admin-modal-card" style={{ maxWidth: '780px' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid var(--border-light)', paddingBottom: '15px', marginBottom: '20px' }}>
               <div>
                 <span style={{ fontSize: '0.75rem', fontWeight: '700', color: 'var(--primary-blue)', textTransform: 'uppercase' }}>B2B Wholesale Order Details</span>
@@ -12309,12 +12310,13 @@ _Helpline: +91 9316566894_`;
           MODAL 2: LEDGER STATEMENT / INVOICES MODAL
           ========================================== */}
       {selectedLedger && (
-        <div style={{
-          position: 'fixed', top: 0, left: 0, width: '100vw', height: '100vh',
+        <div data-lenis-prevent data-modal-lock="true" role="dialog" aria-modal="true" style={{
+          position: 'fixed', top: 0, left: 0, width: '100vw', height: '100dvh',
           backgroundColor: 'rgba(0,0,0,0.5)', backdropFilter: 'blur(4px)', zIndex: 1000,
-          display: 'flex', justifyContent: 'center', alignItems: 'center', padding: '20px'
+          display: 'flex', justifyContent: 'center', alignItems: 'center', padding: '20px',
+          overflow: 'hidden', overscrollBehavior: 'contain'
         }}>
-          <div className="card admin-modal-card" style={{ maxWidth: '850px' }}>
+          <div data-lenis-prevent className="card admin-modal-card" style={{ maxWidth: '850px' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid var(--border-light)', paddingBottom: '15px', marginBottom: '20px' }}>
               <div>
                 <span style={{ fontSize: '0.75rem', fontWeight: '700', color: 'var(--primary-blue)', textTransform: 'uppercase' }}>Retailer Statement of Account</span>
@@ -12542,12 +12544,13 @@ _Helpline: +91 9316566894_`;
           MODAL 3: MANUAL / OFFLINE PAYMENT MODAL
           ========================================== */}
       {isPaymentModalOpen && paymentLedger && (
-        <div style={{
-          position: 'fixed', top: 0, left: 0, width: '100vw', height: '100vh',
+        <div data-lenis-prevent data-modal-lock="true" role="dialog" aria-modal="true" style={{
+          position: 'fixed', top: 0, left: 0, width: '100vw', height: '100dvh',
           backgroundColor: 'rgba(0,0,0,0.5)', backdropFilter: 'blur(4px)', zIndex: 1000,
-          display: 'flex', justifyContent: 'center', alignItems: 'center', padding: '20px'
+          display: 'flex', justifyContent: 'center', alignItems: 'center', padding: '20px',
+          overflow: 'hidden', overscrollBehavior: 'contain'
         }}>
-          <div className="card admin-modal-card" style={{ maxWidth: '520px' }}>
+          <div data-lenis-prevent className="card admin-modal-card" style={{ maxWidth: '520px' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid var(--border-light)', paddingBottom: '15px', marginBottom: '20px' }}>
               <div>
                 <h3 style={{ fontSize: '1.2rem', color: 'var(--text-dark)', margin: 0 }}>Record Offline / Manual Payment</h3>
@@ -12707,12 +12710,13 @@ _Helpline: +91 9316566894_`;
           MODAL 4: CREATE / EDIT NEWS & SCHEME MODAL
           ========================================== */}
       {isNewsModalOpen && (
-        <div style={{
-          position: 'fixed', top: 0, left: 0, width: '100vw', height: '100vh',
+        <div data-lenis-prevent data-modal-lock="true" role="dialog" aria-modal="true" style={{
+          position: 'fixed', top: 0, left: 0, width: '100vw', height: '100dvh',
           backgroundColor: 'rgba(0,0,0,0.5)', backdropFilter: 'blur(4px)', zIndex: 1000,
-          display: 'flex', justifyContent: 'center', alignItems: 'center', padding: '20px'
+          display: 'flex', justifyContent: 'center', alignItems: 'center', padding: '20px',
+          overflow: 'hidden', overscrollBehavior: 'contain'
         }}>
-          <div className="card admin-modal-card" style={{ maxWidth: '640px' }}>
+          <div data-lenis-prevent className="card admin-modal-card" style={{ maxWidth: '640px' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid var(--border-light)', paddingBottom: '15px', marginBottom: '20px' }}>
               <h2 style={{ fontSize: '1.3rem', color: 'var(--text-dark)', margin: 0 }}>
                 {editingNews ? 'Edit Scheme / Announcement' : 'Create New Scheme / Announcement'}
@@ -12848,9 +12852,9 @@ _Helpline: +91 9316566894_`;
           MODAL 5: ADD / EDIT PRODUCT MODAL (UPGRADED ENTERPRISE 2-COLUMN WORKSPACE)
           ========================================== */}
       {isProductModalOpen && typeof document !== 'undefined' && createPortal(
-        <div className="admin-modal-overlay">
-          <div className="card admin-modal-workspace" role="dialog" aria-modal="true">
-            <form onSubmit={handleSaveProduct} style={{ display: 'flex', flexDirection: 'column', height: '100%', width: '100%', overflow: 'hidden', minWidth: 0 }}>
+        <div className="admin-modal-overlay" data-lenis-prevent data-modal-lock="true">
+          <div className="card admin-modal-workspace np-modal-shell" data-lenis-prevent role="dialog" aria-modal="true">
+            <form onSubmit={handleSaveProduct} style={{ display: 'flex', flexDirection: 'column', height: '100%', width: '100%', overflow: 'hidden', minWidth: 0, minHeight: 0 }}>
               
               {/* STICKY HEADER */}
               <div className="admin-workspace-header">
@@ -14023,24 +14027,27 @@ _Helpline: +91 9316566894_`;
 
         return createPortal(
         <div 
+          data-lenis-prevent
+          data-modal-lock="true"
           onClick={(e) => { if (e.target === e.currentTarget) handleCloseBulkImportModal(); }}
           style={{
             position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
-            width: '100vw', height: '100vh',
+            width: '100vw', height: '100dvh',
             backgroundColor: 'rgba(15, 23, 42, 0.78)', backdropFilter: 'blur(8px)',
             WebkitBackdropFilter: 'blur(8px)',
             zIndex: 100010,
             display: 'flex', justifyContent: 'center', alignItems: 'center',
-            padding: isBulkModalMaximized ? '6px' : '16px', boxSizing: 'border-box'
+            padding: isBulkModalMaximized ? '6px' : '16px', boxSizing: 'border-box',
+            overflow: 'hidden', overscrollBehavior: 'contain'
           }}
         >
-          <div className="card" style={{
+          <div data-lenis-prevent className="card np-modal-shell" style={{
             backgroundColor: '#ffffff',
             borderRadius: isBulkModalMaximized ? '8px' : '16px',
             width: isBulkModalMaximized ? '99vw' : '96vw',
             maxWidth: isBulkModalMaximized ? '100vw' : '1520px',
-            height: isBulkModalMaximized ? '98vh' : '94vh',
-            maxHeight: '98vh',
+            height: isBulkModalMaximized ? '98dvh' : '94dvh',
+            maxHeight: '98dvh',
             display: 'flex',
             flexDirection: 'column',
             boxShadow: '0 25px 65px -10px rgba(0, 0, 0, 0.5)',
@@ -14405,11 +14412,13 @@ _Helpline: +91 9316566894_`;
                     </div>
 
                     {/* HARD RESPONSIVE DATA TABLE WITH STICKY HEADERS & STICKY FIRST COLUMNS (EXTRA TALL & WIDE) */}
-                    <div className="bulk-desktop-table" style={{
+                    <div data-lenis-prevent className="bulk-desktop-table" style={{
                       flex: '1 1 0px',
                       minHeight: 0,
                       overflowX: 'auto',
                       overflowY: 'auto',
+                      WebkitOverflowScrolling: 'touch',
+                      overscrollBehavior: 'contain',
                       border: '1px solid #cbd5e1',
                       borderRadius: '10px',
                       backgroundColor: '#ffffff',
@@ -14580,7 +14589,7 @@ _Helpline: +91 9316566894_`;
                     </div>
 
                     {/* MOBILE PREVIEW SMART CARDS (Screens <= 768px - Touch-Friendly, No Cramped Tables) */}
-                    <div className="bulk-mobile-cards">
+                    <div data-lenis-prevent className="bulk-mobile-cards" style={{ overscrollBehavior: 'contain', WebkitOverflowScrolling: 'touch' }}>
                       {pageRows.length === 0 ? (
                         <div style={{ textAlign: 'center', padding: '30px', color: '#64748b' }}>
                           No products found matching filters.
@@ -15082,17 +15091,23 @@ _Helpline: +91 9316566894_`;
           ========================================== */}
       {editingBulkRow && typeof document !== 'undefined' && createPortal(
         <div 
+          data-lenis-prevent
+          data-modal-lock="true"
+          role="dialog"
+          aria-modal="true"
           onClick={(e) => { if (e.target === e.currentTarget) setEditingBulkRow(null); }}
           style={{
             position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
-            width: '100vw', height: '100vh',
+            width: '100vw', height: '100dvh',
             backgroundColor: 'rgba(15, 23, 42, 0.8)', backdropFilter: 'blur(6px)',
             zIndex: 100030, display: 'flex', justifyContent: 'center', alignItems: 'center',
-            padding: '16px', boxSizing: 'border-box'
+            padding: '16px', boxSizing: 'border-box',
+            overflow: 'hidden', overscrollBehavior: 'contain'
           }}
         >
-          <div className="card" style={{
-            width: '100%', maxWidth: '840px', maxHeight: '92vh', overflowY: 'auto',
+          <div data-lenis-prevent className="card" style={{
+            width: '100%', maxWidth: '840px', maxHeight: '92dvh', overflowY: 'auto',
+            WebkitOverflowScrolling: 'touch', overscrollBehavior: 'contain',
             borderRadius: '16px', padding: '24px', backgroundColor: '#ffffff',
             boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.4)',
             display: 'flex', flexDirection: 'column', gap: '18px', boxSizing: 'border-box'
@@ -15318,12 +15333,13 @@ _Helpline: +91 9316566894_`;
           MODAL 8: ADD / EDIT COMPANY MODAL
           ========================================== */}
       {isCompanyModalOpen && (
-        <div style={{
-          position: 'fixed', top: 0, left: 0, width: '100vw', height: '100vh',
+        <div data-lenis-prevent data-modal-lock="true" role="dialog" aria-modal="true" style={{
+          position: 'fixed', top: 0, left: 0, width: '100vw', height: '100dvh',
           backgroundColor: 'rgba(0,0,0,0.5)', backdropFilter: 'blur(4px)', zIndex: 1000,
-          display: 'flex', justifyContent: 'center', alignItems: 'center', padding: '20px'
+          display: 'flex', justifyContent: 'center', alignItems: 'center', padding: '20px',
+          overflow: 'hidden', overscrollBehavior: 'contain'
         }}>
-          <div className="card admin-modal-card" style={{ maxWidth: '660px' }}>
+          <div data-lenis-prevent className="card admin-modal-card" style={{ maxWidth: '660px' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid var(--border-light)', paddingBottom: '15px', marginBottom: '20px' }}>
               <div>
                 <h2 style={{ fontSize: '1.3rem', color: 'var(--text-dark)', margin: 0 }}>
@@ -15445,14 +15461,14 @@ _Helpline: +91 9316566894_`;
 
       {/* MODAL: ADD CUSTOM FIELD DEFINITION (STACKED ON TOP OF PRODUCT MODAL VIA PORTAL) */}
       {isCustomFieldModalOpen && typeof document !== 'undefined' && createPortal(
-        <div style={{ 
+        <div data-lenis-prevent data-modal-lock="true" style={{ 
           position: 'fixed', 
           top: 0, 
           left: 0, 
           right: 0, 
           bottom: 0, 
           width: '100vw', 
-          height: '100vh', 
+          height: '100dvh', 
           backgroundColor: 'rgba(15, 23, 42, 0.75)', 
           backdropFilter: 'blur(8px)', 
           WebkitBackdropFilter: 'blur(8px)',
@@ -15461,9 +15477,11 @@ _Helpline: +91 9316566894_`;
           justifyContent: 'center', 
           alignItems: 'center', 
           padding: '20px',
+          overflow: 'hidden',
+          overscrollBehavior: 'contain',
           boxSizing: 'border-box'
         }}>
-          <div className="card" style={{ maxWidth: '480px', width: '100%', padding: '24px', borderRadius: '16px', boxShadow: '0 25px 60px -15px rgba(0,0,0,0.5)', border: '1px solid var(--border-light)' }} role="dialog" aria-modal="true">
+          <div data-lenis-prevent className="card" style={{ maxWidth: '480px', width: '100%', maxHeight: '90dvh', overflowY: 'auto', WebkitOverflowScrolling: 'touch', overscrollBehavior: 'contain', padding: '24px', borderRadius: '16px', boxShadow: '0 25px 60px -15px rgba(0,0,0,0.5)', border: '1px solid var(--border-light)' }} role="dialog" aria-modal="true">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
               <h3 style={{ margin: 0, fontSize: '1.2rem', color: 'var(--text-dark)', fontWeight: '700' }}>Create New Custom Field</h3>
               <button type="button" onClick={() => setIsCustomFieldModalOpen(false)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-medium)', padding: '4px' }} aria-label="Close custom field modal"><X size={20} /></button>
@@ -15529,14 +15547,14 @@ _Helpline: +91 9316566894_`;
 
       {/* CONFIRMATION MODAL BEFORE CREATING / UPDATING PRODUCT */}
       {showSaveConfirm && typeof document !== 'undefined' && createPortal(
-        <div style={{
+        <div data-lenis-prevent data-modal-lock="true" style={{
           position: 'fixed',
           top: 0,
           left: 0,
           right: 0,
           bottom: 0,
           width: '100vw',
-          height: '100vh',
+          height: '100dvh',
           backgroundColor: 'rgba(15, 23, 42, 0.78)',
           backdropFilter: 'blur(8px)',
           WebkitBackdropFilter: 'blur(8px)',
@@ -15545,14 +15563,16 @@ _Helpline: +91 9316566894_`;
           justifyContent: 'center',
           zIndex: 100015,
           padding: '16px',
+          overflow: 'hidden',
+          overscrollBehavior: 'contain',
           boxSizing: 'border-box'
         }}>
-          <div className="card" style={{
+          <div data-lenis-prevent className="card np-modal-shell" style={{
             backgroundColor: '#ffffff',
             borderRadius: '16px',
             width: '100%',
             maxWidth: '520px',
-            maxHeight: 'min(92vh, 680px)',
+            maxHeight: 'min(92dvh, 680px)',
             display: 'flex',
             flexDirection: 'column',
             boxShadow: '0 25px 65px -10px rgba(0, 0, 0, 0.5)',
@@ -15592,13 +15612,15 @@ _Helpline: +91 9316566894_`;
               </button>
             </div>
 
-            <div style={{
+            <div data-lenis-prevent style={{
               padding: '18px 20px',
               display: 'flex',
               flexDirection: 'column',
               gap: '12px',
               overflowY: 'auto',
               flex: '1 1 auto',
+              minHeight: 0,
+              overscrollBehavior: 'contain',
               WebkitOverflowScrolling: 'touch'
             }}>
               <div style={{ backgroundColor: '#f1f5f9', borderRadius: '10px', padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: '9px', fontSize: '0.88rem' }}>
@@ -15708,6 +15730,10 @@ _Helpline: +91 9316566894_`;
       {/* PHOTO PREVIEW LIGHTBOX MODAL */}
       {previewImage && typeof document !== 'undefined' && createPortal(
         <div 
+          data-lenis-prevent
+          data-modal-lock="true"
+          role="dialog"
+          aria-modal="true"
           onClick={() => setPreviewImage(null)}
           style={{
             position: 'fixed',
@@ -15716,7 +15742,7 @@ _Helpline: +91 9316566894_`;
             right: 0,
             bottom: 0,
             width: '100vw',
-            height: '100vh',
+            height: '100dvh',
             backgroundColor: 'rgba(0, 0, 0, 0.88)',
             backdropFilter: 'blur(8px)',
             WebkitBackdropFilter: 'blur(8px)',
@@ -15726,6 +15752,8 @@ _Helpline: +91 9316566894_`;
             justifyContent: 'center',
             zIndex: 100020,
             padding: '20px',
+            overflow: 'hidden',
+            overscrollBehavior: 'contain',
             boxSizing: 'border-box'
           }}
         >
@@ -15785,22 +15813,23 @@ _Helpline: +91 9316566894_`;
           MODAL: CREATE / EDIT SUB-ADMIN (SUPERADMIN ONLY)
           ========================================== */}
       {isAdminModalOpen && typeof document !== 'undefined' && createPortal(
-        <div style={{
+        <div data-lenis-prevent data-modal-lock="true" role="dialog" aria-modal="true" style={{
           position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
-          width: '100vw', height: '100vh',
+          width: '100vw', height: '100dvh',
           backgroundColor: 'rgba(15, 23, 42, 0.75)',
           backdropFilter: 'blur(6px)', WebkitBackdropFilter: 'blur(6px)',
           zIndex: 100020,
           display: 'flex', alignItems: 'center', justifyContent: 'center',
           padding: '16px', boxSizing: 'border-box',
+          overflow: 'hidden',
           overscrollBehavior: 'contain'
         }}>
-          <div style={{
+          <div data-lenis-prevent className="np-modal-shell" style={{
             backgroundColor: '#ffffff',
             borderRadius: '16px',
             width: '100%',
             maxWidth: '680px',
-            maxHeight: '90vh',
+            maxHeight: '90dvh',
             display: 'flex',
             flexDirection: 'column',
             overflow: 'hidden',
@@ -15839,8 +15868,8 @@ _Helpline: +91 9316566894_`;
             </div>
 
             {/* Scrollable Form Body */}
-            <form onSubmit={handleSaveAdmin} style={{ display: 'flex', flexDirection: 'column', overflow: 'hidden', flex: 1 }}>
-              <div style={{ padding: '24px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '16px', flex: 1 }}>
+            <form onSubmit={handleSaveAdmin} style={{ display: 'flex', flexDirection: 'column', overflow: 'hidden', flex: 1, minHeight: 0 }}>
+              <div data-lenis-prevent style={{ padding: '24px', overflowY: 'auto', WebkitOverflowScrolling: 'touch', overscrollBehavior: 'contain', display: 'flex', flexDirection: 'column', gap: '16px', flex: 1, minHeight: 0 }}>
                 
                 {/* Row 1: Name & Phone */}
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '14px' }}>
@@ -16134,22 +16163,23 @@ _Helpline: +91 9316566894_`;
           MODAL: SUPERADMIN / USER PROFILE & SETTINGS
           ========================================== */}
       {isProfileModalOpen && typeof document !== 'undefined' && createPortal(
-        <div style={{
+        <div data-lenis-prevent data-modal-lock="true" role="dialog" aria-modal="true" style={{
           position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
-          width: '100vw', height: '100vh',
+          width: '100vw', height: '100dvh',
           backgroundColor: 'rgba(15, 23, 42, 0.75)',
           backdropFilter: 'blur(6px)', WebkitBackdropFilter: 'blur(6px)',
           zIndex: 100020,
           display: 'flex', alignItems: 'center', justifyContent: 'center',
           padding: '16px', boxSizing: 'border-box',
+          overflow: 'hidden',
           overscrollBehavior: 'contain'
         }}>
-          <div style={{
+          <div data-lenis-prevent className="np-modal-shell" style={{
             backgroundColor: '#ffffff',
             borderRadius: '16px',
             width: '100%',
             maxWidth: '560px',
-            maxHeight: '90vh',
+            maxHeight: '90dvh',
             display: 'flex',
             flexDirection: 'column',
             overflow: 'hidden',
@@ -16188,8 +16218,8 @@ _Helpline: +91 9316566894_`;
             </div>
 
             {/* Form Body */}
-            <form onSubmit={handleSaveProfile} style={{ display: 'flex', flexDirection: 'column', overflow: 'hidden', flex: 1 }}>
-              <div style={{ padding: '24px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '16px', flex: 1 }}>
+            <form onSubmit={handleSaveProfile} style={{ display: 'flex', flexDirection: 'column', overflow: 'hidden', flex: 1, minHeight: 0 }}>
+              <div data-lenis-prevent style={{ padding: '24px', overflowY: 'auto', WebkitOverflowScrolling: 'touch', overscrollBehavior: 'contain', display: 'flex', flexDirection: 'column', gap: '16px', flex: 1, minHeight: 0 }}>
                 
                 {/* Avatar Preview & Selection */}
                 <div style={{ display: 'flex', alignItems: 'center', gap: '16px', padding: '14px', backgroundColor: '#f8fafc', borderRadius: '12px', border: '1px solid #e2e8f0', flexWrap: 'wrap' }}>
@@ -16418,14 +16448,14 @@ _Helpline: +91 9316566894_`;
 
       {/* CLEAR VISITOR TRAFFIC LOGS MODAL (PORTAL) */}
       {showClearTrafficModal && typeof document !== 'undefined' && createPortal(
-        <div style={{
+        <div data-lenis-prevent data-modal-lock="true" style={{
           position: 'fixed',
           top: 0,
           left: 0,
           right: 0,
           bottom: 0,
           width: '100vw',
-          height: '100vh',
+          height: '100dvh',
           backgroundColor: 'rgba(15, 23, 42, 0.78)',
           backdropFilter: 'blur(8px)',
           WebkitBackdropFilter: 'blur(8px)',
@@ -16434,14 +16464,16 @@ _Helpline: +91 9316566894_`;
           justifyContent: 'center',
           zIndex: 100020,
           padding: '16px',
+          overflow: 'hidden',
+          overscrollBehavior: 'contain',
           boxSizing: 'border-box'
         }}>
-          <div className="card" style={{
+          <div data-lenis-prevent className="card np-modal-shell" style={{
             backgroundColor: '#ffffff',
             borderRadius: '16px',
             width: '100%',
             maxWidth: '520px',
-            maxHeight: 'min(92vh, 680px)',
+            maxHeight: 'min(92dvh, 680px)',
             display: 'flex',
             flexDirection: 'column',
             boxShadow: '0 25px 65px -10px rgba(0, 0, 0, 0.5)',
@@ -16491,7 +16523,7 @@ _Helpline: +91 9316566894_`;
             </div>
 
             {/* Modal Body */}
-            <div style={{ padding: '20px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '14px' }}>
+            <div data-lenis-prevent style={{ padding: '20px', overflowY: 'auto', flex: 1, minHeight: 0, WebkitOverflowScrolling: 'touch', overscrollBehavior: 'contain', display: 'flex', flexDirection: 'column', gap: '14px' }}>
               <div style={{
                 padding: '12px 14px', borderRadius: '8px',
                 backgroundColor: '#eff6ff', border: '1px solid #bfdbfe',

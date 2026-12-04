@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { useLiveSync, SYNC_EVENTS } from '../utils/liveSync';
 import { useLanguage } from '../context/LanguageContext';
+import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
 
 const getFutureDate = (daysAhead) => new Date(Date.now() + daysAhead * 24 * 60 * 60 * 1000).toISOString();
 
@@ -87,6 +88,7 @@ function NewsTicker() {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
   const [selectedNews, setSelectedNews] = useState(null);
+  useBodyScrollLock(Boolean(selectedNews));
   const [isLoading, setIsLoading] = useState(true);
   const [isTransitioning, setIsTransitioning] = useState(false);
 
@@ -508,17 +510,24 @@ function NewsTicker() {
       {/* Full Scheme Announcement Modal */}
       {selectedNews && (
         <div 
+          data-lenis-prevent
+          data-modal-lock="true"
+          role="dialog"
+          aria-modal="true"
           className="modal-backdrop-center"
           onClick={() => setSelectedNews(null)}
         >
           <div 
-            className="modal-content-card"
+            data-lenis-prevent
+            className="modal-content-card np-modal-shell"
             onClick={(e) => e.stopPropagation()}
             style={{
               padding: '0',
-              overflow: 'hidden',
-              maxHeight: '90vh',
+              maxHeight: '90dvh',
               overflowY: 'auto',
+              overflowX: 'hidden',
+              WebkitOverflowScrolling: 'touch',
+              overscrollBehavior: 'contain',
               boxShadow: '0 25px 60px rgba(0,0,0,0.3)',
               animation: 'fadeIn 0.25s cubic-bezier(0.4, 0, 0.2, 1)',
               position: 'relative'

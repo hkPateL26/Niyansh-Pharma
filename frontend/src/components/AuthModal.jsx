@@ -589,18 +589,19 @@ function AuthModal({ isOpen, onClose, onSuccess }) {
 
   return (
     <div 
+      data-lenis-prevent
       onClick={(e) => { if (e.target === e.currentTarget) handleModalClose(); }}
-      onWheel={(e) => { if (e.target === e.currentTarget) e.preventDefault(); }}
       style={{
         position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
         backgroundColor: 'rgba(15, 23, 42, 0.78)', backdropFilter: 'blur(6px)',
         zIndex: 1100, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px',
-        overscrollBehavior: 'contain'
+        overflow: 'hidden', overscrollBehavior: 'contain'
       }}
     >
       <div 
         role="dialog"
         aria-modal="true"
+        data-lenis-prevent
         aria-label={
           isLogin 
             ? 'Retailer Account Login' 
@@ -615,9 +616,10 @@ function AuthModal({ isOpen, onClose, onSuccess }) {
           padding: '24px 26px',
           position: 'relative', 
           backgroundColor: 'var(--card-bg, #ffffff)', 
-          maxHeight: '92vh', 
+          maxHeight: '92dvh', 
           overflowY: 'auto',
           overflowX: 'hidden',
+          WebkitOverflowScrolling: 'touch',
           borderRadius: '18px',
           boxShadow: '0 25px 50px -12px rgba(12, 61, 108, 0.25)',
           overscrollBehavior: 'contain'
