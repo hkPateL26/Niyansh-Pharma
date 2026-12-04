@@ -716,13 +716,13 @@ function AuthModal({ isOpen, onClose, onSuccess }) {
 
             {/* Document Security Guarantee */}
             <div style={{
-              backgroundColor: '#f0fdf4',
-              border: '1px solid #86efac',
+              backgroundColor: '#f0fdfa',
+              border: '1px solid #99f6e4',
               borderRadius: '8px',
               padding: '10px 14px',
               textAlign: 'left',
               fontSize: '0.8rem',
-              color: '#166534',
+              color: '#0f766e',
               lineHeight: '1.5',
               marginBottom: '16px',
               display: 'flex',
@@ -734,13 +734,13 @@ function AuthModal({ isOpen, onClose, onSuccess }) {
             </div>
 
             <div style={{
-              backgroundColor: 'rgba(37, 99, 235, 0.08)',
-              borderLeft: '4px solid #2563eb',
+              backgroundColor: 'rgba(10, 54, 92, 0.06)',
+              borderLeft: '3px solid var(--primary-blue, #0a365c)',
               borderRadius: '6px',
               padding: '14px',
               textAlign: 'left',
               fontSize: '0.84rem',
-              color: '#1e40af',
+              color: 'var(--primary-blue, #0a365c)',
               lineHeight: '1.55',
               marginBottom: '22px'
             }}>
@@ -780,7 +780,7 @@ function AuthModal({ isOpen, onClose, onSuccess }) {
               alignItems: 'center',
               gap: '8px'
             }}>
-              <Lock size={19} style={{ color: 'var(--primary-blue, #2563eb)' }} />
+              <Lock size={19} style={{ color: 'var(--primary-blue, #0a365c)' }} />
               <span>{t('auth.loginTitle', 'Chemist & Hospital Sign In')}</span>
             </h3>
             <p style={{ fontSize: '0.82rem', color: 'var(--text-medium, #64748b)', margin: 0, lineHeight: '1.4' }}>
@@ -808,7 +808,7 @@ function AuthModal({ isOpen, onClose, onSuccess }) {
                 gap: '6px',
                 background: 'none',
                 border: 'none',
-                color: 'var(--primary-blue, #2563eb)',
+                color: 'var(--primary-blue, #0a365c)',
                 fontSize: '0.85rem',
                 fontWeight: '700',
                 cursor: 'pointer',
@@ -840,7 +840,7 @@ function AuthModal({ isOpen, onClose, onSuccess }) {
               }}
               style={{
                 display: 'inline-flex', alignItems: 'center', gap: '6px',
-                color: 'var(--primary-blue, #2563eb)', fontSize: '0.85rem', fontWeight: '600',
+                color: 'var(--primary-blue, #0a365c)', fontSize: '0.85rem', fontWeight: '600',
                 background: 'none', border: 'none', cursor: 'pointer', padding: '4px 0'
               }}
             >
@@ -869,7 +869,7 @@ function AuthModal({ isOpen, onClose, onSuccess }) {
             color: '#1d4ed8', padding: '12px 14px', borderRadius: '8px', marginBottom: '16px',
             fontSize: '0.85rem', border: '1px solid #dbeafe', lineHeight: '1.4'
           }}>
-            <CheckCircle2 size={17} style={{ flexShrink: 0, marginTop: '2px', color: '#2563eb' }} />
+            <CheckCircle2 size={17} style={{ flexShrink: 0, marginTop: '2px', color: 'var(--primary-blue, #0a365c)' }} />
             <span>{infoMessage}</span>
           </div>
         )}
@@ -981,8 +981,8 @@ function AuthModal({ isOpen, onClose, onSuccess }) {
                   fontSize: '0.82rem',
                   fontWeight: '700',
                   backgroundColor: '#ffffff',
-                  color: 'var(--primary-blue, #2563eb)',
-                  border: '1.5px solid var(--primary-blue, #2563eb)',
+                  color: 'var(--primary-blue, #0a365c)',
+                  border: '1.5px solid var(--primary-blue, #0a365c)',
                   cursor: 'pointer',
                   transition: 'all 0.2s ease',
                   display: 'inline-flex',
@@ -1023,14 +1023,14 @@ function AuthModal({ isOpen, onClose, onSuccess }) {
                   width: '24px',
                   height: '24px',
                   borderRadius: '50%',
-                  backgroundColor: registerStep === 1 ? 'var(--primary-blue, #2563eb)' : '#10b981',
+                  backgroundColor: registerStep === 1 ? 'var(--primary-blue, #0a365c)' : '#0f766e',
                   color: '#ffffff',
                   fontSize: '0.76rem',
                   fontWeight: '800'
                 }}>
                   {registerStep === 2 ? '✓' : '1'}
                 </span>
-                <span style={{ fontSize: '0.84rem', fontWeight: '700', color: registerStep === 1 ? 'var(--primary-blue, #2563eb)' : '#10b981' }}>
+                <span style={{ fontSize: '0.84rem', fontWeight: '700', color: registerStep === 1 ? 'var(--primary-blue, #0a365c)' : '#0f766e' }}>
                   1. Store & Contact Info
                 </span>
               </div>
@@ -1045,14 +1045,14 @@ function AuthModal({ isOpen, onClose, onSuccess }) {
                   width: '24px',
                   height: '24px',
                   borderRadius: '50%',
-                  backgroundColor: registerStep === 2 ? 'var(--primary-blue, #2563eb)' : '#94a3b8',
+                  backgroundColor: registerStep === 2 ? 'var(--primary-blue, #0a365c)' : '#94a3b8',
                   color: '#ffffff',
                   fontSize: '0.76rem',
                   fontWeight: '800'
                 }}>
                   2
                 </span>
-                <span style={{ fontSize: '0.84rem', fontWeight: '700', color: registerStep === 2 ? 'var(--primary-blue, #2563eb)' : 'var(--text-light, #94a3b8)' }}>
+                <span style={{ fontSize: '0.84rem', fontWeight: '700', color: registerStep === 2 ? 'var(--primary-blue, #0a365c)' : 'var(--text-light, #94a3b8)' }}>
                   2. Licenses & KYC
                 </span>
               </div>
@@ -1209,7 +1209,7 @@ function AuthModal({ isOpen, onClose, onSuccess }) {
                       gap: '5px',
                       background: 'none',
                       border: 'none',
-                      color: 'var(--primary-blue, #2563eb)',
+                      color: 'var(--primary-blue, #0a365c)',
                       fontSize: '0.82rem',
                       fontWeight: '700',
                       cursor: 'pointer',
@@ -1219,7 +1219,7 @@ function AuthModal({ isOpen, onClose, onSuccess }) {
                     <ArrowLeft size={15} />
                     <span>← Edit Store & Contact Info</span>
                   </button>
-                  <span style={{ fontSize: '0.74rem', color: '#059669', backgroundColor: '#ecfdf5', padding: '3px 8px', borderRadius: '12px', fontWeight: '700' }}>
+                  <span style={{ fontSize: '0.74rem', color: '#0f766e', backgroundColor: '#f0fdfa', padding: '3px 8px', borderRadius: '6px', fontWeight: '700' }}>
                     Step 2 of 2
                   </span>
                 </div>
@@ -1235,10 +1235,10 @@ function AuthModal({ isOpen, onClose, onSuccess }) {
                   gap: '10px'
                 }}>
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '4px' }}>
-                    <span style={{ fontSize: '0.84rem', fontWeight: '800', color: 'var(--primary-blue, #2563eb)' }}>
+                    <span style={{ fontSize: '0.84rem', fontWeight: '800', color: 'var(--primary-blue, #0a365c)' }}>
                       1. Tax Identity (PAN & GSTIN)
                     </span>
-                    <span style={{ fontSize: '0.72rem', color: '#047857', backgroundColor: '#dcfce7', padding: '2px 8px', borderRadius: '10px', fontWeight: '700' }}>
+                    <span style={{ fontSize: '0.72rem', color: '#0f766e', backgroundColor: '#f0fdfa', padding: '2px 8px', borderRadius: '6px', fontWeight: '700' }}>
                       PAN Required • GSTIN Optional
                     </span>
                   </div>
@@ -1322,7 +1322,7 @@ function AuthModal({ isOpen, onClose, onSuccess }) {
                   gap: '10px'
                 }}>
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '4px' }}>
-                    <span style={{ fontSize: '0.84rem', fontWeight: '800', color: 'var(--primary-blue, #2563eb)' }}>
+                    <span style={{ fontSize: '0.84rem', fontWeight: '800', color: 'var(--primary-blue, #0a365c)' }}>
                       2. Drug Licenses (Form 20 & 21)
                     </span>
                     <span style={{ fontSize: '0.72rem', color: '#b91c1c', backgroundColor: '#fee2e2', padding: '2px 8px', borderRadius: '10px', fontWeight: '800' }}>

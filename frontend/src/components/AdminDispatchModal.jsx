@@ -549,8 +549,8 @@ export default function AdminDispatchModal({
                         type="button"
                         onClick={() => setCourierName(cName)}
                         style={{
-                          padding: '3px 9px',
-                          borderRadius: '999px',
+                          padding: '4px 9px',
+                          borderRadius: '6px',
                           fontSize: '0.72rem',
                           fontWeight: '600',
                           border: `1px solid ${courierName === cName ? '#7c3aed' : '#cbd5e1'}`,

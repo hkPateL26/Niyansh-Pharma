@@ -31,7 +31,7 @@ function Footer({ compact = false }) {
       <footer style={{ backgroundColor: '#0f172a', color: '#94a3b8', padding: '16px 20px', borderTop: '1px solid #1e293b', fontSize: '0.82rem' }}>
         <div className="container" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '12px' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <span style={{ color: '#4ade80' }}>●</span>
+            <span style={{ color: '#2dd4bf' }}>●</span>
             <span>{t('footer.tagline', 'Care • Quality • Trust • Rajkot, Gujarat')}</span>
           </div>
           <div>
@@ -135,7 +135,7 @@ function Footer({ compact = false }) {
               }}
               title="Official WhatsApp Wholesale Helpdesk"
             >
-              <MessageCircle size={15} color="#22c55e" />
+              <MessageCircle size={15} color="#2dd4bf" />
               <span>Official WhatsApp Dispatch Desk</span>
             </a>
           </div>

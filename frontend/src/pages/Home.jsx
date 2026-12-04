@@ -391,6 +391,13 @@ function Home({ addToCart }) {
         color: '#ffffff',
         padding: 'clamp(28px, 4.2vw, 46px) 0 clamp(26px, 4vw, 42px) 0'
       }}>
+        {/* Subtle Niyansh Pharma Circular Emblem Watermark Behind Hero */}
+        <div className="np-hero-logo-crest" aria-hidden="true">
+          <div className="np-hero-logo-ring">
+            <img src="/np-hero-logo.png" alt="" loading="eager" />
+          </div>
+        </div>
+
         <div className="container" style={{ position: 'relative', zIndex: 2 }}>
           <div className="hero-container-grid">
             <div style={{ minWidth: 0 }}>

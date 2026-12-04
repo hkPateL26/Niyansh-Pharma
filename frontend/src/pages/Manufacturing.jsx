@@ -98,9 +98,10 @@ function Manufacturing() {
         {/* Info Column */}
         <div>
           <span style={{
-            backgroundColor: 'rgba(12, 61, 108, 0.08)', color: 'var(--primary-blue)',
-            padding: '6px 14px', borderRadius: '20px', fontSize: '0.85rem', fontWeight: '700',
-            textTransform: 'uppercase', display: 'inline-block', marginBottom: '10px'
+            backgroundColor: 'var(--bg-surface-alt)', color: 'var(--primary-blue)',
+            border: '1px solid var(--border-light)',
+            padding: '5px 12px', borderRadius: '6px', fontSize: '0.8rem', fontWeight: '700',
+            textTransform: 'uppercase', letterSpacing: '0.05em', display: 'inline-block', marginBottom: '10px'
           }}>
             {t('manufacturing.badge', 'Third-Party & Contract Manufacturing')}
           </span>

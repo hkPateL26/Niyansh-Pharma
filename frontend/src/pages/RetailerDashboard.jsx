@@ -380,25 +380,18 @@ export default function RetailerDashboard({ reorderToCart }) {
   return (
     <div style={{ backgroundColor: 'var(--bg-main)', minHeight: '90vh', paddingBottom: '90px' }}>
 
-      {/* Chemist Identity Banner - Clean, High-Contrast Modern Enterprise Header */}
-      <section className="retailer-hero-banner" style={{ 
-        background: 'linear-gradient(135deg, #091e3a 0%, #0f2b48 50%, #153e66 100%)', 
-        color: '#ffffff', 
+      {/* Chemist Identity Banner - Clinical Navy Enterprise Header */}
+      <section className="retailer-hero-banner np-page-hero" style={{ 
         padding: '24px 16px', 
-        borderBottom: '1px solid rgba(255, 255, 255, 0.1)',
-        position: 'relative',
-        overflow: 'hidden'
+        borderBottom: '1px solid rgba(255, 255, 255, 0.1)'
       }}>
-        {/* Subtle decorative glow */}
-        <div style={{ position: 'absolute', top: '-50px', right: '-50px', width: '220px', height: '220px', borderRadius: '50%', background: 'radial-gradient(circle, rgba(56, 189, 248, 0.15) 0%, transparent 70%)', pointerEvents: 'none' }} />
-
-        <div style={{ maxWidth: '1240px', margin: '0 auto', position: 'relative', zIndex: 1 }}>
+        <div style={{ maxWidth: '1240px', margin: '0 auto', position: 'relative', zIndex: 2 }}>
           <div className="retailer-hero-inner" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '16px' }}>
             
             {/* Store & Chemist Details */}
             <div style={{ flex: '1 1 260px', minWidth: 0 }}>
-              <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', backgroundColor: 'rgba(16, 185, 129, 0.12)', border: '1px solid rgba(52, 211, 153, 0.3)', padding: '3px 10px', borderRadius: '20px', fontSize: '0.70rem', fontWeight: '800', letterSpacing: '0.4px', marginBottom: '8px', color: '#6ee7b7', maxWidth: '100%' }}>
-                <span style={{ width: '7px', height: '7px', borderRadius: '50%', backgroundColor: '#10b981', display: 'inline-block', boxShadow: '0 0 8px #10b981', flexShrink: 0 }}></span>
+              <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', backgroundColor: 'rgba(15, 118, 110, 0.2)', border: '1px solid rgba(45, 212, 191, 0.35)', padding: '3px 10px', borderRadius: '6px', fontSize: '0.70rem', fontWeight: '700', letterSpacing: '0.05em', marginBottom: '8px', color: '#5eead4', maxWidth: '100%' }}>
+                <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#2dd4bf', display: 'inline-block', flexShrink: 0 }}></span>
                 <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                   {t('retailerDashboard.verifiedPharmacyBadge', 'WHO-GMP VERIFIED B2B RETAIL PHARMACY')}
                 </span>
@@ -626,9 +619,10 @@ export default function RetailerDashboard({ reorderToCart }) {
                   <div style={{
                     width: '38px',
                     height: '38px',
-                    borderRadius: '10px',
-                    backgroundColor: '#eff6ff',
-                    color: '#2563eb',
+                    borderRadius: '8px',
+                    backgroundColor: 'var(--bg-surface-alt)',
+                    border: '1px solid var(--border-light)',
+                    color: 'var(--primary-blue)',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
@@ -640,14 +634,14 @@ export default function RetailerDashboard({ reorderToCart }) {
                     <span style={{ fontSize: '0.74rem', fontWeight: '800', color: 'var(--text-light)', textTransform: 'uppercase', letterSpacing: '0.5px', display: 'block' }}>
                       Available Credit Line
                     </span>
-                    <span style={{ fontSize: '0.7rem', fontWeight: '800', padding: '2px 7px', borderRadius: '10px', backgroundColor: '#eff6ff', color: '#2563eb', display: 'inline-block', marginTop: '2px' }}>
+                    <span style={{ fontSize: '0.7rem', fontWeight: '700', padding: '2px 7px', borderRadius: '6px', backgroundColor: 'var(--bg-surface-alt)', color: 'var(--primary-blue)', display: 'inline-block', marginTop: '2px', fontFamily: 'var(--font-family-mono)' }}>
                       {100 - creditUsedPercent}% Avail
                     </span>
                   </div>
                 </div>
               </div>
 
-              <div style={{ fontSize: '1.75rem', fontWeight: '900', color: '#2563eb', marginBottom: '4px', letterSpacing: '-0.02em' }} className="tabular-nums">
+              <div style={{ fontSize: '1.7rem', fontWeight: '800', color: 'var(--primary-blue)', marginBottom: '4px', letterSpacing: '-0.02em', fontFamily: 'var(--font-family-mono)' }} className="tabular-nums">
                 {formatINR(availableCredit)}
               </div>
               <div style={{ fontSize: '0.74rem', color: 'var(--text-light)' }}>
@@ -1132,7 +1126,7 @@ export default function RetailerDashboard({ reorderToCart }) {
                               color: st.text,
                               border: `1px solid ${st.border}`,
                               padding: '2px 8px',
-                              borderRadius: '20px',
+                              borderRadius: '6px',
                               fontSize: '0.72rem',
                               fontWeight: '700'
                             }}>
@@ -1140,9 +1134,9 @@ export default function RetailerDashboard({ reorderToCart }) {
                             </span>
                             <span style={{
                               backgroundColor: order.paymentStatus === 'Paid' ? '#ecfdf5' : ['Pending Verification', 'In Clearing'].includes(order.paymentStatus) ? '#fef3c7' : '#fef2f2',
-                              color: order.paymentStatus === 'Paid' ? '#047857' : ['Pending Verification', 'In Clearing'].includes(order.paymentStatus) ? '#b45309' : '#b91c1c',
+                              color: order.paymentStatus === 'Paid' ? '#0f766e' : ['Pending Verification', 'In Clearing'].includes(order.paymentStatus) ? '#b45309' : '#b91c1c',
                               padding: '2px 8px',
-                              borderRadius: '20px',
+                              borderRadius: '6px',
                               fontSize: '0.72rem',
                               fontWeight: '700'
                             }}>
@@ -1150,14 +1144,14 @@ export default function RetailerDashboard({ reorderToCart }) {
                             </span>
                             {order.trackingId && (
                               <span style={{
-                                backgroundColor: '#f1f5f9',
-                                color: '#0c3d6c',
-                                border: '1px solid #cbd5e1',
+                                backgroundColor: 'var(--bg-surface-alt)',
+                                color: 'var(--primary-blue)',
+                                border: '1px solid var(--border-light)',
                                 padding: '2px 8px',
-                                borderRadius: '20px',
+                                borderRadius: '6px',
                                 fontSize: '0.71rem',
-                                fontWeight: '800',
-                                fontFamily: 'monospace'
+                                fontWeight: '700',
+                                fontFamily: 'var(--font-family-mono)'
                               }}>
                                 Track ID: {order.trackingId}
                               </span>

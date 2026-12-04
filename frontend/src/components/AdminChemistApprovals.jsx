@@ -624,11 +624,11 @@ export default function AdminChemistApprovals({ token, showNotification }) {
                             display: 'inline-flex',
                             alignItems: 'center',
                             gap: '6px',
-                            backgroundColor: '#f0fdf4',
-                            border: '1.5px solid #86efac',
+                            backgroundColor: '#f0fdfa',
+                            border: '1px solid #99f6e4',
                             padding: '4px 10px',
-                            borderRadius: '8px',
-                            boxShadow: '0 2px 8px rgba(22, 163, 74, 0.15)'
+                            borderRadius: '6px',
+                            boxShadow: '0 2px 6px rgba(15, 118, 110, 0.12)'
                           }}>
                             <span style={{ fontSize: '0.78rem', color: '#166534', fontWeight: '700' }}>Approve Chemist?</span>
                             <button
@@ -772,10 +772,10 @@ export default function AdminChemistApprovals({ token, showNotification }) {
                           display: 'inline-flex',
                           alignItems: 'center',
                           gap: '6px',
-                          backgroundColor: '#f0fdf4',
-                          border: '1.5px solid #86efac',
+                          backgroundColor: '#f0fdfa',
+                          border: '1px solid #99f6e4',
                           padding: '4px 8px',
-                          borderRadius: '8px'
+                          borderRadius: '6px'
                         }}>
                           <span style={{ fontSize: '0.78rem', color: '#166534', fontWeight: '700' }}>Re-Approve?</span>
                           <button
@@ -913,7 +913,7 @@ export default function AdminChemistApprovals({ token, showNotification }) {
                         href={`https://wa.me/91${c.phone}?text=Hello%20${encodeURIComponent(c.name)}%2C%20regarding%20your%20Niyansh%20Pharma%20chemist%20registration%20for%20${encodeURIComponent(c.companyName)}.`} 
                         target="_blank" 
                         rel="noopener noreferrer"
-                        style={{ color: '#22c55e', display: 'inline-flex', alignItems: 'center', flexShrink: 0 }}
+                        style={{ color: '#0f766e', display: 'inline-flex', alignItems: 'center', flexShrink: 0 }}
                         title="Chat on WhatsApp"
                       >
                         <MessageSquare size={16} />
@@ -960,12 +960,12 @@ export default function AdminChemistApprovals({ token, showNotification }) {
                   <div style={{ 
                     minWidth: 0, 
                     overflow: 'hidden', 
-                    backgroundColor: isApproved ? '#f0fdf4' : '#f8fafc', 
+                    backgroundColor: isApproved ? '#f0fdfa' : '#f8fafc', 
                     padding: '8px 12px', 
                     borderRadius: '8px', 
-                    border: '1.5px solid ' + (isApproved ? '#86efac' : '#cbd5e1') 
+                    border: '1px solid ' + (isApproved ? '#99f6e4' : '#cbd5e1') 
                   }}>
-                    <span style={{ fontSize: '0.72rem', color: isApproved ? '#166534' : '#64748b', fontWeight: '800', textTransform: 'uppercase', letterSpacing: '0.5px', display: 'flex', alignItems: 'center', gap: '5px' }}>
+                    <span style={{ fontSize: '0.72rem', color: isApproved ? '#0f766e' : '#64748b', fontWeight: '800', textTransform: 'uppercase', letterSpacing: '0.5px', display: 'flex', alignItems: 'center', gap: '5px' }}>
                       <Key size={12} /> Wholesale Login Credentials
                     </span>
                     <div style={{ fontSize: '0.84rem', marginTop: '4px', color: '#1e293b' }}>

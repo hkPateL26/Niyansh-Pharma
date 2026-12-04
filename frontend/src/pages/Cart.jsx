@@ -68,8 +68,8 @@ export default function Cart({ cartItems = [], updateQuantity, removeFromCart, c
 
   return (
     <div style={{ backgroundColor: 'var(--bg-main)', minHeight: '85vh', paddingBottom: '48px' }}>
-      <div style={{ background: 'linear-gradient(135deg, #0c3d6c 0%, #15538e 100%)', color: '#ffffff', padding: '24px 0' }}>
-        <div className="container" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
+      <div className="np-page-hero" style={{ padding: '24px 0' }}>
+        <div className="container" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px', position: 'relative', zIndex: 2 }}>
           <div>
             <Link to="/products" style={{ color: '#bae6fd', fontSize: '0.82rem', fontWeight: '700', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '5px', marginBottom: '6px' }}>
               <ArrowLeft size={14} /> Continue Shopping Medicines

@@ -232,16 +232,16 @@ function NewsFeed() {
           bgColor: '#fff7ed',
           textColor: '#c2410c',
           borderColor: '#fed7aa',
-          badgeGradient: 'linear-gradient(135deg, #ea580c, #f97316)'
+          badgeGradient: '#c2410c'
         };
       case 'Price Update':
         return {
           icon: <TrendingDown size={14} />,
           label: 'Price Update',
           bgColor: '#ecfdf5',
-          textColor: '#047857',
-          borderColor: '#a7f3d0',
-          badgeGradient: 'linear-gradient(135deg, #059669, #10b981)'
+          textColor: '#0f766e',
+          borderColor: '#99f6e4',
+          badgeGradient: '#0f766e'
         };
       case 'New Launch':
         return {
@@ -250,16 +250,16 @@ function NewsFeed() {
           bgColor: '#f5f3ff',
           textColor: '#6d28d9',
           borderColor: '#ddd6fe',
-          badgeGradient: 'linear-gradient(135deg, #7c3aed, #8b5cf6)'
+          badgeGradient: '#6d28d9'
         };
       case 'Notice':
         return {
           icon: <Bell size={14} />,
           label: 'Notice',
           bgColor: '#eff6ff',
-          textColor: '#1d4ed8',
+          textColor: '#0A365C',
           borderColor: '#bfdbfe',
-          badgeGradient: 'linear-gradient(135deg, #2563eb, #3b82f6)'
+          badgeGradient: '#0A365C'
         };
       default:
         return {
@@ -268,7 +268,7 @@ function NewsFeed() {
           bgColor: '#f8fafc',
           textColor: '#334155',
           borderColor: '#e2e8f0',
-          badgeGradient: 'linear-gradient(135deg, #475569, #64748b)'
+          badgeGradient: '#334155'
         };
     }
   };
@@ -359,39 +359,28 @@ function NewsFeed() {
   };
 
   return (
-    <div style={{ width: '100%', minHeight: '100vh', backgroundColor: '#f8fafc', paddingBottom: '80px' }} className="animate-fade-in">
+    <div style={{ width: '100%', minHeight: '100vh', backgroundColor: 'var(--bg-main)', paddingBottom: '80px' }}>
       
       {/* Header Banner */}
-      <section 
-        style={{
-          background: 'linear-gradient(135deg, #072340 0%, #0c3d6c 60%, #1b75bc 100%)',
-          color: '#ffffff',
-          padding: '32px 0 28px 0',
-          position: 'relative',
-          overflow: 'hidden',
-          borderBottom: '4px solid var(--secondary-green)'
-        }}
-      >
-        <div className="container">
+      <section className="np-page-hero" style={{ padding: '32px 0 28px 0', borderBottom: '2px solid #0f766e' }}>
+        <div className="container" style={{ position: 'relative', zIndex: 2 }}>
           <div style={{ maxWidth: '800px', margin: '0 auto', textAlign: 'center' }}>
             <span 
               style={{
-                backgroundColor: 'rgba(255, 255, 255, 0.15)',
-                color: '#93c5fd',
-                padding: '6px 16px',
-                borderRadius: '30px',
-                fontSize: '0.8rem',
+                borderLeft: '2px solid #2dd4bf',
+                paddingLeft: '10px',
+                color: '#5eead4',
+                fontSize: '0.78rem',
                 fontWeight: '700',
                 textTransform: 'uppercase',
-                letterSpacing: '1px',
+                letterSpacing: '0.08em',
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: '6px',
-                marginBottom: '18px',
-                backdropFilter: 'blur(4px)'
+                marginBottom: '16px'
               }}
             >
-              <Flame size={14} color="#f97316" />
+              <Flame size={14} color="#f59e0b" />
               Live Trade Intelligence & Schemes
             </span>
 
@@ -468,17 +457,16 @@ function NewsFeed() {
 
               <div 
                 style={{
-                  backgroundColor: 'rgba(255, 255, 255, 0.1)',
-                  backdropFilter: 'blur(6px)',
-                  padding: '8px 18px',
-                  borderRadius: '12px',
+                  backgroundColor: 'rgba(5, 21, 38, 0.45)',
+                  padding: '8px 16px',
+                  borderRadius: '8px',
                   display: 'flex',
                   alignItems: 'center',
                   gap: '8px',
-                  border: '1px solid rgba(255, 255, 255, 0.15)'
+                  border: '1px solid rgba(255, 255, 255, 0.14)'
                 }}
               >
-                <TrendingDown size={16} color="#4ade80" />
+                <TrendingDown size={16} color="#2dd4bf" />
                 <span style={{ fontSize: '0.9rem', fontWeight: '600' }}>
                   <strong>{priceCount}</strong> Price Revisions
                 </span>
@@ -1094,12 +1082,12 @@ function NewsFeed() {
             {/* Modal Header */}
             <div 
               style={{
-                padding: '24px',
+                padding: '22px 24px',
                 borderBottom: '1px solid var(--border-light)',
                 display: 'flex',
                 justifyContent: 'space-between',
                 alignItems: 'flex-start',
-                background: 'linear-gradient(135deg, #f8fafc, #edf2f7)'
+                backgroundColor: 'var(--bg-surface-alt)'
               }}
             >
               <div>
@@ -1114,8 +1102,8 @@ function NewsFeed() {
                           gap: '5px',
                           background: meta.badgeGradient,
                           color: '#ffffff',
-                          padding: '4px 12px',
-                          borderRadius: '20px',
+                          padding: '4px 10px',
+                          borderRadius: '6px',
                           fontSize: '0.75rem',
                           fontWeight: '700'
                         }}
@@ -1131,10 +1119,10 @@ function NewsFeed() {
                       display: 'inline-flex',
                       alignItems: 'center',
                       gap: '4px',
-                      backgroundColor: 'rgba(12, 61, 108, 0.1)',
+                      backgroundColor: 'rgba(10, 54, 92, 0.08)',
                       color: 'var(--primary-blue)',
-                      padding: '4px 12px',
-                      borderRadius: '20px',
+                      padding: '4px 10px',
+                      borderRadius: '6px',
                       fontSize: '0.75rem',
                       fontWeight: '700'
                     }}
@@ -1151,8 +1139,8 @@ function NewsFeed() {
                         gap: '4px',
                         backgroundColor: '#fef3c7',
                         color: '#92400e',
-                        padding: '4px 12px',
-                        borderRadius: '20px',
+                        padding: '4px 10px',
+                        borderRadius: '6px',
                         fontSize: '0.75rem',
                         fontWeight: '600'
                       }}
@@ -1209,9 +1197,9 @@ function NewsFeed() {
               {activeModalNews.category === 'Scheme' && (
                 <div 
                   style={{
-                    background: 'linear-gradient(135deg, #fff7ed, #ffedd5)',
+                    backgroundColor: '#fff7ed',
                     border: '1px solid #fed7aa',
-                    borderRadius: '10px',
+                    borderRadius: '8px',
                     padding: '16px',
                     marginBottom: '20px',
                     display: 'flex',

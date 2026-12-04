@@ -1426,19 +1426,16 @@ _Rajkot Wholesale Hub | Support: +91 9316566894_`;
     <div className="quickorder-page-wrapper" style={{ backgroundColor: 'var(--bg-main)', minHeight: '100vh' }}>
       {/* Top Breadcrumb & Quick Portal Hero */}
       <div
+        className="np-page-hero"
         style={{
-          background: 'linear-gradient(135deg, #0c3d6c 0%, #1b75bc 100%)',
-          color: '#ffffff',
-          padding: '16px 0 14px 0',
-          borderBottom: '1px solid rgba(255, 255, 255, 0.15)',
-          boxShadow: '0 4px 15px rgba(12, 61, 108, 0.12)'
+          padding: '18px 0 16px 0'
         }}
       >
-        <div className="container">
+        <div className="container" style={{ position: 'relative', zIndex: 2 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
             <div>
-              <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', background: 'rgba(255, 255, 255, 0.15)', backdropFilter: 'blur(8px)', padding: '3px 10px', borderRadius: '20px', fontSize: '0.74rem', fontWeight: '700', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '4px', color: '#ffedd5' }}>
-                <Flame size={13} color="#f97316" /> {t('quickOrder.badge', 'Wholesale Quick Booking')}
+              <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', background: 'rgba(15, 118, 110, 0.2)', border: '1px solid rgba(45, 212, 191, 0.35)', padding: '3px 10px', borderRadius: '6px', fontSize: '0.72rem', fontWeight: '700', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '6px', color: '#5eead4' }}>
+                <Flame size={12} color="#2dd4bf" /> {t('quickOrder.badge', 'Wholesale Quick Booking')}
               </div>
               <h1 style={{ color: '#ffffff', fontSize: '1.5rem', fontWeight: '800', margin: 0, letterSpacing: '-0.3px', lineHeight: 1.2 }}>
                 {t('quickOrder.title', 'Wholesale Quick Order Matrix')}
@@ -1830,12 +1827,12 @@ _Rajkot Wholesale Hub | Support: +91 9316566894_`;
                     style={{
                       flexShrink: 0,
                       padding: '5px 12px',
-                      borderRadius: '20px',
+                      borderRadius: '6px',
                       fontSize: '0.78rem',
                       fontWeight: isSelected ? '700' : '600',
-                      border: isSelected ? '1px solid #0c3d6c' : '1px solid #e2e8f0',
-                      backgroundColor: isSelected ? '#0c3d6c' : '#ffffff',
-                      color: isSelected ? '#ffffff' : '#475569',
+                      border: isSelected ? '1px solid var(--primary-blue, #0a365c)' : '1px solid var(--border-light, #dce3ec)',
+                      backgroundColor: isSelected ? 'var(--primary-blue, #0a365c)' : 'var(--bg-surface, #ffffff)',
+                      color: isSelected ? '#ffffff' : 'var(--text-medium)',
                       cursor: 'pointer',
                       transition: 'all 0.15s ease'
                     }}
@@ -3489,9 +3486,9 @@ _Rajkot Wholesale Hub | Support: +91 9316566894_`;
                     </div>
                   </div>
 
-                  <div style={{ backgroundColor: '#eff6ff', border: '1px solid #bfdbfe', padding: '12px', borderRadius: '10px', textAlign: 'center' }}>
-                    <div style={{ fontSize: '0.72rem', color: '#1d4ed8', fontWeight: '700', textTransform: 'uppercase' }}>Credit Limit</div>
-                    <div style={{ fontSize: '1.25rem', fontWeight: '900', color: '#2563eb', marginTop: '2px' }}>
+                  <div style={{ backgroundColor: 'var(--bg-surface-alt)', border: '1px solid var(--border-light)', padding: '12px', borderRadius: '8px', textAlign: 'center' }}>
+                    <div style={{ fontSize: '0.72rem', color: 'var(--primary-blue)', fontWeight: '700', textTransform: 'uppercase' }}>Credit Limit</div>
+                    <div style={{ fontSize: '1.25rem', fontWeight: '800', color: 'var(--primary-blue)', marginTop: '2px', fontFamily: 'var(--font-family-mono)' }} className="tabular-nums">
                       ₹{ledgerData.creditLimit?.toLocaleString('en-IN')}
                     </div>
                   </div>
@@ -3500,8 +3497,9 @@ _Rajkot Wholesale Hub | Support: +91 9316566894_`;
                 {/* Instant UPI Pay Card */}
                 <div
                   style={{
-                    background: 'linear-gradient(135deg, #0c3d6c 0%, #1b75bc 100%)',
-                    borderRadius: '12px',
+                    backgroundColor: '#07223B',
+                    borderRadius: '10px',
+                    border: '1px solid rgba(255,255,255,0.12)',
                     padding: '16px',
                     color: '#ffffff',
                     marginBottom: '18px',
@@ -3513,13 +3511,13 @@ _Rajkot Wholesale Hub | Support: +91 9316566894_`;
                   }}
                 >
                   <div>
-                    <div style={{ fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.5px', color: '#bae6fd', fontWeight: '700' }}>
+                    <div style={{ fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.5px', color: '#5eead4', fontWeight: '700' }}>
                       Instant Dues Settlement (0% Surcharge)
                     </div>
-                    <div style={{ fontSize: '0.92rem', fontWeight: '800', marginTop: '2px' }}>
+                    <div style={{ fontSize: '0.92rem', fontWeight: '700', marginTop: '2px', fontFamily: 'var(--font-family-mono)' }}>
                       UPI ID: 9909923130@kotak (NIYANSH PHARMA)
                     </div>
-                    <div style={{ fontSize: '0.75rem', color: '#e0f2fe', marginTop: '2px' }}>
+                    <div style={{ fontSize: '0.75rem', color: '#cbd5e1', marginTop: '2px' }}>
                       Pay using Google Pay, PhonePe, Paytm, or BHIM UPI
                     </div>
                   </div>
@@ -3529,7 +3527,7 @@ _Rajkot Wholesale Hub | Support: +91 9316566894_`;
                       href={`upi://pay?pa=9909923130@kotak&pn=NIYANSH%20PHARMA&am=${ledgerData.outstandingBalance || 0}&cu=INR&tn=Wholesale%20Ledger%20Settlement`}
                       style={{
                         padding: '9px 16px',
-                        backgroundColor: '#22c55e',
+                        backgroundColor: '#0f766e',
                         color: '#ffffff',
                         borderRadius: '6px',
                         fontWeight: '800',

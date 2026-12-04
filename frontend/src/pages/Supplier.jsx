@@ -176,9 +176,10 @@ function Supplier() {
         <div style={{ display: 'flex', flexDirection: 'column', gap: '24px', minWidth: 0 }}>
           <div>
             <span style={{
-              backgroundColor: 'rgba(27, 117, 188, 0.1)', color: 'var(--accent-blue)',
-              padding: '6px 14px', borderRadius: '20px', fontSize: '0.85rem', fontWeight: '700',
-              textTransform: 'uppercase', display: 'inline-block', marginBottom: '10px'
+              backgroundColor: 'var(--bg-surface-alt)', color: 'var(--primary-blue)',
+              border: '1px solid var(--border-light)',
+              padding: '5px 12px', borderRadius: '6px', fontSize: '0.8rem', fontWeight: '700',
+              textTransform: 'uppercase', letterSpacing: '0.05em', display: 'inline-block', marginBottom: '10px'
             }}>
               {t('supplier.badge', 'Pharmaceutical Manufacturer Onboarding')}
             </span>
@@ -192,7 +193,7 @@ function Supplier() {
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
             <div style={{ display: 'flex', gap: '15px', alignItems: 'flex-start' }}>
-              <div style={{ backgroundColor: '#ffffff', padding: '10px', borderRadius: '50%', color: 'var(--accent-blue)', display: 'flex', boxShadow: 'var(--card-shadow)' }}>
+              <div style={{ backgroundColor: 'var(--bg-surface)', border: '1px solid var(--border-light)', padding: '10px', borderRadius: '8px', color: 'var(--primary-blue)', display: 'flex' }}>
                 <TrendingUp size={20} />
               </div>
               <div>
@@ -206,7 +207,7 @@ function Supplier() {
             </div>
 
             <div style={{ display: 'flex', gap: '15px', alignItems: 'flex-start' }}>
-              <div style={{ backgroundColor: '#ffffff', padding: '10px', borderRadius: '50%', color: 'var(--accent-blue)', display: 'flex', boxShadow: 'var(--card-shadow)' }}>
+              <div style={{ backgroundColor: 'var(--bg-surface)', border: '1px solid var(--border-light)', padding: '10px', borderRadius: '8px', color: 'var(--primary-blue)', display: 'flex' }}>
                 <Factory size={20} />
               </div>
               <div>

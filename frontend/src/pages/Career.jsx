@@ -180,7 +180,7 @@ function Career() {
               <div key={i} className="card card-hover-pharma" style={{ padding: '25px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
                   <h3 style={{ fontSize: '1.15rem', color: 'var(--primary-blue)' }}>{pos.title}</h3>
-                  <span style={{ fontSize: '0.75rem', padding: '4px 10px', backgroundColor: 'rgba(56, 142, 60, 0.1)', color: 'var(--secondary-green)', borderRadius: '20px', fontWeight: '700' }}>
+                  <span style={{ fontSize: '0.75rem', padding: '3px 10px', backgroundColor: 'rgba(15, 118, 110, 0.1)', border: '1px solid rgba(15, 118, 110, 0.2)', color: 'var(--pharma-teal, #0f766e)', borderRadius: '6px', fontWeight: '700' }}>
                     {pos.type}
                   </span>
                 </div>

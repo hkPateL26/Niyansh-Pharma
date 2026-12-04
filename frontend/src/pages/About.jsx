@@ -19,7 +19,6 @@ import {
   Mail
 } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
-import PharmaMoleculesCanvas from '../components/PharmaMoleculesCanvas';
 import AnimatedCounter from '../components/AnimatedCounter';
 import useScrollReveal from '../hooks/useScrollReveal';
 import { getCachedBanners, setCachedBanners, DEFAULT_ABOUT_HERO_BG } from '../utils/settingsCache';
@@ -184,28 +183,33 @@ function About() {
     <div style={{ width: '100%' }} className="animate-fade-in">
       
       {/* Hero Section */}
-      <section style={{
-        background: heroImage
-          ? `linear-gradient(135deg, rgba(12, 61, 108, 0.95), rgba(27, 117, 188, 0.88)), url("${heroImage}")`
-          : 'linear-gradient(135deg, rgba(12, 61, 108, 0.98), rgba(27, 117, 188, 0.92))',
+      <section className="np-page-hero" style={heroImage ? {
+        backgroundImage: `linear-gradient(145deg, rgba(7, 34, 59, 0.94), rgba(10, 48, 82, 0.92)), url("${heroImage}")`,
         backgroundSize: 'cover',
         backgroundPosition: 'center',
         color: '#ffffff',
-        padding: 'clamp(32px, 5vw, 50px) 0 clamp(36px, 5.5vw, 56px) 0',
-        position: 'relative',
-        overflow: 'hidden'
+        padding: 'clamp(34px, 5vw, 52px) 0 clamp(36px, 5.5vw, 54px) 0'
+      } : {
+        color: '#ffffff',
+        padding: 'clamp(34px, 5vw, 52px) 0 clamp(36px, 5.5vw, 54px) 0'
       }}>
-        {/* Floating Molecule Particle Mesh with Niyansh Pharma Watermark */}
-        <PharmaMoleculesCanvas particleCount={30} speed={0.40} />
+        {/* Subtle Niyansh Pharma Circular Emblem Watermark Behind Hero */}
+        <div className="np-hero-logo-crest" aria-hidden="true">
+          <div className="np-hero-logo-ring">
+            <img src="/np-hero-logo.png" alt="" loading="lazy" />
+          </div>
+        </div>
         <div className="container" style={{ textAlign: 'center', maxWidth: '850px', position: 'relative', zIndex: 2 }}>
           <span style={{
-            backgroundColor: 'var(--secondary-green)',
-            padding: '6px 16px',
-            borderRadius: '20px',
-            fontSize: '0.82rem',
+            backgroundColor: 'rgba(15, 118, 110, 0.25)',
+            border: '1px solid rgba(45, 212, 191, 0.35)',
+            color: '#5eead4',
+            padding: '5px 14px',
+            borderRadius: '6px',
+            fontSize: '0.8rem',
             fontWeight: '700',
             textTransform: 'uppercase',
-            letterSpacing: '1px',
+            letterSpacing: '0.06em',
             display: 'inline-block',
             marginBottom: '18px'
           }}>
@@ -259,13 +263,15 @@ function About() {
         <div className="container responsive-split-layout">
           <div>
             <span style={{
-              backgroundColor: 'rgba(12, 61, 108, 0.08)',
+              backgroundColor: 'var(--bg-surface-alt)',
+              border: '1px solid var(--border-light)',
               color: 'var(--primary-blue)',
-              padding: '6px 14px',
-              borderRadius: '20px',
-              fontSize: '0.85rem',
+              padding: '5px 12px',
+              borderRadius: '6px',
+              fontSize: '0.8rem',
               fontWeight: '700',
               textTransform: 'uppercase',
+              letterSpacing: '0.05em',
               display: 'inline-block',
               marginBottom: '15px'
             }}>
@@ -419,7 +425,7 @@ function About() {
             <Link 
               to="/companies" 
               className="btn btn-outline"
-              style={{ fontWeight: '700', padding: '10px 24px', fontSize: '0.9rem', borderRadius: '30px', borderColor: 'var(--primary-blue)', color: 'var(--primary-blue)' }}
+              style={{ fontWeight: '700', padding: '10px 24px', fontSize: '0.9rem', borderRadius: '8px', borderColor: 'var(--primary-blue)', color: 'var(--primary-blue)' }}
             >
               Explore All Authorized Pharmaceutical Companies &rarr;
             </Link>
@@ -501,9 +507,10 @@ function About() {
 
       {/* Call To Action Strip */}
       <section style={{
-        background: 'linear-gradient(135deg, var(--primary-blue), #1b75bc)',
+        backgroundColor: '#0A365C',
+        borderTop: '1px solid rgba(255, 255, 255, 0.1)',
         color: '#ffffff',
-        padding: '60px 0'
+        padding: '48px 0'
       }}>
         <div className="container" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '30px' }}>
           <div>

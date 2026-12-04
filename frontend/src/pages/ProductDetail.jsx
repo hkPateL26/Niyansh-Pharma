@@ -183,7 +183,7 @@ function ProductDetail({ addToCart }) {
             <button
               onClick={handleShare}
               className="btn btn-outline btn-sm"
-              style={{ padding: '5px 12px', fontSize: '0.78rem', gap: '5px', borderRadius: '20px', backgroundColor: '#fff', whiteSpace: 'nowrap' }}
+              style={{ padding: '5px 12px', fontSize: '0.78rem', gap: '5px', borderRadius: '8px', backgroundColor: 'var(--bg-surface)', whiteSpace: 'nowrap' }}
               title="Copy product link"
             >
               <Share2 size={13} /> {copied ? t('productDetail.linkCopied', 'Link Copied!') : t('productDetail.share', 'Share')}
@@ -191,7 +191,7 @@ function ProductDetail({ addToCart }) {
             <Link 
               to="/products" 
               className="btn btn-outline btn-sm"
-              style={{ padding: '5px 12px', fontSize: '0.78rem', gap: '5px', borderRadius: '20px', backgroundColor: '#fff', textDecoration: 'none', whiteSpace: 'nowrap' }}
+              style={{ padding: '5px 12px', fontSize: '0.78rem', gap: '5px', borderRadius: '8px', backgroundColor: 'var(--bg-surface)', textDecoration: 'none', whiteSpace: 'nowrap' }}
             >
               <ArrowLeft size={13} /> {t('productDetail.backToCatalog', 'All Products')}
             </Link>
@@ -228,11 +228,11 @@ function ProductDetail({ addToCart }) {
                 <span style={{
                   position: 'absolute', top: '12px', left: '12px',
                   backgroundColor: '#fef3c7', color: '#b45309',
-                  padding: '4px 10px', borderRadius: '20px', fontWeight: '700',
-                  fontSize: '0.75rem', border: '1px solid #fde68a',
+                  padding: '3px 9px', borderRadius: '6px', fontWeight: '700',
+                  fontSize: '0.74rem', border: '1px solid #fde68a',
                   display: 'flex', alignItems: 'center', gap: '4px', zIndex: 2
                 }}>
-                  ★ Featured Formulation
+                  Featured Formulation
                 </span>
               )}
 
@@ -406,14 +406,14 @@ function ProductDetail({ addToCart }) {
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', marginBottom: '10px' }}>
                 {product.brand && (
                   <span style={{
-                    backgroundColor: 'rgba(12, 61, 108, 0.08)',
+                    backgroundColor: 'var(--bg-surface-alt)',
                     color: 'var(--primary-blue)',
-                    padding: '4px 12px',
-                    borderRadius: '20px',
-                    fontSize: '0.8rem',
+                    padding: '4px 10px',
+                    borderRadius: '6px',
+                    fontSize: '0.78rem',
                     fontWeight: '700',
                     textTransform: 'uppercase',
-                    border: '1px solid rgba(12, 61, 108, 0.15)',
+                    border: '1px solid var(--border-light)',
                     display: 'inline-flex',
                     alignItems: 'center',
                     gap: '4px'
@@ -422,17 +422,17 @@ function ProductDetail({ addToCart }) {
                   </span>
                 )}
                 {product.sku && (
-                  <span style={{ fontSize: '0.78rem', color: 'var(--text-medium)', backgroundColor: 'var(--bg-surface-alt)', border: '1px solid var(--border-light)', padding: '4px 10px', borderRadius: '15px', fontWeight: '700' }}>
+                  <span style={{ fontSize: '0.76rem', color: 'var(--text-medium)', backgroundColor: 'var(--bg-surface-alt)', border: '1px solid var(--border-light)', padding: '4px 10px', borderRadius: '6px', fontWeight: '700', fontFamily: 'var(--font-family-mono)' }}>
                     SKU: {product.sku}
                   </span>
                 )}
                 {product.form && (
-                  <span style={{ fontSize: '0.78rem', color: '#0284c7', backgroundColor: 'rgba(2, 132, 199, 0.12)', border: '1px solid rgba(2, 132, 199, 0.25)', padding: '4px 10px', borderRadius: '15px', fontWeight: '700' }}>
+                  <span style={{ fontSize: '0.78rem', color: 'var(--primary-blue)', backgroundColor: 'var(--bg-surface-alt)', border: '1px solid var(--border-light)', padding: '4px 10px', borderRadius: '6px', fontWeight: '700' }}>
                     {product.form}
                   </span>
                 )}
                 {product.subCategory && (
-                  <span style={{ fontSize: '0.78rem', color: 'var(--secondary-green)', backgroundColor: '#ecfdf5', padding: '4px 10px', borderRadius: '15px', fontWeight: '600' }}>
+                  <span style={{ fontSize: '0.78rem', color: 'var(--pharma-teal, #0f766e)', backgroundColor: '#f0fdfa', border: '1px solid #ccfbf1', padding: '4px 10px', borderRadius: '6px', fontWeight: '600' }}>
                     {product.subCategory}
                   </span>
                 )}
@@ -809,7 +809,7 @@ function ProductDetail({ addToCart }) {
               <Link
                 to="/products"
                 className="btn btn-outline btn-sm related-view-all-btn"
-                style={{ textDecoration: 'none', whiteSpace: 'nowrap', flexShrink: 0, borderRadius: '20px', padding: '7px 14px', fontSize: '0.8rem' }}
+                style={{ textDecoration: 'none', whiteSpace: 'nowrap', flexShrink: 0, borderRadius: '8px', padding: '7px 14px', fontSize: '0.8rem' }}
               >
                 {t('productDetail.viewAllCatalog', 'View All Catalog →')}
               </Link>

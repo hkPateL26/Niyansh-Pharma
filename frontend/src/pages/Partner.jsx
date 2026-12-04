@@ -96,9 +96,10 @@ function Partner() {
         <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
           <div>
             <span style={{
-              backgroundColor: 'rgba(56, 142, 60, 0.1)', color: 'var(--secondary-green)',
-              padding: '6px 14px', borderRadius: '20px', fontSize: '0.85rem', fontWeight: '700',
-              textTransform: 'uppercase', display: 'inline-block', marginBottom: '10px'
+              backgroundColor: 'rgba(15, 118, 110, 0.1)', color: 'var(--pharma-teal, #0f766e)',
+              border: '1px solid rgba(15, 118, 110, 0.25)',
+              padding: '5px 12px', borderRadius: '6px', fontSize: '0.8rem', fontWeight: '700',
+              textTransform: 'uppercase', letterSpacing: '0.05em', display: 'inline-block', marginBottom: '10px'
             }}>
               {t('partner.badge', 'Retailer & Healthcare Business Partnership')}
             </span>
@@ -112,7 +113,7 @@ function Partner() {
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
             <div style={{ display: 'flex', gap: '15px', alignItems: 'flex-start' }}>
-              <div style={{ backgroundColor: '#ffffff', padding: '10px', borderRadius: '50%', color: 'var(--secondary-green)', display: 'flex', boxShadow: 'var(--card-shadow)' }}>
+              <div style={{ backgroundColor: 'var(--bg-surface)', border: '1px solid var(--border-light)', padding: '10px', borderRadius: '8px', color: 'var(--pharma-teal, #0f766e)', display: 'flex' }}>
                 <Award size={20} />
               </div>
               <div>
@@ -126,7 +127,7 @@ function Partner() {
             </div>
 
             <div style={{ display: 'flex', gap: '15px', alignItems: 'flex-start' }}>
-              <div style={{ backgroundColor: '#ffffff', padding: '10px', borderRadius: '50%', color: 'var(--secondary-green)', display: 'flex', boxShadow: 'var(--card-shadow)' }}>
+              <div style={{ backgroundColor: 'var(--bg-surface)', border: '1px solid var(--border-light)', padding: '10px', borderRadius: '8px', color: 'var(--pharma-teal, #0f766e)', display: 'flex' }}>
                 <ShieldCheck size={20} />
               </div>
               <div>

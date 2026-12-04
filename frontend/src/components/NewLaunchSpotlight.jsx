@@ -256,7 +256,7 @@ export default function NewLaunchSpotlight() {
           <path
             d="M 0 100 L 250 100 L 270 70 L 285 140 L 305 20 L 325 180 L 340 85 L 355 105 L 370 100 L 600 100 L 620 70 L 635 140 L 655 20 L 675 180 L 690 85 L 705 105 L 720 100 L 1000 100 L 1020 70 L 1035 140 L 1055 20 L 1075 180 L 1090 85 L 1105 105 L 1120 100 L 1400 100"
             fill="none"
-            stroke="#22c55e"
+            stroke="#2dd4bf"
             strokeWidth="2.5"
             strokeLinecap="round"
           />
@@ -268,8 +268,8 @@ export default function NewLaunchSpotlight() {
         {/* Section Header */}
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '16px', marginBottom: '32px' }}>
           <div>
-            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', backgroundColor: 'rgba(34, 197, 94, 0.15)', border: '1px solid rgba(74, 222, 128, 0.4)', padding: '6px 14px', borderRadius: '30px', fontSize: '0.8rem', fontWeight: '800', textTransform: 'uppercase', letterSpacing: '0.7px', color: '#86efac', marginBottom: '10px' }}>
-              <span style={{ width: 8, height: 8, borderRadius: '50%', backgroundColor: '#22c55e', boxShadow: '0 0 10px #22c55e', display: 'inline-block' }} />
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', backgroundColor: 'rgba(45, 212, 191, 0.14)', border: '1px solid rgba(45, 212, 191, 0.35)', padding: '5px 12px', borderRadius: '6px', fontSize: '0.78rem', fontWeight: '700', textTransform: 'uppercase', letterSpacing: '0.06em', color: '#5eead4', marginBottom: '10px' }}>
+              <span style={{ width: 7, height: 7, borderRadius: '50%', backgroundColor: '#2dd4bf', display: 'inline-block' }} />
               <span>{data.badgeText || 'NEW LAUNCH SPOTLIGHT • RAJKOT DEPOT'}</span>
             </div>
             <h2 style={{ fontSize: 'clamp(1.75rem, 3.8vw, 2.7rem)', fontWeight: '800', color: '#ffffff', lineHeight: 1.15, margin: 0, fontFamily: 'var(--font-family-headings)' }}>
@@ -279,7 +279,7 @@ export default function NewLaunchSpotlight() {
 
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
             <span style={{ fontSize: '0.85rem', color: '#cbd5e1', display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-              <MapPin size={15} color="#4ade80" /> Rajkot, Gujarat
+              <MapPin size={15} color="#2dd4bf" /> Rajkot, Gujarat
             </span>
 
             {/* Admin Quick Edit Button */}
@@ -291,11 +291,11 @@ export default function NewLaunchSpotlight() {
                   display: 'inline-flex',
                   alignItems: 'center',
                   gap: '6px',
-                  backgroundColor: 'rgba(34, 197, 94, 0.2)',
-                  border: '1px solid rgba(74, 222, 128, 0.5)',
-                  color: '#86efac',
-                  padding: '6px 14px',
-                  borderRadius: '20px',
+                  backgroundColor: 'rgba(15, 118, 110, 0.24)',
+                  border: '1px solid rgba(45, 212, 191, 0.45)',
+                  color: '#5eead4',
+                  padding: '6px 12px',
+                  borderRadius: '8px',
                   fontSize: '0.8rem',
                   fontWeight: '700',
                   cursor: 'pointer',
@@ -326,7 +326,7 @@ export default function NewLaunchSpotlight() {
                 By Niyansh Pharma
               </span>
               <h3 style={{ fontSize: 'clamp(2.1rem, 4.5vw, 3.2rem)', fontWeight: '800', color: '#ffffff', margin: '4px 0 8px 0', fontFamily: 'var(--font-family-headings)', letterSpacing: '-0.025em' }}>
-                {data.productName} <span style={{ color: '#4ade80' }}>{data.productHighlight || ''}</span>
+                {data.productName} <span style={{ color: '#5eead4' }}>{data.productHighlight || ''}</span>
               </h3>
               <p style={{ fontSize: '1.08rem', color: '#e2e8f0', fontWeight: '600', margin: '0 0 14px 0' }}>
                 {data.formula}
@@ -342,13 +342,13 @@ export default function NewLaunchSpotlight() {
                 <span 
                   key={i}
                   style={{
-                    fontSize: '0.78rem',
-                    fontWeight: '700',
-                    color: '#86efac',
-                    backgroundColor: 'rgba(34, 197, 94, 0.1)',
-                    border: '1px solid rgba(74, 222, 128, 0.25)',
+                    fontSize: '0.76rem',
+                    fontWeight: '600',
+                    color: '#5eead4',
+                    backgroundColor: 'rgba(15, 118, 110, 0.18)',
+                    border: '1px solid rgba(45, 212, 191, 0.28)',
                     padding: '4px 10px',
-                    borderRadius: '20px'
+                    borderRadius: '6px'
                   }}
                 >
                   {tag}
@@ -359,19 +359,19 @@ export default function NewLaunchSpotlight() {
             {/* Clinical Benefit Bullets */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginBottom: '24px' }}>
               <div style={{ display: 'flex', alignItems: 'flex-start', gap: '10px' }}>
-                <CheckCircle2 size={18} color="#22c55e" style={{ flexShrink: 0, marginTop: '2px' }} />
+                <CheckCircle2 size={18} color="#2dd4bf" style={{ flexShrink: 0, marginTop: '2px' }} />
                 <span style={{ fontSize: '0.92rem', color: '#e2e8f0' }}>
                   <strong>{language === 'gu' ? 'હાર્ટ પ્રોટેક્શન:' : 'Heart Protection:'}</strong> {language === 'gu' ? 'ધમનીઓમાં લોહી ગંઠાવાનું જોખમ ઘટાડે છે.' : 'Inhibits thrombus formation in coronary arteries.'}
                 </span>
               </div>
               <div style={{ display: 'flex', alignItems: 'flex-start', gap: '10px' }}>
-                <CheckCircle2 size={18} color="#22c55e" style={{ flexShrink: 0, marginTop: '2px' }} />
+                <CheckCircle2 size={18} color="#2dd4bf" style={{ flexShrink: 0, marginTop: '2px' }} />
                 <span style={{ fontSize: '0.92rem', color: '#e2e8f0' }}>
                   <strong>{language === 'gu' ? 'કોલેસ્ટ્રોલ કંટ્રોલ:' : 'Cholesterol Control:'}</strong> {language === 'gu' ? 'ખરાબ કોલેસ્ટ્રોલ (LDL) ને નિયંત્રિત કરી હૃદયને સ્વસ્થ રાખે છે.' : 'Reduces circulating LDL and total cholesterol levels.'}
                 </span>
               </div>
               <div style={{ display: 'flex', alignItems: 'flex-start', gap: '10px' }}>
-                <CheckCircle2 size={18} color="#22c55e" style={{ flexShrink: 0, marginTop: '2px' }} />
+                <CheckCircle2 size={18} color="#2dd4bf" style={{ flexShrink: 0, marginTop: '2px' }} />
                 <span style={{ fontSize: '0.92rem', color: '#e2e8f0' }}>
                   <strong>{language === 'gu' ? 'ગેસ્ટ્રો-રેઝિસ્ટન્ટ:' : 'Gastro-Resistant:'}</strong> {language === 'gu' ? 'પેટમાં એસિડિટી કે દુઃખાવો થતો નથી.' : 'Enteric coated for superior stomach tolerance.'}
                 </span>
@@ -381,11 +381,9 @@ export default function NewLaunchSpotlight() {
             {/* B2B Wholesale Chemist Launch Scheme Box */}
             <div 
               style={{
-                backgroundColor: 'rgba(255, 255, 255, 0.07)',
-                backdropFilter: 'blur(12px)',
-                WebkitBackdropFilter: 'blur(12px)',
-                border: '1px solid rgba(74, 222, 128, 0.35)',
-                borderRadius: '16px',
+                backgroundColor: 'rgba(5, 21, 38, 0.55)',
+                border: '1px solid rgba(45, 212, 191, 0.28)',
+                borderRadius: '10px',
                 padding: '16px 20px',
                 marginBottom: '24px',
                 display: 'flex',
@@ -399,12 +397,12 @@ export default function NewLaunchSpotlight() {
                 <span style={{ fontSize: '0.74rem', textTransform: 'uppercase', letterSpacing: '0.7px', color: '#cbd5e1', display: 'block', fontWeight: '700' }}>
                   {language === 'gu' ? 'સ્પેશિયલ કેમિસ્ટ લૉન્ચ સ્કીમ' : 'EXCLUSIVE WHOLESALE LAUNCH OFFER'}
                 </span>
-                <div style={{ fontSize: '1.35rem', fontWeight: '900', color: '#4ade80' }}>
+                <div style={{ fontSize: '1.3rem', fontWeight: '800', color: '#5eead4', fontFamily: 'var(--font-family-mono)', fontVariantNumeric: 'tabular-nums' }}>
                   {data.scheme} <span style={{ fontSize: '0.88rem', color: '#ffffff', fontWeight: '600' }}>• MRP ₹{data.mrp}</span>
                 </div>
               </div>
               <div style={{ textAlign: 'right' }}>
-                <span style={{ fontSize: '0.72rem', backgroundColor: '#22c55e', color: '#ffffff', fontWeight: '800', padding: '3px 10px', borderRadius: '12px', display: 'inline-block' }}>
+                <span style={{ fontSize: '0.72rem', backgroundColor: '#0f766e', color: '#ffffff', fontWeight: '700', padding: '3px 10px', borderRadius: '6px', display: 'inline-block' }}>
                   {data.depotText || 'LIVE IN RAJKOT'}
                 </span>
                 <div style={{ fontSize: '0.78rem', color: '#94a3b8', marginTop: '4px' }}>
@@ -419,19 +417,18 @@ export default function NewLaunchSpotlight() {
                 type="button"
                 onClick={handleWhatsAppScheme}
                 style={{
-                  backgroundColor: '#22c55e',
+                  backgroundColor: '#0f766e',
                   color: '#ffffff',
-                  border: 'none',
-                  borderRadius: '30px',
-                  padding: '12px 22px',
-                  fontSize: '0.94rem',
-                  fontWeight: '700',
+                  border: '1px solid #14b8a6',
+                  borderRadius: '8px',
+                  padding: '11px 20px',
+                  fontSize: '0.92rem',
+                  fontWeight: '600',
                   display: 'inline-flex',
                   alignItems: 'center',
                   gap: '8px',
                   cursor: 'pointer',
-                  boxShadow: '0 8px 24px rgba(34, 197, 94, 0.4)',
-                  transition: 'all 0.2s ease'
+                  transition: 'background-color 0.2s ease'
                 }}
               >
                 <MessageSquare size={18} />
@@ -442,18 +439,18 @@ export default function NewLaunchSpotlight() {
                 type="button"
                 onClick={handleWhatsAppSample}
                 style={{
-                  backgroundColor: 'rgba(255, 255, 255, 0.1)',
+                  backgroundColor: 'rgba(255, 255, 255, 0.08)',
                   color: '#ffffff',
                   border: '1px solid rgba(255, 255, 255, 0.25)',
-                  borderRadius: '30px',
-                  padding: '12px 20px',
-                  fontSize: '0.94rem',
+                  borderRadius: '8px',
+                  padding: '11px 18px',
+                  fontSize: '0.92rem',
                   fontWeight: '600',
                   display: 'inline-flex',
                   alignItems: 'center',
                   gap: '8px',
                   cursor: 'pointer',
-                  transition: 'all 0.2s ease'
+                  transition: 'background-color 0.2s ease'
                 }}
               >
                 <FileText size={17} />
@@ -464,10 +461,10 @@ export default function NewLaunchSpotlight() {
                 to="/quick-order"
                 style={{
                   backgroundColor: 'transparent',
-                  color: '#93c5fd',
-                  border: '1px solid rgba(147, 197, 253, 0.3)',
-                  borderRadius: '30px',
-                  padding: '12px 18px',
+                  color: '#cbd5e1',
+                  border: '1px solid rgba(203, 213, 225, 0.3)',
+                  borderRadius: '8px',
+                  padding: '11px 18px',
                   fontSize: '0.92rem',
                   fontWeight: '600',
                   display: 'inline-flex',
@@ -493,13 +490,11 @@ export default function NewLaunchSpotlight() {
               onMouseLeave={handleMouseLeave}
               style={{
                 position: 'relative',
-                borderRadius: '24px',
+                borderRadius: '10px',
                 overflow: 'hidden',
-                backgroundColor: 'rgba(15, 30, 56, 0.7)',
-                backdropFilter: 'blur(16px)',
-                WebkitBackdropFilter: 'blur(16px)',
-                border: '1px solid rgba(255, 255, 255, 0.2)',
-                boxShadow: '0 25px 60px rgba(0, 0, 0, 0.5), 0 0 35px rgba(34, 197, 94, 0.15)',
+                backgroundColor: 'rgba(7, 34, 59, 0.85)',
+                border: '1px solid rgba(255, 255, 255, 0.16)',
+                boxShadow: '0 16px 40px rgba(4, 15, 28, 0.45)',
                 transform: `rotateX(${tilt.rotateX}deg) rotateY(${tilt.rotateY}deg)`,
                 transition: 'transform 0.15s ease-out',
                 transformStyle: 'preserve-3d',
@@ -553,17 +548,15 @@ export default function NewLaunchSpotlight() {
                         width: isSelected ? '34px' : '28px',
                         height: isSelected ? '34px' : '28px',
                         borderRadius: '50%',
-                        backgroundColor: isSelected ? '#22c55e' : 'rgba(8, 20, 38, 0.85)',
-                        border: isSelected ? '2px solid #ffffff' : '2px solid #4ade80',
+                        backgroundColor: isSelected ? '#0f766e' : 'rgba(7, 34, 59, 0.88)',
+                        border: isSelected ? '2px solid #ffffff' : '2px solid #2dd4bf',
                         color: '#ffffff',
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
                         cursor: 'pointer',
-                        boxShadow: isSelected 
-                          ? '0 0 20px rgba(34, 197, 94, 1)' 
-                          : '0 0 12px rgba(34, 197, 94, 0.6)',
-                        transition: 'all 0.25s ease'
+                        boxShadow: '0 2px 8px rgba(4, 15, 28, 0.45)',
+                        transition: 'all 0.2s ease'
                       }}
                     >
                       <PlusCircle size={isSelected ? 16 : 13} />
@@ -584,7 +577,7 @@ export default function NewLaunchSpotlight() {
                 >
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '6px' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                      <span style={{ fontSize: '0.72rem', backgroundColor: '#22c55e', color: '#ffffff', fontWeight: '800', padding: '2px 8px', borderRadius: '10px' }}>
+                      <span style={{ fontSize: '0.72rem', backgroundColor: '#0f766e', color: '#ffffff', fontWeight: '700', padding: '2px 8px', borderRadius: '6px' }}>
                         {hotspots[activeHotspot].tag}
                       </span>
                       <h4 style={{ margin: 0, fontSize: '0.98rem', color: '#ffffff', fontWeight: '700' }}>
@@ -619,8 +612,8 @@ export default function NewLaunchSpotlight() {
                       padding: '10px 6px',
                       background: 'none',
                       border: 'none',
-                      borderBottom: activeHotspot === idx ? '2px solid #22c55e' : '2px solid transparent',
-                      color: activeHotspot === idx ? '#4ade80' : '#94a3b8',
+                      borderBottom: activeHotspot === idx ? '2px solid #2dd4bf' : '2px solid transparent',
+                      color: activeHotspot === idx ? '#5eead4' : '#94a3b8',
                       fontSize: '0.75rem',
                       fontWeight: '700',
                       cursor: 'pointer',
@@ -839,7 +832,7 @@ export default function NewLaunchSpotlight() {
                     style={{
                       padding: '9px 22px',
                       borderRadius: '8px',
-                      backgroundColor: '#22c55e',
+                      backgroundColor: '#0f766e',
                       border: 'none',
                       color: '#ffffff',
                       fontWeight: '700',
@@ -848,7 +841,7 @@ export default function NewLaunchSpotlight() {
                       display: 'inline-flex',
                       alignItems: 'center',
                       gap: '6px',
-                      boxShadow: '0 4px 12px rgba(34, 197, 94, 0.4)'
+                      boxShadow: '0 2px 8px rgba(15, 118, 110, 0.3)'
                     }}
                   >
                     <Save size={15} />

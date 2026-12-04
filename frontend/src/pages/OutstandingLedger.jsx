@@ -795,12 +795,12 @@ Rajkot, Gujarat`);
                 onClick={() => handleSwitchAccount('9825012345')}
                 style={{
                   padding: '6px 12px',
-                  borderRadius: '20px',
+                  borderRadius: '8px',
                   fontSize: '0.8rem',
                   fontWeight: 700,
-                  backgroundColor: activeMobile === '9825012345' ? '#0c3d6c' : '#f1f5f9',
-                  color: activeMobile === '9825012345' ? '#ffffff' : '#334155',
-                  border: '1px solid #cbd5e1',
+                  backgroundColor: activeMobile === '9825012345' ? 'var(--primary-blue, #0a365c)' : 'var(--bg-surface-alt, #eef2f7)',
+                  color: activeMobile === '9825012345' ? '#ffffff' : 'var(--text-medium)',
+                  border: '1px solid var(--border-medium)',
                   cursor: 'pointer'
                 }}
               >
@@ -812,12 +812,12 @@ Rajkot, Gujarat`);
                 onClick={() => handleSwitchAccount('9876543210')}
                 style={{
                   padding: '6px 12px',
-                  borderRadius: '20px',
+                  borderRadius: '8px',
                   fontSize: '0.8rem',
                   fontWeight: 700,
-                  backgroundColor: activeMobile === '9876543210' ? '#0c3d6c' : '#f1f5f9',
-                  color: activeMobile === '9876543210' ? '#ffffff' : '#334155',
-                  border: '1px solid #cbd5e1',
+                  backgroundColor: activeMobile === '9876543210' ? 'var(--primary-blue, #0a365c)' : 'var(--bg-surface-alt, #eef2f7)',
+                  color: activeMobile === '9876543210' ? '#ffffff' : 'var(--text-medium)',
+                  border: '1px solid var(--border-medium)',
                   cursor: 'pointer'
                 }}
               >
@@ -829,12 +829,12 @@ Rajkot, Gujarat`);
                 onClick={() => handleSwitchAccount('9316566894')}
                 style={{
                   padding: '6px 12px',
-                  borderRadius: '20px',
+                  borderRadius: '8px',
                   fontSize: '0.8rem',
                   fontWeight: 700,
-                  backgroundColor: activeMobile === '9316566894' ? '#0c3d6c' : '#f1f5f9',
-                  color: activeMobile === '9316566894' ? '#ffffff' : '#334155',
-                  border: '1px solid #cbd5e1',
+                  backgroundColor: activeMobile === '9316566894' ? 'var(--primary-blue, #0a365c)' : 'var(--bg-surface-alt, #eef2f7)',
+                  color: activeMobile === '9316566894' ? '#ffffff' : 'var(--text-medium)',
+                  border: '1px solid var(--border-medium)',
                   cursor: 'pointer'
                 }}
               >
@@ -1389,9 +1389,9 @@ Rajkot, Gujarat`);
                         <td style={{ padding: '12px 14px', textAlign: 'center', verticalAlign: 'middle' }}>
                           <span
                             style={{
-                              padding: '4px 10px',
-                              borderRadius: '20px',
-                              fontSize: '0.75rem',
+                              padding: '3px 9px',
+                              borderRadius: '6px',
+                              fontSize: '0.74rem',
                               fontWeight: 700,
                               backgroundColor:
                                 inv.status === 'Paid'
@@ -1507,9 +1507,9 @@ Rajkot, Gujarat`);
                         fontSize: '0.74rem',
                         fontWeight: 700,
                         padding: '3px 8px',
-                        borderRadius: '20px',
-                        backgroundColor: inv.status === 'Paid' ? '#dcfce7' : isOverdue ? '#fee2e2' : '#fef3c7',
-                        color: inv.status === 'Paid' ? '#166534' : isOverdue ? '#991b1b' : '#b45309'
+                        borderRadius: '6px',
+                        backgroundColor: inv.status === 'Paid' ? '#ecfdf5' : isOverdue ? '#fee2e2' : '#fef3c7',
+                        color: inv.status === 'Paid' ? '#0f766e' : isOverdue ? '#991b1b' : '#b45309'
                       }}>
                         {inv.status}
                       </span>

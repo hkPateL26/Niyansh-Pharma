@@ -38,7 +38,7 @@ export default function FloatingOrderWidget() {
   };
 
   return (
-    <div className="floating-b2b-widget" style={{ position: 'fixed', zIndex: 9980, left: '24px', bottom: '24px' }}>
+    <div className="floating-b2b-widget" style={{ position: 'fixed', zIndex: 9980, left: '16px', bottom: '18px' }}>
       {/* Popover Menu */}
       {isOpen && (
         <div 
@@ -63,7 +63,7 @@ export default function FloatingOrderWidget() {
         >
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderBottom: '1px solid var(--border-light)', paddingBottom: '10px' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#22c55e', display: 'inline-block' }} />
+              <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#0f766e', display: 'inline-block' }} />
               <span style={{ fontWeight: '800', fontSize: '0.92rem', color: 'var(--text-dark)' }}>
                 B2B Wholesale Desk
               </span>
@@ -91,10 +91,10 @@ export default function FloatingOrderWidget() {
             onClick={handleWhatsApp}
             className="btn btn-sm"
             style={{
-              backgroundColor: '#22c55e',
+              backgroundColor: '#0f766e',
               color: '#ffffff',
               border: 'none',
-              borderRadius: '10px',
+              borderRadius: '8px',
               padding: '11px 16px',
               fontWeight: '700',
               fontSize: '0.86rem',
@@ -102,7 +102,7 @@ export default function FloatingOrderWidget() {
               alignItems: 'center',
               justifyContent: 'center',
               gap: '8px',
-              boxShadow: '0 4px 14px rgba(34, 197, 94, 0.35)',
+              boxShadow: '0 2px 8px rgba(15, 118, 110, 0.3)',
               cursor: 'pointer'
             }}
           >
@@ -139,13 +139,13 @@ export default function FloatingOrderWidget() {
         aria-label="Open B2B Quick Order & WhatsApp Desk"
         title="Quick Wholesale Order / WhatsApp"
         style={{
-          width: '54px',
-          height: '54px',
+          width: '48px',
+          height: '48px',
           borderRadius: '50%',
-          backgroundColor: '#22c55e',
+          backgroundColor: '#0f766e',
           color: '#ffffff',
-          border: 'none',
-          boxShadow: '0 8px 24px rgba(34, 197, 94, 0.45)',
+          border: '1px solid rgba(255, 255, 255, 0.22)',
+          boxShadow: '0 6px 18px rgba(7, 34, 59, 0.28)',
           cursor: 'pointer',
           display: 'flex',
           alignItems: 'center',

@@ -5581,12 +5581,12 @@ _Helpline: +91 9316566894_`;
   if (!isAuthenticated) {
     return (
       <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '85vh', backgroundColor: 'var(--bg-main)', padding: '20px' }} className="animate-fade-in">
-        <div className="card" style={{ width: '100%', maxWidth: '440px', padding: '40px', boxShadow: '0 20px 40px rgba(12, 61, 108, 0.08)' }}>
-          <div style={{ textAlign: 'center', marginBottom: '30px' }}>
-            <span style={{ backgroundColor: 'rgba(12, 61, 108, 0.1)', padding: '16px', borderRadius: '50%', color: 'var(--primary-blue)', display: 'inline-flex', marginBottom: '15px' }}>
-              <Lock size={32} />
+        <div className="card" style={{ width: '100%', maxWidth: '440px', padding: '36px', boxShadow: 'var(--card-shadow-hover)' }}>
+          <div style={{ textAlign: 'center', marginBottom: '28px' }}>
+            <span style={{ backgroundColor: 'var(--bg-surface-alt)', border: '1px solid var(--border-light)', padding: '14px', borderRadius: '10px', color: 'var(--primary-blue)', display: 'inline-flex', marginBottom: '14px' }}>
+              <Lock size={28} />
             </span>
-            <h1 style={{ fontSize: '1.8rem', marginBottom: '5px' }}>Admin Console</h1>
+            <h1 style={{ fontSize: '1.7rem', marginBottom: '5px' }}>Admin Console</h1>
             <p style={{ color: 'var(--text-medium)', fontSize: '0.9rem' }}>Niyansh Pharma Wholesale & B2B Management</p>
           </div>
 
@@ -5818,7 +5818,7 @@ _Helpline: +91 9316566894_`;
           animation: 'pwaSlideUp 0.3s ease'
         }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
-            <div style={{ width: '36px', height: '36px', borderRadius: '50%', backgroundColor: '#2563eb', color: '#ffffff', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+            <div style={{ width: '36px', height: '36px', borderRadius: '8px', backgroundColor: 'var(--primary-blue)', color: '#ffffff', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
               <RefreshCw size={18} className="animate-spin" />
             </div>
             <div>
@@ -5843,8 +5843,8 @@ _Helpline: +91 9316566894_`;
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-            <div style={{ width: '140px', height: '10px', backgroundColor: '#cbd5e1', borderRadius: '999px', overflow: 'hidden' }}>
-              <div style={{ width: `${importProgress.percent}%`, height: '100%', background: 'linear-gradient(90deg, #2563eb, #60a5fa)', borderRadius: '999px', transition: 'width 0.25s ease' }} />
+            <div style={{ width: '140px', height: '8px', backgroundColor: '#cbd5e1', borderRadius: '6px', overflow: 'hidden' }}>
+              <div style={{ width: `${importProgress.percent}%`, height: '100%', backgroundColor: '#0f766e', borderRadius: '6px', transition: 'width 0.25s ease' }} />
             </div>
             <button
               type="button"
@@ -5874,7 +5874,7 @@ _Helpline: +91 9316566894_`;
             {isSidebarExpanded ? (
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
-                  <div style={{ width: '10px', height: '10px', borderRadius: '50%', backgroundColor: '#22c55e', animation: 'pulse 2s infinite', flexShrink: 0 }}></div>
+                  <div style={{ width: '9px', height: '9px', borderRadius: '50%', backgroundColor: '#0d9488', flexShrink: 0 }}></div>
                   <h3 style={{ fontSize: '1.02rem', color: 'var(--text-dark)', margin: 0, fontWeight: '800', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                     {isSuperAdmin ? 'Super Admin Console' : 'Admin Console'}
                   </h3>
@@ -5898,7 +5898,7 @@ _Helpline: +91 9316566894_`;
               </div>
             ) : (
               <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', width: '44px', height: '24px', margin: '0 auto' }} title={isSuperAdmin ? 'Super Admin Console (Hover to expand)' : 'Admin Console (Hover to expand)'}>
-                <div style={{ width: '10px', height: '10px', borderRadius: '50%', backgroundColor: '#22c55e', animation: 'pulse 2s infinite' }}></div>
+                        <div style={{ width: '9px', height: '9px', borderRadius: '50%', backgroundColor: '#0d9488' }}></div>
               </div>
             )}
 
@@ -6012,7 +6012,7 @@ _Helpline: +91 9316566894_`;
                 <button 
                   onClick={() => setActiveTab('chemists')} 
                   className={`admin-tab-chip ${activeTab === 'chemists' ? 'active' : ''}`}
-                  style={{ backgroundColor: activeTab === 'chemists' ? '#10b981' : '#f0fdf4', color: activeTab === 'chemists' ? '#fff' : '#15803d', border: '1.5px solid #86efac', fontWeight: '700' }}
+                  style={{ backgroundColor: activeTab === 'chemists' ? '#0f766e' : '#f0fdfa', color: activeTab === 'chemists' ? '#fff' : '#0f766e', border: '1px solid #99f6e4', fontWeight: '700' }}
                 >
                   <Building2 size={14} /> Chemists KYC
                 </button>
@@ -6498,7 +6498,7 @@ _Helpline: +91 9316566894_`;
                   <aside className="admin-mobile-drawer-glass">
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingBottom: '12px', borderBottom: '1px solid var(--border-light)' }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                        <div style={{ width: '10px', height: '10px', borderRadius: '50%', backgroundColor: '#22c55e', animation: 'pulse 2s infinite' }}></div>
+                                <div style={{ width: '9px', height: '9px', borderRadius: '50%', backgroundColor: '#0d9488' }}></div>
                         <strong style={{ fontSize: '1.05rem', color: 'var(--text-dark)' }}>
                           {isSuperAdmin ? 'Super Admin Console' : 'Admin Console'}
                         </strong>
@@ -6560,16 +6560,16 @@ _Helpline: +91 9316566894_`;
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '25px' }}>
                   {newOrderAlert && (
                     <div style={{
-                      background: 'linear-gradient(135deg, #10b981, #059669)',
+                      backgroundColor: '#0f766e',
                       color: '#ffffff',
                       padding: '12px 18px',
-                      borderRadius: '12px',
+                      borderRadius: '8px',
                       fontWeight: '700',
                       fontSize: '0.92rem',
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'space-between',
-                      boxShadow: '0 6px 20px rgba(16, 185, 129, 0.35)',
+                      boxShadow: '0 4px 12px rgba(15, 118, 110, 0.25)',
                       animation: 'pwaSlideUp 0.3s ease'
                     }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
@@ -7608,16 +7608,16 @@ _Helpline: +91 9316566894_`;
                               <button 
                                 onClick={() => handleToggleNewsTicker(item)}
                                 style={{
-                                  display: 'flex', alignItems: 'center', gap: '6px', padding: '4px 10px', borderRadius: '20px',
+                                  display: 'flex', alignItems: 'center', gap: '6px', padding: '4px 10px', borderRadius: '6px',
                                   fontSize: '0.75rem', fontWeight: '700', border: '1px solid',
-                                  backgroundColor: item.isTickerActive ? 'rgba(34, 197, 94, 0.1)' : 'rgba(148, 163, 184, 0.1)',
-                                  borderColor: item.isTickerActive ? '#86efac' : '#cbd5e1',
-                                  color: item.isTickerActive ? '#16a34a' : 'var(--text-light)',
+                                  backgroundColor: item.isTickerActive ? 'rgba(15, 118, 110, 0.1)' : 'rgba(148, 163, 184, 0.1)',
+                                  borderColor: item.isTickerActive ? '#99f6e4' : '#cbd5e1',
+                                  color: item.isTickerActive ? '#0f766e' : 'var(--text-light)',
                                   cursor: 'pointer'
                                 }}
                                 title="Toggle display on live top announcement ticker"
                               >
-                                <span style={{ width: '7px', height: '7px', borderRadius: '50%', backgroundColor: item.isTickerActive ? '#22c55e' : '#94a3b8' }}></span>
+                                <span style={{ width: '7px', height: '7px', borderRadius: '50%', backgroundColor: item.isTickerActive ? '#0f766e' : '#94a3b8' }}></span>
                                 {item.isTickerActive ? 'Live on Ticker' : 'Hidden from Ticker'}
                               </button>
 
@@ -8325,12 +8325,12 @@ _Helpline: +91 9316566894_`;
                                     type="button"
                                     onClick={() => handleToggleStock(p)}
                                     style={{
-                                      border: 'none', padding: '5px 10px', borderRadius: '20px', fontSize: '0.75rem', fontWeight: '700',
-                                      backgroundColor: !isOutOfStock ? 'rgba(16, 185, 129, 0.15)' : 'rgba(239, 68, 68, 0.15)',
-                                      color: !isOutOfStock ? '#059669' : '#dc2626', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px'
+                                      border: 'none', padding: '5px 10px', borderRadius: '6px', fontSize: '0.75rem', fontWeight: '700',
+                                      backgroundColor: !isOutOfStock ? 'rgba(15, 118, 110, 0.12)' : 'rgba(239, 68, 68, 0.15)',
+                                      color: !isOutOfStock ? '#0f766e' : '#dc2626', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px'
                                     }}
                                   >
-                                    <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: !isOutOfStock ? '#059669' : '#dc2626' }}></span>
+                                    <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: !isOutOfStock ? '#0f766e' : '#dc2626' }}></span>
                                     {!isOutOfStock ? `In Stock (${p.stockQuantity !== undefined ? p.stockQuantity : (p.inStock ? 100 : 0)})` : 'Out of Stock'}
                                   </button>
                                 </div>
@@ -8939,7 +8939,7 @@ _Helpline: +91 9316566894_`;
                             <div>
                               <span style={{
                                 backgroundColor: 'var(--primary-blue)', color: '#fff', fontSize: '0.75rem', fontWeight: '700',
-                                padding: '4px 10px', borderRadius: '20px', marginRight: '10px'
+                                padding: '4px 10px', borderRadius: '6px', marginRight: '10px'
                               }}>
                                 {enq.type}
                               </span>
@@ -10391,7 +10391,7 @@ _Helpline: +91 9316566894_`;
                                           backgroundColor: '#fef3c7',
                                           color: '#92400e',
                                           padding: '4px 10px',
-                                          borderRadius: '20px',
+                                          borderRadius: '6px',
                                           fontSize: '0.74rem',
                                           fontWeight: '800',
                                           border: '1px solid #fde68a',
@@ -11689,12 +11689,12 @@ _Helpline: +91 9316566894_`;
                     </div>
 
                     {/* Today's Visits */}
-                    <div className="card" style={{ padding: '18px', borderRadius: '10px', borderLeft: '4px solid #2563eb', background: 'var(--bg-card)' }}>
+                    <div className="card" style={{ padding: '18px', borderRadius: '10px', borderLeft: '4px solid var(--primary-blue, #0a365c)', background: 'var(--bg-card)' }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                         <span style={{ fontSize: '0.82rem', fontWeight: '600', color: 'var(--text-medium)', textTransform: 'uppercase' }}>Page Views Today</span>
-                        <Calendar size={15} color="#2563eb" />
+                        <Calendar size={15} color="var(--primary-blue, #0a365c)" />
                       </div>
-                      <div style={{ fontSize: '2.1rem', fontWeight: '800', color: '#2563eb', margin: '8px 0 2px', lineHeight: 1.1 }}>
+                      <div style={{ fontSize: '2rem', fontWeight: '800', color: 'var(--primary-blue, #0a365c)', margin: '8px 0 2px', lineHeight: 1.1, fontFamily: 'var(--font-family-mono)' }}>
                         {visitorStats.todayVisits || 0}
                       </div>
                       <span style={{ fontSize: '0.78rem', color: 'var(--text-light)' }}>
@@ -14173,19 +14173,19 @@ _Helpline: +91 9316566894_`;
                   justifyContent: 'center',
                   gap: '14px'
                 }}>
-                  <div style={{ width: '64px', height: '64px', borderRadius: '50%', backgroundColor: '#dbeafe', color: '#2563eb', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                    <RefreshCw size={32} className="animate-spin" />
+                  <div style={{ width: '60px', height: '60px', borderRadius: '10px', backgroundColor: 'var(--bg-surface-alt)', color: 'var(--primary-blue)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                    <RefreshCw size={28} className="animate-spin" />
                   </div>
                   <div>
-                    <h4 style={{ margin: '0 0 6px', fontSize: '1.2rem', color: '#0f172a', fontWeight: '800' }}>
+                    <h4 style={{ margin: '0 0 6px', fontSize: '1.15rem', color: 'var(--text-dark)', fontWeight: '800' }}>
                       Analyzing Excel Spreadsheet...
                     </h4>
-                    <p style={{ margin: 0, fontSize: '0.88rem', color: '#64748b', maxWidth: '520px' }}>
+                    <p style={{ margin: 0, fontSize: '0.88rem', color: 'var(--text-medium)', maxWidth: '520px' }}>
                       Detecting rows, mapping formulation columns & verifying duplicate combinations with live catalog...
                     </p>
                   </div>
-                  <div style={{ width: '280px', height: '6px', backgroundColor: '#e2e8f0', borderRadius: '999px', overflow: 'hidden' }}>
-                    <div style={{ width: '100%', height: '100%', backgroundColor: '#2563eb', borderRadius: '999px', animation: 'pulse 1.2s infinite ease-in-out' }} />
+                  <div style={{ width: '280px', height: '6px', backgroundColor: '#e2e8f0', borderRadius: '6px', overflow: 'hidden' }}>
+                    <div style={{ width: '100%', height: '100%', backgroundColor: '#0f766e', borderRadius: '6px', animation: 'pulse 1.2s infinite ease-in-out' }} />
                   </div>
                 </div>
               )}
@@ -14855,12 +14855,12 @@ _Helpline: +91 9316566894_`;
                   </p>
 
                   {/* HIGH-PRECISION ANIMATED PROGRESS BAR */}
-                  <div style={{ width: '100%', maxWidth: '440px', height: '14px', backgroundColor: '#e2e8f0', borderRadius: '999px', overflow: 'hidden', marginBottom: '12px', boxShadow: 'inset 0 1px 3px rgba(0,0,0,0.1)' }}>
+                  <div style={{ width: '100%', maxWidth: '440px', height: '10px', backgroundColor: '#e2e8f0', borderRadius: '6px', overflow: 'hidden', marginBottom: '12px' }}>
                     <div style={{
                       width: `${importProgress.percent}%`,
                       height: '100%',
-                      background: 'linear-gradient(90deg, #2563eb, #3b82f6, #60a5fa)',
-                      borderRadius: '999px',
+                      backgroundColor: '#0f766e',
+                      borderRadius: '6px',
                       transition: 'width 0.25s ease'
                     }} />
                   </div>

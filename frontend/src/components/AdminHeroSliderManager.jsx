@@ -380,7 +380,7 @@ export default function AdminHeroSliderManager({ token, showToast }) {
               {/* Slide Top Bar */}
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px', paddingBottom: '12px', marginBottom: '14px', borderBottom: '1px solid var(--border-light)' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <span style={{ padding: '3px 10px', borderRadius: '999px', backgroundColor: 'rgba(12, 61, 108, 0.1)', color: 'var(--primary-blue)', fontSize: '0.76rem', fontWeight: '800' }}>
+                  <span style={{ padding: '3px 10px', borderRadius: '6px', backgroundColor: 'var(--bg-surface-alt)', border: '1px solid var(--border-light)', color: 'var(--primary-blue)', fontSize: '0.76rem', fontWeight: '700', fontFamily: 'var(--font-family-mono)' }}>
                     Slide #{index + 1}
                   </span>
                   <span style={{ fontSize: '0.78rem', fontWeight: '700', color: slide.enabled ? '#059669' : '#64748b' }}>
@@ -473,7 +473,7 @@ export default function AdminHeroSliderManager({ token, showToast }) {
                         }}
                       >
                         {slide.badge && (
-                          <span style={{ alignSelf: 'flex-start', fontSize: '0.62rem', fontWeight: '800', color: '#86efac', background: 'rgba(34,197,94,0.2)', border: '1px solid rgba(74,222,128,0.45)', padding: '2px 8px', borderRadius: '999px', marginBottom: '4px' }}>
+                          <span style={{ alignSelf: 'flex-start', fontSize: '0.62rem', fontWeight: '700', color: '#5eead4', background: 'rgba(15, 118, 110, 0.25)', border: '1px solid rgba(45, 212, 191, 0.4)', padding: '2px 8px', borderRadius: '6px', marginBottom: '4px' }}>
                             {slide.badge}
                           </span>
                         )}

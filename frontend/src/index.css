@@ -6142,17 +6142,17 @@ html, body {
 }
 
 .admin-glass-nav-btn.active {
-  background: linear-gradient(135deg, rgba(12, 61, 108, 0.95), rgba(2, 132, 199, 0.92)) !important;
+  background: var(--primary-blue, #0A365C) !important;
   color: #ffffff !important;
-  box-shadow: 0 4px 16px rgba(2, 132, 199, 0.35);
-  border-color: rgba(255, 255, 255, 0.15);
+  box-shadow: 0 2px 8px rgba(7, 34, 59, 0.2);
+  border-color: var(--primary-blue, #0A365C);
 }
 
 [data-theme="dark"] .admin-glass-nav-btn.active {
-  background: linear-gradient(135deg, rgba(14, 165, 233, 0.22), rgba(16, 185, 129, 0.18)) !important;
-  border: 1px solid rgba(56, 189, 248, 0.45) !important;
-  color: #38bdf8 !important;
-  box-shadow: 0 0 20px rgba(56, 189, 248, 0.2);
+  background: rgba(15, 118, 110, 0.24) !important;
+  border: 1px solid #2dd4bf !important;
+  color: #5eead4 !important;
+  box-shadow: none;
 }
 
 .admin-glass-nav-btn.active .nav-icon {
@@ -6160,24 +6160,22 @@ html, body {
 }
 
 [data-theme="dark"] .admin-glass-nav-btn.active .nav-icon {
-  color: #38bdf8;
+  color: #2dd4bf;
 }
 
-/* Glass Cards */
+/* Enterprise Admin Cards */
 .admin-glass-card {
-  background: rgba(255, 255, 255, 0.85);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  border: 1px solid rgba(226, 232, 240, 0.85);
-  border-radius: 18px;
-  box-shadow: 0 6px 20px rgba(12, 61, 108, 0.04);
-  transition: all 0.25s ease;
+  background: var(--bg-surface, #ffffff);
+  border: 1px solid var(--border-light, #dce3ec);
+  border-radius: 10px;
+  box-shadow: var(--card-shadow);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
 [data-theme="dark"] .admin-glass-card {
-  background: rgba(15, 23, 42, 0.72);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  background: #0e1a2b;
+  border: 1px solid #1e3148;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
 }
 
 /* Glass Stat Card with micro-interaction hover */

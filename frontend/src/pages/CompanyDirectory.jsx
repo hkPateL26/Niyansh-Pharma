@@ -128,7 +128,7 @@ function CompanyDirectory() {
         
         {/* Header Hero Section */}
         <div style={{ textAlign: 'center', marginBottom: '16px' }}>
-          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', backgroundColor: 'rgba(26, 86, 160, 0.08)', color: 'var(--primary-blue)', padding: '6px 14px', borderRadius: '30px', fontSize: 'clamp(0.74rem, 2.5vw, 0.85rem)', fontWeight: '700', marginBottom: '8px', maxWidth: '100%' }}>
+          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', backgroundColor: 'var(--bg-surface-alt)', border: '1px solid var(--border-light)', color: 'var(--primary-blue)', padding: '5px 12px', borderRadius: '6px', fontSize: 'clamp(0.74rem, 2.4vw, 0.82rem)', fontWeight: '700', marginBottom: '10px', maxWidth: '100%' }}>
             <Building2 size={16} style={{ flexShrink: 0 }} /> <span>{t('companies.title', 'Authorized Manufacturers & Partners Directory')}</span>
           </div>
           <h1 style={{ fontSize: 'clamp(1.55rem, 4.5vw, 2.4rem)', color: 'var(--text-dark)', margin: '0 0 8px', fontWeight: '800', lineHeight: 1.2 }}>
@@ -215,8 +215,8 @@ function CompanyDirectory() {
                   key={cat}
                   onClick={() => { setSelectedCategory(cat); setPage(1); }}
                   style={{
-                    padding: '6px 14px',
-                    borderRadius: '20px',
+                    padding: '6px 12px',
+                    borderRadius: '6px',
                     fontSize: '0.8rem',
                     fontWeight: active ? '700' : '500',
                     whiteSpace: 'nowrap',
@@ -261,9 +261,9 @@ function CompanyDirectory() {
         ) : companies.length === 0 ? (
           <div className="card" style={{ padding: '60px 20px', textAlign: 'center' }}>
             <Building2 size={40} color="var(--text-light)" style={{ margin: '0 auto 15px' }} />
-            <h3 style={{ margin: '0 0 8px', color: 'var(--text-dark)' }}>{t('products.noProductsFound', 'No companies found')}</h3>
+            <h3 style={{ margin: '0 0 8px', color: 'var(--text-dark)' }}>{t('companies.noCompaniesFound', 'No pharmaceutical companies found')}</h3>
             <p style={{ color: 'var(--text-medium)', margin: 0, fontSize: '0.9rem' }}>
-              {t('products.searchFilter', 'No companies match your search criteria. Try clearing the filter or search keyword.')}
+              {t('companies.searchFilterHint', 'No companies match your search criteria. Try clearing the filter or search keyword.')}
             </p>
           </div>
         ) : (
@@ -280,7 +280,7 @@ function CompanyDirectory() {
                     overflow: 'hidden',
                     display: 'flex',
                     flexDirection: 'column',
-                    transition: 'transform 0.2s ease, box-shadow 0.2s ease',
+                    transition: 'border-color 0.2s ease, box-shadow 0.2s ease',
                     border: '1px solid var(--border-light)'
                   }}
                 >
@@ -310,7 +310,7 @@ function CompanyDirectory() {
                           const clean = (company.name || '').replace(/\([^)]*\)/g, '').trim();
                           const words = clean.split(/\s+/).filter(Boolean);
                           const initials = words.length >= 2 ? (words[0][0] + words[1][0]).toUpperCase() : clean.slice(0, 2).toUpperCase();
-                          e.target.src = `https://ui-avatars.com/api/?name=${encodeURIComponent(initials || 'NP')}&background=0284c7&color=ffffff&size=120&bold=true`;
+                          e.target.src = `https://ui-avatars.com/api/?name=${encodeURIComponent(initials || 'NP')}&background=0A365C&color=ffffff&size=120&bold=true`;
                         }}
                       />
                     </div>
@@ -362,7 +362,7 @@ function CompanyDirectory() {
                         {company.category || 'Pharmaceuticals'}
                       </span>
 
-                      <span style={{ fontSize: '0.76rem', fontWeight: '700', color: '#059669', backgroundColor: '#ecfdf5', padding: '3px 10px', borderRadius: '20px', display: 'inline-flex', alignItems: 'center', gap: '4px', flexShrink: 0, whiteSpace: 'nowrap' }}>
+                      <span style={{ fontSize: '0.75rem', fontWeight: '700', color: 'var(--pharma-teal, #0f766e)', backgroundColor: '#f0fdfa', border: '1px solid #ccfbf1', padding: '3px 9px', borderRadius: '6px', display: 'inline-flex', alignItems: 'center', gap: '4px', flexShrink: 0, whiteSpace: 'nowrap', fontFamily: 'var(--font-family-mono)' }}>
                         <Package size={12} /> {company.productCount || 0} {t('companies.productsCount', 'Products')}
                       </span>
                     </div>

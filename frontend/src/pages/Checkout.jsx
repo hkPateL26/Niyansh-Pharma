@@ -353,8 +353,8 @@ export default function Checkout({ cartItems = [], updateQuantity, removeFromCar
   return (
     <div style={{ backgroundColor: 'var(--bg-main)', minHeight: '100vh', paddingBottom: '48px' }}>
       {/* Top Checkout Progress Banner */}
-      <div style={{ background: 'linear-gradient(135deg, #0c3d6c 0%, #15538e 100%)', color: '#ffffff', padding: '22px 0' }}>
-        <div className="container" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
+      <div className="np-page-hero" style={{ padding: '22px 0' }}>
+        <div className="container" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px', position: 'relative', zIndex: 2 }}>
           <div>
             <Link to="/products" style={{ color: '#bae6fd', fontSize: '0.82rem', fontWeight: '700', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '5px', marginBottom: '6px' }}>
               <ArrowLeft size={14} /> Continue Adding Medicines
@@ -373,9 +373,9 @@ export default function Checkout({ cartItems = [], updateQuantity, removeFromCar
                 key={stepLabel}
                 style={{
                   padding: '6px 12px',
-                  borderRadius: '20px',
+                  borderRadius: '6px',
                   fontSize: '0.76rem',
-                  fontWeight: '800',
+                  fontWeight: '700',
                   backgroundColor: idx === 1 ? '#ea580c' : idx === 0 ? 'rgba(255,255,255,0.2)' : 'rgba(255,255,255,0.08)',
                   color: '#ffffff',
                   border: idx === 1 ? '1px solid #fdba74' : '1px solid rgba(255,255,255,0.2)'

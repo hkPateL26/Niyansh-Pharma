@@ -627,9 +627,8 @@ _Accounts Support: +91 99099 23130_`;
       >
         {/* Gateway Header */}
         <div
+          className="np-page-hero"
           style={{
-            background: 'linear-gradient(135deg, #0c3d6c 0%, #1e5288 100%)',
-            color: '#ffffff',
             padding: '15px 20px',
             display: 'flex',
             alignItems: 'center',
@@ -639,20 +638,21 @@ _Accounts Support: +91 99099 23130_`;
             flexShrink: 0
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px', minWidth: 0, flex: 1 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '12px', minWidth: 0, flex: 1, position: 'relative', zIndex: 2 }}>
             <div
               style={{
                 width: '40px',
                 height: '40px',
-                borderRadius: '10px',
-                backgroundColor: 'rgba(255, 255, 255, 0.15)',
+                borderRadius: '8px',
+                backgroundColor: 'rgba(15, 118, 110, 0.25)',
+                border: '1px solid rgba(45, 212, 191, 0.35)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
                 flexShrink: 0
               }}
             >
-              <ShieldCheck size={24} color="#4ade80" />
+              <ShieldCheck size={22} color="#2dd4bf" />
             </div>
             <div style={{ minWidth: 0, flex: 1 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
@@ -662,12 +662,12 @@ _Accounts Support: +91 99099 23130_`;
                 <span
                   style={{
                     fontSize: '0.68rem',
-                    backgroundColor: 'rgba(74, 222, 128, 0.2)',
-                    color: '#86efac',
+                    backgroundColor: 'rgba(45, 212, 191, 0.18)',
+                    color: '#5eead4',
                     padding: '2px 7px',
-                    borderRadius: '10px',
+                    borderRadius: '6px',
                     fontWeight: 700,
-                    border: '1px solid rgba(74, 222, 128, 0.3)',
+                    border: '1px solid rgba(45, 212, 191, 0.3)',
                     whiteSpace: 'nowrap'
                   }}
                 >
@@ -1090,11 +1090,11 @@ _Accounts Support: +91 99099 23130_`;
                       type="submit"
                       disabled={isUploadingProof}
                       style={{
-                        width: '100%', padding: '13px', minHeight: '46px', borderRadius: '10px',
-                        background: 'linear-gradient(135deg, #0c3d6c 0%, #1b75bc 100%)',
-                        color: '#ffffff', fontWeight: 800, fontSize: '0.94rem',
+                        width: '100%', padding: '13px', minHeight: '46px', borderRadius: '8px',
+                        backgroundColor: 'var(--primary-blue, #0a365c)',
+                        color: '#ffffff', fontWeight: 700, fontSize: '0.94rem',
                         display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px',
-                        border: 'none', cursor: 'pointer', boxShadow: '0 4px 14px rgba(12, 61, 108, 0.25)'
+                        border: 'none', cursor: 'pointer', boxShadow: '0 2px 8px rgba(7, 34, 59, 0.2)'
                       }}
                     >
                       <CheckCircle2 size={17} /> Submit UPI UTR for Verification ({formatINR(amountToPay)})
@@ -1206,11 +1206,11 @@ _Accounts Support: +91 99099 23130_`;
                       type="submit"
                       disabled={isUploadingProof}
                       style={{
-                        width: '100%', padding: '13px', minHeight: '46px', borderRadius: '10px',
-                        background: 'linear-gradient(135deg, #0c3d6c 0%, #1b75bc 100%)',
-                        color: '#ffffff', fontWeight: 800, fontSize: '0.94rem',
+                        width: '100%', padding: '13px', minHeight: '46px', borderRadius: '8px',
+                        backgroundColor: 'var(--primary-blue, #0a365c)',
+                        color: '#ffffff', fontWeight: 700, fontSize: '0.94rem',
                         display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px',
-                        border: 'none', cursor: 'pointer', boxShadow: '0 4px 14px rgba(12, 61, 108, 0.25)'
+                        border: 'none', cursor: 'pointer', boxShadow: '0 2px 8px rgba(7, 34, 59, 0.2)'
                       }}
                     >
                       <Landmark size={17} /> Submit Bank UTR for Verification ({formatINR(amountToPay)})

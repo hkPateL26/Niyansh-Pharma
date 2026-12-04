@@ -177,7 +177,7 @@ function CompanyDetail({ addToCart }) {
                   {company.name}
                 </h1>
                 {company.isVerified !== false && (
-                  <span style={{ backgroundColor: '#e0f2fe', color: '#0369a1', fontSize: '0.8rem', fontWeight: '700', padding: '3px 10px', borderRadius: '20px', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                  <span style={{ backgroundColor: '#f0fdfa', color: '#0f766e', border: '1px solid #ccfbf1', fontSize: '0.78rem', fontWeight: '700', padding: '3px 10px', borderRadius: '6px', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
                     <ShieldCheck size={14} /> {t('companies.featuredBadge', 'Authorized Distributor')}
                   </span>
                 )}
@@ -203,7 +203,7 @@ function CompanyDetail({ addToCart }) {
               {company.specialties && company.specialties.length > 0 && (
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
                   {company.specialties.map((spec, i) => (
-                    <span key={i} style={{ fontSize: '0.75rem', color: 'var(--primary-blue)', backgroundColor: 'rgba(26, 86, 160, 0.08)', padding: '3px 10px', borderRadius: '15px', fontWeight: '600' }}>
+                    <span key={i} style={{ fontSize: '0.75rem', color: 'var(--primary-blue)', backgroundColor: 'var(--bg-surface-alt)', border: '1px solid var(--border-light)', padding: '3px 9px', borderRadius: '6px', fontWeight: '600' }}>
                       {spec}
                     </span>
                   ))}

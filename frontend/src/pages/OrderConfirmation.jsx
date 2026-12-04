@@ -210,14 +210,13 @@ export default function OrderConfirmation() {
 
         {/* Confirmation Hero Banner */}
         <div style={{
-          background: isCancelled
-            ? 'linear-gradient(135deg, #991b1b 0%, #dc2626 100%)'
-            : 'linear-gradient(135deg, #065f46 0%, #059669 100%)',
+          backgroundColor: isCancelled ? '#991b1b' : '#0f766e',
+          border: '1px solid rgba(255,255,255,0.14)',
           color: '#ffffff',
-          borderRadius: '16px',
-          padding: '26px 24px',
+          borderRadius: '10px',
+          padding: '24px 24px',
           marginBottom: '20px',
-          boxShadow: '0 10px 28px rgba(5, 150, 105, 0.2)'
+          boxShadow: '0 4px 16px rgba(7, 34, 59, 0.14)'
         }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '16px' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
@@ -237,13 +236,13 @@ export default function OrderConfirmation() {
                       display: 'inline-flex',
                       alignItems: 'center',
                       gap: '5px',
-                      padding: '2px 10px',
-                      borderRadius: '999px',
-                      backgroundColor: 'rgba(255,255,255,0.2)',
+                      padding: '2px 9px',
+                      borderRadius: '6px',
+                      backgroundColor: 'rgba(255,255,255,0.18)',
                       color: '#ffffff',
                       fontSize: '0.76rem',
-                      fontWeight: '800',
-                      fontFamily: 'monospace'
+                      fontWeight: '700',
+                      fontFamily: 'var(--font-family-mono)'
                     }}>
                       Track ID: {order.trackingId}
                     </span>
@@ -286,11 +285,11 @@ export default function OrderConfirmation() {
                 display: 'inline-block',
                 marginTop: '4px',
                 padding: '3px 10px',
-                borderRadius: '20px',
+                borderRadius: '6px',
                 fontSize: '0.72rem',
-                fontWeight: '800',
+                fontWeight: '700',
                 backgroundColor: order.paymentStatus === 'Paid' ? '#ffffff' : ['Pending Verification', 'In Clearing'].includes(order.paymentStatus) ? '#fef3c7' : order.paymentStatus === 'Bounced' ? '#fee2e2' : 'rgba(255,255,255,0.2)',
-                color: order.paymentStatus === 'Paid' ? '#047857' : ['Pending Verification', 'In Clearing'].includes(order.paymentStatus) ? '#92400e' : order.paymentStatus === 'Bounced' ? '#b91c1c' : '#ffffff'
+                color: order.paymentStatus === 'Paid' ? '#0f766e' : ['Pending Verification', 'In Clearing'].includes(order.paymentStatus) ? '#92400e' : order.paymentStatus === 'Bounced' ? '#b91c1c' : '#ffffff'
               }}>
                 Payment: {order.paymentStatus || 'Pending'}
               </span>

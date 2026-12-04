@@ -571,7 +571,7 @@ function Header({
                   alignItems: 'center', 
                   backgroundColor: 'var(--bg-surface-alt)', 
                   border: '1.5px solid var(--border-light)', 
-                  borderRadius: '24px', 
+                  borderRadius: '8px', 
                   padding: '0 4px 0 14px',
                   transition: 'border-color 0.2s ease, box-shadow 0.2s ease'
                 }}
@@ -1004,7 +1004,7 @@ function Header({
                 gap: '8px',
                 backgroundColor: 'var(--bg-surface-alt)', 
                 border: '1.5px solid var(--border-light)', 
-                borderRadius: '24px', 
+                borderRadius: '8px', 
                 padding: '0 4px 0 12px',
                 width: '100%',
                 overflow: 'hidden'

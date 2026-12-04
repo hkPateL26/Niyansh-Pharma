@@ -707,18 +707,17 @@ export default function AIAssistant({ addToCart }) {
           min-width: 48px;
           padding: 0;
           border-radius: 50px;
-          border: 1.5px solid rgba(56, 189, 248, 0.45);
-          background: linear-gradient(135deg, #092644 0%, #0c3d6c 50%, #0284c7 100%);
+          border: 1px solid rgba(45, 212, 191, 0.35);
+          background: #07223B;
           color: #ffffff;
           display: inline-flex;
           align-items: center;
           justify-content: center;
           cursor: pointer;
-          box-shadow: 0 6px 20px rgba(12, 61, 108, 0.35), 0 0 12px rgba(56, 189, 248, 0.2);
-          transition: all 0.32s cubic-bezier(0.16, 1, 0.3, 1);
+          box-shadow: 0 6px 20px rgba(7, 34, 59, 0.32);
+          transition: all 0.25s ease;
           overflow: hidden;
           white-space: nowrap;
-          animation: aiSmartAura 3.2s ease-in-out infinite;
         }
 
         @keyframes aiSmartAura {
@@ -775,9 +774,9 @@ export default function AIAssistant({ addToCart }) {
           right: 9px;
           width: 7.5px;
           height: 7.5px;
-          background-color: #22c55e;
+          background-color: #14b8a6;
           border-radius: 50%;
-          border: 1.5px solid #092644;
+          border: 1.5px solid #07223B;
         }
 
         .ai-smart-ping {
@@ -786,7 +785,7 @@ export default function AIAssistant({ addToCart }) {
           right: 9px;
           width: 7.5px;
           height: 7.5px;
-          background-color: #4ade80;
+          background-color: #2dd4bf;
           border-radius: 50%;
           animation: ping 2s cubic-bezier(0, 0, 0.2, 1) infinite;
           opacity: 0.75;
@@ -918,7 +917,7 @@ export default function AIAssistant({ addToCart }) {
             zIndex: 10000,
             overflow: 'hidden',
             overscrollBehavior: 'contain',
-            fontFamily: 'Inter, system-ui, -apple-system, sans-serif',
+            fontFamily: 'var(--font-family-body)',
             transition: 'width 0.22s ease, height 0.22s ease',
             animation: 'aiModalPop 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards',
           }}
@@ -926,7 +925,7 @@ export default function AIAssistant({ addToCart }) {
           {/* Header */}
           <div
             style={{
-              background: 'linear-gradient(135deg, #0c3d6c 0%, #164e63 100%)',
+              background: '#07223B',
               color: '#ffffff',
               padding: '12px 14px',
               display: 'flex',
@@ -966,14 +965,14 @@ export default function AIAssistant({ addToCart }) {
                       alignItems: 'center',
                       gap: '4px',
                       fontSize: '10px',
-                      backgroundColor: 'rgba(74, 222, 128, 0.2)',
-                      color: '#4ade80',
+                      backgroundColor: 'rgba(45, 212, 191, 0.16)',
+                      color: '#5eead4',
                       padding: '2px 6px',
-                      borderRadius: '10px',
+                      borderRadius: '6px',
                       fontWeight: 600,
                     }}
                   >
-                    <span style={{ width: '5px', height: '5px', borderRadius: '50%', backgroundColor: '#4ade80' }} />
+                    <span style={{ width: '5px', height: '5px', borderRadius: '50%', backgroundColor: '#2dd4bf' }} />
                     {t('aiAssistant.online', 'Online')}
                   </span>
                 </div>

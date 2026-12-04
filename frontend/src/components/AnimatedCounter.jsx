@@ -7,14 +7,15 @@ import React, { useState, useEffect, useRef } from 'react';
  */
 export default function AnimatedCounter({
   end = 0,
-  duration = 1800,
+  duration = 1200,
   prefix = '',
   suffix = '',
   decimals = 0,
   className = '',
   style = {}
 }) {
-  const [displayValue, setDisplayValue] = useState(0);
+  const targetNumber = typeof end === 'number' ? end : parseFloat(String(end).replace(/[^0-9.]/g, '')) || 0;
+  const [displayValue, setDisplayValue] = useState(targetNumber);
   const containerRef = useRef(null);
   const hasAnimatedRef = useRef(false);
 
@@ -22,51 +23,57 @@ export default function AnimatedCounter({
     const node = containerRef.current;
     if (!node) return;
 
-    const targetNumber = typeof end === 'number' ? end : parseFloat(String(end).replace(/[^0-9.]/g, '')) || 0;
+    if (hasAnimatedRef.current) {
+      setDisplayValue(targetNumber);
+      return;
+    }
+
+    let rafId = null;
+    const runAnimation = () => {
+      if (hasAnimatedRef.current) return;
+      hasAnimatedRef.current = true;
+      let startTime = null;
+      const easeOutExpo = (x) => (x === 1 ? 1 : 1 - Math.pow(2, -10 * x));
+
+      const step = (timestamp) => {
+        if (!startTime) startTime = timestamp;
+        const elapsed = timestamp - startTime;
+        const progress = Math.min(elapsed / duration, 1);
+        const current = easeOutExpo(progress) * targetNumber;
+
+        if (progress < 1) {
+          setDisplayValue(current);
+          rafId = requestAnimationFrame(step);
+        } else {
+          setDisplayValue(targetNumber);
+        }
+      };
+
+      setDisplayValue(0);
+      rafId = requestAnimationFrame(step);
+    };
 
     const observer = new IntersectionObserver(
       (entries) => {
-        const [entry] = entries;
-        if (entry.isIntersecting && !hasAnimatedRef.current) {
-          hasAnimatedRef.current = true;
-          let startTime = null;
-
-          const easeOutExpo = (x) => {
-            return x === 1 ? 1 : 1 - Math.pow(2, -10 * x);
-          };
-
-          const step = (timestamp) => {
-            if (!startTime) startTime = timestamp;
-            const elapsed = timestamp - startTime;
-            const progress = Math.min(elapsed / duration, 1);
-            const easedProgress = easeOutExpo(progress);
-
-            const current = easedProgress * targetNumber;
-            setDisplayValue(current);
-
-            if (progress < 1) {
-              requestAnimationFrame(step);
-            } else {
-              setDisplayValue(targetNumber);
-            }
-          };
-
-          requestAnimationFrame(step);
+        if (entries[0]?.isIntersecting) {
+          runAnimation();
+          observer.disconnect();
         }
       },
-      { threshold: 0.15 }
+      { threshold: 0.01 }
     );
 
     observer.observe(node);
 
     return () => {
       observer.disconnect();
+      if (rafId) cancelAnimationFrame(rafId);
     };
-  }, [end, duration]);
+  }, [targetNumber, duration]);
 
   const formattedNumber = decimals > 0
-    ? displayValue.toFixed(decimals)
-    : Math.floor(displayValue).toLocaleString('en-IN');
+    ? Number(displayValue).toFixed(decimals)
+    : Math.round(displayValue).toLocaleString('en-IN');
 
   return (
     <span ref={containerRef} className={`animated-counter ${className}`} style={{ display: 'inline-block', fontVariantNumeric: 'tabular-nums', ...style }}>
