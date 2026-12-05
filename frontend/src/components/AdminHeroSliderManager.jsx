@@ -383,7 +383,7 @@ export default function AdminHeroSliderManager({ token, showToast }) {
                   <span style={{ padding: '3px 10px', borderRadius: '6px', backgroundColor: 'var(--bg-surface-alt)', border: '1px solid var(--border-light)', color: 'var(--primary-blue)', fontSize: '0.76rem', fontWeight: '700', fontFamily: 'var(--font-family-mono)' }}>
                     Slide #{index + 1}
                   </span>
-                  <span style={{ fontSize: '0.78rem', fontWeight: '700', color: slide.enabled ? '#059669' : '#64748b' }}>
+                  <span style={{ fontSize: '0.78rem', fontWeight: '700', color: slide.enabled ? '#059669' : 'var(--text-light)' }}>
                     {slide.enabled ? '● Active on Home' : '○ Hidden'}
                   </span>
                 </div>

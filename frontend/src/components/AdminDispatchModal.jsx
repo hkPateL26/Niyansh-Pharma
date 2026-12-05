@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
 import {
   XCircle,
@@ -197,9 +198,10 @@ export default function AdminDispatchModal({
 
   const activeModeMeta = DISPATCH_MODES.find((m) => m.key === mode) || DISPATCH_MODES[0];
 
-  return (
+  const modalNode = (
     <div
       data-lenis-prevent
+      data-modal-lock="true"
       role="dialog"
       aria-modal="true"
       aria-labelledby="dispatch-modal-title"
@@ -210,32 +212,35 @@ export default function AdminDispatchModal({
         position: 'fixed',
         top: 0,
         left: 0,
-        width: '100vw',
-        height: '100dvh',
-        backgroundColor: 'rgba(15, 23, 42, 0.62)',
-        backdropFilter: 'blur(4px)',
-        zIndex: 1200,
+        right: 0,
+        bottom: 0,
+        width: '100%',
+        height: '100%',
+        backgroundColor: 'rgba(7, 15, 29, 0.80)',
+        backdropFilter: 'blur(8px)',
+        zIndex: 10050,
         display: 'flex',
         justifyContent: 'center',
         alignItems: 'center',
         padding: '16px',
         overflow: 'hidden',
         overscrollBehavior: 'contain',
+        boxSizing: 'border-box',
       }}
     >
       <div
         data-lenis-prevent
-        className="card admin-modal-card"
+        className="card admin-modal-card np-modal-shell"
         style={{
           maxWidth: '620px',
           width: '100%',
-          maxHeight: '92dvh',
+          maxHeight: 'min(92dvh, calc(100% - 16px))',
           overflowY: 'auto',
           WebkitOverflowScrolling: 'touch',
           overscrollBehavior: 'contain',
-          borderRadius: '16px',
+          borderRadius: '14px',
           padding: '22px',
-          boxShadow: '0 24px 60px rgba(15, 23, 42, 0.28)',
+          boxShadow: '0 24px 60px rgba(15, 23, 42, 0.34)',
         }}
       >
         {/* Header */}
@@ -420,7 +425,7 @@ export default function AdminDispatchModal({
               padding: '16px',
               borderRadius: '12px',
               border: `1px solid ${activeModeMeta.border}`,
-              backgroundColor: 'var(--bg-surface, #f8fafc)',
+              backgroundColor: 'var(--bg-surface-alt, #f8fafc)',
               marginBottom: '16px',
             }}
           >
@@ -447,21 +452,22 @@ export default function AdminDispatchModal({
                   </label>
                   <div style={{ position: 'relative' }}>
                     <User size={15} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: '#94a3b8' }} />
-                    <input
-                      type="text"
-                      value={personName}
-                      onChange={(e) => setPersonName(e.target.value)}
-                      placeholder="Enter delivery person or receiver name"
-                      required
-                      style={{
-                        width: '100%',
-                        padding: '10px 12px 10px 36px',
-                        borderRadius: '8px',
-                        border: '1px solid #cbd5e1',
-                        fontSize: '0.9rem',
-                        backgroundColor: 'var(--bg-card, #ffffff)',
-                      }}
-                    />
+                      <input
+                        type="text"
+                        value={personName}
+                        onChange={(e) => setPersonName(e.target.value)}
+                        placeholder="Enter delivery person or receiver name"
+                        required
+                        style={{
+                          width: '100%',
+                          padding: '10px 12px 10px 36px',
+                          borderRadius: '8px',
+                          border: '1px solid var(--border-light, #cbd5e1)',
+                          fontSize: '0.9rem',
+                          backgroundColor: 'var(--bg-input, #ffffff)',
+                          color: 'var(--text-dark, #0f172a)',
+                        }}
+                      />
                   </div>
                 </div>
 
@@ -484,9 +490,10 @@ export default function AdminDispatchModal({
                           width: '100%',
                           padding: '10px 12px 10px 36px',
                           borderRadius: '8px',
-                          border: '1px solid #cbd5e1',
+                          border: '1px solid var(--border-light, #cbd5e1)',
                           fontSize: '0.9rem',
-                          backgroundColor: 'var(--bg-card, #ffffff)',
+                          backgroundColor: 'var(--bg-input, #ffffff)',
+                          color: 'var(--text-dark, #0f172a)',
                         }}
                       />
                     </div>
@@ -507,9 +514,10 @@ export default function AdminDispatchModal({
                           width: '100%',
                           padding: '10px 12px 10px 36px',
                           borderRadius: '8px',
-                          border: '1px solid #cbd5e1',
+                          border: '1px solid var(--border-light, #cbd5e1)',
                           fontSize: '0.9rem',
-                          backgroundColor: 'var(--bg-card, #ffffff)',
+                          backgroundColor: 'var(--bg-input, #ffffff)',
+                          color: 'var(--text-dark, #0f172a)',
                         }}
                       />
                     </div>
@@ -536,9 +544,10 @@ export default function AdminDispatchModal({
                         width: '100%',
                         padding: '10px 12px 10px 36px',
                         borderRadius: '8px',
-                        border: '1px solid #cbd5e1',
+                        border: '1px solid var(--border-light, #cbd5e1)',
                         fontSize: '0.9rem',
-                        backgroundColor: 'var(--bg-card, #ffffff)',
+                        backgroundColor: 'var(--bg-input, #ffffff)',
+                        color: 'var(--text-dark, #0f172a)',
                       }}
                     />
                   </div>
@@ -553,9 +562,9 @@ export default function AdminDispatchModal({
                           borderRadius: '6px',
                           fontSize: '0.72rem',
                           fontWeight: '600',
-                          border: `1px solid ${courierName === cName ? '#0f766e' : '#cbd5e1'}`,
-                          backgroundColor: courierName === cName ? 'rgba(124, 58, 237, 0.12)' : 'var(--bg-card, #ffffff)',
-                          color: courierName === cName ? '#6d28d9' : 'var(--text-medium, #475569)',
+                          border: `1px solid ${courierName === cName ? '#0f766e' : 'var(--border-light, #cbd5e1)'}`,
+                          backgroundColor: courierName === cName ? 'rgba(15, 118, 110, 0.14)' : 'var(--bg-card, #ffffff)',
+                          color: courierName === cName ? 'var(--secondary-green, #0f766e)' : 'var(--text-medium, #475569)',
                           cursor: 'pointer',
                         }}
                       >
@@ -615,9 +624,10 @@ export default function AdminDispatchModal({
                           width: '100%',
                           padding: '10px 12px 10px 36px',
                           borderRadius: '8px',
-                          border: '1px solid #cbd5e1',
+                          border: '1px solid var(--border-light, #cbd5e1)',
                           fontSize: '0.9rem',
-                          backgroundColor: 'var(--bg-card, #ffffff)',
+                          backgroundColor: 'var(--bg-input, #ffffff)',
+                          color: 'var(--text-dark, #0f172a)',
                         }}
                       />
                     </div>
@@ -644,9 +654,10 @@ export default function AdminDispatchModal({
                         width: '100%',
                         padding: '10px 12px 10px 36px',
                         borderRadius: '8px',
-                        border: '1px solid #cbd5e1',
+                        border: '1px solid var(--border-light, #cbd5e1)',
                         fontSize: '0.9rem',
-                        backgroundColor: 'var(--bg-card, #ffffff)',
+                        backgroundColor: 'var(--bg-input, #ffffff)',
+                        color: 'var(--text-dark, #0f172a)',
                       }}
                     />
                   </div>
@@ -669,10 +680,11 @@ export default function AdminDispatchModal({
                           width: '100%',
                           padding: '10px 12px 10px 36px',
                           borderRadius: '8px',
-                          border: '1px solid #cbd5e1',
+                          border: '1px solid var(--border-light, #cbd5e1)',
                           fontSize: '0.9rem',
                           fontFamily: 'monospace',
-                          backgroundColor: 'var(--bg-card, #ffffff)',
+                          backgroundColor: 'var(--bg-input, #ffffff)',
+                          color: 'var(--text-dark, #0f172a)',
                         }}
                       />
                     </div>
@@ -693,9 +705,10 @@ export default function AdminDispatchModal({
                           width: '100%',
                           padding: '10px 12px 10px 36px',
                           borderRadius: '8px',
-                          border: '1px solid #cbd5e1',
+                          border: '1px solid var(--border-light, #cbd5e1)',
                           fontSize: '0.9rem',
-                          backgroundColor: 'var(--bg-card, #ffffff)',
+                          backgroundColor: 'var(--bg-input, #ffffff)',
+                          color: 'var(--text-dark, #0f172a)',
                         }}
                       />
                     </div>
@@ -763,4 +776,6 @@ export default function AdminDispatchModal({
       </div>
     </div>
   );
+
+  return typeof document !== 'undefined' ? createPortal(modalNode, document.body) : modalNode;
 }

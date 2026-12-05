@@ -28,6 +28,7 @@ import {
   getDispatchModeMeta
 } from '../utils/dispatchUtils';
 import SkeletonLoader from '../components/SkeletonLoader';
+import { AnimatedOrderTracker } from '../components/AnimatedOrderTracker';
 
 const ORDER_STEPS = ['Booked', 'Confirmed', 'Dispatched', 'Delivered'];
 
@@ -201,7 +202,7 @@ export default function OrderConfirmation() {
 
   return (
     <div style={{ backgroundColor: 'var(--bg-main)', minHeight: '100vh', padding: '24px 0 56px' }}>
-      <div className="container" style={{ maxWidth: '980px' }}>
+      <div className="container" style={{ maxWidth: '100%' }}>
         {error && (
           <div role="alert" style={{ padding: '12px 16px', backgroundColor: '#fef2f2', border: '1px solid #fecaca', borderRadius: '10px', color: '#b91c1c', marginBottom: '16px', fontWeight: '600' }}>
             {error}
@@ -297,41 +298,8 @@ export default function OrderConfirmation() {
           </div>
         </div>
 
-        {/* Live Fulfillment Stepper */}
-        {!isCancelled && (
-          <div style={{ backgroundColor: 'var(--bg-card)', borderRadius: '14px', border: '1px solid var(--border-light)', padding: '18px 20px', marginBottom: '20px' }}>
-            <div style={{ fontSize: '0.82rem', fontWeight: '800', color: 'var(--text-medium)', textTransform: 'uppercase', marginBottom: '14px', display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <Truck size={15} color="var(--primary-blue)" /> Live Order Dispatch Status
-            </div>
-            <div className="np-order-steps-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '8px' }}>
-              {ORDER_STEPS.map((step, idx) => {
-                const completed = idx <= (currentStepIdx >= 0 ? currentStepIdx : 0);
-                return (
-                  <div key={step} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center', gap: '6px' }}>
-                    <div style={{
-                      width: '32px',
-                      height: '32px',
-                      borderRadius: '50%',
-                      backgroundColor: completed ? '#059669' : 'var(--bg-surface-alt)',
-                      color: completed ? '#ffffff' : 'var(--text-light)',
-                      border: completed ? '2px solid #10b981' : '1px solid var(--border-light)',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      fontWeight: '800',
-                      fontSize: '0.82rem'
-                    }}>
-                      {completed ? '✓' : idx + 1}
-                    </div>
-                    <span style={{ fontSize: '0.78rem', fontWeight: completed ? '800' : '600', color: completed ? '#047857' : 'var(--text-light)' }}>
-                      {step}
-                    </span>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        )}
+        {/* Live Cold-Chain Fulfillment Stepper (GSAP + Framer Motion + Confetti) */}
+        <AnimatedOrderTracker order={order} />
 
         {/* Quick Action Toolbar */}
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px', marginBottom: '20px' }}>
@@ -362,7 +330,7 @@ export default function OrderConfirmation() {
 
           <Link
             to="/dashboard?tab=orders"
-            style={{ backgroundColor: '#eff6ff', color: '#0c3d6c', border: '1px solid #bfdbfe', borderRadius: '10px', padding: '10px 16px', display: 'inline-flex', alignItems: 'center', gap: '7px', fontWeight: '800', textDecoration: 'none' }}
+            style={{ backgroundColor: 'var(--bg-surface-alt)', color: 'var(--primary-blue)', border: '1px solid var(--border-medium)', borderRadius: '10px', padding: '10px 16px', display: 'inline-flex', alignItems: 'center', gap: '7px', fontWeight: '800', textDecoration: 'none' }}
           >
             <Package size={16} /> Track in My Orders <ArrowRight size={15} />
           </Link>

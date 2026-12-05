@@ -604,7 +604,7 @@ export default function Checkout({ cartItems = [], updateQuantity, removeFromCar
                       <div style={{ flex: 1 }}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '6px' }}>
                           <span style={{ fontWeight: '800', fontSize: '0.9rem', color: 'var(--text-dark)' }}>{opt.title}</span>
-                          <span style={{ fontSize: '0.7rem', fontWeight: '800', padding: '2px 8px', borderRadius: '12px', backgroundColor: selected ? '#0c3d6c' : '#e2e8f0', color: selected ? '#ffffff' : '#334155' }}>
+                          <span style={{ fontSize: '0.7rem', fontWeight: '800', padding: '2px 8px', borderRadius: '12px', backgroundColor: selected ? 'var(--primary-blue)' : 'var(--bg-surface-alt)', color: selected ? '#ffffff' : 'var(--text-medium)' }}>
                             {opt.badge}
                           </span>
                         </div>
@@ -650,7 +650,7 @@ export default function Checkout({ cartItems = [], updateQuantity, removeFromCar
                     padding: '13px 14px',
                     borderRadius: '10px',
                     border: paymentOption === 'credit' ? '2px solid var(--primary-blue)' : '1px solid var(--border-light)',
-                    backgroundColor: paymentOption === 'credit' ? '#eff6ff' : 'var(--bg-surface)',
+                    backgroundColor: paymentOption === 'credit' ? 'rgba(15, 118, 110, 0.08)' : 'var(--bg-surface)',
                     cursor: 'pointer'
                   }}
                 >
@@ -664,7 +664,7 @@ export default function Checkout({ cartItems = [], updateQuantity, removeFromCar
                   <div style={{ flex: 1 }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                       <span style={{ fontWeight: '800', fontSize: '0.92rem', color: 'var(--text-dark)', display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-                        <Building2 size={15} color="#0c3d6c" /> 21-Day Wholesale Credit Line (Ledger)
+                        <Building2 size={15} color="var(--primary-blue)" /> 21-Day Wholesale Credit Line (Ledger)
                       </span>
                       <span style={{ fontSize: '0.72rem', fontWeight: '800', padding: '2px 8px', borderRadius: '10px', backgroundColor: '#dbeafe', color: '#1d4ed8' }}>
                         Standard B2B Terms
@@ -776,7 +776,7 @@ export default function Checkout({ cartItems = [], updateQuantity, removeFromCar
                 <button
                   type="button"
                   onClick={handleFixAllMoqs}
-                  style={{ alignSelf: 'flex-start', fontSize: '0.74rem', fontWeight: '800', padding: '4px 10px', borderRadius: '6px', border: '1px solid #f59e0b', backgroundColor: '#ffffff', color: '#92400e', cursor: 'pointer' }}
+                  style={{ alignSelf: 'flex-start', fontSize: '0.74rem', fontWeight: '800', padding: '4px 10px', borderRadius: '6px', border: '1px solid rgba(245, 158, 11, 0.5)', backgroundColor: 'var(--bg-card)', color: 'var(--accent-amber, #b45309)', cursor: 'pointer' }}
                 >
                   Auto-Adjust All to MOQ
                 </button>
@@ -812,20 +812,20 @@ export default function Checkout({ cartItems = [], updateQuantity, removeFromCar
                       </div>
                     )}
                     <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginTop: '5px' }}>
-                      <div style={{ display: 'inline-flex', alignItems: 'center', border: '1px solid #cbd5e1', borderRadius: '6px', overflow: 'hidden', height: '26px' }}>
+                      <div style={{ display: 'inline-flex', alignItems: 'center', border: '1px solid var(--border-medium)', borderRadius: '6px', overflow: 'hidden', height: '26px', backgroundColor: 'var(--bg-input)' }}>
                         <button
                           type="button"
                           onClick={() => updateQuantity && updateQuantity(line.product, line.boxes - 1)}
-                          style={{ width: '24px', height: '26px', padding: 0, border: 'none', backgroundColor: '#f1f5f9', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+                          style={{ width: '24px', height: '26px', padding: 0, border: 'none', backgroundColor: 'var(--bg-surface-alt)', color: 'var(--text-dark)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
                           aria-label="Decrease quantity"
                         >
                           <Minus size={11} />
                         </button>
-                        <span style={{ padding: '0 8px', fontSize: '0.78rem', fontWeight: '800', color: '#0c3d6c' }}>{line.boxes}</span>
+                        <span style={{ padding: '0 8px', fontSize: '0.78rem', fontWeight: '800', color: 'var(--primary-blue)' }}>{line.boxes}</span>
                         <button
                           type="button"
                           onClick={() => updateQuantity && updateQuantity(line.product, line.boxes + 1)}
-                          style={{ width: '24px', height: '26px', padding: 0, border: 'none', backgroundColor: '#0c3d6c', color: '#fff', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+                          style={{ width: '24px', height: '26px', padding: 0, border: 'none', backgroundColor: 'var(--primary-blue)', color: '#fff', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
                           aria-label="Increase quantity"
                         >
                           <Plus size={11} />

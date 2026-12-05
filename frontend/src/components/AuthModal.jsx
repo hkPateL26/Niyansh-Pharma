@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { 
   X, Lock, Mail, User, ShieldAlert, FileText, Phone, Building, 
@@ -587,14 +588,15 @@ function AuthModal({ isOpen, onClose, onSuccess }) {
     }
   };
 
-  return (
+  const authModalNode = (
     <div 
       data-lenis-prevent
+      data-modal-lock="true"
       onClick={(e) => { if (e.target === e.currentTarget) handleModalClose(); }}
       style={{
-        position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
+        position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, width: '100%', height: '100%',
         backgroundColor: 'rgba(15, 23, 42, 0.78)', backdropFilter: 'blur(6px)',
-        zIndex: 1100, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px',
+        zIndex: 10050, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px',
         overflow: 'hidden', overscrollBehavior: 'contain'
       }}
     >
@@ -609,14 +611,14 @@ function AuthModal({ isOpen, onClose, onSuccess }) {
             ? 'Chemist Wholesale Registration' 
             : 'Reset Account Password'
         }
-        className="card animate-fade-in" 
+        className="card animate-fade-in np-modal-shell" 
         style={{
           width: '100%', 
           maxWidth: isRegister ? '640px' : '440px', 
           padding: '24px 26px',
           position: 'relative', 
-          backgroundColor: 'var(--card-bg, #ffffff)', 
-          maxHeight: '92dvh', 
+          backgroundColor: 'var(--bg-card, #ffffff)', 
+          maxHeight: 'min(92dvh, calc(100% - 16px))', 
           overflowY: 'auto',
           overflowX: 'hidden',
           WebkitOverflowScrolling: 'touch',
@@ -1731,6 +1733,8 @@ function AuthModal({ isOpen, onClose, onSuccess }) {
       </div>
     </div>
   );
+
+  return typeof document !== 'undefined' ? createPortal(authModalNode, document.body) : authModalNode;
 }
 
 export default AuthModal;

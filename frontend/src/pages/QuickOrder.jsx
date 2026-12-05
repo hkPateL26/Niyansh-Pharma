@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import SkeletonLoader from '../components/SkeletonLoader';
 import { useAuth } from '../context/AuthContext';
@@ -3212,7 +3213,7 @@ _Rajkot Wholesale Hub | Support: +91 9316566894_`;
       )}
 
       {/* MODAL 1: ORDER BOOKING SUCCESS MODAL */}
-      {successModalData && (
+      {successModalData && typeof document !== 'undefined' && createPortal(
         <div
           data-lenis-prevent
           data-modal-lock="true"
@@ -3224,26 +3225,29 @@ _Rajkot Wholesale Hub | Support: +91 9316566894_`;
           style={{
             position: 'fixed',
             inset: 0,
-            backgroundColor: 'rgba(15, 23, 42, 0.7)',
+            width: '100%',
+            height: '100%',
+            backgroundColor: 'rgba(15, 23, 42, 0.72)',
             backdropFilter: 'blur(4px)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            zIndex: 999,
-            padding: '20px',
+            zIndex: 10050,
+            padding: '16px',
             overflow: 'hidden',
             overscrollBehavior: 'contain',
-            animation: 'fadeIn 0.25s ease'
+            animation: 'fadeIn 0.2s cubic-bezier(0.16, 1, 0.3, 1)'
           }}
         >
           <div
             data-lenis-prevent
+            className="np-modal-shell"
             style={{
-              backgroundColor: '#ffffff',
-              borderRadius: '16px',
+              backgroundColor: 'var(--bg-card, #ffffff)',
+              borderRadius: '14px',
               maxWidth: '520px',
               width: '100%',
-              maxHeight: '90dvh',
+              maxHeight: 'min(90dvh, calc(100% - 16px))',
               overflowY: 'auto',
               WebkitOverflowScrolling: 'touch',
               overscrollBehavior: 'contain',
@@ -3390,11 +3394,12 @@ _Rajkot Wholesale Hub | Support: +91 9316566894_`;
               </div>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* MODAL 2: RETAILER OUTSTANDING LEDGER MODAL */}
-      {isLedgerOpen && (
+      {isLedgerOpen && typeof document !== 'undefined' && createPortal(
         <div
           data-lenis-prevent
           data-modal-lock="true"
@@ -3406,26 +3411,29 @@ _Rajkot Wholesale Hub | Support: +91 9316566894_`;
           style={{
             position: 'fixed',
             inset: 0,
-            backgroundColor: 'rgba(15, 23, 42, 0.7)',
+            width: '100%',
+            height: '100%',
+            backgroundColor: 'rgba(15, 23, 42, 0.72)',
             backdropFilter: 'blur(4px)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            zIndex: 999,
-            padding: '20px',
+            zIndex: 10050,
+            padding: '16px',
             overflow: 'hidden',
             overscrollBehavior: 'contain',
-            animation: 'fadeIn 0.25s ease'
+            animation: 'fadeIn 0.2s cubic-bezier(0.16, 1, 0.3, 1)'
           }}
         >
           <div
             data-lenis-prevent
+            className="np-modal-shell"
             style={{
-              backgroundColor: '#ffffff',
-              borderRadius: '16px',
+              backgroundColor: 'var(--bg-card, #ffffff)',
+              borderRadius: '14px',
               maxWidth: '680px',
               width: '100%',
-              maxHeight: '90dvh',
+              maxHeight: 'min(90dvh, calc(100% - 16px))',
               overflowY: 'auto',
               WebkitOverflowScrolling: 'touch',
               overscrollBehavior: 'contain',
@@ -3643,11 +3651,12 @@ _Rajkot Wholesale Hub | Support: +91 9316566894_`;
               </div>
             )}
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* CONFIRMATION MODAL: CLEAR ORDER */}
-      {showClearConfirm && (
+      {showClearConfirm && typeof document !== 'undefined' && createPortal(
         <div
           data-lenis-prevent
           data-modal-lock="true"
@@ -3659,30 +3668,33 @@ _Rajkot Wholesale Hub | Support: +91 9316566894_`;
           style={{
             position: 'fixed',
             inset: 0,
-            backgroundColor: 'rgba(15, 23, 42, 0.6)',
+            width: '100%',
+            height: '100%',
+            backgroundColor: 'rgba(15, 23, 42, 0.65)',
             backdropFilter: 'blur(2px)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            zIndex: 999,
-            padding: '20px',
+            zIndex: 10050,
+            padding: '16px',
             overflow: 'hidden',
             overscrollBehavior: 'contain'
           }}
         >
           <div
             data-lenis-prevent
+            className="np-modal-shell"
             style={{
-              backgroundColor: '#ffffff',
+              backgroundColor: 'var(--bg-card, #ffffff)',
               borderRadius: '12px',
               padding: '24px',
               maxWidth: '400px',
               width: '100%',
-              maxHeight: '90dvh',
+              maxHeight: 'min(90dvh, calc(100% - 16px))',
               overflowY: 'auto',
               overscrollBehavior: 'contain',
               textAlign: 'center',
-              boxShadow: '0 20px 30px rgba(0,0,0,0.15)'
+              boxShadow: '0 20px 30px rgba(0,0,0,0.22)'
             }}
           >
             <AlertTriangle size={36} color="#dc2626" style={{ margin: '0 auto 10px auto' }} />
@@ -3723,7 +3735,8 @@ _Rajkot Wholesale Hub | Support: +91 9316566894_`;
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );

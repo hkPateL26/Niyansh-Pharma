@@ -48,15 +48,9 @@
   --font-family-body: 'IBM Plex Sans', 'Noto Sans Gujarati', 'Noto Sans Devanagari', sans-serif;
   --font-family-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
   
-  /* Transitions */
-  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
-  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
-  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  /* Instant responsive transitions for interactions without multi-node theme switching lag */
   --transition-smooth: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
-  --theme-transition: background-color 0.25s ease,
-                      color 0.25s ease,
-                      border-color 0.25s ease,
-                      box-shadow 0.25s ease;
+  --theme-transition: none;
 }
 
 /* Multi-Language Typography - Gujarati & Hindi Fonts */
@@ -250,40 +244,12 @@ button {
   background: #94a3b8;
 }
 
-/* Common Layout Components */
+/* Common Layout Components - Full-Viewport Fluid Edge System */
 .container {
   width: 100%;
-  max-width: 1320px;
+  max-width: 100%;
   margin: 0 auto;
-  padding: 0 24px;
-}
-
-@media (min-width: 1440px) {
-  .container {
-    max-width: 1400px;
-    padding: 0 32px;
-  }
-}
-
-@media (min-width: 1600px) {
-  .container {
-    max-width: 1540px;
-    padding: 0 40px;
-  }
-}
-
-@media (min-width: 1920px) {
-  .container {
-    max-width: 1720px;
-    padding: 0 48px;
-  }
-}
-
-@media (min-width: 2560px) {
-  .container {
-    max-width: 2040px;
-    padding: 0 64px;
-  }
+  padding: 0 clamp(14px, 2.4vw, 36px);
 }
 
 @media (max-width: 768px) {
@@ -1430,14 +1396,16 @@ input[type="submit"]:disabled {
 /* Modal and Sidebar Panel for Cart Enquiry */
 .sidebar-backdrop {
   position: fixed;
+  inset: 0;
   top: 0;
   left: 0;
-  width: 100vw;
-  height: 100vh;
-  height: 100dvh;
-  background-color: rgba(0,0,0,0.5);
+  right: 0;
+  bottom: 0;
+  width: 100%;
+  height: 100%;
+  background-color: rgba(15, 23, 42, 0.58);
   backdrop-filter: blur(4px);
-  z-index: 1000;
+  z-index: 10050;
   display: flex;
   justify-content: flex-end;
 }
@@ -1592,9 +1560,15 @@ input[type="submit"]:disabled {
 .modal-backdrop-center {
   position: fixed;
   inset: 0;
-  background-color: rgba(15, 23, 42, 0.65);
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  width: 100%;
+  height: 100%;
+  background-color: rgba(15, 23, 42, 0.68);
   backdrop-filter: blur(6px);
-  z-index: 1100;
+  z-index: 10050;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -2189,16 +2163,22 @@ input[type="submit"]:disabled {
    ========================================================================== */
 
 /* Dark Mode Theme Variables - Deep Clinical Navy & Slate (Zero Pure Black Harshness) */
+:root[data-theme="dark"],
+html[data-theme="dark"],
 [data-theme="dark"],
 html.dark,
 body.dark-theme {
+  color-scheme: dark;
   --bg-main: #07111e;
   --bg-surface: #0c1727;
   --bg-surface-elevated: #112036;
   --bg-surface-alt: #13233b;
   --bg-card: #0e1a2b;
+  --card-bg: #0e1a2b;
   --bg-card-hover: #14253d;
   --bg-input: #0a1422;
+  --text-secondary: #cbd5e1;
+  --bg-corporate-light: #0f1c2e;
   
   --text-dark: #f8fafc;
   --text-medium: #cbd5e1;
@@ -2394,37 +2374,13 @@ body.theme-bw {
   border-color: #a1a1aa !important;
 }
 
-/* Smooth Enterprise Theme Switching Across Entire Website */
+/* Keep easing tokens cleanly without slow multi-hundred-node theme repaint transitions */
 .theme-toggle-single-btn:hover {
   transform: scale(1.08);
   border-color: var(--primary-blue, #0c3d6c);
 }
 .theme-toggle-single-btn:active {
   transform: scale(0.94);
-}
-
-html.theme-switching,
-html.theme-switching *,
-html.theme-switching *::before,
-html.theme-switching *::after {
-  transition: background-color 0.22s var(--ease-out),
-              color 0.22s var(--ease-out),
-              border-color 0.22s var(--ease-out),
-              box-shadow 0.22s var(--ease-out),
-              fill 0.22s var(--ease-out),
-              stroke 0.22s var(--ease-out) !important;
-  transition-delay: 0s !important;
-}
-
-body, header, nav, main, footer, section, aside, article,
-h1, h2, h3, h4, h5, h6, p, a, span, strong, b,
-.main-header, .nav-bar, .top-strip, .top-bar, .mobile-bottom-nav, .mobile-nav-drawer,
-.card, .product-card, .feature-card, .category-card, .testimonial-card,
-.stat-card, .info-card, .matrix-table-container, .filter-section,
-.sidebar-panel, .quickorder-bottom-sheet-panel, .quickorder-mobile-sticky-bar,
-.dropdown-menu, [role="dialog"],
-button, input, select, textarea, table, th, td {
-  transition: var(--theme-transition);
 }
 
 /* Dark Mode Root & Body */
@@ -2489,9 +2445,10 @@ body.dark-theme {
 
 /* Dark Mode Main Headers & Workstation Shells */
 [data-theme="dark"] .main-header,
+[data-theme="dark"] .admin-header-shell,
 [data-theme="dark"] .b2b-header-shell,
 [data-theme="dark"] header.b2b-header-shell {
-  background-color: #111827 !important;
+  background-color: #0e1626 !important;
   border-bottom: 1px solid #243049 !important;
   box-shadow: 0 4px 20px rgba(0, 0, 0, 0.45) !important;
 }
@@ -2947,28 +2904,97 @@ body.dark-theme {
   color: #ffffff !important;
 }
 
-/* Dark Mode Inline White & Light Background Overrides */
-[data-theme="dark"] [style*="background-color: #ffffff"]:not(.logo-container img):not(.footer-widget *):not([style*="color: #ffffff"]),
-[data-theme="dark"] [style*="background-color: #fff"]:not(.logo-container img):not(.footer-widget *):not([style*="color: #ffffff"]),
-[data-theme="dark"] [style*="background: #ffffff"]:not(.logo-container img):not(.footer-widget *):not([style*="color: #ffffff"]),
-[data-theme="dark"] [style*="background: #fff"]:not(.logo-container img):not(.footer-widget *):not([style*="color: #ffffff"]),
-[data-theme="dark"] [style*="background-color: rgb(255, 255, 255)"]:not(.logo-container img):not(.footer-widget *):not([style*="color: #ffffff"]) {
-  background-color: #131c2e !important;
-  border-color: #243049 !important;
+/* Dark Mode Inline White, Light Tint & Dark Text Overrides (Matches CSSOM rgb(...) + hex) */
+[data-theme="dark"] input:not(.np-hero-search-input):not(.np-cmdk-input):not(.retailer-order-search-input):not([type="checkbox"]):not([type="radio"]),
+[data-theme="dark"] select,
+[data-theme="dark"] textarea {
+  background-color: var(--bg-input, #0a1422) !important;
+  color: var(--text-dark, #f8fafc) !important;
+  border-color: var(--border-medium, #2c435f) !important;
+}
+
+[data-theme="dark"] input::placeholder,
+[data-theme="dark"] textarea::placeholder {
+  color: #64748b !important;
+}
+
+[data-theme="dark"] option {
+  background-color: #0e1a2b;
+  color: #f8fafc;
+}
+
+[data-theme="dark"] [style*="background-color: #ffffff"]:not(.logo-container img):not(.footer-widget *):not([style*="color: rgb(255, 255, 255)"]):not([style*="color: #ffffff"]),
+[data-theme="dark"] [style*="background-color: #fff"]:not(.logo-container img):not(.footer-widget *):not([style*="color: rgb(255, 255, 255)"]):not([style*="color: #ffffff"]),
+[data-theme="dark"] [style*="background: #ffffff"]:not(.logo-container img):not(.footer-widget *):not([style*="color: rgb(255, 255, 255)"]):not([style*="color: #ffffff"]),
+[data-theme="dark"] [style*="background: #fff"]:not(.logo-container img):not(.footer-widget *):not([style*="color: rgb(255, 255, 255)"]):not([style*="color: #ffffff"]),
+[data-theme="dark"] [style*="background-color: rgb(255, 255, 255)"]:not(.logo-container img):not(.footer-widget *):not([style*="color: rgb(255, 255, 255)"]):not([style*="color: #ffffff"]) {
+  background-color: #0e1a2b !important;
+  border-color: #1e3148 !important;
 }
 
 [data-theme="dark"] [style*="background-color: #f8fafc"],
 [data-theme="dark"] [style*="background-color: #f1f5f9"],
 [data-theme="dark"] [style*="background-color: #f5f8fa"],
+[data-theme="dark"] [style*="background-color: #e2e8f0"],
 [data-theme="dark"] [style*="background: #f8fafc"],
 [data-theme="dark"] [style*="background: #f1f5f9"],
 [data-theme="dark"] [style*="background: #f5f8fa"],
 [data-theme="dark"] [style*="background-color: rgb(248, 250, 252)"],
-[data-theme="dark"] [style*="background-color: rgb(241, 245, 249)"] {
-  background-color: #0e1626 !important;
-  border-color: #243049 !important;
+[data-theme="dark"] [style*="background-color: rgb(241, 245, 249)"],
+[data-theme="dark"] [style*="background-color: rgb(245, 248, 250)"],
+[data-theme="dark"] [style*="background-color: rgb(226, 232, 240)"],
+[data-theme="dark"] [style*="linear-gradient(135deg, #f8fafc"],
+[data-theme="dark"] [style*="linear-gradient(135deg, rgb(248, 250, 252)"] {
+  background: #13233b !important;
+  background-color: #13233b !important;
+  border-color: #243b59 !important;
 }
 
+[data-theme="dark"] [style*="background-color: rgb(239, 246, 255)"],
+[data-theme="dark"] [style*="background-color: rgb(219, 234, 254)"],
+[data-theme="dark"] [style*="background-color: rgb(224, 242, 254)"],
+[data-theme="dark"] [style*="background-color: #eff6ff"],
+[data-theme="dark"] [style*="background-color: #dbeafe"],
+[data-theme="dark"] [style*="background-color: #e0f2fe"] {
+  background-color: rgba(56, 189, 248, 0.14) !important;
+  border-color: rgba(56, 189, 248, 0.32) !important;
+}
+
+[data-theme="dark"] [style*="background-color: rgb(236, 253, 245)"],
+[data-theme="dark"] [style*="background-color: rgb(240, 253, 244)"],
+[data-theme="dark"] [style*="background-color: rgb(240, 253, 250)"],
+[data-theme="dark"] [style*="background-color: rgb(220, 252, 231)"],
+[data-theme="dark"] [style*="background-color: #ecfdf5"],
+[data-theme="dark"] [style*="background-color: #f0fdf4"],
+[data-theme="dark"] [style*="background-color: #f0fdfa"],
+[data-theme="dark"] [style*="background-color: #dcfce7"] {
+  background-color: rgba(20, 184, 166, 0.14) !important;
+  border-color: rgba(45, 212, 191, 0.3) !important;
+}
+
+[data-theme="dark"] [style*="background-color: rgb(254, 242, 242)"],
+[data-theme="dark"] [style*="background-color: rgb(254, 226, 226)"],
+[data-theme="dark"] [style*="background-color: #fef2f2"],
+[data-theme="dark"] [style*="background-color: #fee2e2"] {
+  background-color: rgba(239, 68, 68, 0.15) !important;
+  border-color: rgba(248, 113, 113, 0.32) !important;
+}
+
+[data-theme="dark"] [style*="background-color: rgb(255, 251, 235)"],
+[data-theme="dark"] [style*="background-color: rgb(254, 243, 199)"],
+[data-theme="dark"] [style*="background-color: rgb(254, 252, 232)"],
+[data-theme="dark"] [style*="background-color: rgb(255, 247, 237)"],
+[data-theme="dark"] [style*="background-color: #fffbeb"],
+[data-theme="dark"] [style*="background-color: #fef3c7"],
+[data-theme="dark"] [style*="background-color: #fefce8"],
+[data-theme="dark"] [style*="background-color: #fff7ed"] {
+  background-color: rgba(245, 158, 11, 0.15) !important;
+  border-color: rgba(251, 191, 36, 0.3) !important;
+}
+
+[data-theme="dark"] [style*="color: rgb(15, 23, 42)"],
+[data-theme="dark"] [style*="color: rgb(30, 41, 59)"],
+[data-theme="dark"] [style*="color: rgb(0, 0, 0)"],
 [data-theme="dark"] [style*="color: #0f172a"],
 [data-theme="dark"] [style*="color: #1e293b"],
 [data-theme="dark"] [style*="color: #000000"],
@@ -2976,23 +3002,114 @@ body.dark-theme {
   color: #f8fafc !important;
 }
 
+[data-theme="dark"] [style*="color: rgb(51, 65, 85)"],
+[data-theme="dark"] [style*="color: rgb(71, 85, 105)"],
+[data-theme="dark"] [style*="color: rgb(100, 116, 139)"],
+[data-theme="dark"] [style*="color: #334155"],
 [data-theme="dark"] [style*="color: #475569"],
 [data-theme="dark"] [style*="color: #64748b"] {
   color: #cbd5e1 !important;
 }
 
+[data-theme="dark"] [style*="color: rgb(12, 61, 108)"],
+[data-theme="dark"] [style*="color: rgb(10, 54, 92)"],
+[data-theme="dark"] [style*="color: rgb(30, 58, 138)"],
+[data-theme="dark"] [style*="color: rgb(29, 78, 216)"],
+[data-theme="dark"] [style*="color: rgb(3, 105, 161)"],
+[data-theme="dark"] [style*="color: #0c3d6c"],
+[data-theme="dark"] [style*="color: #0a365c"],
+[data-theme="dark"] [style*="color: #1e3a8a"],
+[data-theme="dark"] [style*="color: #1d4ed8"],
+[data-theme="dark"] [style*="color: #0369a1"] {
+  color: #38bdf8 !important;
+}
+
+[data-theme="dark"] [style*="color: rgb(6, 95, 70)"],
+[data-theme="dark"] [style*="color: rgb(21, 128, 61)"],
+[data-theme="dark"] [style*="color: rgb(22, 101, 52)"],
+[data-theme="dark"] [style*="color: rgb(4, 120, 87)"],
+[data-theme="dark"] [style*="color: rgb(15, 118, 110)"],
+[data-theme="dark"] [style*="color: #065f46"],
+[data-theme="dark"] [style*="color: #15803d"],
+[data-theme="dark"] [style*="color: #166534"],
+[data-theme="dark"] [style*="color: #047857"],
+[data-theme="dark"] [style*="color: #0f766e"] {
+  color: #2dd4bf !important;
+}
+
+[data-theme="dark"] [style*="color: rgb(146, 64, 14)"],
+[data-theme="dark"] [style*="color: rgb(180, 83, 9)"],
+[data-theme="dark"] [style*="color: #92400e"],
+[data-theme="dark"] [style*="color: #b45309"] {
+  color: #fbbf24 !important;
+}
+
+[data-theme="dark"] [style*="color: rgb(153, 27, 27)"],
+[data-theme="dark"] [style*="color: rgb(185, 28, 28)"],
+[data-theme="dark"] [style*="color: rgb(127, 29, 29)"],
+[data-theme="dark"] [style*="color: #991b1b"],
+[data-theme="dark"] [style*="color: #b91c1c"],
+[data-theme="dark"] [style*="color: #7f1d1d"] {
+  color: #fca5a5 !important;
+}
+
 [data-theme="dark"] [style*="border: 1px solid #e2e8f0"],
 [data-theme="dark"] [style*="border: 1px solid #cbd5e1"],
 [data-theme="dark"] [style*="border: 1px solid #f1f5f9"],
+[data-theme="dark"] [style*="border-color: rgb(226, 232, 240)"],
+[data-theme="dark"] [style*="border-color: rgb(203, 213, 225)"],
+[data-theme="dark"] [style*="border-color: rgb(241, 245, 249)"],
 [data-theme="dark"] [style*="border-bottom: 1px solid #e2e8f0"],
 [data-theme="dark"] [style*="border-bottom: 1px solid #f1f5f9"],
 [data-theme="dark"] [style*="border-top: 1px solid #e2e8f0"] {
-  border-color: #243049 !important;
+  border-color: #243b59 !important;
+}
+
+/* Dark mode semantic cards, modals & Tailwind utility compatibility */
+[data-theme="dark"] .card,
+[data-theme="dark"] .modal-content-card,
+[data-theme="dark"] .admin-modal-card,
+[data-theme="dark"] .np-modal-shell,
+[data-theme="dark"] .sidebar-panel,
+[data-theme="dark"] .admin-b2b-header-card,
+[data-theme="dark"] .admin-glass-sidebar {
+  background-color: #0e1a2b !important;
+  border-color: #1e3148 !important;
+  color: #f8fafc !important;
+}
+
+[data-theme="dark"] .sidebar-footer {
+  background-color: #0c1727 !important;
+  border-top-color: #1e3148 !important;
+}
+
+[data-theme="dark"] .bg-slate-50,
+[data-theme="dark"] .bg-blue-50,
+[data-theme="dark"] .bg-emerald-50,
+[data-theme="dark"] .bg-red-50 {
+  background-color: #13233b !important;
+}
+
+[data-theme="dark"] .text-slate-900,
+[data-theme="dark"] .text-slate-800 {
+  color: #f8fafc !important;
+}
+
+[data-theme="dark"] .text-slate-700,
+[data-theme="dark"] .text-slate-500 {
+  color: #cbd5e1 !important;
+}
+
+[data-theme="dark"] .border-slate-100,
+[data-theme="dark"] .border-slate-200,
+[data-theme="dark"] .border-slate-300 {
+  border-color: #243b59 !important;
 }
 
 /* Tailwind utility mappings for Dark Mode */
 [data-theme="dark"] .bg-white {
-  background-color: #131c2e !important;
+  background-color: #0e1a2b !important;
+  color: #f8fafc !important;
 }
 [data-theme="dark"] .text-slate-900,
 [data-theme="dark"] .text-slate-800,
@@ -3022,6 +3139,31 @@ body.dark-theme {
 }
 [data-theme="dark"] ::-webkit-scrollbar-thumb:hover {
   background: #334155;
+}
+
+/* Recharts, Admin Sidebar & Native Select Option Contrast in Dark Mode */
+[data-theme="dark"] .recharts-cartesian-axis-tick-value,
+[data-theme="dark"] .recharts-text {
+  fill: #94a3b8 !important;
+}
+[data-theme="dark"] .recharts-legend-item-text {
+  color: #cbd5e1 !important;
+}
+[data-theme="dark"] .recharts-cartesian-grid line {
+  stroke: rgba(148, 163, 184, 0.14) !important;
+}
+[data-theme="dark"] .admin-sidebar-section-header {
+  color: #94a3b8 !important;
+}
+[data-theme="dark"] .admin-glass-sidebar .admin-glass-nav-btn {
+  color: #e2e8f0;
+}
+[data-theme="dark"] .admin-glass-sidebar .admin-glass-nav-btn:hover {
+  background: rgba(56, 189, 248, 0.12);
+}
+[data-theme="dark"] option {
+  background-color: #0e1a2b;
+  color: #f8fafc;
 }
 
 /* =========================================================================
@@ -3334,9 +3476,9 @@ body.dark-theme {
 /* Admin Workspace Fluid Container */
 .admin-workspace-container {
   width: 100%;
-  max-width: 1720px;
+  max-width: 100%;
   margin: 0 auto;
-  padding: 0 clamp(16px, 2.5vw, 36px);
+  padding: 0 clamp(14px, 2.2vw, 32px);
 }
 
 /* ========================================================
@@ -3706,12 +3848,12 @@ body.dark-theme {
   gap: 16px;
   position: -webkit-sticky !important;
   position: sticky !important;
-  top: 76px !important;
+  top: 106px !important;
   align-self: flex-start !important;
-  height: calc(100vh - 92px) !important;
-  height: calc(100dvh - 92px) !important;
-  max-height: calc(100vh - 92px) !important;
-  max-height: calc(100dvh - 92px) !important;
+  height: calc(100vh - 122px) !important;
+  height: calc(100dvh - 122px) !important;
+  max-height: calc(100vh - 122px) !important;
+  max-height: calc(100dvh - 122px) !important;
   overflow-y: auto !important;
   overflow-x: hidden !important;
   overscroll-behavior: contain !important;
@@ -3943,26 +4085,26 @@ body.dark-theme {
   }
 }
 
-/* Modal Overlay Wrapper - Full bleed on mobile */
+/* Modal Overlay Wrapper - Full bleed edge-to-edge */
 .admin-modal-overlay {
   position: fixed;
+  inset: 0;
   top: 0;
   left: 0;
   right: 0;
   bottom: 0;
-  width: 100vw;
-  height: 100vh;
-  height: 100dvh;
-  background-color: rgba(0, 0, 0, 0.72);
+  width: 100%;
+  height: 100%;
+  background-color: rgba(15, 23, 42, 0.72);
   backdrop-filter: blur(6px);
   -webkit-backdrop-filter: blur(6px);
-  z-index: 99999;
+  z-index: 10050;
   display: flex;
   justify-content: center;
   align-items: center;
   overflow: hidden;
   overscroll-behavior: contain;
-  padding: 20px;
+  padding: 16px;
   box-sizing: border-box;
 }
 @media (max-width: 768px) {
@@ -4971,7 +5113,7 @@ html[lang="gu"] .nav-link, html[lang="hi"] .nav-link {
 /* Large Displays (1920px+ Full HD / 2K) */
 @media (min-width: 1920px) {
   .container {
-    max-width: 1720px;
+    max-width: 100%;
   }
 
   html {
@@ -4982,7 +5124,7 @@ html[lang="gu"] .nav-link, html[lang="hi"] .nav-link {
 /* Ultrawide Displays (2560px+ 21:9 & 32:9 Superwide) */
 @media (min-width: 2560px) {
   .container {
-    max-width: 2040px;
+    max-width: 100%;
   }
 
   html {
@@ -6014,12 +6156,12 @@ html, body {
   box-shadow: 0 4px 16px rgba(7, 34, 59, 0.05);
   position: -webkit-sticky !important;
   position: sticky !important;
-  top: 76px !important;
+  top: 106px !important;
   align-self: flex-start !important;
-  height: calc(100vh - 92px) !important;
-  height: calc(100dvh - 92px) !important;
-  max-height: calc(100vh - 92px) !important;
-  max-height: calc(100dvh - 92px) !important;
+  height: calc(100vh - 122px) !important;
+  height: calc(100dvh - 122px) !important;
+  max-height: calc(100vh - 122px) !important;
+  max-height: calc(100dvh - 122px) !important;
   overflow-y: auto !important;
   overflow-x: hidden !important;
   overscroll-behavior: contain !important;
@@ -6117,11 +6259,17 @@ html, body {
 }
 
 .admin-glass-sidebar::-webkit-scrollbar {
-  width: 3px;
+  width: 6px;
 }
 .admin-glass-sidebar::-webkit-scrollbar-thumb {
-  background: rgba(148, 163, 184, 0.35);
-  border-radius: 4px;
+  background: rgba(100, 116, 139, 0.42);
+  border-radius: 6px;
+}
+.admin-glass-sidebar::-webkit-scrollbar-thumb:hover {
+  background: rgba(15, 118, 110, 0.65);
+}
+[data-theme="dark"] .admin-glass-sidebar::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.42);
 }
 
 /* Sidebar Section Headers */
@@ -6474,6 +6622,12 @@ html, body {
     font-size: 0.76rem !important;
     min-height: 34px !important;
     align-self: flex-start !important;
+  }
+}
+
+@media (max-width: 640px) {
+  .np-order-steps-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
   }
 }
 

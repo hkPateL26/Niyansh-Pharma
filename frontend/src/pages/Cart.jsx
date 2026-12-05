@@ -136,7 +136,7 @@ export default function Cart({ cartItems = [], updateQuantity, removeFromCart, c
                   <button
                     type="button"
                     onClick={handleFixAllMoqs}
-                    style={{ padding: '6px 12px', borderRadius: '8px', border: '1px solid #f59e0b', backgroundColor: '#ffffff', color: '#92400e', fontWeight: '800', fontSize: '0.78rem', cursor: 'pointer' }}
+                    style={{ padding: '6px 12px', borderRadius: '8px', border: '1px solid rgba(245, 158, 11, 0.5)', backgroundColor: 'var(--bg-card)', color: 'var(--accent-amber, #b45309)', fontWeight: '800', fontSize: '0.78rem', cursor: 'pointer' }}
                   >
                     Auto-Set All MOQs
                   </button>
@@ -199,11 +199,11 @@ export default function Cart({ cartItems = [], updateQuantity, removeFromCart, c
                     </div>
 
                     <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                      <div style={{ display: 'inline-flex', alignItems: 'center', border: '1px solid #cbd5e1', borderRadius: '8px', overflow: 'hidden', height: '36px', backgroundColor: '#fff' }}>
+                      <div style={{ display: 'inline-flex', alignItems: 'center', border: '1px solid var(--border-medium)', borderRadius: '8px', overflow: 'hidden', height: '36px', backgroundColor: 'var(--bg-input)' }}>
                         <button
                           type="button"
                           onClick={() => updateQuantity && updateQuantity(line.product, line.boxes - 1)}
-                          style={{ width: '34px', height: '36px', border: 'none', backgroundColor: '#f1f5f9', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+                          style={{ width: '34px', height: '36px', border: 'none', backgroundColor: 'var(--bg-surface-alt)', color: 'var(--text-dark)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
                           aria-label="Decrease quantity"
                         >
                           <Minus size={14} />
@@ -216,13 +216,13 @@ export default function Cart({ cartItems = [], updateQuantity, removeFromCart, c
                             const val = parseInt(e.target.value, 10);
                             if (!isNaN(val) && val > 0 && updateQuantity) updateQuantity(line.product, val);
                           }}
-                          style={{ width: '48px', height: '36px', border: 'none', textAlign: 'center', fontWeight: '800', fontSize: '0.9rem', color: '#0c3d6c', outline: 'none' }}
+                          style={{ width: '48px', height: '36px', border: 'none', textAlign: 'center', fontWeight: '800', fontSize: '0.9rem', backgroundColor: 'transparent', color: 'var(--primary-blue)', outline: 'none' }}
                           aria-label="Quantity"
                         />
                         <button
                           type="button"
                           onClick={() => updateQuantity && updateQuantity(line.product, line.boxes + 1)}
-                          style={{ width: '34px', height: '36px', border: 'none', backgroundColor: '#0c3d6c', color: '#fff', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+                          style={{ width: '34px', height: '36px', border: 'none', backgroundColor: 'var(--primary-blue)', color: '#fff', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
                           aria-label="Increase quantity"
                         >
                           <Plus size={14} />
@@ -306,7 +306,7 @@ export default function Cart({ cartItems = [], updateQuantity, removeFromCart, c
                 <button
                   type="button"
                   onClick={handlePrintCartBill}
-                  style={{ padding: '10px', borderRadius: '8px', backgroundColor: '#eff6ff', color: '#0c3d6c', border: '1px solid #bfdbfe', fontWeight: '800', fontSize: '0.8rem', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '5px' }}
+                  style={{ padding: '10px', borderRadius: '8px', backgroundColor: 'var(--bg-surface-alt)', color: 'var(--primary-blue)', border: '1px solid var(--border-medium)', fontWeight: '800', fontSize: '0.8rem', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '5px' }}
                 >
                   <Printer size={15} /> Print Bill
                 </button>

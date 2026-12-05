@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { 
   Building2, 
   User, 
@@ -471,11 +472,11 @@ export default function AdminChemistApprovals({ token, showNotification }) {
       {/* KPI Stats Cards */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '14px' }}>
         <div className="card" style={{ padding: '16px 20px', border: '1px solid var(--border-light, #e2e8f0)' }}>
-          <div style={{ fontSize: '0.8rem', color: '#64748b', fontWeight: '700', textTransform: 'uppercase' }}>Total Chemist Applications</div>
-          <div className="tabular-nums" style={{ fontSize: '1.8rem', fontWeight: '900', color: '#0a365c', marginTop: '4px' }}>{totalCount}</div>
+          <div style={{ fontSize: '0.8rem', color: 'var(--text-light, #64748b)', fontWeight: '700', textTransform: 'uppercase' }}>Total Chemist Applications</div>
+          <div className="tabular-nums" style={{ fontSize: '1.8rem', fontWeight: '900', color: 'var(--primary-blue, #0a365c)', marginTop: '4px' }}>{totalCount}</div>
         </div>
 
-        <div className="card" style={{ padding: '16px 20px', border: pendingCount > 0 ? '1px solid #fcd34d' : '1px solid var(--border-light, #e2e8f0)', backgroundColor: pendingCount > 0 ? '#fffbeb' : undefined }}>
+        <div className="card" style={{ padding: '16px 20px', border: pendingCount > 0 ? '1px solid rgba(245, 158, 11, 0.45)' : '1px solid var(--border-light, #e2e8f0)', backgroundColor: pendingCount > 0 ? 'rgba(245, 158, 11, 0.08)' : undefined }}>
           <div style={{ fontSize: '0.8rem', color: '#b45309', fontWeight: '700', textTransform: 'uppercase', display: 'flex', alignItems: 'center', gap: '6px' }}>
             <Clock size={16} /> Pending Verification
           </div>
@@ -510,7 +511,9 @@ export default function AdminChemistApprovals({ token, showNotification }) {
               width: '100%',
               padding: '10px 14px 10px 38px',
               borderRadius: '8px',
-              border: '1px solid #cbd5e1',
+              border: '1px solid var(--border-medium, #cbd5e1)',
+              backgroundColor: 'var(--bg-input)',
+              color: 'var(--text-dark)',
               fontSize: '0.9rem'
             }}
           />
@@ -1112,7 +1115,7 @@ export default function AdminChemistApprovals({ token, showNotification }) {
       {/* ============================================================== */}
       {/* MODAL 1: HIGH-RES DOCUMENT VIEWER (Images & PDFs)               */}
       {/* ============================================================== */}
-      {viewingDoc && (
+      {viewingDoc && typeof document !== 'undefined' && createPortal(
         <div 
           data-lenis-prevent
           data-modal-lock="true"
@@ -1125,9 +1128,11 @@ export default function AdminChemistApprovals({ token, showNotification }) {
             left: 0,
             right: 0,
             bottom: 0,
+            width: '100%',
+            height: '100%',
             backgroundColor: 'rgba(15, 23, 42, 0.82)',
             backdropFilter: 'blur(8px)',
-            zIndex: 9999,
+            zIndex: 10050,
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
@@ -1194,13 +1199,14 @@ export default function AdminChemistApprovals({ token, showNotification }) {
               )}
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* ============================================================== */}
       {/* MODAL 2: REJECT CHEMIST VERIFICATION NOTICE                     */}
       {/* ============================================================== */}
-      {rejectingChemist && (
+      {rejectingChemist && typeof document !== 'undefined' && createPortal(
         <div 
           data-lenis-prevent
           data-modal-lock="true"
@@ -1213,9 +1219,11 @@ export default function AdminChemistApprovals({ token, showNotification }) {
             left: 0,
             right: 0,
             bottom: 0,
+            width: '100%',
+            height: '100%',
             backgroundColor: 'rgba(15, 23, 42, 0.78)',
             backdropFilter: 'blur(6px)',
-            zIndex: 9999,
+            zIndex: 10050,
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
@@ -1287,13 +1295,14 @@ export default function AdminChemistApprovals({ token, showNotification }) {
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* ============================================================== */}
       {/* MODAL 3: CREDENTIALS MANAGEMENT & DIRECT DISPATCH (EMAIL / WA) */}
       {/* ============================================================== */}
-      {credentialsModalChemist && (
+      {credentialsModalChemist && typeof document !== 'undefined' && createPortal(
         <div 
           data-lenis-prevent
           data-modal-lock="true"
@@ -1306,9 +1315,11 @@ export default function AdminChemistApprovals({ token, showNotification }) {
             left: 0,
             right: 0,
             bottom: 0,
+            width: '100%',
+            height: '100%',
             backgroundColor: 'rgba(15, 23, 42, 0.75)',
             backdropFilter: 'blur(6px)',
-            zIndex: 9999,
+            zIndex: 10050,
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
@@ -1507,7 +1518,8 @@ export default function AdminChemistApprovals({ token, showNotification }) {
               </div>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
     </div>

@@ -19,22 +19,16 @@ export function ThemeProvider({ children }) {
     }
   });
 
-  // Apply theme to document root and save to LocalStorage
-  useEffect(() => {
-    try {
-      localStorage.setItem('niyansh_theme', theme);
-      localStorage.setItem('theme', theme);
-    } catch (e) {
-      console.error('Error saving theme to localStorage:', e);
+  // Apply theme attribute & class synchronously + persistently
+  const applyThemeDom = (targetTheme) => {
+    if (typeof document === 'undefined') return;
+    const root = document.documentElement;
+    root.setAttribute('data-theme', targetTheme);
+    if (document.body) {
+      document.body.setAttribute('data-theme', targetTheme);
     }
 
-    const root = document.documentElement;
-    root.setAttribute('data-theme', theme);
-    if (document.body) {
-      document.body.setAttribute('data-theme', theme);
-    }
-    
-    if (theme === 'dark') {
+    if (targetTheme === 'dark') {
       root.classList.add('dark', 'dark-theme');
       root.classList.remove('theme-bw');
       if (document.body) {
@@ -48,15 +42,26 @@ export function ThemeProvider({ children }) {
       }
     }
 
-    // Update browser status bar meta tags
     try {
       const metaThemeColors = document.querySelectorAll('meta[name="theme-color"]');
       metaThemeColors.forEach((el) => {
-        el.setAttribute('content', theme === 'dark' ? '#07111e' : '#ffffff');
+        el.setAttribute('content', targetTheme === 'dark' ? '#07111e' : '#ffffff');
       });
     } catch {
       // ignore
     }
+  };
+
+  // Apply theme to document root and save to LocalStorage
+  useEffect(() => {
+    try {
+      localStorage.setItem('niyansh_theme', theme);
+      localStorage.setItem('theme', theme);
+    } catch (e) {
+      console.error('Error saving theme to localStorage:', e);
+    }
+
+    applyThemeDom(theme);
   }, [theme]);
 
   // Listen to system theme changes if user hasn't explicitly set a preference
@@ -79,22 +84,11 @@ export function ThemeProvider({ children }) {
     }
   }, []);
 
-  // 1-Click Toggle between Light and Dark mode
+  // Instant 1-Click Toggle between Light and Dark mode (zero transition lag)
   const toggleTheme = () => {
-    try {
-      const root = document.documentElement;
-      root.classList.add('theme-switching');
-      if (document.body) document.body.classList.add('theme-switching');
-      
-      setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
-
-      setTimeout(() => {
-        root.classList.remove('theme-switching');
-        if (document.body) document.body.classList.remove('theme-switching');
-      }, 220);
-    } catch {
-      setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
-    }
+    const nextTheme = theme === 'dark' ? 'light' : 'dark';
+    applyThemeDom(nextTheme);
+    setTheme(nextTheme);
   };
 
   const isDark = theme === 'dark';

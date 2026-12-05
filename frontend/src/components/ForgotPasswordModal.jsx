@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { createPortal } from 'react-dom';
 import { ArrowLeft, X, ShieldAlert, KeyRound, Mail, MessageCircle, Loader2, CheckCircle2 } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
@@ -110,18 +111,20 @@ export default function ForgotPasswordModal({
     `Hello Niyansh Pharma Support, I need assistance resetting the password for account: ${emailOrPhone || ''}`
   )}`;
 
-  return (
+  const modalNode = (
     <div
       data-lenis-prevent
+      data-modal-lock="true"
       onClick={handleBackdropClick}
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-fade-in overflow-hidden overscroll-contain"
+      className="fixed inset-0 z-[10050] flex items-center justify-center p-4 bg-slate-900/65 backdrop-blur-sm animate-fade-in overflow-hidden overscroll-contain"
     >
       <div
         role="dialog"
         aria-modal="true"
         data-lenis-prevent
         aria-label="Forgot Password Modal"
-        className="relative w-full max-w-md max-h-[90dvh] bg-white rounded-2xl sm:rounded-3xl border border-slate-100 shadow-2xl p-6 sm:p-8 overflow-y-auto overscroll-contain transition-all"
+        className="relative w-full max-w-md max-h-[90dvh] rounded-2xl border shadow-2xl p-6 sm:p-8 overflow-y-auto overscroll-contain transition-all np-modal-shell"
+        style={{ backgroundColor: 'var(--bg-card, #ffffff)', borderColor: 'var(--border-light, #e2e8f0)', color: 'var(--text-dark, #0f172a)' }}
       >
         {/* Header & Navigation */}
         <div className="flex items-center justify-between mb-5">
@@ -262,4 +265,6 @@ export default function ForgotPasswordModal({
       </div>
     </div>
   );
+
+  return typeof document !== 'undefined' ? createPortal(modalNode, document.body) : modalNode;
 }

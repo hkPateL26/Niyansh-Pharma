@@ -124,11 +124,13 @@ export default function RetailerAnalyticsPanel({ orders = [], ledger = {} }) {
                   fontSize: '0.8rem',
                   color: 'var(--text-dark)'
                 }}
+                itemStyle={{ color: isDark ? '#f8fafc' : '#0f172a' }}
+                labelStyle={{ color: isDark ? '#cbd5e1' : '#475569', fontWeight: 700 }}
               />
               <Area
                 type="monotone"
                 dataKey="amount"
-                stroke={isDark ? '#38bdf8' : '#0c3d6c'}
+                stroke={isDark ? '#38bdf8' : '#0a365c'}
                 strokeWidth={2.5}
                 fillOpacity={1}
                 fill="url(#npSpendGrad)"
@@ -178,8 +180,10 @@ export default function RetailerAnalyticsPanel({ orders = [], ledger = {} }) {
                   fontSize: '0.8rem',
                   color: 'var(--text-dark)'
                 }}
+                itemStyle={{ color: isDark ? '#f8fafc' : '#0f172a' }}
+                labelStyle={{ color: isDark ? '#cbd5e1' : '#475569', fontWeight: 700 }}
               />
-              <Bar dataKey="value" fill={isDark ? '#34d399' : '#1b75bc'} radius={[8, 8, 0, 0]} maxBarSize={44} />
+              <Bar dataKey="value" fill={isDark ? '#2dd4bf' : '#0f766e'} radius={[6, 6, 0, 0]} maxBarSize={44} />
             </BarChart>
           </ResponsiveContainer>
         </div>

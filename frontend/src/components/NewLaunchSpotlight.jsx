@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
 import { 
   Heart, 
@@ -643,7 +644,7 @@ export default function NewLaunchSpotlight() {
       </div>
 
       {/* Admin Edit Modal */}
-      {isEditModalOpen && (
+      {isEditModalOpen && typeof document !== 'undefined' && createPortal(
         <div 
           data-lenis-prevent
           data-modal-lock="true"
@@ -652,7 +653,9 @@ export default function NewLaunchSpotlight() {
           style={{
             position: 'fixed',
             inset: 0,
-            zIndex: 99999,
+            width: '100%',
+            height: '100%',
+            zIndex: 10050,
             backgroundColor: 'rgba(0, 0, 0, 0.8)',
             backdropFilter: 'blur(10px)',
             display: 'flex',
@@ -852,7 +855,8 @@ export default function NewLaunchSpotlight() {
 
             </form>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </section>
   );

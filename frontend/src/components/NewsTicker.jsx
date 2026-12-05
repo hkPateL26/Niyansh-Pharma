@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
 import { 
   Flame, 
@@ -508,7 +509,7 @@ function NewsTicker() {
       </div>
 
       {/* Full Scheme Announcement Modal */}
-      {selectedNews && (
+      {selectedNews && typeof document !== 'undefined' && createPortal(
         <div 
           data-lenis-prevent
           data-modal-lock="true"
@@ -762,7 +763,8 @@ function NewsTicker() {
               </div>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* Inline styles for ticker responsive behavior */}

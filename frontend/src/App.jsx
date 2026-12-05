@@ -290,7 +290,7 @@ function AppContent() {
       prevent: (node) =>
         Boolean(
           node?.closest?.(
-            '[data-lenis-prevent], [role="dialog"], [aria-modal="true"], .admin-modal-overlay, .admin-modal-card, .admin-modal-workspace, .modal-backdrop-center, .modal-content-card, .modal-overlay, .sidebar-backdrop, .sidebar-panel, .np-vaul-drawer, .np-vaul-overlay, .mobile-nav-drawer, .ai-chat-window, .np-cmdk-overlay'
+            '[data-lenis-prevent], .admin-glass-sidebar, .admin-desktop-sidebar, .catalog-filter-sidebar, .sidebar-body, .retailer-tabs-bar, .touch-scroll-row, .np-cmdk-list, [role="dialog"], [aria-modal="true"], .admin-modal-overlay, .admin-modal-card, .admin-modal-workspace, .modal-backdrop-center, .modal-content-card, .modal-overlay, .sidebar-backdrop, .sidebar-panel, .np-vaul-drawer, .np-vaul-overlay, .mobile-nav-drawer, .ai-chat-window, .np-cmdk-overlay'
           )
         )
     });
@@ -630,9 +630,9 @@ function AppContent() {
               <Suspense fallback={<RoutePageFallback />}>
                 <m.div
                   key={location.pathname}
-                  initial={isStandalone ? { opacity: 0.88, y: 5 } : false}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
+                  initial={isStandalone ? { opacity: 0.9 } : false}
+                  animate={{ opacity: 1 }}
+                  transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
                 >
                   <Routes>
               <Route path="/" element={<Home addToCart={addToCart} />} />

@@ -42,6 +42,7 @@ import { getPaymentStatusMeta, getMethodLabel, isPaymentPending } from '../utils
 import SkeletonLoader from '../components/SkeletonLoader';
 import RetailerAnalyticsPanel from '../components/RetailerAnalyticsPanel';
 import ErrorBoundary from '../components/ErrorBoundary';
+import { OrderTrackingModal } from '../components/AnimatedOrderTracker';
 import { openWholesaleInvoiceWindow } from '../utils/invoiceTemplate';
 import {
   getDispatchDisplayFields,
@@ -88,10 +89,11 @@ export default function RetailerDashboard({ reorderToCart }) {
   const [orderSearch, setOrderSearch] = useState('');
   const [orderStatusFilter, setOrderStatusFilter] = useState('All');
 
-  // Payment Modal State
+  // Payment & Live Tracking Modal States
   const [isPaymentOpen, setIsPaymentOpen] = useState(false);
   const [payAmount, setPayAmount] = useState(0);
   const [payInvoiceNumber, setPayInvoiceNumber] = useState('');
+  const [trackingOrder, setTrackingOrder] = useState(null);
 
   // Toast / notification via Sonner
   const showToast = (msg) => {
@@ -382,10 +384,10 @@ export default function RetailerDashboard({ reorderToCart }) {
 
       {/* Chemist Identity Banner - Clinical Navy Enterprise Header */}
       <section className="retailer-hero-banner np-page-hero" style={{ 
-        padding: '24px 16px', 
+        padding: '24px 0', 
         borderBottom: '1px solid rgba(255, 255, 255, 0.1)'
       }}>
-        <div style={{ maxWidth: '1240px', margin: '0 auto', position: 'relative', zIndex: 2 }}>
+        <div className="container" style={{ position: 'relative', zIndex: 2 }}>
           <div className="retailer-hero-inner" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '16px' }}>
             
             {/* Store & Chemist Details */}
@@ -494,7 +496,7 @@ export default function RetailerDashboard({ reorderToCart }) {
       </section>
 
       {/* Main Workstation Workspace */}
-      <main className="retailer-dashboard-main" style={{ maxWidth: '1240px', margin: '0 auto', padding: '18px 14px' }}>
+      <main className="retailer-dashboard-main container" style={{ paddingTop: '20px', paddingBottom: '24px' }}>
 
         {/* 4 Financial & Operational Metric Cards */}
         <div className="dashboard-metrics-grid" style={{ marginBottom: '20px' }}>
@@ -756,7 +758,7 @@ export default function RetailerDashboard({ reorderToCart }) {
                     width: '38px',
                     height: '38px',
                     borderRadius: '10px',
-                    backgroundColor: '#fff7ed',
+                    backgroundColor: 'rgba(234, 88, 12, 0.14)',
                     color: '#ea580c',
                     display: 'flex',
                     alignItems: 'center',
@@ -769,7 +771,7 @@ export default function RetailerDashboard({ reorderToCart }) {
                     <span style={{ fontSize: '0.74rem', fontWeight: '800', color: 'var(--text-light)', textTransform: 'uppercase', letterSpacing: '0.5px', display: 'block' }}>
                       Bonus Schemes
                     </span>
-                    <span style={{ fontSize: '0.7rem', fontWeight: '800', padding: '2px 7px', borderRadius: '10px', backgroundColor: '#fff7ed', color: '#ea580c', display: 'inline-block', marginTop: '2px' }}>
+                    <span style={{ fontSize: '0.7rem', fontWeight: '800', padding: '2px 7px', borderRadius: '10px', backgroundColor: 'rgba(234, 88, 12, 0.14)', color: '#ea580c', display: 'inline-block', marginTop: '2px' }}>
                       Active Deals
                     </span>
                   </div>
@@ -789,8 +791,8 @@ export default function RetailerDashboard({ reorderToCart }) {
                 onClick={() => handleTabChange('schemes')}
                 style={{
                   width: '100%',
-                  backgroundColor: '#fff7ed',
-                  border: '1px solid #fed7aa',
+                  backgroundColor: 'rgba(234, 88, 12, 0.12)',
+                  border: '1px solid rgba(234, 88, 12, 0.35)',
                   padding: '8px 12px',
                   borderRadius: '8px',
                   fontSize: '0.8rem',
@@ -1039,7 +1041,7 @@ export default function RetailerDashboard({ reorderToCart }) {
                 border: '1px solid var(--border-light)',
                 boxShadow: '0 4px 16px rgba(0,0,0,0.02)'
               }}>
-                <div style={{ width: '70px', height: '70px', borderRadius: '50%', backgroundColor: '#eff6ff', color: 'var(--primary-blue)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', marginBottom: '16px' }}>
+                <div style={{ width: '70px', height: '70px', borderRadius: '50%', backgroundColor: 'var(--bg-surface-alt)', color: 'var(--primary-blue)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', marginBottom: '16px' }}>
                   <Package size={36} />
                 </div>
                 <h3 style={{ fontSize: '1.25rem', fontWeight: '800', color: 'var(--text-dark)', marginBottom: '8px' }}>
@@ -1072,9 +1074,9 @@ export default function RetailerDashboard({ reorderToCart }) {
                   <button
                     onClick={() => handleTabChange('schemes')}
                     style={{
-                      backgroundColor: '#f8fafc',
+                      backgroundColor: 'var(--bg-surface-alt)',
                       color: 'var(--primary-blue)',
-                      border: '1.5px solid #cbd5e1',
+                      border: '1.5px solid var(--border-medium)',
                       padding: '11px 18px',
                       borderRadius: '10px',
                       cursor: 'pointer',
@@ -1196,26 +1198,26 @@ export default function RetailerDashboard({ reorderToCart }) {
                           </div>
 
                           <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-                            <Link
-                              to={`/order-confirmation/${encodeURIComponent(order.orderNumber || order._id)}`}
-                              state={{ order }}
+                            <button
+                              type="button"
+                              onClick={() => setTrackingOrder(order)}
                               style={{
-                                backgroundColor: '#f8fafc',
-                                color: '#334155',
-                                border: '1px solid #cbd5e1',
+                                backgroundColor: 'var(--bg-surface-alt)',
+                                color: 'var(--primary-blue)',
+                                border: '1px solid var(--border-medium)',
                                 padding: '8px 12px',
                                 borderRadius: '8px',
                                 fontSize: '0.8rem',
-                                fontWeight: '700',
-                                textDecoration: 'none',
+                                fontWeight: '800',
+                                cursor: 'pointer',
                                 display: 'inline-flex',
                                 alignItems: 'center',
                                 gap: '5px'
                               }}
-                              title="Track & View Order Details"
+                              title="Open Animated Live Dispatch Tracker"
                             >
-                              <ExternalLink size={14} /> Track
-                            </Link>
+                              <Truck size={14} /> Track Live
+                            </button>
 
                             {reorderToCart && (
                               <button
@@ -1224,9 +1226,9 @@ export default function RetailerDashboard({ reorderToCart }) {
                                   navigate('/checkout');
                                 }}
                                 style={{
-                                  backgroundColor: '#fff7ed',
+                                  backgroundColor: 'rgba(234, 88, 12, 0.12)',
                                   color: '#ea580c',
-                                  border: '1px solid #fed7aa',
+                                  border: '1px solid rgba(234, 88, 12, 0.35)',
                                   padding: '8px 12px',
                                   borderRadius: '8px',
                                   fontSize: '0.8rem',
@@ -1259,9 +1261,9 @@ export default function RetailerDashboard({ reorderToCart }) {
                                 dispatchDetails: order.dispatchDetails || null
                               })}
                               style={{
-                                backgroundColor: '#eff6ff',
-                                color: '#0c3d6c',
-                                border: '1px solid #bfdbfe',
+                                backgroundColor: 'var(--bg-surface-alt)',
+                                color: 'var(--primary-blue)',
+                                border: '1px solid var(--border-medium)',
                                 padding: '8px 12px',
                                 borderRadius: '8px',
                                 fontSize: '0.8rem',
@@ -1279,9 +1281,9 @@ export default function RetailerDashboard({ reorderToCart }) {
                             <button
                               onClick={() => handleWhatsAppReorder(order)}
                               style={{
-                                backgroundColor: '#ecfdf5',
-                                color: '#065f46',
-                                border: '1px solid #a7f3d0',
+                                backgroundColor: 'rgba(16, 185, 129, 0.14)',
+                                color: 'var(--accent-teal, #0f766e)',
+                                border: '1px solid rgba(16, 185, 129, 0.35)',
                                 padding: '8px 14px',
                                 borderRadius: '8px',
                                 fontSize: '0.82rem',
@@ -1637,13 +1639,13 @@ export default function RetailerDashboard({ reorderToCart }) {
                       </div>
 
                       {p.scheme && (
-                        <div style={{ backgroundColor: '#fff7ed', color: '#ea580c', padding: '3px 8px', borderRadius: '4px', fontSize: '0.74rem', fontWeight: '800', display: 'inline-block', marginBottom: '8px' }}>
+                        <div style={{ backgroundColor: 'rgba(234, 88, 12, 0.12)', color: '#ea580c', padding: '3px 8px', borderRadius: '4px', fontSize: '0.74rem', fontWeight: '800', display: 'inline-block', marginBottom: '8px' }}>
                           Scheme: {p.scheme}
                         </div>
                       )}
                     </div>
 
-                    <div style={{ borderTop: '1px solid #f1f5f9', paddingTop: '10px', marginTop: '10px' }}>
+                    <div style={{ borderTop: '1px solid var(--border-light)', paddingTop: '10px', marginTop: '10px' }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: '10px' }}>
                         <div>
                           <span style={{ fontSize: '0.7rem', color: 'var(--text-light)', display: 'block' }}>Wholesale PTR:</span>
@@ -1663,7 +1665,7 @@ export default function RetailerDashboard({ reorderToCart }) {
                         to={`/quick-order?search=${encodeURIComponent(p.name)}`}
                         style={{
                           width: '100%',
-                          backgroundColor: '#0c3d6c',
+                          backgroundColor: 'var(--primary-blue)',
                           color: '#ffffff',
                           textDecoration: 'none',
                           padding: '9px 12px',
@@ -1701,6 +1703,16 @@ export default function RetailerDashboard({ reorderToCart }) {
             gstin: user?.gstin || '',
           }}
           onPaymentSuccess={handlePaymentSuccess}
+        />
+      )}
+
+      {/* Animated Live Order Tracking Modal */}
+      {trackingOrder && (
+        <OrderTrackingModal
+          order={trackingOrder}
+          isOpen={Boolean(trackingOrder)}
+          onClose={() => setTrackingOrder(null)}
+          fullDetailsUrl={`/order-confirmation/${encodeURIComponent(trackingOrder.orderNumber || trackingOrder._id)}`}
         />
       )}
     </div>

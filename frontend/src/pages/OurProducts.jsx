@@ -142,8 +142,8 @@ export default function OurProducts({ addToCart, searchTerm, setSearchTerm }) {
   return (
     <div className="page-wrapper our-products-page" style={{ minHeight: '85vh', backgroundColor: 'var(--bg-main)', paddingBottom: '60px' }}>
       
-      {/* CLEAN COMPACT PAGE HEADER - Fast, sleek, no bulky green banner */}
-      <div className="container" style={{ maxWidth: '1200px', margin: '0 auto', padding: '14px 20px 10px 20px' }}>
+      {/* CLEAN COMPACT PAGE HEADER - Fast, sleek, fluid full-width */}
+      <div className="container" style={{ margin: '0 auto', paddingTop: '14px', paddingBottom: '10px' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '14px', borderBottom: '1px solid var(--border-light)', paddingBottom: '16px' }}>
           <div>
             <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '0.78rem', fontWeight: '800', color: '#0f766e', textTransform: 'uppercase', marginBottom: '4px' }}>
@@ -174,7 +174,7 @@ export default function OurProducts({ addToCart, searchTerm, setSearchTerm }) {
       </div>
 
       {/* SEARCH & FILTER CONTROLS TOOLBAR */}
-      <div className="container" style={{ maxWidth: '1200px', margin: '0 auto', padding: '16px 20px 0 20px' }}>
+      <div className="container" style={{ margin: '0 auto', paddingTop: '16px' }}>
         <div style={{
           backgroundColor: 'var(--bg-card)',
           borderRadius: '12px',
@@ -295,7 +295,7 @@ export default function OurProducts({ addToCart, searchTerm, setSearchTerm }) {
       </div>
 
       {/* PRODUCTS GRID CONTENT */}
-      <div className="container" style={{ maxWidth: '1200px', margin: '0 auto', padding: '18px 20px 0 20px' }}>
+      <div className="container" style={{ margin: '0 auto', paddingTop: '18px' }}>
         
         {/* Count Bar with Page Size Info */}
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', flexWrap: 'wrap', gap: '10px' }}>

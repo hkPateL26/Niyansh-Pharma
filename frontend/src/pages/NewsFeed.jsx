@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
 import SkeletonLoader from '../components/SkeletonLoader';
 import { useLiveSync, SYNC_EVENTS } from '../utils/liveSync';
@@ -1042,7 +1043,7 @@ function NewsFeed() {
       </div>
 
       {/* Focus / Detail Modal */}
-      {activeModalNews && (
+      {activeModalNews && typeof document !== 'undefined' && createPortal(
         <div 
           data-lenis-prevent
           data-modal-lock="true"
@@ -1051,11 +1052,15 @@ function NewsFeed() {
           className="sidebar-backdrop"
           onClick={() => setActiveModalNews(null)}
           style={{
-            zIndex: 1100,
+            position: 'fixed',
+            inset: 0,
+            width: '100%',
+            height: '100%',
+            zIndex: 10050,
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            padding: '20px',
+            padding: '16px',
             overflow: 'hidden',
             overscrollBehavior: 'contain'
           }}
@@ -1065,8 +1070,8 @@ function NewsFeed() {
             className="np-modal-shell"
             onClick={(e) => e.stopPropagation()}
             style={{
-              backgroundColor: '#ffffff',
-              borderRadius: '16px',
+              backgroundColor: 'var(--bg-card, #ffffff)',
+              borderRadius: '14px',
               maxWidth: '600px',
               width: '100%',
               maxHeight: '90dvh',
@@ -1306,7 +1311,8 @@ function NewsFeed() {
               </div>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );

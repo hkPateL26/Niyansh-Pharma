@@ -20,6 +20,7 @@ import AdminChemistApprovals from '../components/AdminChemistApprovals';
 import AdminHeroSliderManager from '../components/AdminHeroSliderManager';
 import AdminPaymentVerificationQueue from '../components/AdminPaymentVerificationQueue';
 import AdminDispatchModal from '../components/AdminDispatchModal';
+import { OrderTrackingModal } from '../components/AnimatedOrderTracker';
 import { getPaymentStatusMeta, getMethodLabel } from '../utils/paymentStatusBadge';
 import { openWholesaleInvoiceWindow } from '../utils/invoiceTemplate';
 import {
@@ -1137,11 +1138,13 @@ function Admin() {
   const [photoDragActive, setPhotoDragActive] = useState(false);
   const fileInputRef = useRef(null);
   const excelFileInputRef = useRef(null);
+  const adminSidebarRef = useRef(null);
   const [isSearchingWebImages, setIsSearchingWebImages] = useState(false);
   const [webImageResults, setWebImageResults] = useState([]);
 
   const [selectedOrder, setSelectedOrder] = useState(null); // Full breakdown modal
   const [dispatchModalOrder, setDispatchModalOrder] = useState(null); // 3-option Dispatch modal
+  const [trackingPreviewOrder, setTrackingPreviewOrder] = useState(null); // Live animated tracker modal
   const [selectedLedger, setSelectedLedger] = useState(null); // Statement modal
   const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false); // Manual payment modal
   const [paymentLedger, setPaymentLedger] = useState(null);
@@ -1180,6 +1183,7 @@ function Admin() {
     isPaymentModalOpen || 
     selectedOrder || 
     dispatchModalOrder ||
+    trackingPreviewOrder ||
     selectedLedger ||
     isCustomFieldModalOpen ||
     showSaveConfirm ||
@@ -1209,6 +1213,19 @@ function Admin() {
       };
     }
   }, [hasActiveModal]);
+
+  useEffect(() => {
+    const el = adminSidebarRef.current;
+    if (!el) return;
+    const handleSidebarWheel = (e) => {
+      if (el.scrollHeight <= el.clientHeight) return;
+      e.preventDefault();
+      e.stopPropagation();
+      el.scrollTop += e.deltaY;
+    };
+    el.addEventListener('wheel', handleSidebarWheel, { passive: false });
+    return () => el.removeEventListener('wheel', handleSidebarWheel);
+  }, [isAuthenticated]);
 
   // Form Fields for Add/Edit Product
   const [prodName, setProdName] = useState('');
@@ -5591,7 +5608,7 @@ _Helpline: +91 9316566894_`;
           </div>
 
           {loginError && (
-            <div style={{ backgroundColor: '#fee2e2', color: '#ef4444', padding: '12px', borderRadius: '8px', fontSize: '0.85rem', marginBottom: '20px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <div style={{ backgroundColor: 'rgba(239, 68, 68, 0.14)', border: '1px solid rgba(239, 68, 68, 0.35)', color: '#ef4444', padding: '12px', borderRadius: '8px', fontSize: '0.85rem', marginBottom: '20px', display: 'flex', alignItems: 'center', gap: '8px' }}>
               <AlertCircle size={18} />
               <span>{loginError}</span>
             </div>
@@ -5609,7 +5626,7 @@ _Helpline: +91 9316566894_`;
                 placeholder="admin@niyanshpharma.com"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                style={{ padding: '12px 14px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '0.9rem' }}
+                style={{ padding: '12px 14px', borderRadius: '8px', border: '1px solid var(--border-medium)', backgroundColor: 'var(--bg-input)', color: 'var(--text-dark)', fontSize: '0.9rem' }}
               />
             </div>
             
@@ -5625,7 +5642,7 @@ _Helpline: +91 9316566894_`;
                   placeholder="••••••••"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  style={{ width: '100%', padding: '12px 42px 12px 14px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '0.9rem', boxSizing: 'border-box' }}
+                  style={{ width: '100%', padding: '12px 42px 12px 14px', borderRadius: '8px', border: '1px solid var(--border-medium)', backgroundColor: 'var(--bg-input)', color: 'var(--text-dark)', fontSize: '0.9rem', boxSizing: 'border-box' }}
                 />
                 <button
                   type="button"
@@ -5804,8 +5821,8 @@ _Helpline: +91 9316566894_`;
       {/* PERSISTENT BACKGROUND BULK IMPORT NOTIFICATION BANNER */}
       {isImportingBulk && !isBulkImportOpen && (
         <div style={{
-          maxWidth: '1420px',
-          margin: '0 auto 16px auto',
+          maxWidth: '100%',
+          margin: '0 clamp(14px, 2.2vw, 32px) 16px',
           padding: '12px 20px',
           backgroundColor: '#eff6ff',
           border: '1.5px solid #93c5fd',
@@ -5865,6 +5882,8 @@ _Helpline: +91 9316566894_`;
             Collapses to 68px on cursor leave, smoothly expands to 275px on hover!
             ============================================================ */}
         <aside 
+          ref={adminSidebarRef}
+          data-lenis-prevent="true"
           className={`admin-glass-sidebar admin-desktop-sidebar ${isSidebarExpanded ? 'expanded' : 'collapsed'}`}
           onMouseEnter={() => setIsSidebarHovered(true)}
           onMouseLeave={() => setIsSidebarHovered(false)}
@@ -6615,16 +6634,16 @@ _Helpline: +91 9316566894_`;
                       </button>
 
                       {/* View Mode Toggle */}
-                      <div style={{ display: 'inline-flex', borderRadius: '8px', border: '1px solid #cbd5e1', padding: '2px', backgroundColor: 'var(--bg-light, #f1f5f9)' }}>
+                      <div style={{ display: 'inline-flex', borderRadius: '8px', border: '1px solid var(--border-medium)', padding: '2px', backgroundColor: 'var(--bg-surface-alt)' }}>
                         <button
                           type="button"
                           onClick={() => setOrderViewMode('table')}
                           style={{
-                            padding: '4px 10px',
+                            padding: '5px 11px',
                             borderRadius: '6px',
                             border: 'none',
-                            backgroundColor: orderViewMode === 'table' ? '#0c3d6c' : 'transparent',
-                            color: orderViewMode === 'table' ? '#ffffff' : 'var(--text-medium, #64748b)',
+                            backgroundColor: orderViewMode === 'table' ? '#0f766e' : 'transparent',
+                            color: orderViewMode === 'table' ? '#ffffff' : 'var(--text-medium)',
                             fontSize: '0.78rem',
                             fontWeight: '700',
                             cursor: 'pointer',
@@ -6639,11 +6658,11 @@ _Helpline: +91 9316566894_`;
                           type="button"
                           onClick={() => setOrderViewMode('cards')}
                           style={{
-                            padding: '4px 10px',
+                            padding: '5px 11px',
                             borderRadius: '6px',
                             border: 'none',
-                            backgroundColor: orderViewMode === 'cards' ? '#0c3d6c' : 'transparent',
-                            color: orderViewMode === 'cards' ? '#ffffff' : 'var(--text-medium, #64748b)',
+                            backgroundColor: orderViewMode === 'cards' ? '#0f766e' : 'transparent',
+                            color: orderViewMode === 'cards' ? '#ffffff' : 'var(--text-medium)',
                             fontSize: '0.78rem',
                             fontWeight: '700',
                             cursor: 'pointer',
@@ -6747,18 +6766,18 @@ _Helpline: +91 9316566894_`;
                   </div>
 
                   {/* Orders Table & Pocket Mobile Cards */}
-                  <div className="card" style={{ padding: '20px' }}>
+                  <div className="card" style={{ padding: '16px' }}>
                     <div className={`admin-table-container admin-orders-desktop-table ${orderViewMode === 'cards' ? 'mode-hidden-cards' : ''}`}>
-                      <table className="admin-table" style={{ width: '100%', minWidth: '1050px' }}>
+                      <table className="admin-table" style={{ width: '100%', minWidth: '880px' }}>
                         <thead>
                           <tr>
-                            <th style={{ minWidth: '140px', whiteSpace: 'nowrap' }}>Order ID & Date</th>
-                            <th style={{ minWidth: '180px' }}>Store & Retailer</th>
-                            <th style={{ minWidth: '220px' }}>Items Summary</th>
-                            <th style={{ minWidth: '110px', whiteSpace: 'nowrap' }}>Grand Total</th>
-                            <th style={{ minWidth: '130px' }}>Order Status</th>
-                            <th style={{ minWidth: '130px' }}>Payment Status</th>
-                            <th style={{ minWidth: '240px', textAlign: 'center', whiteSpace: 'nowrap' }}>Actions</th>
+                            <th style={{ minWidth: '120px', whiteSpace: 'nowrap' }}>Order ID & Date</th>
+                            <th style={{ minWidth: '140px' }}>Store & Retailer</th>
+                            <th style={{ minWidth: '150px' }}>Items Summary</th>
+                            <th style={{ minWidth: '92px', whiteSpace: 'nowrap' }}>Total</th>
+                            <th style={{ minWidth: '115px' }}>Status</th>
+                            <th style={{ minWidth: '115px' }}>Payment</th>
+                            <th style={{ width: '210px', textAlign: 'center', whiteSpace: 'nowrap' }}>Actions</th>
                           </tr>
                         </thead>
                         <tbody>
@@ -6771,8 +6790,8 @@ _Helpline: +91 9316566894_`;
                           ) : (
                             filteredOrders.map((ord) => (
                               <tr key={ord._id} style={{ borderBottom: '1px solid var(--border-light)' }}>
-                                <td style={{ padding: '12px 14px', verticalAlign: 'middle' }}>
-                                  <div style={{ fontWeight: '700', color: 'var(--primary-blue)' }}>{ord.orderNumber}</div>
+                                <td style={{ padding: '10px 8px', verticalAlign: 'middle' }}>
+                                  <div style={{ fontWeight: '700', color: 'var(--primary-blue)', fontSize: '0.82rem' }}>{ord.orderNumber}</div>
                                   <div style={{ fontSize: '0.75rem', color: 'var(--text-light)' }}>{formatDate(ord.createdAt)}</div>
                                   {ord.trackingId ? (
                                     <button
@@ -6823,31 +6842,31 @@ _Helpline: +91 9316566894_`;
                                     </button>
                                   )}
                                 </td>
-                                <td style={{ padding: '12px 14px', verticalAlign: 'middle' }}>
-                                  <div style={{ fontWeight: '600' }}>{ord.shopName}</div>
-                                  <div style={{ fontSize: '0.8rem', color: 'var(--text-medium)' }}>Mobile: {ord.retailerMobile}</div>
-                                  {ord.gstin && <div style={{ fontSize: '0.75rem', color: 'var(--text-light)' }}>GSTIN: {ord.gstin}</div>}
+                                <td style={{ padding: '10px 8px', verticalAlign: 'middle' }}>
+                                  <div style={{ fontWeight: '600', fontSize: '0.84rem' }}>{ord.shopName}</div>
+                                  <div style={{ fontSize: '0.76rem', color: 'var(--text-medium)' }}>Mob: {ord.retailerMobile}</div>
+                                  {ord.gstin && <div style={{ fontSize: '0.71rem', color: 'var(--text-light)' }}>GST: {ord.gstin}</div>}
                                 </td>
-                                <td style={{ padding: '12px 14px', verticalAlign: 'middle' }}>
-                                  <div style={{ fontWeight: '600', fontSize: '0.85rem' }}>
-                                    {(ord.items || []).length} Product Line{(ord.items || []).length > 1 ? 's' : ''}
+                                <td style={{ padding: '10px 8px', verticalAlign: 'middle' }}>
+                                  <div style={{ fontWeight: '600', fontSize: '0.82rem' }}>
+                                    {(ord.items || []).length} Line{(ord.items || []).length > 1 ? 's' : ''}
                                   </div>
-                                  <div style={{ fontSize: '0.75rem', color: 'var(--text-medium)', maxWidth: '240px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                                  <div style={{ fontSize: '0.74rem', color: 'var(--text-medium)', maxWidth: '170px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                                     {(ord.items || []).map(i => `${i.productName} (${i.boxes}b)`).join(', ')}
                                   </div>
                                 </td>
-                                <td style={{ padding: '12px 14px', fontWeight: '700', color: 'var(--text-dark)', verticalAlign: 'middle' }}>
+                                <td style={{ padding: '10px 8px', fontWeight: '700', fontSize: '0.84rem', color: 'var(--text-dark)', verticalAlign: 'middle', whiteSpace: 'nowrap' }}>
                                   {formatCurrency(ord.grandTotal)}
                                 </td>
-                                <td style={{ padding: '12px 14px', verticalAlign: 'middle' }}>
+                                <td style={{ padding: '10px 8px', verticalAlign: 'middle' }}>
                                   <select 
                                     value={ord.orderStatus || 'Booked'}
                                     onChange={(e) => handleUpdateOrderStatus(ord._id, e.target.value, null)}
                                     style={{
                                       padding: '4px 8px', borderRadius: '6px', fontSize: '0.8rem', fontWeight: '700',
-                                      backgroundColor: ord.orderStatus === 'Delivered' ? 'rgba(34, 197, 94, 0.1)' : ord.orderStatus === 'Dispatched' ? 'rgba(59, 130, 246, 0.1)' : ord.orderStatus === 'Cancelled' ? 'rgba(239, 68, 68, 0.1)' : 'rgba(245, 158, 11, 0.1)',
-                                      color: ord.orderStatus === 'Delivered' ? '#16a34a' : ord.orderStatus === 'Dispatched' ? '#2563eb' : ord.orderStatus === 'Cancelled' ? '#dc2626' : '#d97706',
-                                      border: '1px solid #cbd5e1'
+                                      backgroundColor: ord.orderStatus === 'Delivered' ? 'rgba(34, 197, 94, 0.14)' : ord.orderStatus === 'Dispatched' ? 'rgba(59, 130, 246, 0.14)' : ord.orderStatus === 'Cancelled' ? 'rgba(239, 68, 68, 0.14)' : 'rgba(245, 158, 11, 0.14)',
+                                      color: ord.orderStatus === 'Delivered' ? '#16a34a' : ord.orderStatus === 'Dispatched' ? '#38bdf8' : ord.orderStatus === 'Cancelled' ? '#ef4444' : '#f59e0b',
+                                      border: '1px solid var(--border-medium)'
                                     }}
                                   >
                                     <option value="Booked">Booked</option>
@@ -6862,15 +6881,15 @@ _Helpline: +91 9316566894_`;
                                     </div>
                                   )}
                                 </td>
-                                <td style={{ padding: '12px 14px', verticalAlign: 'middle' }}>
+                                <td style={{ padding: '10px 8px', verticalAlign: 'middle' }}>
                                   <select 
                                     value={ord.paymentStatus || 'Pending'}
                                     onChange={(e) => handleUpdateOrderStatus(ord._id, null, e.target.value)}
                                     style={{
                                       padding: '4px 8px', borderRadius: '6px', fontSize: '0.8rem', fontWeight: '700',
-                                      backgroundColor: ord.paymentStatus === 'Paid' ? 'rgba(34, 197, 94, 0.1)' : ord.paymentStatus === 'Partially Paid' ? 'rgba(245, 158, 11, 0.1)' : 'rgba(239, 68, 68, 0.1)',
-                                      color: ord.paymentStatus === 'Paid' ? '#16a34a' : ord.paymentStatus === 'Partially Paid' ? '#d97706' : '#ef4444',
-                                      border: '1px solid #cbd5e1'
+                                      backgroundColor: ord.paymentStatus === 'Paid' ? 'rgba(34, 197, 94, 0.14)' : ord.paymentStatus === 'Partially Paid' ? 'rgba(245, 158, 11, 0.14)' : 'rgba(239, 68, 68, 0.14)',
+                                      color: ord.paymentStatus === 'Paid' ? '#16a34a' : ord.paymentStatus === 'Partially Paid' ? '#f59e0b' : '#ef4444',
+                                      border: '1px solid var(--border-medium)'
                                     }}
                                   >
                                     <option value="Pending">Pending</option>
@@ -6882,52 +6901,61 @@ _Helpline: +91 9316566894_`;
                                     <option value="Rejected">Rejected</option>
                                   </select>
                                 </td>
-                                <td style={{ padding: '12px 14px', textAlign: 'center', verticalAlign: 'middle', whiteSpace: 'nowrap' }}>
-                                    <div style={{ display: 'inline-flex', gap: '6px', alignItems: 'center' }}>
+                                <td style={{ padding: '10px 8px', textAlign: 'center', verticalAlign: 'middle' }}>
+                                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '5px', alignItems: 'center', justifyContent: 'center', maxWidth: '215px', margin: '0 auto' }}>
                                     {ord.orderStatus !== 'Cancelled' && (
                                       <button
                                         onClick={() => setDispatchModalOrder(ord)}
                                         className="btn btn-outline btn-sm"
                                         style={{
-                                          padding: '4px 8px',
-                                          fontSize: '0.75rem',
-                                          gap: '4px',
+                                          padding: '4px 7px',
+                                          fontSize: '0.72rem',
+                                          gap: '3px',
                                           display: 'inline-flex',
                                           alignItems: 'center',
                                           justifyContent: 'center',
-                                          borderColor: ord.dispatchDetails?.mode ? '#2563eb' : '#ea580c',
-                                          color: ord.dispatchDetails?.mode ? '#2563eb' : '#ea580c',
+                                          borderColor: ord.dispatchDetails?.mode ? 'var(--accent-teal, #0f766e)' : '#ea580c',
+                                          color: ord.dispatchDetails?.mode ? 'var(--accent-teal, #0f766e)' : '#ea580c',
                                         }}
                                         title={ord.dispatchDetails?.mode ? 'Edit Dispatch Details' : 'Dispatch Order (In Person / Courier / Transport)'}
                                       >
-                                        <Truck size={13} /> {ord.dispatchDetails?.mode ? 'Edit Dispatch' : 'Dispatch'}
+                                        <Truck size={12} /> {ord.dispatchDetails?.mode ? 'Edit' : 'Dispatch'}
                                       </button>
                                     )}
                                     <button 
                                       onClick={() => setSelectedOrder(ord)} 
                                       className="btn btn-outline btn-sm"
-                                      style={{ padding: '4px 8px', fontSize: '0.75rem', gap: '4px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
+                                      style={{ padding: '4px 7px', fontSize: '0.72rem', gap: '3px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
                                       title="View Breakdown"
                                     >
-                                      <Eye size={13} /> View
+                                      <Eye size={12} /> View
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => setTrackingPreviewOrder(ord)}
+                                      className="btn btn-outline btn-sm"
+                                      style={{ padding: '4px 7px', fontSize: '0.72rem', gap: '3px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', borderColor: 'var(--accent-teal, #0f766e)', color: 'var(--accent-teal, #0f766e)' }}
+                                      title="Preview Animated Live Order Tracking"
+                                    >
+                                      <Activity size={12} /> Track
                                     </button>
                                     <button 
                                       onClick={() => handleExportSingleOrderInvoiceCSV(ord)} 
                                       className="btn btn-outline btn-sm"
-                                      style={{ padding: '4px 8px', fontSize: '0.75rem', gap: '4px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
+                                      style={{ padding: '4px 7px', fontSize: '0.72rem', gap: '3px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
                                       title="Download Invoice in Excel"
                                     >
-                                      <FileSpreadsheet size={13} /> Invoice
+                                      <FileSpreadsheet size={12} /> Inv
                                     </button>
                                     <a 
                                       href={getWhatsAppDispatchUrl(ord)} 
                                       target="_blank" 
                                       rel="noopener noreferrer"
                                       className="btn btn-primary btn-sm"
-                                      style={{ padding: '4px 8px', fontSize: '0.75rem', gap: '4px', backgroundColor: '#25D366', borderColor: '#25D366', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
+                                      style={{ padding: '4px 7px', fontSize: '0.72rem', gap: '3px', backgroundColor: '#25D366', borderColor: '#25D366', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
                                       title="Open WhatsApp Dispatch"
                                     >
-                                      <Phone size={13} /> WhatsApp
+                                      <Phone size={12} /> WA
                                     </a>
                                   </div>
                                 </td>
@@ -7080,7 +7108,7 @@ _Helpline: +91 9316566894_`;
                             )}
 
                             {/* 1-Tap Quick Action Buttons */}
-                            <div style={{ display: 'grid', gridTemplateColumns: ord.orderStatus !== 'Cancelled' ? 'repeat(4, 1fr)' : 'repeat(3, 1fr)', gap: '8px', paddingTop: '8px', borderTop: '1px solid var(--border-light)' }}>
+                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(74px, 1fr))', gap: '8px', paddingTop: '8px', borderTop: '1px solid var(--border-light)' }}>
                               {ord.orderStatus !== 'Cancelled' && (
                                 <button
                                   type="button"
@@ -7093,8 +7121,8 @@ _Helpline: +91 9316566894_`;
                                     display: 'flex',
                                     alignItems: 'center',
                                     justifyContent: 'center',
-                                    borderColor: ord.dispatchDetails?.mode ? '#2563eb' : '#ea580c',
-                                    color: ord.dispatchDetails?.mode ? '#2563eb' : '#ea580c',
+                                    borderColor: ord.dispatchDetails?.mode ? 'var(--accent-teal, #0f766e)' : '#ea580c',
+                                    color: ord.dispatchDetails?.mode ? 'var(--accent-teal, #0f766e)' : '#ea580c',
                                   }}
                                 >
                                   <Truck size={13} /> {ord.dispatchDetails?.mode ? 'Edit' : 'Dispatch'}
@@ -7114,6 +7142,14 @@ _Helpline: +91 9316566894_`;
                                 style={{ padding: '6px 8px', fontSize: '0.75rem', gap: '4px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
                               >
                                 <Eye size={13} /> View
+                              </button>
+                              <button 
+                                type="button"
+                                onClick={() => setTrackingPreviewOrder(ord)} 
+                                className="btn btn-outline btn-sm"
+                                style={{ padding: '6px 8px', fontSize: '0.75rem', gap: '4px', display: 'flex', alignItems: 'center', justifyContent: 'center', borderColor: 'var(--accent-teal, #0f766e)', color: 'var(--accent-teal, #0f766e)' }}
+                              >
+                                <Activity size={13} /> Track
                               </button>
                               <a 
                                 href={getWhatsAppDispatchUrl(ord)} 
@@ -9671,11 +9707,11 @@ _Helpline: +91 9316566894_`;
                   </div>
 
                   {/* Smart Inspection Modal for Selected Sync Run */}
-                  {selectedSyncLog && (
-                    <div data-lenis-prevent data-modal-lock="true" role="dialog" aria-modal="true" style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(15, 23, 42, 0.65)', backdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 9999, padding: '20px', overflow: 'hidden', overscrollBehavior: 'contain' }}>
-                      <div data-lenis-prevent className="card np-modal-shell" style={{ width: '100%', maxWidth: '880px', maxHeight: '90dvh', display: 'flex', flexDirection: 'column', padding: 0, overflow: 'hidden', boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.25)' }}>
+                  {selectedSyncLog && typeof document !== 'undefined' && createPortal(
+                    <div data-lenis-prevent data-modal-lock="true" role="dialog" aria-modal="true" style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, width: '100%', height: '100%', backgroundColor: 'rgba(15, 23, 42, 0.65)', backdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 10050, padding: '16px', overflow: 'hidden', overscrollBehavior: 'contain' }}>
+                      <div data-lenis-prevent className="card np-modal-shell" style={{ width: '100%', maxWidth: '880px', maxHeight: 'min(90dvh, calc(100% - 16px))', display: 'flex', flexDirection: 'column', padding: 0, overflow: 'hidden', boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.25)' }}>
                         {/* Modal Header */}
-                        <div style={{ padding: '16px 20px', borderBottom: '1px solid #e2e8f0', display: 'flex', justifyContent: 'space-between', alignItems: 'center', backgroundColor: '#f8fafc', flexShrink: 0 }}>
+                        <div style={{ padding: '16px 20px', borderBottom: '1px solid var(--border-light, #e2e8f0)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', backgroundColor: 'var(--bg-surface-alt, #f8fafc)', flexShrink: 0 }}>
                           <div>
                             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                               <span style={{ fontFamily: 'monospace', fontWeight: '800', color: 'var(--primary-blue)', fontSize: '1.05rem' }}>
@@ -9944,7 +9980,7 @@ _Helpline: +91 9316566894_`;
                         </div>
 
                         {/* Modal Footer */}
-                        <div style={{ padding: '12px 20px', borderTop: '1px solid #e2e8f0', backgroundColor: '#f8fafc', display: 'flex', justifyContent: 'flex-end' }}>
+                        <div style={{ padding: '12px 20px', borderTop: '1px solid var(--border-light, #e2e8f0)', backgroundColor: 'var(--bg-surface-alt, #f8fafc)', display: 'flex', justifyContent: 'flex-end' }}>
                           <button
                             type="button"
                             onClick={() => setSelectedSyncLog(null)}
@@ -9955,7 +9991,8 @@ _Helpline: +91 9316566894_`;
                           </button>
                         </div>
                       </div>
-                    </div>
+                    </div>,
+                    document.body
                   )}
 
                   {/* Prompt Local Script Instructions for Wholesale Office PC */}
@@ -12038,11 +12075,11 @@ _Helpline: +91 9316566894_`;
       {/* ==========================================
           MODAL 1: ORDER FULL ITEMS BREAKDOWN MODAL
           ========================================== */}
-      {selectedOrder && (
+      {selectedOrder && typeof document !== 'undefined' && createPortal(
         <div data-lenis-prevent data-modal-lock="true" role="dialog" aria-modal="true" style={{
-          position: 'fixed', top: 0, left: 0, width: '100vw', height: '100dvh',
-          backgroundColor: 'rgba(0,0,0,0.5)', backdropFilter: 'blur(4px)', zIndex: 1000,
-          display: 'flex', justifyContent: 'center', alignItems: 'center', padding: '20px',
+          position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, width: '100%', height: '100%',
+          backgroundColor: 'rgba(15, 23, 42, 0.65)', backdropFilter: 'blur(4px)', zIndex: 10050,
+          display: 'flex', justifyContent: 'center', alignItems: 'center', padding: '16px',
           overflow: 'hidden', overscrollBehavior: 'contain'
         }}>
           <div data-lenis-prevent className="card admin-modal-card" style={{ maxWidth: '780px' }}>
@@ -12057,7 +12094,7 @@ _Helpline: +91 9316566894_`;
             </div>
 
             {/* Store & Customer Info */}
-            <div className="admin-form-grid-2" style={{ backgroundColor: '#f8fafc', padding: '16px', borderRadius: '8px', marginBottom: '20px' }}>
+            <div className="admin-form-grid-2" style={{ backgroundColor: 'var(--bg-surface-alt, #f8fafc)', padding: '16px', borderRadius: '8px', marginBottom: '20px' }}>
               <div>
                 <strong style={{ fontSize: '1rem', display: 'block', color: 'var(--primary-blue)' }}>{selectedOrder.shopName}</strong>
                 <div style={{ fontSize: '0.85rem', color: 'var(--text-medium)', marginTop: '4px' }}>Mobile: {selectedOrder.retailerMobile}</div>
@@ -12303,17 +12340,18 @@ _Helpline: +91 9316566894_`;
               </div>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* ==========================================
           MODAL 2: LEDGER STATEMENT / INVOICES MODAL
           ========================================== */}
-      {selectedLedger && (
+      {selectedLedger && typeof document !== 'undefined' && createPortal(
         <div data-lenis-prevent data-modal-lock="true" role="dialog" aria-modal="true" style={{
-          position: 'fixed', top: 0, left: 0, width: '100vw', height: '100dvh',
-          backgroundColor: 'rgba(0,0,0,0.5)', backdropFilter: 'blur(4px)', zIndex: 1000,
-          display: 'flex', justifyContent: 'center', alignItems: 'center', padding: '20px',
+          position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, width: '100%', height: '100%',
+          backgroundColor: 'rgba(15, 23, 42, 0.65)', backdropFilter: 'blur(4px)', zIndex: 10050,
+          display: 'flex', justifyContent: 'center', alignItems: 'center', padding: '16px',
           overflow: 'hidden', overscrollBehavior: 'contain'
         }}>
           <div data-lenis-prevent className="card admin-modal-card" style={{ maxWidth: '850px' }}>
@@ -12328,7 +12366,7 @@ _Helpline: +91 9316566894_`;
             </div>
 
             {/* Account Summary Strip */}
-            <div className="admin-form-grid-4" style={{ backgroundColor: '#f8fafc', padding: '16px', borderRadius: '8px', marginBottom: '20px', textAlign: 'center' }}>
+            <div className="admin-form-grid-4" style={{ backgroundColor: 'var(--bg-surface-alt, #f8fafc)', padding: '16px', borderRadius: '8px', marginBottom: '20px', textAlign: 'center' }}>
               <div>
                 <span style={{ fontSize: '0.75rem', color: 'var(--text-light)', display: 'block' }}>Total Billed</span>
                 <strong style={{ fontSize: '1.1rem', color: 'var(--primary-blue)' }}>{formatCurrency(selectedLedger.totalBilled)}</strong>
@@ -12537,17 +12575,18 @@ _Helpline: +91 9316566894_`;
               </div>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* ==========================================
           MODAL 3: MANUAL / OFFLINE PAYMENT MODAL
           ========================================== */}
-      {isPaymentModalOpen && paymentLedger && (
+      {isPaymentModalOpen && paymentLedger && typeof document !== 'undefined' && createPortal(
         <div data-lenis-prevent data-modal-lock="true" role="dialog" aria-modal="true" style={{
-          position: 'fixed', top: 0, left: 0, width: '100vw', height: '100dvh',
-          backgroundColor: 'rgba(0,0,0,0.5)', backdropFilter: 'blur(4px)', zIndex: 1000,
-          display: 'flex', justifyContent: 'center', alignItems: 'center', padding: '20px',
+          position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, width: '100%', height: '100%',
+          backgroundColor: 'rgba(15, 23, 42, 0.65)', backdropFilter: 'blur(4px)', zIndex: 10050,
+          display: 'flex', justifyContent: 'center', alignItems: 'center', padding: '16px',
           overflow: 'hidden', overscrollBehavior: 'contain'
         }}>
           <div data-lenis-prevent className="card admin-modal-card" style={{ maxWidth: '520px' }}>
@@ -12562,7 +12601,7 @@ _Helpline: +91 9316566894_`;
             </div>
 
             <form onSubmit={handleRecordPayment} style={{ display: 'flex', flexDirection: 'column', gap: '15px' }}>
-              <div style={{ backgroundColor: '#f8fafc', padding: '12px', borderRadius: '6px', fontSize: '0.85rem' }}>
+              <div style={{ backgroundColor: 'var(--bg-surface-alt, #f8fafc)', padding: '12px', borderRadius: '6px', fontSize: '0.85rem' }}>
                 Current Outstanding Balance: <strong style={{ color: '#ef4444' }}>{formatCurrency(paymentLedger.outstandingBalance)}</strong>
               </div>
 
@@ -12703,17 +12742,18 @@ _Helpline: +91 9316566894_`;
               </div>
             </form>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* ==========================================
           MODAL 4: CREATE / EDIT NEWS & SCHEME MODAL
           ========================================== */}
-      {isNewsModalOpen && (
+      {isNewsModalOpen && typeof document !== 'undefined' && createPortal(
         <div data-lenis-prevent data-modal-lock="true" role="dialog" aria-modal="true" style={{
-          position: 'fixed', top: 0, left: 0, width: '100vw', height: '100dvh',
-          backgroundColor: 'rgba(0,0,0,0.5)', backdropFilter: 'blur(4px)', zIndex: 1000,
-          display: 'flex', justifyContent: 'center', alignItems: 'center', padding: '20px',
+          position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, width: '100%', height: '100%',
+          backgroundColor: 'rgba(15, 23, 42, 0.65)', backdropFilter: 'blur(4px)', zIndex: 10050,
+          display: 'flex', justifyContent: 'center', alignItems: 'center', padding: '16px',
           overflow: 'hidden', overscrollBehavior: 'contain'
         }}>
           <div data-lenis-prevent className="card admin-modal-card" style={{ maxWidth: '640px' }}>
@@ -12845,7 +12885,8 @@ _Helpline: +91 9316566894_`;
               </div>
             </form>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* ==========================================
@@ -15331,11 +15372,11 @@ _Helpline: +91 9316566894_`;
       {/* ==========================================
           MODAL 8: ADD / EDIT COMPANY MODAL
           ========================================== */}
-      {isCompanyModalOpen && (
+      {isCompanyModalOpen && typeof document !== 'undefined' && createPortal(
         <div data-lenis-prevent data-modal-lock="true" role="dialog" aria-modal="true" style={{
-          position: 'fixed', top: 0, left: 0, width: '100vw', height: '100dvh',
-          backgroundColor: 'rgba(0,0,0,0.5)', backdropFilter: 'blur(4px)', zIndex: 1000,
-          display: 'flex', justifyContent: 'center', alignItems: 'center', padding: '20px',
+          position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, width: '100%', height: '100%',
+          backgroundColor: 'rgba(15, 23, 42, 0.65)', backdropFilter: 'blur(4px)', zIndex: 10050,
+          display: 'flex', justifyContent: 'center', alignItems: 'center', padding: '16px',
           overflow: 'hidden', overscrollBehavior: 'contain'
         }}>
           <div data-lenis-prevent className="card admin-modal-card" style={{ maxWidth: '660px' }}>
@@ -15455,7 +15496,8 @@ _Helpline: +91 9316566894_`;
               </div>
             </form>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* MODAL: ADD CUSTOM FIELD DEFINITION (STACKED ON TOP OF PRODUCT MODAL VIA PORTAL) */}
@@ -15466,8 +15508,8 @@ _Helpline: +91 9316566894_`;
           left: 0, 
           right: 0, 
           bottom: 0, 
-          width: '100vw', 
-          height: '100dvh', 
+          width: '100%', 
+          height: '100%', 
           backgroundColor: 'rgba(15, 23, 42, 0.75)', 
           backdropFilter: 'blur(8px)', 
           WebkitBackdropFilter: 'blur(8px)',
@@ -16703,6 +16745,14 @@ _Helpline: +91 9316566894_`;
           onGenerateTrackingId={handleGenerateTrackingId}
         />,
         document.body
+      )}
+
+      {trackingPreviewOrder && (
+        <OrderTrackingModal
+          order={trackingPreviewOrder}
+          isOpen={Boolean(trackingPreviewOrder)}
+          onClose={() => setTrackingPreviewOrder(null)}
+        />
       )}
 
       {/* GLOBAL TOAST NOTIFICATION (PORTAL TO BODY - ALWAYS ON TOP OF ANY MODAL, Z-INDEX 9999999) */}

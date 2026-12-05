@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { createPortal } from 'react-dom';
 import { useSearchParams, Link } from 'react-router-dom';
 import SkeletonLoader from '../components/SkeletonLoader';
 import { useLanguage } from '../context/LanguageContext';
@@ -1850,7 +1851,7 @@ Rajkot, Gujarat`);
       />
 
       {/* View Historical Receipt Modal */}
-      {selectedReceipt && (
+      {selectedReceipt && typeof document !== 'undefined' && createPortal(
         <div
           data-lenis-prevent
           data-modal-lock="true"
@@ -1863,33 +1864,35 @@ Rajkot, Gujarat`);
             position: 'fixed',
             top: 0,
             left: 0,
-            width: '100vw',
-            height: '100dvh',
-            backgroundColor: 'rgba(15, 23, 42, 0.7)',
+            right: 0,
+            bottom: 0,
+            width: '100%',
+            height: '100%',
+            backgroundColor: 'rgba(15, 23, 42, 0.72)',
             backdropFilter: 'blur(4px)',
-            zIndex: 1200,
+            zIndex: 10050,
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            padding: '20px',
+            padding: '16px',
             overflow: 'hidden',
             overscrollBehavior: 'contain'
           }}
         >
           <div
             data-lenis-prevent
-            className="card animate-fade-in"
+            className="card animate-fade-in np-modal-shell"
             style={{
               width: '100%',
               maxWidth: '520px',
-              maxHeight: '90dvh',
+              maxHeight: 'min(90dvh, calc(100% - 16px))',
               overflowY: 'auto',
               WebkitOverflowScrolling: 'touch',
               overscrollBehavior: 'contain',
-              backgroundColor: '#ffffff',
-              borderRadius: '16px',
+              backgroundColor: 'var(--bg-card, #ffffff)',
+              borderRadius: '14px',
               padding: '24px',
-              boxShadow: '0 20px 40px rgba(0,0,0,0.2)'
+              boxShadow: '0 20px 40px rgba(0,0,0,0.28)'
             }}
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #e2e8f0', paddingBottom: '12px', marginBottom: '16px' }}>
@@ -2003,7 +2006,8 @@ Rajkot, Gujarat`);
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );

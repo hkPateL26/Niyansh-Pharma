@@ -1,12 +1,34 @@
 import { useEffect } from 'react';
 
 let activeLockCount = 0;
-let savedScrollY = 0;
 let savedStyles = null;
+let wheelGuardHandler = null;
+let touchStartY = 0;
+let touchStartHandler = null;
+let touchMoveGuardHandler = null;
+
+function canScrollInDirection(el, deltaY) {
+  let node = el instanceof Element ? el : null;
+  while (node && node !== document.body && node !== document.documentElement) {
+    const dialogRoot = node.closest?.(
+      '[role="dialog"], [aria-modal="true"], .modal-content-card, .admin-modal-card, .np-modal-shell, .sidebar-panel, .np-vaul-drawer, .ai-chat-window'
+    );
+    if (!dialogRoot) break;
+
+    const style = window.getComputedStyle(node);
+    const overflowY = style.overflowY;
+    if ((overflowY === 'auto' || overflowY === 'scroll') && node.scrollHeight > node.clientHeight + 1) {
+      if (deltaY < 0 && node.scrollTop > 0) return true;
+      if (deltaY > 0 && node.scrollTop + node.clientHeight < node.scrollHeight - 1) return true;
+    }
+    node = node.parentElement;
+  }
+  return false;
+}
 
 /**
- * Acquires a reference-counted background body scroll lock and pauses Lenis smooth scroll.
- * Safe for stacked modals; returns a release callback.
+ * Acquires a reference-counted background body scroll lock and pauses Lenis smooth scroll
+ * without translating document.body (which avoids viewport-bottom fixed backdrop gaps).
  */
 export function acquireBodyScrollLock() {
   if (typeof window === 'undefined' || typeof document === 'undefined') {
@@ -16,21 +38,16 @@ export function acquireBodyScrollLock() {
   let released = false;
 
   if (activeLockCount === 0) {
-    savedScrollY = window.scrollY || window.pageYOffset || 0;
     const html = document.documentElement;
     const body = document.body;
+    const scrollbarWidth = Math.max(0, window.innerWidth - html.clientWidth);
 
     savedStyles = {
       htmlOverflow: html.style.overflow,
       htmlOverscroll: html.style.overscrollBehavior,
-      htmlScrollBehavior: html.style.scrollBehavior,
       bodyOverflow: body.style.overflow,
       bodyOverscroll: body.style.overscrollBehavior,
-      bodyPosition: body.style.position,
-      bodyTop: body.style.top,
-      bodyLeft: body.style.left,
-      bodyRight: body.style.right,
-      bodyWidth: body.style.width,
+      bodyPaddingRight: body.style.paddingRight,
     };
 
     try {
@@ -43,11 +60,32 @@ export function acquireBodyScrollLock() {
     html.style.overscrollBehavior = 'none';
     body.style.overflow = 'hidden';
     body.style.overscrollBehavior = 'none';
-    body.style.position = 'fixed';
-    body.style.top = `-${savedScrollY}px`;
-    body.style.left = '0';
-    body.style.right = '0';
-    body.style.width = '100%';
+    if (scrollbarWidth > 0) {
+      const currentPad = parseFloat(window.getComputedStyle(body).paddingRight) || 0;
+      body.style.paddingRight = `${currentPad + scrollbarWidth}px`;
+    }
+
+    wheelGuardHandler = (e) => {
+      if (!canScrollInDirection(e.target, e.deltaY)) {
+        e.preventDefault();
+      }
+    };
+    touchStartHandler = (e) => {
+      if (e.touches && e.touches.length > 0) {
+        touchStartY = e.touches[0].clientY;
+      }
+    };
+    touchMoveGuardHandler = (e) => {
+      if (!e.touches || e.touches.length !== 1) return;
+      const deltaY = touchStartY - e.touches[0].clientY;
+      if (!canScrollInDirection(e.target, deltaY)) {
+        e.preventDefault();
+      }
+    };
+
+    window.addEventListener('wheel', wheelGuardHandler, { passive: false, capture: true });
+    window.addEventListener('touchstart', touchStartHandler, { passive: true, capture: true });
+    window.addEventListener('touchmove', touchMoveGuardHandler, { passive: false, capture: true });
   }
 
   activeLockCount += 1;
@@ -58,30 +96,32 @@ export function acquireBodyScrollLock() {
     activeLockCount = Math.max(0, activeLockCount - 1);
 
     if (activeLockCount === 0 && savedStyles) {
-      const targetY = savedScrollY;
       const html = document.documentElement;
       const body = document.body;
       const prev = savedStyles;
       savedStyles = null;
+
+      if (wheelGuardHandler) {
+        window.removeEventListener('wheel', wheelGuardHandler, { capture: true });
+        wheelGuardHandler = null;
+      }
+      if (touchStartHandler) {
+        window.removeEventListener('touchstart', touchStartHandler, { capture: true });
+        touchStartHandler = null;
+      }
+      if (touchMoveGuardHandler) {
+        window.removeEventListener('touchmove', touchMoveGuardHandler, { capture: true });
+        touchMoveGuardHandler = null;
+      }
 
       html.classList.remove('np-modal-open');
       body.classList.remove('np-modal-open');
 
       html.style.overflow = prev.htmlOverflow;
       html.style.overscrollBehavior = prev.htmlOverscroll;
-      // Force instant restore so `scroll-behavior: smooth` on html never animates back from top
-      html.style.scrollBehavior = 'auto';
-
       body.style.overflow = prev.bodyOverflow;
       body.style.overscrollBehavior = prev.bodyOverscroll;
-      body.style.position = prev.bodyPosition;
-      body.style.top = prev.bodyTop;
-      body.style.left = prev.bodyLeft;
-      body.style.right = prev.bodyRight;
-      body.style.width = prev.bodyWidth;
-
-      window.scrollTo({ top: targetY, left: 0, behavior: 'instant' });
-      html.style.scrollBehavior = prev.htmlScrollBehavior;
+      body.style.paddingRight = prev.bodyPaddingRight;
 
       try {
         const lenis = window.__npLenis;
@@ -89,7 +129,6 @@ export function acquireBodyScrollLock() {
           lenis.dimensions?.resize?.();
           lenis.resize?.();
           lenis.start?.();
-          lenis.reset?.();
         }
       } catch (_) {}
     }
@@ -98,8 +137,6 @@ export function acquireBodyScrollLock() {
 
 /**
  * Locks background page scrolling while a modal or bottom-sheet is open.
- * Uses reference-counted fixed body positioning + Lenis pause so neither wheel
- * nor touch can scroll the underlying page behind overlays.
  */
 export function useBodyScrollLock(isLocked) {
   useEffect(() => {

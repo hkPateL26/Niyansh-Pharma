@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   CheckCircle2,
   XCircle,
@@ -368,16 +369,16 @@ export default function AdminPaymentVerificationQueue({
       )}
 
       {/* Proof Image Lightbox */}
-      {proofModalItem && (
+      {proofModalItem && typeof document !== 'undefined' && createPortal(
         <div
           data-lenis-prevent
           data-modal-lock="true"
           role="dialog"
           aria-modal="true"
           onClick={(e) => { if (e.target === e.currentTarget) setProofModalItem(null); }}
-          style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(15, 23, 42, 0.8)', zIndex: 1400, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px', overflow: 'hidden', overscrollBehavior: 'contain' }}
+          style={{ position: 'fixed', inset: 0, width: '100%', height: '100%', backgroundColor: 'rgba(15, 23, 42, 0.8)', zIndex: 10050, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px', overflow: 'hidden', overscrollBehavior: 'contain' }}
         >
-          <div data-lenis-prevent className="card" style={{ maxWidth: '640px', width: '100%', maxHeight: '90dvh', display: 'flex', flexDirection: 'column', overflow: 'hidden', padding: '16px', backgroundColor: '#ffffff', borderRadius: '14px' }}>
+          <div data-lenis-prevent className="card np-modal-shell" style={{ maxWidth: '640px', width: '100%', maxHeight: 'min(90dvh, calc(100% - 16px))', display: 'flex', flexDirection: 'column', overflow: 'hidden', padding: '16px', backgroundColor: 'var(--bg-card, #ffffff)', borderRadius: '14px' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px', flexShrink: 0 }}>
               <div>
                 <h4 style={{ margin: 0, color: '#0c3d6c', fontWeight: '800' }}>{proofModalItem.shopName} — Payment Proof</h4>
@@ -393,20 +394,21 @@ export default function AdminPaymentVerificationQueue({
               <img src={proofModalItem.proofUrl} alt="Payment Proof" style={{ maxWidth: '100%', maxHeight: '58vh', objectFit: 'contain', borderRadius: '6px' }} />
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* Bounce / Reject Reason Dialog */}
-      {actionModal && (
+      {actionModal && typeof document !== 'undefined' && createPortal(
         <div
           data-lenis-prevent
           data-modal-lock="true"
           role="dialog"
           aria-modal="true"
           onClick={(e) => { if (e.target === e.currentTarget) setActionModal(null); }}
-          style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(15, 23, 42, 0.7)', zIndex: 1400, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px', overflow: 'hidden', overscrollBehavior: 'contain' }}
+          style={{ position: 'fixed', inset: 0, width: '100%', height: '100%', backgroundColor: 'rgba(15, 23, 42, 0.7)', zIndex: 10050, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px', overflow: 'hidden', overscrollBehavior: 'contain' }}
         >
-          <form data-lenis-prevent onSubmit={handleConfirmActionDialog} className="card" style={{ maxWidth: '460px', width: '100%', maxHeight: '90dvh', overflowY: 'auto', WebkitOverflowScrolling: 'touch', overscrollBehavior: 'contain', padding: '20px', backgroundColor: '#ffffff', borderRadius: '14px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+          <form data-lenis-prevent onSubmit={handleConfirmActionDialog} className="card np-modal-shell" style={{ maxWidth: '460px', width: '100%', maxHeight: 'min(90dvh, calc(100% - 16px))', overflowY: 'auto', WebkitOverflowScrolling: 'touch', overscrollBehavior: 'contain', padding: '20px', backgroundColor: 'var(--bg-card, #ffffff)', borderRadius: '14px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <h4 style={{ margin: 0, color: '#dc2626', fontWeight: '800', display: 'flex', alignItems: 'center', gap: '6px' }}>
                 <AlertTriangle size={18} />
@@ -467,7 +469,8 @@ export default function AdminPaymentVerificationQueue({
               </button>
             </div>
           </form>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );

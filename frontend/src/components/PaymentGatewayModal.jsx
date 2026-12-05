@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import QRCode from 'qrcode';
 import {
   X,
@@ -577,9 +578,10 @@ _Accounts Support: +91 99099 23130_`;
 
   const isClearedStatus = completedReceipt?.status === 'Cleared';
 
-  return (
+  const modalNode = (
     <div
       data-lenis-prevent
+      data-modal-lock="true"
       onClick={(e) => {
         if (e.target === e.currentTarget && gatewayStage !== 'processing') {
           onClose();
@@ -589,11 +591,13 @@ _Accounts Support: +91 99099 23130_`;
         position: 'fixed',
         top: 0,
         left: 0,
-        width: '100vw',
-        height: '100dvh',
+        right: 0,
+        bottom: 0,
+        width: '100%',
+        height: '100%',
         backgroundColor: 'rgba(15, 23, 42, 0.75)',
         backdropFilter: 'blur(8px)',
-        zIndex: 1200,
+        zIndex: 10050,
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
@@ -612,7 +616,7 @@ _Accounts Support: +91 99099 23130_`;
         style={{
           width: '100%',
           maxWidth: '690px',
-          maxHeight: '92dvh',
+          maxHeight: 'min(92dvh, calc(100% - 16px))',
           backgroundColor: 'var(--bg-card)',
           borderRadius: '16px',
           padding: 0,
@@ -1402,4 +1406,6 @@ _Accounts Support: +91 99099 23130_`;
       </div>
     </div>
   );
+
+  return typeof document !== 'undefined' ? createPortal(modalNode, document.body) : modalNode;
 }
