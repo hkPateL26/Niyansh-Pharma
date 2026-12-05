@@ -22,6 +22,10 @@ import {
   generateTrackingId,
   getTodayDateInput,
 } from '../utils/dispatchUtils';
+import {
+  buildOrderWhatsAppMessage,
+  buildWhatsAppSendUrl,
+} from '../utils/whatsappTemplates';
 
 const MODE_ICONS = {
   in_person: UserCheck,
@@ -60,6 +64,7 @@ export default function AdminDispatchModal({
   const [biltyNo, setBiltyNo] = useState('');
 
   const [orderTrackingId, setOrderTrackingId] = useState('');
+  const [sendWhatsAppOnSave, setSendWhatsAppOnSave] = useState(true);
   const [copiedId, setCopiedId] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -82,6 +87,7 @@ export default function AdminDispatchModal({
     setTransportName(dd.transportName || '');
     setBiltyNo(dd.biltyNo || '');
     setOrderTrackingId(initialOrderTrk);
+    setSendWhatsAppOnSave(true);
     setErrorMsg('');
     setCopiedId(false);
     setIsSubmitting(false);
@@ -189,6 +195,19 @@ export default function AdminDispatchModal({
     try {
       const ok = await onSubmitDispatch(order, dispatchDetails, orderTrackingId);
       if (ok) {
+        if (sendWhatsAppOnSave) {
+          const updatedOrderPayload = {
+            ...order,
+            orderStatus: 'Dispatched',
+            trackingId: orderTrackingId || dispatchDetails.trackingId || order.trackingId,
+            dispatchDetails,
+          };
+          const waMsg = buildOrderWhatsAppMessage(updatedOrderPayload, {
+            preset: 'dispatched',
+          });
+          const waUrl = buildWhatsAppSendUrl(order.retailerMobile, waMsg);
+          window.open(waUrl, '_blank', 'noopener,noreferrer');
+        }
         onClose();
       }
     } finally {
@@ -742,6 +761,34 @@ export default function AdminDispatchModal({
               <span>{errorMsg}</span>
             </div>
           )}
+
+          {/* Direct WhatsApp Auto-Send Option */}
+          <label
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '9px',
+              padding: '10px 12px',
+              borderRadius: '10px',
+              backgroundColor: 'rgba(22, 163, 74, 0.08)',
+              border: '1px solid rgba(22, 163, 74, 0.28)',
+              marginBottom: '14px',
+              cursor: 'pointer',
+              fontSize: '0.82rem',
+              fontWeight: '700',
+              color: 'var(--text-dark)',
+            }}
+          >
+            <input
+              type="checkbox"
+              checked={sendWhatsAppOnSave}
+              onChange={(e) => setSendWhatsAppOnSave(e.target.checked)}
+              style={{ accentColor: '#16a34a', width: '16px', height: '16px', cursor: 'pointer' }}
+            />
+            <span>
+              Send formatted Dispatch &amp; Tracking update to chemist on WhatsApp automatically (+91 {order.retailerMobile})
+            </span>
+          </label>
 
           {/* Footer Buttons */}
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', flexWrap: 'wrap' }}>

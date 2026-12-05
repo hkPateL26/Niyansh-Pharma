@@ -147,57 +147,75 @@ const formatDispatchWhatsAppLines = (order) => {
   return lines.length > 0 ? '\n' + lines.join('\n') : '';
 };
 
+const formatINRStr = (val) =>
+  `₹${(Number(val) || 0).toLocaleString('en-IN', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })}`;
+
 // Helper to generate WhatsApp B2B order text payload
 const generateWhatsAppOrderMessage = (order) => {
   const dateStr = new Date(order.createdAt || Date.now()).toLocaleDateString('en-IN', {
     day: '2-digit',
-    month: '2-digit',
+    month: 'short',
     year: 'numeric',
   });
 
-  const formattedItems = order.items
+  const formattedItems = (order.items || [])
     .map((item, idx) => {
-      const companyStr = item.company ? ` (${item.company})` : '';
-      const unitPriceStr = item.unitPrice ? `₹${item.unitPrice.toFixed(2)}` : '₹0.00';
-      const itemTotalStr = item.itemTotal ? `₹${item.itemTotal.toFixed(2)}` : '₹0.00';
-      return `${idx + 1}. *${item.productName}*${companyStr}\n   • Qty: ${item.boxes} Box${item.boxes > 1 ? 'es' : ''} (${item.totalUnits} Units)\n   • Rate: ${unitPriceStr} | Total: ${itemTotalStr}`;
+      const companyStr = item.company ? ` _(${item.company})_` : '';
+      const unitPriceStr = formatINRStr(item.unitPrice || 0);
+      const itemTotalStr = formatINRStr(item.itemTotal || 0);
+      const bonusStr = Number(item.bonusUnits) > 0 ? ` • 🎁 *+${item.bonusUnits} Free*` : '';
+      return `${idx + 1}. *${item.productName}*${companyStr}\n   ▸ Qty: ${item.boxes} Box${item.boxes > 1 ? 'es' : ''} (${item.totalUnits} Units) • PTR: ${unitPriceStr}${bonusStr}\n   ▸ Line Total: *${itemTotalStr}*`;
     })
-    .join('\n\n');
+    .join('\n');
 
-  const gstinLine = order.gstin ? `\n*GSTIN:* ${order.gstin}` : '';
-  const dlLine = order.drugLicense ? `\n*Drug License:* ${order.drugLicense}` : '';
-  const addrParts = [order.deliveryAddress, order.city, order.pincode].filter(Boolean).join(', ');
-  const addressLine = addrParts ? `\n*Delivery Address:* ${addrParts}` : '';
-  const dispatchLine = order.deliveryMethod ? `\n*Dispatch Mode:* ${order.deliveryMethod}` : '';
-  const trackingAndDispatchLines = formatDispatchWhatsAppLines(order);
-  const payModeLine = order.paymentMethod ? `\n*Payment Mode:* ${order.paymentMethod}${order.paymentRef ? ` (Ref: ${order.paymentRef})` : ''}` : '';
-  const notesLine = order.orderNotes ? `\n*Notes:* ${order.orderNotes}` : '';
-  const discountLine =
-    order.discountAmount && order.discountAmount > 0
-      ? `\n*Scheme Discount:* -₹${order.discountAmount.toFixed(2)}`
-      : '';
+  const lines = [
+    '📦 *NIYANSH PHARMA • B2B WHOLESALE ORDER*',
+    `> Prepared for *${order.shopName}*`,
+    '',
+    `📄 *Order No:* \`${order.orderNumber}\``,
+    ...(order.trackingId ? [`🔖 *Track ID:* \`${order.trackingId}\``] : []),
+    `🏪 *Pharmacy:* ${order.shopName}`,
+    `📱 *Mobile:* +91 ${order.retailerMobile}`,
+    ...(order.gstin ? [`🪪 *GSTIN:* \`${order.gstin}\``] : []),
+    ...(order.drugLicense ? [`📋 *Drug License:* ${order.drugLicense}`] : []),
+    ...(order.deliveryAddress || order.city || order.pincode
+      ? [`📍 *Delivery:* ${[order.deliveryAddress, order.city, order.pincode].filter(Boolean).join(', ')}`]
+      : []),
+    `📅 *Date:* ${dateStr}`,
+  ];
 
-  const msg = `📦 *NEW B2B ORDER - NIYANSH PHARMA*
-━━━━━━━━━━━━━━━━━━━━
-*Order ID:* ${order.orderNumber}
-*Store Name:* ${order.shopName}
-*Retailer Mobile:* ${order.retailerMobile}${gstinLine}${dlLine}${addressLine}${dispatchLine}${trackingAndDispatchLines}
-*Order Date:* ${dateStr}
+  const trackingAndDispatchLines = formatDispatchWhatsAppLines(order).trim();
+  if (trackingAndDispatchLines || order.deliveryMethod) {
+    lines.push('', '*DISPATCH & TRACKING*');
+    if (order.deliveryMethod) lines.push(`▸ Delivery Mode: ${order.deliveryMethod}`);
+    if (trackingAndDispatchLines) lines.push(trackingAndDispatchLines);
+  }
 
-*ORDERED ITEMS:*
-${formattedItems}
+  lines.push('', `*ORDERED ITEMS (${(order.items || []).length})*`, formattedItems, '', '*COMMERCIAL SUMMARY*');
+  lines.push(`• Taxable Subtotal: ${formatINRStr(order.subTotal || 0)}`);
+  lines.push(`• GST Tax: ${formatINRStr(order.gstAmount || 0)}`);
+  if (order.discountAmount && order.discountAmount > 0) {
+    lines.push(`• Scheme Discount: -${formatINRStr(order.discountAmount)}`);
+  }
+  lines.push(`💰 *Grand Total: ${formatINRStr(order.grandTotal || 0)}*`);
+  if (order.paymentMethod) {
+    lines.push(`💳 *Payment Mode:* ${order.paymentMethod}${order.paymentRef ? ` (Ref: \`${order.paymentRef}\`)` : ''}`);
+  }
+  lines.push(`📌 *Order Status:* *${order.orderStatus || 'Booked'}* • *Payment:* *${order.paymentStatus || 'Pending'}*`);
+  if (order.orderNotes) {
+    lines.push(`📝 *Notes:* ${order.orderNotes}`);
+  }
+  lines.push(
+    '',
+    `🔗 *Track Live Order:* https://niyanshpharma.com/order-confirmation/${encodeURIComponent(order.orderNumber)}`,
+    '📞 *Wholesale Support:* +91 93165 66894',
+    '_Niyansh Pharma • WHO-GMP Wholesale Distributor, Rajkot_'
+  );
 
-━━━━━━━━━━━━━━━━━━━━
-*Subtotal:* ₹${order.subTotal.toFixed(2)}
-*GST Amount:* ₹${order.gstAmount.toFixed(2)}${discountLine}
-*Grand Total:* ₹${order.grandTotal.toFixed(2)}${payModeLine}
-*Payment Status:* ${order.paymentStatus || 'Pending'}
-*Order Status:* ${order.orderStatus || 'Booked'}${notesLine}
-━━━━━━━━━━━━━━━━━━━━
-_Niyansh Pharma B2B Ordering Portal_
-_Support: +91 9316566894_`;
-
-  return msg;
+  return lines.join('\n');
 };
 
 // Helper to build WhatsApp direct link
@@ -802,6 +820,71 @@ router.put('/:id/status', protect, adminOnly, checkPermission('canManageOrders')
   } catch (error) {
     console.error('Update order status error:', error);
     res.status(500).json({ message: 'Server error updating order status', error: error.message });
+  }
+});
+
+// @desc    Send formatted WhatsApp message via optional Meta Cloud API or return structured deep link
+// @route   POST /api/orders/:id/send-whatsapp
+// @access  Private/Admin
+router.post('/:id/send-whatsapp', protect, adminOnly, async (req, res) => {
+  try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(404).json({ message: 'Order not found' });
+    }
+    const order = await Order.findById(req.params.id);
+    if (!order) {
+      return res.status(404).json({ message: 'Order not found' });
+    }
+
+    const rawPhone = req.body?.phone || order.retailerMobile || '9316566894';
+    const cleanPhone = String(rawPhone).replace(/\D/g, '').replace(/^91(?=\d{10}$)/, '');
+    const targetTen = cleanPhone.length > 10 ? cleanPhone.slice(-10) : cleanPhone;
+    const messageText = String(req.body?.message || '').trim() || generateWhatsAppOrderMessage(order);
+    const whatsappUrl = buildWhatsAppUrl(targetTen, messageText);
+
+    const cloudToken = process.env.WHATSAPP_ACCESS_TOKEN || process.env.WHATSAPP_TOKEN;
+    const cloudPhoneId = process.env.WHATSAPP_PHONE_NUMBER_ID || process.env.WHATSAPP_PHONE_ID;
+
+    if (cloudToken && cloudPhoneId && targetTen.length === 10) {
+      try {
+        const metaRes = await fetch(`https://graph.facebook.com/v20.0/${cloudPhoneId}/messages`, {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${cloudToken}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            messaging_product: 'whatsapp',
+            recipient_type: 'individual',
+            to: `91${targetTen}`,
+            type: 'text',
+            text: { preview_url: true, body: messageText },
+          }),
+        });
+        const metaData = await metaRes.json().catch(() => ({}));
+        if (metaRes.ok) {
+          return res.json({
+            success: true,
+            cloudSent: true,
+            messageId: metaData?.messages?.[0]?.id || '',
+            whatsappUrl,
+            message: messageText,
+          });
+        }
+      } catch (cloudErr) {
+        console.warn('WhatsApp Cloud API fallback to deep link:', cloudErr.message);
+      }
+    }
+
+    return res.json({
+      success: true,
+      cloudSent: false,
+      whatsappUrl,
+      message: messageText,
+    });
+  } catch (error) {
+    console.error('Send WhatsApp route error:', error);
+    res.status(500).json({ message: 'Failed to prepare WhatsApp message', error: error.message });
   }
 });
 

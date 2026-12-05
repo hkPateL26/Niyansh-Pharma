@@ -21,6 +21,12 @@ import AdminHeroSliderManager from '../components/AdminHeroSliderManager';
 import AdminPaymentVerificationQueue from '../components/AdminPaymentVerificationQueue';
 import AdminDispatchModal from '../components/AdminDispatchModal';
 import { OrderTrackingModal } from '../components/AnimatedOrderTracker';
+import WhatsAppTemplateModal from '../components/WhatsAppTemplateModal';
+import {
+  buildOrderWhatsAppMessage,
+  buildLedgerStatementWhatsAppMessage,
+  buildWhatsAppSendUrl,
+} from '../utils/whatsappTemplates';
 import { getPaymentStatusMeta, getMethodLabel } from '../utils/paymentStatusBadge';
 import { openWholesaleInvoiceWindow } from '../utils/invoiceTemplate';
 import {
@@ -1145,6 +1151,7 @@ function Admin() {
   const [selectedOrder, setSelectedOrder] = useState(null); // Full breakdown modal
   const [dispatchModalOrder, setDispatchModalOrder] = useState(null); // 3-option Dispatch modal
   const [trackingPreviewOrder, setTrackingPreviewOrder] = useState(null); // Live animated tracker modal
+  const [waTemplateOrder, setWaTemplateOrder] = useState(null); // Formatted WhatsApp template composer modal
   const [selectedLedger, setSelectedLedger] = useState(null); // Statement modal
   const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false); // Manual payment modal
   const [paymentLedger, setPaymentLedger] = useState(null);
@@ -1184,6 +1191,7 @@ function Admin() {
     selectedOrder || 
     dispatchModalOrder ||
     trackingPreviewOrder ||
+    waTemplateOrder ||
     selectedLedger ||
     isCustomFieldModalOpen ||
     showSaveConfirm ||
@@ -2577,53 +2585,8 @@ function Admin() {
   };
 
   const getWhatsAppDispatchUrl = (order) => {
-    const dateStr = formatDate(order.createdAt);
-    const itemsText = (order.items || []).map((item, idx) => 
-      `${idx + 1}. *${item.productName}* (${item.company || 'DAXIA'})\n   Qty: ${item.boxes} Box (${item.totalUnits || item.boxes * 10} Units) | Total: ₹${(item.itemTotal || 0).toFixed(2)}`
-    ).join('\n');
-
-    const dd = order.dispatchDetails || {};
-    const dispatchLines = [];
-    if (order.trackingId) {
-      dispatchLines.push(`*Tracking ID:* ${order.trackingId}`);
-    }
-    if (dd.mode === 'in_person') {
-      dispatchLines.push(`*Dispatch Mode:* In Person`);
-      if (dd.personName) dispatchLines.push(`*Person Name:* ${dd.personName}`);
-      if (dd.contact) dispatchLines.push(`*Contact:* ${dd.contact}`);
-      if (dd.dispatchDate) dispatchLines.push(`*Dispatch Date:* ${dd.dispatchDate}`);
-    } else if (dd.mode === 'courier') {
-      dispatchLines.push(`*Dispatch Mode:* Courier`);
-      if (dd.courierName) dispatchLines.push(`*Courier Name:* ${dd.courierName}`);
-      if (dd.trackingId) dispatchLines.push(`*Courier Tracking ID:* ${dd.trackingId}`);
-      if (dd.dispatchDate) dispatchLines.push(`*Dispatch Date:* ${dd.dispatchDate}`);
-    } else if (dd.mode === 'transport') {
-      dispatchLines.push(`*Dispatch Mode:* Transport`);
-      if (dd.transportName) dispatchLines.push(`*Transport Name:* ${dd.transportName}`);
-      if (dd.biltyNo) dispatchLines.push(`*Bilty No:* ${dd.biltyNo}`);
-      if (dd.dispatchDate) dispatchLines.push(`*Dispatch Date:* ${dd.dispatchDate}`);
-    }
-    const dispatchBlock = dispatchLines.length > 0 ? `\n${dispatchLines.join('\n')}` : '';
-
-    const msg = `*NIYANSH PHARMA - B2B ORDER UPDATE*
-━━━━━━━━━━━━━━━━━━━━
-*Order Number:* ${order.orderNumber}
-*Store Name:* ${order.shopName}
-*Date:* ${dateStr}
-*Status:* ${order.orderStatus || 'Confirmed'}
-*Payment:* ${order.paymentStatus || 'Pending'}${dispatchBlock}
-
-*ORDER ITEMS:*
-${itemsText}
-
-━━━━━━━━━━━━━━━━━━━━
-*Grand Total:* ₹${(order.grandTotal || 0).toFixed(2)}
-━━━━━━━━━━━━━━━━━━━━
-${order.orderStatus === 'Dispatched' ? 'Your wholesale consignment has been dispatched.' : 'Your order is being processed for expedited dispatch.'}
-_For assistance: +91 9316566894_`;
-
-    const cleanPhone = (order.retailerMobile || '9316566894').replace(/\D/g, '').replace(/^91/, '');
-    return `https://api.whatsapp.com/send?phone=91${cleanPhone || '9316566894'}&text=${encodeURIComponent(msg)}`;
+    const msg = buildOrderWhatsAppMessage(order);
+    return buildWhatsAppSendUrl(order?.retailerMobile, msg);
   };
 
   const handleDownloadOrdersCSV = () => {
@@ -3094,36 +3057,10 @@ _For assistance: +91 9316566894_`;
       console.warn('API send-statement error, using client link:', err);
     }
 
-    // Client fallback link
-    const statementDate = formatDate(new Date());
-    const upiLink = `upi://pay?pa=9909923130@kotak&pn=NIYANSH%20PHARMA&am=${ledger.outstandingBalance || 0}&cu=INR&tn=Ledger%20Settlement`;
-    const overdueInvoices = (ledger.invoices || []).filter(inv => inv.balance > 0 && inv.status === 'Overdue');
-    const overdueText = overdueInvoices.length > 0 
-      ? `\n*OVERDUE NOTICE:* ${overdueInvoices.length} overdue invoice(s) totaling ${formatCurrency(overdueInvoices.reduce((s, i) => s + i.balance, 0))}. Please clear immediately.`
-      : '';
-
-    const text = `*STATEMENT OF ACCOUNT - NIYANSH PHARMA*
-━━━━━━━━━━━━━━━━━━━━
-*Retailer:* ${ledger.shopName}
-*Mobile:* ${ledger.retailerMobile}${ledger.gstin ? `\n*GSTIN:* ${ledger.gstin}` : ''}
-*Statement Date:* ${statementDate}
-
-*ACCOUNT SUMMARY:*
-• Total Billed: ${formatCurrency(ledger.totalBilled)}
-• Total Received: ${formatCurrency(ledger.totalPaid)}
-• *Current Outstanding: ${formatCurrency(ledger.outstandingBalance)}*
-• Credit Limit: ${formatCurrency(ledger.creditLimit)}${overdueText}
-
-*INSTANT PAYMENT LINK:*
-UPI: 9909923130@kotak
-Pay: ${upiLink}
-━━━━━━━━━━━━━━━━━━━━
-_Niyansh Pharma Accounts Desk_
-_Helpline: +91 9316566894_`;
-
-    const cleanPhone = (ledger.retailerMobile || '9316566894').replace(/\D/g, '').replace(/^91/, '');
-    const url = `https://api.whatsapp.com/send?phone=91${cleanPhone}&text=${encodeURIComponent(text)}`;
-    window.open(url, '_blank');
+    // Client fallback link with clean structured WhatsApp formatting
+    const text = buildLedgerStatementWhatsAppMessage(ledger);
+    const url = buildWhatsAppSendUrl(ledger.retailerMobile, text);
+    window.open(url, '_blank', 'noopener,noreferrer');
     showToast(`WhatsApp statement opened for ${ledger.shopName}!`);
   };
 
@@ -6947,16 +6884,15 @@ _Helpline: +91 9316566894_`;
                                     >
                                       <FileSpreadsheet size={12} /> Inv
                                     </button>
-                                    <a 
-                                      href={getWhatsAppDispatchUrl(ord)} 
-                                      target="_blank" 
-                                      rel="noopener noreferrer"
+                                    <button 
+                                      type="button"
+                                      onClick={() => setWaTemplateOrder(ord)}
                                       className="btn btn-primary btn-sm"
                                       style={{ padding: '4px 7px', fontSize: '0.72rem', gap: '3px', backgroundColor: '#25D366', borderColor: '#25D366', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
-                                      title="Open WhatsApp Dispatch"
+                                      title="Preview Formatted Template & Send on WhatsApp"
                                     >
                                       <Phone size={12} /> WA
-                                    </a>
+                                    </button>
                                   </div>
                                 </td>
                               </tr>
@@ -7151,15 +7087,14 @@ _Helpline: +91 9316566894_`;
                               >
                                 <Activity size={13} /> Track
                               </button>
-                              <a 
-                                href={getWhatsAppDispatchUrl(ord)} 
-                                target="_blank" 
-                                rel="noopener noreferrer"
+                              <button 
+                                type="button"
+                                onClick={() => setWaTemplateOrder(ord)}
                                 className="btn btn-sm"
                                 style={{ padding: '6px 8px', fontSize: '0.75rem', gap: '4px', backgroundColor: '#25D366', color: '#ffffff', border: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
                               >
                                 <Send size={13} /> WhatsApp
-                              </a>
+                              </button>
                             </div>
                           </div>
                         ))
@@ -12325,15 +12260,14 @@ _Helpline: +91 9316566894_`;
                 >
                   <FileSpreadsheet size={14} /> Download Invoice (Excel)
                 </button>
-                <a 
-                  href={getWhatsAppDispatchUrl(selectedOrder)}
-                  target="_blank"
-                  rel="noopener noreferrer"
+                <button
+                  type="button"
+                  onClick={() => setWaTemplateOrder(selectedOrder)}
                   className="btn btn-primary btn-sm"
                   style={{ backgroundColor: '#25D366', borderColor: '#25D366', gap: '6px' }}
                 >
-                  <Phone size={14} /> Send WhatsApp Dispatch
-                </a>
+                  <Phone size={14} /> Send WhatsApp Template
+                </button>
                 <button onClick={() => setSelectedOrder(null)} className="btn btn-outline btn-sm">
                   Close
                 </button>
@@ -16754,6 +16688,15 @@ _Helpline: +91 9316566894_`;
           order={trackingPreviewOrder}
           isOpen={Boolean(trackingPreviewOrder)}
           onClose={() => setTrackingPreviewOrder(null)}
+        />
+      )}
+
+      {waTemplateOrder && (
+        <WhatsAppTemplateModal
+          order={waTemplateOrder}
+          isOpen={Boolean(waTemplateOrder)}
+          onClose={() => setWaTemplateOrder(null)}
+          onSentToast={(msg) => showToast(msg)}
         />
       )}
 

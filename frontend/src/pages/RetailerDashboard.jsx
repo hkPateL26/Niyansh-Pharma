@@ -49,6 +49,7 @@ import {
   getDispatchModeLabel,
   getDispatchModeMeta
 } from '../utils/dispatchUtils';
+import { buildReorderWhatsAppMessage } from '../utils/whatsappTemplates';
 import { toast } from 'sonner';
 
 export default function RetailerDashboard({ reorderToCart }) {
@@ -275,11 +276,8 @@ export default function RetailerDashboard({ reorderToCart }) {
 
   // WhatsApp 1-Click Reorder
   const handleWhatsAppReorder = (order) => {
-    const itemsSummary = (order.items || [])
-      .map((it, idx) => `${idx + 1}. ${it.productName} (${it.company || 'DAXIA'}) - ${it.boxes} Boxes`)
-      .join('\n');
-    const msg = `*RE-ORDER REQUEST - NIYANSH PHARMA*\nStore: ${order.shopName || shopName}\nMobile: ${order.retailerMobile || cleanMobile}\nPrevious Order: ${order.orderNumber}\n\n*ITEMS TO REORDER:*\n${itemsSummary}\n\nPlease confirm dispatch and PTR invoice.`;
-    window.open(`https://api.whatsapp.com/send?phone=919909923130&text=${encodeURIComponent(msg)}`, '_blank');
+    const msg = buildReorderWhatsAppMessage(order, shopName, cleanMobile);
+    window.open(`https://api.whatsapp.com/send?phone=919909923130&text=${encodeURIComponent(msg)}`, '_blank', 'noopener,noreferrer');
   };
 
   // Filtered Orders

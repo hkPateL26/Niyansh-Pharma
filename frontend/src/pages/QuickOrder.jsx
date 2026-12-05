@@ -8,6 +8,7 @@ import { useLiveSync, SYNC_EVENTS } from '../utils/liveSync';
 import { openWholesaleInvoiceWindow } from '../utils/invoiceTemplate';
 import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
 import { cleanPharmaText, getEffectiveMrp, getEffectivePtr } from '../utils/pricing';
+import { buildOrderWhatsAppMessage } from '../utils/whatsappTemplates';
 import {
   Search,
   ShoppingCart,
@@ -1059,48 +1060,34 @@ function QuickOrder() {
     return true;
   };
 
-  // Generate formatted WhatsApp message text matching Daxia Demo standard
+  // Generate formatted WhatsApp message using unified template engine
   const generateWhatsAppText = (orderNo = `NP-ORD-${Date.now().toString().slice(-6)}`) => {
-    const dateStr = new Date().toLocaleDateString('en-IN', {
-      day: '2-digit',
-      month: '2-digit',
-      year: 'numeric'
-    });
-
-    const formattedItems = commercialBilling.lineItems
-      .map((item, idx) => {
-        const companyStr = item.company ? ` (${item.company})` : '';
-        const schemeStr = item.scheme ? `\n   • Scheme: ${item.scheme}${item.bonusUnits > 0 ? ` (+${item.bonusUnits} Free Units)` : ''}` : '';
-        return `${idx + 1}. *${item.productName}*${companyStr}\n   • Qty: ${item.boxes} Box${item.boxes > 1 ? 'es' : ''} (${item.totalUnits} Units)\n   • Rate: ₹${(Number(item.unitPrice) || 0).toFixed(2)} | Subtotal: ₹${(Number(item.lineSubtotal) || 0).toFixed(2)} (+${item.gstRate}% GST)${schemeStr}`;
-      })
-      .join('\n\n');
-
-    const gstinLine = gstin.trim() ? `\n*GSTIN:* ${gstin.trim()}` : '';
-    const schemeBonusLine = commercialBilling.totalSchemeBonusUnits > 0
-      ? `\n*Estimated Scheme Bonus:* ${commercialBilling.totalSchemeBonusUnits} Units (~₹${(Number(commercialBilling.totalSchemeSavings) || 0).toFixed(2)} Free Value)`
-      : '';
-
-    const text = `*NEW B2B ORDER - NIYANSH PHARMA*
-━━━━━━━━━━━━━━━━━━━━
-*Order ID:* ${orderNo}
-*Store Name:* ${shopName.trim()}
-*Retailer Mobile:* ${retailerMobile.trim()}${gstinLine}
-*Order Date:* ${dateStr}
-
-*ORDERED ITEMS (${commercialBilling.totalSelectedItems} Items | ${commercialBilling.totalBoxes} Boxes | ${commercialBilling.totalUnits} Units):*
-${formattedItems}
-
-━━━━━━━━━━━━━━━━━━━━
-*Subtotal (Taxable):* ₹${(Number(commercialBilling.taxableSubtotal) || 0).toFixed(2)}
-*Total GST Tax:* ₹${(Number(commercialBilling.totalGstAmount) || 0).toFixed(2)}${schemeBonusLine}
-*Grand Commercial Total:* ₹${(Number(commercialBilling.grandTotal) || 0).toFixed(2)}
-*Payment Status:* Pending Wholesale Dispatch
-*Order Status:* Booked via Quick Matrix
-━━━━━━━━━━━━━━━━━━━━
-_Niyansh Pharma B2B Ordering & Commercial Desk_
-_Rajkot Wholesale Hub | Support: +91 9316566894_`;
-
-    return text;
+    return buildOrderWhatsAppMessage(
+      {
+        orderNumber: orderNo,
+        shopName: shopName.trim(),
+        retailerMobile: retailerMobile.trim(),
+        gstin: gstin.trim(),
+        createdAt: new Date().toISOString(),
+        orderStatus: 'Booked',
+        paymentStatus: 'Pending Dispatch',
+        subTotal: Number(commercialBilling.taxableSubtotal) || 0,
+        gstAmount: Number(commercialBilling.totalGstAmount) || 0,
+        grandTotal: Number(commercialBilling.grandTotal) || 0,
+        items: commercialBilling.lineItems.map((it) => ({
+          productName: it.productName,
+          company: it.company,
+          boxes: it.boxes,
+          unitsPerBox: it.unitsPerBox,
+          totalUnits: it.totalUnits,
+          unitPrice: it.unitPrice,
+          bonusUnits: it.bonusUnits,
+          gstRate: it.gstRate,
+          itemTotal: it.lineSubtotal,
+        })),
+      },
+      { preset: 'confirmed' }
+    );
   };
 
   // 1. WhatsApp Order Booking & Server Persistence

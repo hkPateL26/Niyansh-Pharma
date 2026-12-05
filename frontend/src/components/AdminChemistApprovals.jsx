@@ -146,7 +146,29 @@ export default function AdminChemistApprovals({ token, showNotification }) {
     const cleanPhone = (chemist.phone || '').replace(/\D/g, '').replace(/^91/, '');
     const pwd = (customPassword !== undefined ? customPassword : getChemistDefaultPassword(chemist)).trim();
     const pwdLine = pwd || 'Password set by you during registration';
-    const msg = `*NIYANSH PHARMA - ACCOUNT APPROVED & ACTIVE*\n\nDear ${chemist.name || 'Valued Chemist'},\n\nYour retail chemist wholesale registration for *${chemist.companyName || 'Retail Pharmacy'}* has been officially APPROVED & ACTIVATED.\n\n*Your B2B Wholesale Login Credentials:*\n*Portal:* https://niyanshpharma.com\n*Username / Email:* ${chemist.email}\n*Password:* ${pwdLine}\n\n*Status:* Active & Wholesale Verified\n*Drug Licenses:* Form 20 & 21 Verified\n\n*Unlocked Privileges:*\n• Confidential PTR Wholesale Rates\n• Trade Schemes (10+1 / 10+2)\n• Express Dispatch Across Saurashtra\n• GST Tax Invoicing & Credit Ledger\n\nDirect Login: https://niyanshpharma.com/?action=login\n\nWholesale Support: +91 99099 23130\n*Niyansh Pharma, Rajkot (Gujarat)*`;
+    const msg = [
+      '🎉 *NIYANSH PHARMA • ACCOUNT APPROVED & ACTIVE*',
+      `> Official Wholesale Verification — *${chemist.companyName || 'Retail Pharmacy'}*`,
+      '',
+      `Dear *${chemist.name || 'Valued Chemist'}*,`,
+      `Your retail pharmacy registration for *${chemist.companyName || 'Retail Pharmacy'}* has been verified & activated.`,
+      '',
+      '*B2B PORTAL CREDENTIALS*',
+      '• Portal: https://niyanshpharma.com',
+      `• Login Email: \`${chemist.email}\``,
+      `• Password: \`${pwdLine}\``,
+      '• Status: ✅ *Active & Verified (Form 20 / 21)*',
+      '',
+      '*UNLOCKED PRIVILEGES*',
+      '▸ Confidential Wholesale PTR Rates',
+      '▸ Trade Schemes (10+1 / 15+2 Bonus)',
+      '▸ Express Cold-Chain Dispatch',
+      '▸ GST Tax Invoice & 21-Day Ledger',
+      '',
+      '🔗 *Direct Login:* https://niyanshpharma.com/?action=login',
+      '📞 *Wholesale Support:* +91 99099 23130',
+      '_Niyansh Pharma • Rajkot, Gujarat_'
+    ].join('\n');
     return `https://api.whatsapp.com/send?phone=91${cleanPhone}&text=${encodeURIComponent(msg)}`;
   };
 

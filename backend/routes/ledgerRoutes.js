@@ -205,28 +205,32 @@ const buildStatementText = (ledger) => {
   const pendingLine = pendingClearing > 0 ? `\n• Cheques / UTR In Clearing: ₹${formatINR(pendingClearing)}` : '';
   const upiLink = `upi://pay?pa=9909923130@kotak&pn=NIYANSH%20PHARMA&am=${ledger.outstandingBalance || 0}&cu=INR&tn=Ledger%20Settlement`;
 
-  const text = `📊 *STATEMENT OF ACCOUNT - NIYANSH PHARMA*
-━━━━━━━━━━━━━━━━━━━━
-*Retailer:* ${ledger.shopName}
-*Mobile:* ${ledger.retailerMobile}${ledger.gstin ? `\n*GSTIN:* ${ledger.gstin}` : ''}
-*Statement Date:* ${statementDate}
-
-*ACCOUNT SUMMARY:*
-• Total Invoices: ${(ledger.invoices || []).length} (₹${formatINR(ledger.totalBilled)})
-• Total Cleared Paid: ₹${formatINR(ledger.totalPaid)}${pendingLine}
-• *Outstanding Balance: ₹${formatINR(ledger.outstandingBalance)}*
-• Credit Limit: ₹${formatINR(ledger.creditLimit)}
-• Available Credit: ₹${formatINR(Math.max(0, (ledger.creditLimit || 100000) - (ledger.outstandingBalance || 0)))}${overdueWarning}
-
-*RECENT INVOICES:*
-${recentInvoices || '• No invoices recorded'}
-
-*INSTANT PAYMENT VIA UPI:*
-UPI ID: 9909923130@kotak
-Pay Link: ${upiLink}
-━━━━━━━━━━━━━━━━━━━━
-_Niyansh Pharma Wholesale & Distribution_
-_Support / Accounts: +91 9316566894_`;
+  const text = [
+    '📊 *NIYANSH PHARMA • STATEMENT OF ACCOUNT*',
+    `> B2B Chemist Ledger — *${ledger.shopName}*`,
+    '',
+    `🏪 *Pharmacy:* ${ledger.shopName}`,
+    `📱 *Mobile:* ${ledger.retailerMobile}`,
+    ...(ledger.gstin ? [`🪪 *GSTIN:* \`${ledger.gstin}\``] : []),
+    `📅 *Statement Date:* ${statementDate}`,
+    '',
+    '*ACCOUNT SUMMARY*',
+    `• Total Invoices: ${(ledger.invoices || []).length} (₹${formatINR(ledger.totalBilled)})`,
+    `• Total Cleared Paid: ₹${formatINR(ledger.totalPaid)}${pendingLine}`,
+    `• *Current Outstanding: ₹${formatINR(ledger.outstandingBalance)}*`,
+    `• Credit Limit: ₹${formatINR(ledger.creditLimit)}`,
+    `• Available Credit: *₹${formatINR(Math.max(0, (ledger.creditLimit || 100000) - (ledger.outstandingBalance || 0)))}*${overdueWarning}`,
+    '',
+    '*RECENT INVOICES*',
+    recentInvoices || '• No invoices recorded',
+    '',
+    '*INSTANT UPI SETTLEMENT (0% FEE)*',
+    '• UPI ID: `9909923130@kotak`',
+    `• Pay Link: ${upiLink}`,
+    '',
+    '📞 *Accounts Helpline:* +91 93165 66894',
+    '_Niyansh Pharma Wholesale Distribution, Rajkot_'
+  ].join('\n');
 
   return text;
 };

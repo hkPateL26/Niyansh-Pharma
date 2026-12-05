@@ -1,4 +1,5 @@
 import { cleanPharmaText, getEffectiveMrp, getEffectivePtr } from './pricing.js';
+import { formatWhatsAppINR } from './whatsappTemplates.js';
 
 export const FREE_DELIVERY_THRESHOLD = 10000;
 
@@ -121,20 +122,39 @@ export function computeCartSummary(cartItems = [], user = null) {
 }
 
 export function buildWhatsAppCartMessage(summary, { storeName, phone, orderNumber } = {}) {
-  const lines = (summary?.lineItems || [])
+  const items = summary?.lineItems || [];
+  const lines = items
     .map((it, idx) => {
-      const bonusStr = it.bonusUnits > 0 ? ` (+${it.bonusUnits} Free)` : '';
-      return `${idx + 1}. *${it.productName}* (${it.company}) - Qty: ${it.boxes}${bonusStr} | Rate: ₹${it.unitPrice.toFixed(2)} | Sub: ₹${it.lineSubtotal.toFixed(2)}`;
+      const bonusStr = it.bonusUnits > 0 ? ` • 🎁 *+${it.bonusUnits} Free*` : '';
+      return `${idx + 1}. *${it.productName}* _(${it.company || 'Niyansh Pharma'})_\n   ▸ Qty: ${it.boxes} Box • PTR: ${formatWhatsAppINR(it.unitPrice)}${bonusStr}\n   ▸ Line Total: *${formatWhatsAppINR(it.lineSubtotal)}*`;
     })
     .join('\n');
 
   const header = orderNumber
-    ? `*WHOLESALE ORDER #${orderNumber} - NIYANSH PHARMA*`
-    : `*WHOLESALE CART ORDER - NIYANSH PHARMA*`;
+    ? `📦 *NIYANSH PHARMA • ORDER #${orderNumber}*`
+    : `🛒 *NIYANSH PHARMA • WHOLESALE ORDER ENQUIRY*`;
 
-  const bonusLine = summary?.totalBonusUnits > 0
-    ? `\n*Scheme Bonus:* +${summary.totalBonusUnits} Free Units (~₹${summary.totalSchemeSavings.toFixed(2)} value)`
-    : '';
+  const bonusLine =
+    summary?.totalBonusUnits > 0
+      ? `\n• 🎁 Scheme Bonus Value: +${summary.totalBonusUnits} Free Units (~${formatWhatsAppINR(summary.totalSchemeSavings)})`
+      : '';
 
-  return `${header}\n*Store:* ${storeName || 'Chemist Store'}\n*Mobile:* ${phone || 'N/A'}\n\n${lines}\n\n*Subtotal:* ₹${(summary?.taxableSubtotal || 0).toFixed(2)}\n*Est. GST:* ₹${(summary?.totalGstAmount || 0).toFixed(2)}${bonusLine}\n*Grand Total:* ₹${(summary?.grandTotal || 0).toFixed(2)}`;
+  return [
+    header,
+    `> Prepared for *${storeName || 'Chemist Store'}*`,
+    '',
+    `🏪 *Store:* ${storeName || 'Chemist Store'}`,
+    `📱 *Mobile:* ${phone || 'N/A'}`,
+    '',
+    `*ORDER ITEMS (${items.length})*`,
+    lines,
+    '',
+    '*BILLING ESTIMATE*',
+    `• Taxable Subtotal: ${formatWhatsAppINR(summary?.taxableSubtotal || 0)}`,
+    `• Estimated GST: ${formatWhatsAppINR(summary?.totalGstAmount || 0)}${bonusLine}`,
+    `💰 *Grand Total: ${formatWhatsAppINR(summary?.grandTotal || 0)}*`,
+    '',
+    '📞 *Wholesale Support:* +91 93165 66894',
+    '_Niyansh Pharma • Rajkot Wholesale Hub_',
+  ].join('\n');
 }

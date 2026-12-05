@@ -29,6 +29,7 @@ import {
 } from '../utils/dispatchUtils';
 import SkeletonLoader from '../components/SkeletonLoader';
 import { AnimatedOrderTracker } from '../components/AnimatedOrderTracker';
+import { buildOrderWhatsAppMessage } from '../utils/whatsappTemplates';
 
 const ORDER_STEPS = ['Booked', 'Confirmed', 'Dispatched', 'Delivered'];
 
@@ -139,12 +140,8 @@ export default function OrderConfirmation() {
   };
 
   const handleOpenWhatsApp = () => {
-    if (whatsappUrl) {
-      window.open(whatsappUrl, '_blank', 'noopener,noreferrer');
-      return;
-    }
     if (!order) return;
-    const msg = `*ORDER CONFIRMATION #${order.orderNumber}*\nStore: ${order.shopName}\nMobile: ${order.retailerMobile}\nGrand Total: ${formatINR(order.grandTotal)}\nStatus: ${order.orderStatus}`;
+    const msg = buildOrderWhatsAppMessage(order);
     window.open(`https://api.whatsapp.com/send?phone=919316566894&text=${encodeURIComponent(msg)}`, '_blank', 'noopener,noreferrer');
   };
 
