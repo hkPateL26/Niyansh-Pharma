@@ -6570,10 +6570,10 @@ _Helpline: +91 9316566894_`;
                       alignItems: 'center',
                       justifyContent: 'space-between',
                       boxShadow: '0 4px 12px rgba(15, 118, 110, 0.25)',
-                      animation: 'pwaSlideUp 0.3s ease'
+                      animation: 'pwaSlideUp 0.2s cubic-bezier(0.16, 1, 0.3, 1)'
                     }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                        <Bell size={20} className="animate-bounce" />
+                        <Bell size={19} />
                         <span>{newOrderAlert}</span>
                       </div>
                       <button 
@@ -6676,22 +6676,22 @@ _Helpline: +91 9316566894_`;
                   {/* Filter Toolbar */}
                   <div className="card" style={{ padding: '20px' }}>
                     <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginBottom: '14px', width: '100%' }}>
-                        <button onClick={() => setOrderStatusFilter('All')} className={`btn btn-sm ${orderStatusFilter === 'All' ? 'btn-primary' : 'btn-outline'}`} style={{ padding: '6px 14px', fontSize: '0.8rem', borderRadius: '20px' }}>
+                        <button onClick={() => setOrderStatusFilter('All')} className={`btn btn-sm ${orderStatusFilter === 'All' ? 'btn-primary' : 'btn-outline'}`} style={{ padding: '6px 14px', fontSize: '0.8rem', borderRadius: '8px' }}>
                           All Orders ({orders.length})
                         </button>
-                        <button onClick={() => setOrderStatusFilter('Booked')} className={`btn btn-sm ${orderStatusFilter === 'Booked' ? 'btn-primary' : 'btn-outline'}`} style={{ padding: '6px 14px', fontSize: '0.8rem', borderRadius: '20px', backgroundColor: orderStatusFilter === 'Booked' ? '#f59e0b' : '#fff', color: orderStatusFilter === 'Booked' ? '#fff' : '#d97706', borderColor: '#f59e0b' }}>
+                        <button onClick={() => setOrderStatusFilter('Booked')} className={`btn btn-sm ${orderStatusFilter === 'Booked' ? 'btn-primary' : 'btn-outline'}`} style={{ padding: '6px 14px', fontSize: '0.8rem', borderRadius: '8px', backgroundColor: orderStatusFilter === 'Booked' ? '#f59e0b' : 'transparent', color: orderStatusFilter === 'Booked' ? '#fff' : '#d97706', borderColor: '#f59e0b' }}>
                           Booked ({bookedOrdersCount})
                         </button>
-                        <button onClick={() => setOrderStatusFilter('Confirmed')} className={`btn btn-sm ${orderStatusFilter === 'Confirmed' ? 'btn-primary' : 'btn-outline'}`} style={{ padding: '6px 14px', fontSize: '0.8rem', borderRadius: '20px', backgroundColor: orderStatusFilter === 'Confirmed' ? '#0284c7' : '#fff', color: orderStatusFilter === 'Confirmed' ? '#fff' : '#0369a1', borderColor: '#0284c7' }}>
+                        <button onClick={() => setOrderStatusFilter('Confirmed')} className={`btn btn-sm ${orderStatusFilter === 'Confirmed' ? 'btn-primary' : 'btn-outline'}`} style={{ padding: '6px 14px', fontSize: '0.8rem', borderRadius: '8px', backgroundColor: orderStatusFilter === 'Confirmed' ? '#0a365c' : 'transparent', color: orderStatusFilter === 'Confirmed' ? '#fff' : '#0a365c', borderColor: '#0a365c' }}>
                           Confirmed ({confirmedOrdersCount})
                         </button>
-                        <button onClick={() => setOrderStatusFilter('Dispatched')} className={`btn btn-sm ${orderStatusFilter === 'Dispatched' ? 'btn-primary' : 'btn-outline'}`} style={{ padding: '6px 14px', fontSize: '0.8rem', borderRadius: '20px', backgroundColor: orderStatusFilter === 'Dispatched' ? '#8b5cf6' : '#fff', color: orderStatusFilter === 'Dispatched' ? '#fff' : '#7c3aed', borderColor: '#8b5cf6' }}>
+                        <button onClick={() => setOrderStatusFilter('Dispatched')} className={`btn btn-sm ${orderStatusFilter === 'Dispatched' ? 'btn-primary' : 'btn-outline'}`} style={{ padding: '6px 14px', fontSize: '0.8rem', borderRadius: '8px', backgroundColor: orderStatusFilter === 'Dispatched' ? '#0f766e' : 'transparent', color: orderStatusFilter === 'Dispatched' ? '#fff' : '#0f766e', borderColor: '#0f766e' }}>
                           Dispatched ({dispatchedOrdersCount})
                         </button>
-                        <button onClick={() => setOrderStatusFilter('Delivered')} className={`btn btn-sm ${orderStatusFilter === 'Delivered' ? 'btn-primary' : 'btn-outline'}`} style={{ padding: '6px 14px', fontSize: '0.8rem', borderRadius: '20px', backgroundColor: orderStatusFilter === 'Delivered' ? '#16a34a' : '#fff', color: orderStatusFilter === 'Delivered' ? '#fff' : '#15803d', borderColor: '#16a34a' }}>
+                        <button onClick={() => setOrderStatusFilter('Delivered')} className={`btn btn-sm ${orderStatusFilter === 'Delivered' ? 'btn-primary' : 'btn-outline'}`} style={{ padding: '6px 14px', fontSize: '0.8rem', borderRadius: '8px', backgroundColor: orderStatusFilter === 'Delivered' ? '#16a34a' : 'transparent', color: orderStatusFilter === 'Delivered' ? '#fff' : '#15803d', borderColor: '#16a34a' }}>
                           Delivered ({deliveredOrdersCount})
                         </button>
-                        <button onClick={() => setOrderStatusFilter('Cancelled')} className={`btn btn-sm ${orderStatusFilter === 'Cancelled' ? 'btn-primary' : 'btn-outline'}`} style={{ padding: '6px 14px', fontSize: '0.8rem', borderRadius: '20px', backgroundColor: orderStatusFilter === 'Cancelled' ? '#dc2626' : '#fff', color: orderStatusFilter === 'Cancelled' ? '#fff' : '#b91c1c', borderColor: '#dc2626' }}>
+                        <button onClick={() => setOrderStatusFilter('Cancelled')} className={`btn btn-sm ${orderStatusFilter === 'Cancelled' ? 'btn-primary' : 'btn-outline'}`} style={{ padding: '6px 14px', fontSize: '0.8rem', borderRadius: '8px', backgroundColor: orderStatusFilter === 'Cancelled' ? '#dc2626' : 'transparent', color: orderStatusFilter === 'Cancelled' ? '#fff' : '#b91c1c', borderColor: '#dc2626' }}>
                           Cancelled ({cancelledOrdersCount})
                         </button>
                       </div>
@@ -7153,30 +7153,30 @@ _Helpline: +91 9316566894_`;
 
                   {/* Summary Metric Cards for Ledgers */}
                   <div className="admin-stat-tiles-grid">
-                    <div className="card" style={{ padding: '18px', borderLeft: '4px solid var(--primary-blue)' }}>
+                    <div className="card" style={{ padding: '18px', border: '1px solid var(--border-light, #e2e8f0)' }}>
                       <span style={{ fontSize: '0.75rem', color: 'var(--text-light)', fontWeight: '700', textTransform: 'uppercase' }}>Total Billed (All Time)</span>
-                      <div style={{ fontSize: '1.5rem', fontWeight: '800', color: 'var(--primary-blue)', marginTop: '4px' }}>
+                      <div className="tabular-nums" style={{ fontSize: '1.5rem', fontWeight: '800', color: 'var(--primary-blue)', marginTop: '4px' }}>
                         {formatCurrency(ledgers.reduce((s, l) => s + (l.totalBilled || 0), 0))}
                       </div>
                     </div>
 
-                    <div className="card" style={{ padding: '18px', borderLeft: '4px solid var(--secondary-green)' }}>
+                    <div className="card" style={{ padding: '18px', border: '1px solid rgba(15, 118, 110, 0.28)' }}>
                       <span style={{ fontSize: '0.75rem', color: 'var(--text-light)', fontWeight: '700', textTransform: 'uppercase' }}>Total Recovered / Paid</span>
-                      <div style={{ fontSize: '1.5rem', fontWeight: '800', color: 'var(--secondary-green)', marginTop: '4px' }}>
+                      <div className="tabular-nums" style={{ fontSize: '1.5rem', fontWeight: '800', color: 'var(--secondary-green)', marginTop: '4px' }}>
                         {formatCurrency(ledgers.reduce((s, l) => s + (l.totalPaid || 0), 0))}
                       </div>
                     </div>
 
-                    <div className="card" style={{ padding: '18px', borderLeft: '4px solid #ef4444' }}>
+                    <div className="card" style={{ padding: '18px', border: '1px solid rgba(239, 68, 68, 0.3)' }}>
                       <span style={{ fontSize: '0.75rem', color: 'var(--text-light)', fontWeight: '700', textTransform: 'uppercase' }}>Total Outstanding Dues</span>
-                      <div style={{ fontSize: '1.5rem', fontWeight: '800', color: '#ef4444', marginTop: '4px' }}>
+                      <div className="tabular-nums" style={{ fontSize: '1.5rem', fontWeight: '800', color: '#ef4444', marginTop: '4px' }}>
                         {formatCurrency(totalOutstandingDues)}
                       </div>
                     </div>
 
-                    <div className="card" style={{ padding: '18px', borderLeft: '4px solid #f59e0b' }}>
+                    <div className="card" style={{ padding: '18px', border: '1px solid rgba(245, 158, 11, 0.35)' }}>
                       <span style={{ fontSize: '0.75rem', color: 'var(--text-light)', fontWeight: '700', textTransform: 'uppercase' }}>Overdue Accounts</span>
-                      <div style={{ fontSize: '1.5rem', fontWeight: '800', color: '#f59e0b', marginTop: '4px' }}>
+                      <div className="tabular-nums" style={{ fontSize: '1.5rem', fontWeight: '800', color: '#f59e0b', marginTop: '4px' }}>
                         {overdueLedgersCount} / {ledgers.length}
                       </div>
                     </div>
@@ -7585,8 +7585,8 @@ _Helpline: +91 9316566894_`;
                               {/* Category Pill */}
                               <span style={{
                                 padding: '3px 8px', borderRadius: '4px', fontSize: '0.7rem', fontWeight: '700',
-                                backgroundColor: item.category === 'Scheme' ? '#ecfdf5' : item.category === 'New Launch' ? '#eff6ff' : '#f5f3ff',
-                                color: item.category === 'Scheme' ? '#059669' : item.category === 'New Launch' ? '#2563eb' : '#7c3aed'
+                                backgroundColor: item.category === 'Scheme' ? '#ecfdf5' : item.category === 'New Launch' ? '#f0fdfa' : '#f1f5f9',
+                                color: item.category === 'Scheme' ? '#059669' : item.category === 'New Launch' ? '#0f766e' : '#0a365c'
                               }}>
                                 {item.category}
                               </span>
@@ -7743,33 +7743,33 @@ _Helpline: +91 9316566894_`;
 
                   {/* Stat Cards Metrics Row */}
                   <div className="admin-stat-5-grid">
-                    <div className="card" style={{ padding: '18px 20px', display: 'flex', alignItems: 'center', gap: '15px', borderLeft: '4px solid var(--primary-blue)' }}>
-                      <div style={{ width: '44px', height: '44px', borderRadius: '10px', backgroundColor: 'rgba(26, 86, 160, 0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--primary-blue)' }}>
+                    <div className="card" style={{ padding: '18px 20px', display: 'flex', alignItems: 'center', gap: '15px', border: '1px solid var(--border-light, #e2e8f0)' }}>
+                      <div style={{ width: '44px', height: '44px', borderRadius: '10px', backgroundColor: 'rgba(10, 54, 92, 0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--primary-blue)' }}>
                         <Package size={22} />
                       </div>
                       <div>
                         <div style={{ fontSize: '0.8rem', color: 'var(--text-medium)', textTransform: 'uppercase', fontWeight: '600', letterSpacing: '0.5px' }}>Total Products</div>
-                        <div style={{ fontSize: '1.6rem', fontWeight: '800', color: 'var(--text-dark)', lineHeight: 1.2 }}>{productStats.totalProducts}</div>
+                        <div className="tabular-nums" style={{ fontSize: '1.6rem', fontWeight: '800', color: 'var(--text-dark)', lineHeight: 1.2 }}>{productStats.totalProducts}</div>
                       </div>
                     </div>
 
-                    <div className="card" style={{ padding: '18px 20px', display: 'flex', alignItems: 'center', gap: '15px', borderLeft: '4px solid #10b981' }}>
-                      <div style={{ width: '44px', height: '44px', borderRadius: '10px', backgroundColor: 'rgba(16, 185, 129, 0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#10b981' }}>
+                    <div className="card" style={{ padding: '18px 20px', display: 'flex', alignItems: 'center', gap: '15px', border: '1px solid rgba(15, 118, 110, 0.28)' }}>
+                      <div style={{ width: '44px', height: '44px', borderRadius: '10px', backgroundColor: 'rgba(15, 118, 110, 0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#0f766e' }}>
                         <CheckCircle2 size={22} />
                       </div>
                       <div>
                         <div style={{ fontSize: '0.8rem', color: 'var(--text-medium)', textTransform: 'uppercase', fontWeight: '600', letterSpacing: '0.5px' }}>Active (Live)</div>
-                        <div style={{ fontSize: '1.6rem', fontWeight: '800', color: '#10b981', lineHeight: 1.2 }}>{productStats.activeProducts}</div>
+                        <div className="tabular-nums" style={{ fontSize: '1.6rem', fontWeight: '800', color: '#0f766e', lineHeight: 1.2 }}>{productStats.activeProducts}</div>
                       </div>
                     </div>
 
-                    <div className="card" style={{ padding: '18px 20px', display: 'flex', alignItems: 'center', gap: '15px', borderLeft: '4px solid #ef4444' }}>
+                    <div className="card" style={{ padding: '18px 20px', display: 'flex', alignItems: 'center', gap: '15px', border: '1px solid rgba(239, 68, 68, 0.28)' }}>
                       <div style={{ width: '44px', height: '44px', borderRadius: '10px', backgroundColor: 'rgba(239, 68, 68, 0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#ef4444' }}>
                         <AlertTriangle size={22} />
                       </div>
                       <div>
                         <div style={{ fontSize: '0.8rem', color: 'var(--text-medium)', textTransform: 'uppercase', fontWeight: '600', letterSpacing: '0.5px' }}>Out of Stock</div>
-                        <div style={{ fontSize: '1.6rem', fontWeight: '800', color: '#ef4444', lineHeight: 1.2 }}>{productStats.outOfStock}</div>
+                        <div className="tabular-nums" style={{ fontSize: '1.6rem', fontWeight: '800', color: '#ef4444', lineHeight: 1.2 }}>{productStats.outOfStock}</div>
                       </div>
                     </div>
                   </div>
@@ -7778,22 +7778,22 @@ _Helpline: +91 9316566894_`;
                   <div className="card" style={{ padding: '20px', display: 'flex', flexDirection: 'column', gap: '15px' }}>
                     {/* Category Quick Selector Chips */}
                     <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-                      <button onClick={() => { setProductCategoryFilter('All'); setProductPage(1); }} className={`btn btn-sm ${productCategoryFilter === 'All' ? 'btn-primary' : 'btn-outline'}`} style={{ padding: '5px 12px', fontSize: '0.78rem', borderRadius: '20px' }}>
+                      <button onClick={() => { setProductCategoryFilter('All'); setProductPage(1); }} className={`btn btn-sm ${productCategoryFilter === 'All' ? 'btn-primary' : 'btn-outline'}`} style={{ padding: '5px 12px', fontSize: '0.78rem', borderRadius: '8px' }}>
                         All Products ({productStats.totalProducts || products.length})
                       </button>
-                      <button onClick={() => { setProductCategoryFilter('Our Products'); setProductPage(1); }} className={`btn btn-sm ${productCategoryFilter === 'Our Products' ? 'btn-primary' : 'btn-outline'}`} style={{ padding: '5px 12px', fontSize: '0.78rem', borderRadius: '20px', borderColor: '#10b981', color: productCategoryFilter === 'Our Products' ? '#fff' : '#047857' }}>
+                      <button onClick={() => { setProductCategoryFilter('Our Products'); setProductPage(1); }} className={`btn btn-sm ${productCategoryFilter === 'Our Products' ? 'btn-primary' : 'btn-outline'}`} style={{ padding: '5px 12px', fontSize: '0.78rem', borderRadius: '8px', borderColor: '#0f766e', color: productCategoryFilter === 'Our Products' ? '#fff' : '#0f766e' }}>
                         Our Products ({products.filter(p => p.isOurProduct && /niyansh/i.test(p.manufacturer || '')).length})
                       </button>
-                      <button onClick={() => { setProductCategoryFilter('Generic Medicines'); setProductPage(1); }} className={`btn btn-sm ${productCategoryFilter === 'Generic Medicines' ? 'btn-primary' : 'btn-outline'}`} style={{ padding: '5px 12px', fontSize: '0.78rem', borderRadius: '20px' }}>
+                      <button onClick={() => { setProductCategoryFilter('Generic Medicines'); setProductPage(1); }} className={`btn btn-sm ${productCategoryFilter === 'Generic Medicines' ? 'btn-primary' : 'btn-outline'}`} style={{ padding: '5px 12px', fontSize: '0.78rem', borderRadius: '8px' }}>
                         Generic Formulations
                       </button>
-                      <button onClick={() => { setProductCategoryFilter('Surgical Supplies'); setProductPage(1); }} className={`btn btn-sm ${productCategoryFilter === 'Surgical Supplies' ? 'btn-primary' : 'btn-outline'}`} style={{ padding: '5px 12px', fontSize: '0.78rem', borderRadius: '20px' }}>
+                      <button onClick={() => { setProductCategoryFilter('Surgical Supplies'); setProductPage(1); }} className={`btn btn-sm ${productCategoryFilter === 'Surgical Supplies' ? 'btn-primary' : 'btn-outline'}`} style={{ padding: '5px 12px', fontSize: '0.78rem', borderRadius: '8px' }}>
                         Surgical & Devices
                       </button>
-                      <button onClick={() => { setProductCategoryFilter('OTC & Wellness'); setProductPage(1); }} className={`btn btn-sm ${productCategoryFilter === 'OTC & Wellness' ? 'btn-primary' : 'btn-outline'}`} style={{ padding: '5px 12px', fontSize: '0.78rem', borderRadius: '20px' }}>
+                      <button onClick={() => { setProductCategoryFilter('OTC & Wellness'); setProductPage(1); }} className={`btn btn-sm ${productCategoryFilter === 'OTC & Wellness' ? 'btn-primary' : 'btn-outline'}`} style={{ padding: '5px 12px', fontSize: '0.78rem', borderRadius: '8px' }}>
                         OTC & Daily Care
                       </button>
-                      <button onClick={() => { setProductCategoryFilter('Ayurvedic & Herbal'); setProductPage(1); }} className={`btn btn-sm ${productCategoryFilter === 'Ayurvedic & Herbal' ? 'btn-primary' : 'btn-outline'}`} style={{ padding: '5px 12px', fontSize: '0.78rem', borderRadius: '20px' }}>
+                      <button onClick={() => { setProductCategoryFilter('Ayurvedic & Herbal'); setProductPage(1); }} className={`btn btn-sm ${productCategoryFilter === 'Ayurvedic & Herbal' ? 'btn-primary' : 'btn-outline'}`} style={{ padding: '5px 12px', fontSize: '0.78rem', borderRadius: '8px' }}>
                         Ayurvedic & Herbal
                       </button>
                     </div>
@@ -8461,7 +8461,7 @@ _Helpline: +91 9316566894_`;
 
                               {/* Multi-photo badge */}
                               {hasMultiplePhotos && (
-                                <span style={{ position: 'absolute', top: '10px', right: '10px', backgroundColor: 'rgba(0,0,0,0.7)', color: '#fff', fontSize: '0.75rem', padding: '3px 8px', borderRadius: '20px', fontWeight: '700', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                                <span style={{ position: 'absolute', top: '10px', right: '10px', backgroundColor: 'rgba(0,0,0,0.72)', color: '#fff', fontSize: '0.75rem', padding: '3px 8px', borderRadius: '6px', fontWeight: '700', display: 'flex', alignItems: 'center', gap: '4px' }}>
                                   <ImageIcon size={12} /> {p.images.length} photos
                                 </span>
                               )}
@@ -8705,21 +8705,21 @@ _Helpline: +91 9316566894_`;
 
                   {/* Summary Metric Tiles */}
                   <div className="admin-stat-tiles-grid">
-                    <div className="card" style={{ padding: '18px 20px', borderLeft: '4px solid var(--primary-blue)' }}>
+                    <div className="card" style={{ padding: '18px 20px', border: '1px solid var(--border-light, #e2e8f0)' }}>
                       <div style={{ fontSize: '0.8rem', color: 'var(--text-medium)', textTransform: 'uppercase', fontWeight: '600' }}>Total Companies</div>
-                      <div style={{ fontSize: '1.6rem', fontWeight: '800', color: 'var(--text-dark)' }}>{totalCompaniesCount || companies.length}</div>
+                      <div className="tabular-nums" style={{ fontSize: '1.6rem', fontWeight: '800', color: 'var(--text-dark)' }}>{totalCompaniesCount || companies.length}</div>
                     </div>
-                    <div className="card" style={{ padding: '18px 20px', borderLeft: '4px solid #10b981' }}>
+                    <div className="card" style={{ padding: '18px 20px', border: '1px solid rgba(15, 118, 110, 0.28)' }}>
                       <div style={{ fontSize: '0.8rem', color: 'var(--text-medium)', textTransform: 'uppercase', fontWeight: '600' }}>Published (Live)</div>
-                      <div style={{ fontSize: '1.6rem', fontWeight: '800', color: '#10b981' }}>{companies.filter(c => c.isPublished !== false).length}</div>
+                      <div className="tabular-nums" style={{ fontSize: '1.6rem', fontWeight: '800', color: '#0f766e' }}>{companies.filter(c => c.isPublished !== false).length}</div>
                     </div>
-                    <div className="card" style={{ padding: '18px 20px', borderLeft: '4px solid #0284c7' }}>
+                    <div className="card" style={{ padding: '18px 20px', border: '1px solid rgba(10, 54, 92, 0.25)' }}>
                       <div style={{ fontSize: '0.8rem', color: 'var(--text-medium)', textTransform: 'uppercase', fontWeight: '600' }}>Verified Partners</div>
-                      <div style={{ fontSize: '1.6rem', fontWeight: '800', color: '#0284c7' }}>{companies.filter(c => c.isVerified !== false).length}</div>
+                      <div className="tabular-nums" style={{ fontSize: '1.6rem', fontWeight: '800', color: 'var(--primary-blue)' }}>{companies.filter(c => c.isVerified !== false).length}</div>
                     </div>
-                    <div className="card" style={{ padding: '18px 20px', borderLeft: '4px solid #8b5cf6' }}>
+                    <div className="card" style={{ padding: '18px 20px', border: '1px solid var(--border-light, #e2e8f0)' }}>
                       <div style={{ fontSize: '0.8rem', color: 'var(--text-medium)', textTransform: 'uppercase', fontWeight: '600' }}>Total Categories</div>
-                      <div style={{ fontSize: '1.6rem', fontWeight: '800', color: '#8b5cf6' }}>{Math.max(1, uniqueCompanyCategories.length - 1)}</div>
+                      <div className="tabular-nums" style={{ fontSize: '1.6rem', fontWeight: '800', color: '#0a365c' }}>{Math.max(1, uniqueCompanyCategories.length - 1)}</div>
                     </div>
                   </div>
 
@@ -9049,7 +9049,7 @@ _Helpline: +91 9316566894_`;
                           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '10px', borderBottom: '1px solid #f1f5f9', paddingBottom: '10px' }}>
                             <div>
                               <strong style={{ fontSize: '1.15rem' }}>{app.name}</strong>
-                              <span style={{ fontSize: '0.75rem', padding: '3px 8px', backgroundColor: 'rgba(27, 117, 188, 0.1)', color: 'var(--accent-blue)', borderRadius: '20px', fontWeight: '700', marginLeft: '10px' }}>
+                              <span style={{ fontSize: '0.75rem', padding: '3px 8px', backgroundColor: 'rgba(15, 118, 110, 0.1)', color: '#0f766e', borderRadius: '6px', fontWeight: '700', marginLeft: '10px' }}>
                                 {app.position}
                               </span>
                               <span style={{ fontSize: '0.85rem', color: 'var(--text-light)', marginLeft: '10px' }}>
@@ -9503,38 +9503,38 @@ _Helpline: +91 9316566894_`;
 
                   {/* 4 Health & Metric Summary Cards */}
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '16px' }}>
-                    <div className="card" style={{ padding: '18px', borderLeft: '4px solid #16a34a' }}>
+                    <div className="card" style={{ padding: '18px', border: '1px solid rgba(15, 118, 110, 0.3)' }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
                         <span style={{ fontSize: '0.78rem', color: 'var(--text-medium)', fontWeight: '700', textTransform: 'uppercase' }}>Bridge Service</span>
-                        <Server size={18} color="#16a34a" />
+                        <Server size={18} color="#0f766e" />
                       </div>
-                      <div style={{ fontSize: '1.25rem', fontWeight: '800', color: '#16a34a' }}>Daemon Connected</div>
+                      <div style={{ fontSize: '1.25rem', fontWeight: '800', color: '#0f766e' }}>Daemon Connected</div>
                       <div style={{ fontSize: '0.75rem', color: 'var(--text-light)', marginTop: '4px' }}>PromptBridge v2.4 (PID 4920)</div>
                     </div>
 
-                    <div className="card" style={{ padding: '18px', borderLeft: '4px solid #0284c7' }}>
+                    <div className="card" style={{ padding: '18px', border: '1px solid var(--border-light, #e2e8f0)' }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
                         <span style={{ fontSize: '0.78rem', color: 'var(--text-medium)', fontWeight: '700', textTransform: 'uppercase' }}>Last Live Sync</span>
-                        <Clock size={18} color="#0284c7" />
+                        <Clock size={18} color="#0a365c" />
                       </div>
-                      <div style={{ fontSize: '1.25rem', fontWeight: '800', color: 'var(--text-dark)' }}>
+                      <div className="tabular-nums" style={{ fontSize: '1.25rem', fontWeight: '800', color: 'var(--text-dark)' }}>
                         {syncStatusData?.lastSyncTimestamp ? new Date(syncStatusData.lastSyncTimestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : 'Just now'}
                       </div>
                       <div style={{ fontSize: '0.75rem', color: 'var(--text-light)', marginTop: '4px' }}>Auto-polling every 15 mins</div>
                     </div>
 
-                    <div className="card" style={{ padding: '18px', borderLeft: '4px solid #7c3aed' }}>
+                    <div className="card" style={{ padding: '18px', border: '1px solid rgba(10, 54, 92, 0.25)' }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
                         <span style={{ fontSize: '0.78rem', color: 'var(--text-medium)', fontWeight: '700', textTransform: 'uppercase' }}>Active Catalog SKUs</span>
-                        <Package size={18} color="#7c3aed" />
+                        <Package size={18} color="#0f766e" />
                       </div>
-                      <div style={{ fontSize: '1.25rem', fontWeight: '800', color: '#7c3aed' }}>
+                      <div className="tabular-nums" style={{ fontSize: '1.25rem', fontWeight: '800', color: '#0a365c' }}>
                         {syncStatusData?.totalProductsInCatalog || productStats.totalProducts || products.length} Products
                       </div>
                       <div style={{ fontSize: '0.75rem', color: 'var(--text-light)', marginTop: '4px' }}>Direct from Prompt inventory</div>
                     </div>
 
-                    <div className="card" style={{ padding: '18px', borderLeft: '4px solid #d97706' }}>
+                    <div className="card" style={{ padding: '18px', border: '1px solid rgba(217, 119, 6, 0.32)' }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
                         <span style={{ fontSize: '0.78rem', color: 'var(--text-medium)', fontWeight: '700', textTransform: 'uppercase' }}>Zero Duplicate Proof</span>
                         <ShieldCheck size={18} color="#d97706" />
@@ -11673,7 +11673,7 @@ _Helpline: +91 9316566894_`;
                   {/* 4 Hero KPI Cards */}
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '15px' }}>
                     {/* Live Online Now */}
-                    <div className="card" style={{ padding: '18px', borderRadius: '10px', borderLeft: '4px solid #10b981', background: 'var(--bg-card)' }}>
+                    <div className="card" style={{ padding: '18px', borderRadius: '10px', border: '1px solid rgba(15, 118, 110, 0.3)', background: 'var(--bg-card)' }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                         <span style={{ fontSize: '0.82rem', fontWeight: '600', color: 'var(--text-medium)', textTransform: 'uppercase' }}>Active Online Now</span>
                         <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '0.7rem', padding: '2px 8px', borderRadius: '10px', backgroundColor: '#dcfce7', color: '#15803d', fontWeight: '700' }}>
@@ -11689,7 +11689,7 @@ _Helpline: +91 9316566894_`;
                     </div>
 
                     {/* Today's Visits */}
-                    <div className="card" style={{ padding: '18px', borderRadius: '10px', borderLeft: '4px solid var(--primary-blue, #0a365c)', background: 'var(--bg-card)' }}>
+                    <div className="card" style={{ padding: '18px', borderRadius: '10px', border: '1px solid rgba(10, 54, 92, 0.28)', background: 'var(--bg-card)' }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                         <span style={{ fontSize: '0.82rem', fontWeight: '600', color: 'var(--text-medium)', textTransform: 'uppercase' }}>Page Views Today</span>
                         <Calendar size={15} color="var(--primary-blue, #0a365c)" />
@@ -11703,12 +11703,12 @@ _Helpline: +91 9316566894_`;
                     </div>
 
                     {/* Today's Unique Visitors */}
-                    <div className="card" style={{ padding: '18px', borderRadius: '10px', borderLeft: '4px solid #7c3aed', background: 'var(--bg-card)' }}>
+                    <div className="card" style={{ padding: '18px', borderRadius: '10px', border: '1px solid var(--border-light, #e2e8f0)', background: 'var(--bg-card)' }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                         <span style={{ fontSize: '0.82rem', fontWeight: '600', color: 'var(--text-medium)', textTransform: 'uppercase' }}>Unique Visitors Today</span>
-                        <Users size={15} color="#7c3aed" />
+                        <Users size={15} color="#0f766e" />
                       </div>
-                      <div style={{ fontSize: '2.1rem', fontWeight: '800', color: '#7c3aed', margin: '8px 0 2px', lineHeight: 1.1 }}>
+                      <div className="tabular-nums" style={{ fontSize: '2.1rem', fontWeight: '800', color: '#0a365c', margin: '8px 0 2px', lineHeight: 1.1 }}>
                         {visitorStats.todayUniques || 0}
                       </div>
                       <span style={{ fontSize: '0.78rem', color: 'var(--text-light)' }}>
@@ -11717,7 +11717,7 @@ _Helpline: +91 9316566894_`;
                     </div>
 
                     {/* All-Time Visits */}
-                    <div className="card" style={{ padding: '18px', borderRadius: '10px', borderLeft: '4px solid #d97706', background: 'var(--bg-card)' }}>
+                    <div className="card" style={{ padding: '18px', borderRadius: '10px', border: '1px solid rgba(217, 119, 6, 0.32)', background: 'var(--bg-card)' }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                         <span style={{ fontSize: '0.82rem', fontWeight: '600', color: 'var(--text-medium)', textTransform: 'uppercase' }}>All-Time Total Traffic</span>
                         <Layers size={15} color="#d97706" />
@@ -11773,7 +11773,7 @@ _Helpline: +91 9316566894_`;
                     <div className="card" style={{ padding: '20px', borderRadius: '12px' }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '15px' }}>
                         <h3 style={{ fontSize: '1rem', fontWeight: '700', margin: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
-                          <Share2 size={16} color="#2563eb" /> Traffic Acquisition Sources
+                          <Share2 size={16} color="#0a365c" /> Traffic Acquisition Sources
                         </h3>
                         <span style={{ fontSize: '0.75rem', color: 'var(--text-light)' }}>Channels</span>
                       </div>
@@ -11782,17 +11782,17 @@ _Helpline: +91 9316566894_`;
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
                           {visitorReferrers.map((ref, idx) => {
                             const badgeColor = 
-                              ref._id === 'Google Search' ? '#16a34a' :
+                              ref._id === 'Google Search' ? '#0f766e' :
                               ref._id === 'WhatsApp' ? '#059669' :
-                              ref._id === 'Direct' ? '#2563eb' :
-                              ref._id === 'IndiaMART' ? '#dc2626' : '#7c3aed';
+                              ref._id === 'Direct' ? '#0a365c' :
+                              ref._id === 'IndiaMART' ? '#dc2626' : '#0d9488';
                             return (
                               <div key={idx} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '8px 12px', borderRadius: '8px', backgroundColor: 'var(--bg-main)' }}>
                                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                                   <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: badgeColor }}></span>
                                   <span style={{ fontWeight: '600', fontSize: '0.85rem', color: 'var(--text-dark)' }}>{ref._id || 'Direct'}</span>
                                 </div>
-                                <span style={{ fontWeight: '700', fontSize: '0.85rem', padding: '2px 8px', borderRadius: '12px', backgroundColor: 'var(--border-light)' }}>
+                                <span className="tabular-nums" style={{ fontWeight: '700', fontSize: '0.85rem', padding: '2px 8px', borderRadius: '6px', backgroundColor: 'var(--border-light)' }}>
                                   {ref.count} views
                                 </span>
                               </div>
@@ -11810,7 +11810,7 @@ _Helpline: +91 9316566894_`;
                     <div className="card" style={{ padding: '20px', borderRadius: '12px' }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '15px' }}>
                         <h3 style={{ fontSize: '1rem', fontWeight: '700', margin: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
-                          <Cpu size={16} color="#7c3aed" /> Device Distribution
+                          <Cpu size={16} color="#0f766e" /> Device Distribution
                         </h3>
                         <span style={{ fontSize: '0.75rem', color: 'var(--text-light)' }}>Platforms</span>
                       </div>
@@ -11820,7 +11820,7 @@ _Helpline: +91 9316566894_`;
                           {visitorDevices.map((dev, idx) => (
                             <div key={idx} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '8px 12px', borderRadius: '8px', backgroundColor: 'var(--bg-main)' }}>
                               <span style={{ fontWeight: '600', fontSize: '0.85rem', color: 'var(--text-dark)' }}>{dev._id || 'Desktop'}</span>
-                              <span style={{ fontWeight: '700', fontSize: '0.85rem', padding: '2px 8px', borderRadius: '12px', backgroundColor: 'var(--border-light)' }}>
+                              <span className="tabular-nums" style={{ fontWeight: '700', fontSize: '0.85rem', padding: '2px 8px', borderRadius: '6px', backgroundColor: 'var(--border-light)' }}>
                                 {dev.count} visits
                               </span>
                             </div>
@@ -12166,7 +12166,7 @@ _Helpline: +91 9316566894_`;
                       return (
                         <span style={{
                           padding: '2px 9px',
-                          borderRadius: '999px',
+                          borderRadius: '6px',
                           fontSize: '0.72rem',
                           fontWeight: '800',
                           backgroundColor: meta?.bg || '#eff6ff',
@@ -12974,7 +12974,7 @@ _Helpline: +91 9316566894_`;
                           flex: 1,
                           minWidth: 0,
                           padding: '9px 10px',
-                          backgroundColor: '#2563eb',
+                          backgroundColor: '#0f766e',
                           color: '#ffffff',
                           border: 'none',
                           borderRadius: '8px',
@@ -12985,13 +12985,13 @@ _Helpline: +91 9316566894_`;
                           justifyContent: 'center',
                           gap: '6px',
                           cursor: 'pointer',
-                          boxShadow: '0 2px 6px rgba(37, 99, 235, 0.3)',
-                          transition: 'background-color 0.2s ease',
+                          boxShadow: '0 2px 6px rgba(15, 118, 110, 0.25)',
+                          transition: 'background-color 0.18s ease',
                           boxSizing: 'border-box',
                           whiteSpace: 'nowrap'
                         }}
-                        onMouseOver={(e) => { e.currentTarget.style.backgroundColor = '#1d4ed8'; }}
-                        onMouseOut={(e) => { e.currentTarget.style.backgroundColor = '#2563eb'; }}
+                        onMouseOver={(e) => { e.currentTarget.style.backgroundColor = '#0d9488'; }}
+                        onMouseOut={(e) => { e.currentTarget.style.backgroundColor = '#0f766e'; }}
                         title="Auto-search and pick medicine photos right inside this modal"
                       >
                         {isSearchingWebImages ? (
@@ -15794,13 +15794,13 @@ _Helpline: +91 9316566894_`;
                   backgroundColor: 'rgba(255, 255, 255, 0.2)',
                   color: '#ffffff',
                   border: '1px solid rgba(255, 255, 255, 0.3)',
-                  borderRadius: '24px',
+                  borderRadius: '8px',
                   fontWeight: '600',
                   fontSize: '0.88rem',
                   cursor: 'pointer'
                 }}
               >
-                ✕ Close Preview
+                Close Preview
               </button>
             </div>
           </div>
@@ -16066,7 +16066,7 @@ _Helpline: +91 9316566894_`;
                         type="checkbox"
                         checked={Boolean(adminFormPermissions.canManageOrders)}
                         onChange={(e) => setAdminFormPermissions(prev => ({ ...prev, canManageOrders: e.target.checked }))}
-                        style={{ accentColor: '#8b5cf6', width: '16px', height: '16px' }}
+                        style={{ accentColor: '#0f766e', width: '16px', height: '16px' }}
                       />
                       <span>Manage B2B Orders & Status</span>
                     </label>
@@ -16434,7 +16434,7 @@ _Helpline: +91 9316566894_`;
                   type="submit"
                   disabled={isSavingProfile}
                   className="btn btn-primary"
-                  style={{ padding: '8px 24px', fontWeight: '700', backgroundColor: isSuperAdmin ? '#f59e0b' : '#2563eb', borderColor: isSuperAdmin ? '#f59e0b' : '#2563eb' }}
+                  style={{ padding: '8px 24px', fontWeight: '700', backgroundColor: isSuperAdmin ? '#f59e0b' : '#0f766e', borderColor: isSuperAdmin ? '#f59e0b' : '#0f766e' }}
                 >
                   {isSavingProfile ? 'Saving...' : 'Save Profile Changes'}
                 </button>

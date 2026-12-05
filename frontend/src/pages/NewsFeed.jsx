@@ -572,7 +572,7 @@ function NewsFeed() {
                   onClick={() => setSelectedCategory(cat.id)}
                   style={{
                     padding: '8px 16px',
-                    borderRadius: '25px',
+                    borderRadius: '8px',
                     fontSize: '0.85rem',
                     fontWeight: isActive ? '700' : '600',
                     backgroundColor: isActive ? 'var(--primary-blue)' : '#f1f5f9',
@@ -1075,7 +1075,7 @@ function NewsFeed() {
               WebkitOverflowScrolling: 'touch',
               overscrollBehavior: 'contain',
               boxShadow: '0 25px 60px rgba(0,0,0,0.3)',
-              animation: 'fadeIn 0.25s cubic-bezier(0.4, 0, 0.2, 1)',
+              animation: 'fadeIn 0.2s cubic-bezier(0.16, 1, 0.3, 1)',
               position: 'relative'
             }}
           >
@@ -1182,9 +1182,9 @@ function NewsFeed() {
               <div 
                 style={{
                   backgroundColor: '#f8fafc',
-                  borderLeft: '4px solid var(--primary-blue)',
+                  border: '1px solid var(--border-light, #e2e8f0)',
                   padding: '18px 22px',
-                  borderRadius: '0 8px 8px 0',
+                  borderRadius: '8px',
                   marginBottom: '20px',
                   fontSize: '1rem',
                   lineHeight: '1.65',

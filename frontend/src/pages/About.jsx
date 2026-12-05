@@ -288,7 +288,7 @@ function About() {
             </p>
 
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))', gap: '15px' }}>
-              <div className="card" style={{ padding: '20px', borderLeft: '4px solid var(--primary-blue)' }}>
+              <div className="card" style={{ padding: '20px', border: '1px solid var(--border-light, #e2e8f0)', borderRadius: '10px' }}>
                 <h3 style={{ fontSize: '1.1rem', marginBottom: '8px', display: 'flex', alignItems: 'center', gap: '8px' }}>
                   <Target size={18} color="var(--primary-blue)" /> {t('about.ourMission', 'Our Mission')}
                 </h3>
@@ -297,7 +297,7 @@ function About() {
                 </p>
               </div>
 
-              <div className="card" style={{ padding: '20px', borderLeft: '4px solid var(--secondary-green)' }}>
+              <div className="card" style={{ padding: '20px', border: '1px solid rgba(15, 118, 110, 0.25)', backgroundColor: 'rgba(15, 118, 110, 0.03)', borderRadius: '10px' }}>
                 <h3 style={{ fontSize: '1.1rem', marginBottom: '8px', display: 'flex', alignItems: 'center', gap: '8px' }}>
                   <Globe size={18} color="var(--secondary-green)" /> {t('about.ourVision', 'Our Vision')}
                 </h3>

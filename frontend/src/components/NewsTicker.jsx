@@ -175,19 +175,19 @@ function NewsTicker() {
         return {
           icon: <PackagePlus size={13} />,
           label: t('news.catLaunch', 'New Launch'),
-          bgColor: '#f5f3ff',
-          textColor: '#6d28d9',
-          borderColor: '#ede9fe',
-          gradient: 'linear-gradient(135deg, #7c3aed, #8b5cf6)'
+          bgColor: '#f0fdfa',
+          textColor: '#0f766e',
+          borderColor: '#99f6e4',
+          gradient: 'linear-gradient(135deg, #0f766e, #0d9488)'
         };
       case 'Notice':
         return {
           icon: <Bell size={13} />,
           label: t('news.catNotice', 'Notice'),
-          bgColor: '#eff6ff',
-          textColor: '#1d4ed8',
-          borderColor: '#dbeafe',
-          gradient: 'linear-gradient(135deg, #2563eb, #3b82f6)'
+          bgColor: '#f1f5f9',
+          textColor: '#0a365c',
+          borderColor: '#cbd5e1',
+          gradient: 'linear-gradient(135deg, #07223B, #0a365c)'
         };
       default:
         return {
@@ -298,7 +298,7 @@ function NewsTicker() {
                 background: 'linear-gradient(135deg, #dc2626, #b91c1c)',
                 color: '#ffffff',
                 padding: '4px 10px',
-                borderRadius: '20px',
+                borderRadius: '6px',
                 fontSize: '0.74rem',
                 fontWeight: '800',
                 letterSpacing: '0.6px',
@@ -529,7 +529,7 @@ function NewsTicker() {
               WebkitOverflowScrolling: 'touch',
               overscrollBehavior: 'contain',
               boxShadow: '0 25px 60px rgba(0,0,0,0.3)',
-              animation: 'fadeIn 0.25s cubic-bezier(0.4, 0, 0.2, 1)',
+              animation: 'fadeIn 0.2s cubic-bezier(0.16, 1, 0.3, 1)',
               position: 'relative'
             }}
           >
@@ -557,7 +557,7 @@ function NewsTicker() {
                           background: meta.gradient,
                           color: '#ffffff',
                           padding: '4px 10px',
-                          borderRadius: '20px',
+                          borderRadius: '6px',
                           fontSize: '0.75rem',
                           fontWeight: '700'
                         }}
@@ -576,7 +576,7 @@ function NewsTicker() {
                       backgroundColor: 'rgba(12, 61, 108, 0.1)',
                       color: 'var(--primary-blue)',
                       padding: '4px 10px',
-                      borderRadius: '20px',
+                      borderRadius: '6px',
                       fontSize: '0.75rem',
                       fontWeight: '700'
                     }}
@@ -594,7 +594,7 @@ function NewsTicker() {
                         backgroundColor: '#fef3c7',
                         color: '#92400e',
                         padding: '4px 10px',
-                        borderRadius: '20px',
+                        borderRadius: '6px',
                         fontSize: '0.75rem',
                         fontWeight: '600'
                       }}
@@ -636,9 +636,9 @@ function NewsTicker() {
               <div 
                 style={{
                   backgroundColor: '#f8fafc',
-                  borderLeft: '4px solid var(--primary-blue)',
+                  border: '1px solid var(--border-light, #e2e8f0)',
                   padding: '16px 20px',
-                  borderRadius: '0 8px 8px 0',
+                  borderRadius: '8px',
                   marginBottom: '20px',
                   fontSize: '0.95rem',
                   lineHeight: '1.6',

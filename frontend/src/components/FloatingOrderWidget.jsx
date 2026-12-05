@@ -151,7 +151,7 @@ export default function FloatingOrderWidget() {
           alignItems: 'center',
           justifyContent: 'center',
           position: 'relative',
-          transition: 'transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1)'
+          transition: 'transform 0.18s cubic-bezier(0.16, 1, 0.3, 1)'
         }}
       >
         <span className="b2b-pulse-ring" />

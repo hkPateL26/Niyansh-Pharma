@@ -326,7 +326,7 @@ function Footer({ compact = false }) {
                 }}
                 title="Cloudflare Bot & DDoS Security Protected"
               >
-                <ShieldCheck size={13} color="#22c55e" /> Cloudflare Protected
+                <ShieldCheck size={13} color="#10b981" /> Cloudflare Protected
               </Link>
             </div>
           </div>

@@ -4,8 +4,10 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="alternate icon" type="image/png" href="/icons/pwa-192x192.png" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#0c3d6c" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#07111e" />
     <link rel="manifest" href="/manifest.json" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -122,26 +124,27 @@
           var saved = localStorage.getItem('niyansh_theme') || localStorage.getItem('theme');
           var theme = saved || (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
           document.documentElement.setAttribute('data-theme', theme);
+          var themeMetas = document.querySelectorAll('meta[name="theme-color"]');
           if (theme === 'dark') {
             document.documentElement.classList.add('dark');
             document.documentElement.classList.add('dark-theme');
-            var metaTheme = document.querySelector('meta[name="theme-color"]');
-            if (metaTheme) metaTheme.setAttribute('content', '#0b0f19');
+            themeMetas.forEach(function(m) { m.setAttribute('content', '#07111e'); });
           } else if (theme === 'bw') {
             document.documentElement.classList.add('theme-bw');
-            var metaTheme = document.querySelector('meta[name="theme-color"]');
-            if (metaTheme) metaTheme.setAttribute('content', '#000000');
+            themeMetas.forEach(function(m) { m.setAttribute('content', '#000000'); });
+          } else {
+            themeMetas.forEach(function(m) { m.setAttribute('content', '#ffffff'); });
           }
         } catch (e) {}
       })();
     </script>
-    <script type="module" crossorigin src="/assets/index-Ux4Kr3jJ.js"></script>
+    <script type="module" crossorigin src="/assets/index-C8Wgc5uz.js"></script>
     <link rel="modulepreload" crossorigin href="/assets/vendor-core-BdEP95j5.js">
     <link rel="modulepreload" crossorigin href="/assets/vendor-ui-DG7xHjov.js">
     <link rel="modulepreload" crossorigin href="/assets/vendor-data-Bvc1MjoA.js">
     <link rel="modulepreload" crossorigin href="/assets/vendor-icons-CoM4ZjHi.js">
     <link rel="modulepreload" crossorigin href="/assets/vendor-charts-DlQ_CXo0.js">
-    <link rel="stylesheet" crossorigin href="/assets/index-BcT8IuFv.css">
+    <link rel="stylesheet" crossorigin href="/assets/index-B0gAyMmE.css">
   </head>
   <body>
     <div id="root"></div>

@@ -19,9 +19,9 @@ export const DISPATCH_MODES = [
     key: 'courier',
     label: 'Courier',
     shortDesc: 'Maruti, BlueDart, DTDC, Delhivery',
-    accent: '#7c3aed',
-    bg: 'rgba(124, 58, 237, 0.08)',
-    border: 'rgba(124, 58, 237, 0.35)',
+    accent: '#0f766e',
+    bg: 'rgba(15, 118, 110, 0.08)',
+    border: 'rgba(15, 118, 110, 0.35)',
   },
   {
     key: 'transport',

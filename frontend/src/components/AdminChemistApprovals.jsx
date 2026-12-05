@@ -470,30 +470,30 @@ export default function AdminChemistApprovals({ token, showNotification }) {
 
       {/* KPI Stats Cards */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '14px' }}>
-        <div className="card" style={{ padding: '16px 20px', borderLeft: '4px solid #0c3d6c' }}>
-          <div style={{ fontSize: '0.82rem', color: '#64748b', fontWeight: '700', textTransform: 'uppercase' }}>Total Chemist Applications</div>
-          <div style={{ fontSize: '1.8rem', fontWeight: '900', color: '#0c3d6c', marginTop: '4px' }}>{totalCount}</div>
+        <div className="card" style={{ padding: '16px 20px', border: '1px solid var(--border-light, #e2e8f0)' }}>
+          <div style={{ fontSize: '0.8rem', color: '#64748b', fontWeight: '700', textTransform: 'uppercase' }}>Total Chemist Applications</div>
+          <div className="tabular-nums" style={{ fontSize: '1.8rem', fontWeight: '900', color: '#0a365c', marginTop: '4px' }}>{totalCount}</div>
         </div>
 
-        <div className="card" style={{ padding: '16px 20px', borderLeft: '4px solid #f59e0b', backgroundColor: pendingCount > 0 ? '#fffbeb' : undefined }}>
-          <div style={{ fontSize: '0.82rem', color: '#b45309', fontWeight: '700', textTransform: 'uppercase', display: 'flex', alignItems: 'center', gap: '6px' }}>
+        <div className="card" style={{ padding: '16px 20px', border: pendingCount > 0 ? '1px solid #fcd34d' : '1px solid var(--border-light, #e2e8f0)', backgroundColor: pendingCount > 0 ? '#fffbeb' : undefined }}>
+          <div style={{ fontSize: '0.8rem', color: '#b45309', fontWeight: '700', textTransform: 'uppercase', display: 'flex', alignItems: 'center', gap: '6px' }}>
             <Clock size={16} /> Pending Verification
           </div>
-          <div style={{ fontSize: '1.8rem', fontWeight: '900', color: '#b45309', marginTop: '4px' }}>{pendingCount}</div>
+          <div className="tabular-nums" style={{ fontSize: '1.8rem', fontWeight: '900', color: '#b45309', marginTop: '4px' }}>{pendingCount}</div>
         </div>
 
-        <div className="card" style={{ padding: '16px 20px', borderLeft: '4px solid #10b981' }}>
-          <div style={{ fontSize: '0.82rem', color: '#047857', fontWeight: '700', textTransform: 'uppercase', display: 'flex', alignItems: 'center', gap: '6px' }}>
+        <div className="card" style={{ padding: '16px 20px', border: '1px solid rgba(15, 118, 110, 0.28)' }}>
+          <div style={{ fontSize: '0.8rem', color: '#0f766e', fontWeight: '700', textTransform: 'uppercase', display: 'flex', alignItems: 'center', gap: '6px' }}>
             <CheckCircle2 size={16} /> Approved & Active
           </div>
-          <div style={{ fontSize: '1.8rem', fontWeight: '900', color: '#047857', marginTop: '4px' }}>{approvedCount}</div>
+          <div className="tabular-nums" style={{ fontSize: '1.8rem', fontWeight: '900', color: '#0f766e', marginTop: '4px' }}>{approvedCount}</div>
         </div>
 
-        <div className="card" style={{ padding: '16px 20px', borderLeft: '4px solid #ef4444' }}>
-          <div style={{ fontSize: '0.82rem', color: '#b91c1c', fontWeight: '700', textTransform: 'uppercase', display: 'flex', alignItems: 'center', gap: '6px' }}>
+        <div className="card" style={{ padding: '16px 20px', border: '1px solid rgba(239, 68, 68, 0.3)' }}>
+          <div style={{ fontSize: '0.8rem', color: '#b91c1c', fontWeight: '700', textTransform: 'uppercase', display: 'flex', alignItems: 'center', gap: '6px' }}>
             <XCircle size={16} /> Rejected / Incomplete
           </div>
-          <div style={{ fontSize: '1.8rem', fontWeight: '900', color: '#b91c1c', marginTop: '4px' }}>{rejectedCount}</div>
+          <div className="tabular-nums" style={{ fontSize: '1.8rem', fontWeight: '900', color: '#b91c1c', marginTop: '4px' }}>{rejectedCount}</div>
         </div>
       </div>
 

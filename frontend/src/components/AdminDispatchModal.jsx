@@ -553,7 +553,7 @@ export default function AdminDispatchModal({
                           borderRadius: '6px',
                           fontSize: '0.72rem',
                           fontWeight: '600',
-                          border: `1px solid ${courierName === cName ? '#7c3aed' : '#cbd5e1'}`,
+                          border: `1px solid ${courierName === cName ? '#0f766e' : '#cbd5e1'}`,
                           backgroundColor: courierName === cName ? 'rgba(124, 58, 237, 0.12)' : 'var(--bg-card, #ffffff)',
                           color: courierName === cName ? '#6d28d9' : 'var(--text-medium, #475569)',
                           cursor: 'pointer',

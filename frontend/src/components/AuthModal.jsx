@@ -670,7 +670,7 @@ function AuthModal({ isOpen, onClose, onSuccess }) {
               border: '1px solid #f59e0b',
               color: '#b45309',
               padding: '6px 14px',
-              borderRadius: '20px',
+              borderRadius: '8px',
               fontSize: '0.82rem',
               fontWeight: '700',
               marginBottom: '18px'
@@ -734,9 +734,9 @@ function AuthModal({ isOpen, onClose, onSuccess }) {
             </div>
 
             <div style={{
-              backgroundColor: 'rgba(10, 54, 92, 0.06)',
-              borderLeft: '3px solid var(--primary-blue, #0a365c)',
-              borderRadius: '6px',
+              backgroundColor: 'rgba(10, 54, 92, 0.05)',
+              border: '1px solid rgba(10, 54, 92, 0.22)',
+              borderRadius: '8px',
               padding: '14px',
               textAlign: 'left',
               fontSize: '0.84rem',

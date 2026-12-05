@@ -672,7 +672,7 @@ Rajkot, Gujarat`);
             </div>
             <h1 style={{ margin: 0, fontSize: '1.8rem', color: '#0c3d6c', display: 'flex', alignItems: 'center', gap: '10px' }}>
               <span>{t('ledger.title', 'Retailer Outstanding Ledger')}</span>
-              <span style={{ fontSize: '0.8rem', backgroundColor: '#e0f2fe', color: '#0369a1', padding: '4px 10px', borderRadius: '20px', fontWeight: 700 }}>
+              <span style={{ fontSize: '0.78rem', backgroundColor: '#f0fdfa', color: '#0f766e', border: '1px solid #99f6e4', padding: '3px 10px', borderRadius: '6px', fontWeight: 700 }}>
                 Live Chemist Portal
               </span>
             </h1>

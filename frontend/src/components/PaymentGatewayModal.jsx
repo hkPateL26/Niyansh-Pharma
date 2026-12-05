@@ -750,7 +750,7 @@ _Accounts Support: +91 99099 23130_`;
                   onClick={() => setPayAmountType('full')}
                   style={{
                     padding: '6px 12px',
-                    borderRadius: '20px',
+                    borderRadius: '6px',
                     fontSize: '0.78rem',
                     fontWeight: 700,
                     cursor: 'pointer',
@@ -769,7 +769,7 @@ _Accounts Support: +91 99099 23130_`;
                     onClick={() => setPayAmountType('custom')}
                     style={{
                       padding: '6px 12px',
-                      borderRadius: '20px',
+                      borderRadius: '6px',
                       fontSize: '0.78rem',
                       fontWeight: 700,
                       cursor: 'pointer',

@@ -43,7 +43,7 @@ export default function ThemeToggle({ className = '', style = {}, variant = 'def
         alignItems: 'center',
         justifyContent: 'center',
         cursor: 'pointer',
-        transition: 'all 0.22s cubic-bezier(0.4, 0, 0.2, 1)',
+        transition: 'transform 0.18s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.18s ease, border-color 0.18s ease',
         boxShadow: isDark 
           ? '0 0 14px rgba(245, 158, 11, 0.25), 0 2px 4px rgba(0,0,0,0.3)' 
           : '0 2px 6px rgba(0,0,0,0.06)',
@@ -59,7 +59,7 @@ export default function ThemeToggle({ className = '', style = {}, variant = 'def
           style={{ 
             color: '#fbbf24',
             filter: 'drop-shadow(0 0 4px rgba(251, 191, 36, 0.5))',
-            transition: 'transform 0.3s ease' 
+            transition: 'transform 0.2s cubic-bezier(0.16, 1, 0.3, 1)' 
           }} 
         />
       ) : (
@@ -68,7 +68,7 @@ export default function ThemeToggle({ className = '', style = {}, variant = 'def
           strokeWidth={2.3} 
           style={{ 
             color: '#1e293b',
-            transition: 'transform 0.3s ease' 
+            transition: 'transform 0.2s cubic-bezier(0.16, 1, 0.3, 1)' 
           }} 
         />
       )}

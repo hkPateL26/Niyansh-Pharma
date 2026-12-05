@@ -263,7 +263,7 @@ export default function SecurityVerification({
                     width="26" 
                     height="26" 
                     viewBox="0 0 32 32" 
-                    style={{ animation: 'cf-rotate 1.2s cubic-bezier(0.4, 0, 0.2, 1) infinite' }}
+                    style={{ animation: 'cf-rotate 1.1s linear infinite' }}
                   >
                     <circle cx="16" cy="4" r="2.5" fill="#10b981" opacity="1" />
                     <circle cx="24.5" cy="7.5" r="2.3" fill="#10b981" opacity="0.85" />
@@ -294,7 +294,7 @@ export default function SecurityVerification({
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  animation: 'cf-scale-in 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275)'
+                  animation: 'cf-scale-in 0.22s cubic-bezier(0.16, 1, 0.3, 1)'
                 }}>
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#ffffff" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
                     <polyline points="20 6 9 17 4 12" />

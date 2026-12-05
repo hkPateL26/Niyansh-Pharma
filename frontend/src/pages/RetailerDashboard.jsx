@@ -685,8 +685,8 @@ export default function RetailerDashboard({ reorderToCart }) {
                     width: '38px',
                     height: '38px',
                     borderRadius: '10px',
-                    backgroundColor: '#f5f3ff',
-                    color: '#7c3aed',
+                    backgroundColor: '#f0fdfa',
+                    color: '#0f766e',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
@@ -698,7 +698,7 @@ export default function RetailerDashboard({ reorderToCart }) {
                     <span style={{ fontSize: '0.74rem', fontWeight: '800', color: 'var(--text-light)', textTransform: 'uppercase', letterSpacing: '0.5px', display: 'block' }}>
                       Orders Placed
                     </span>
-                    <span style={{ fontSize: '0.7rem', fontWeight: '800', padding: '2px 7px', borderRadius: '10px', backgroundColor: '#f5f3ff', color: '#7c3aed', display: 'inline-block', marginTop: '2px' }}>
+                    <span style={{ fontSize: '0.7rem', fontWeight: '800', padding: '2px 7px', borderRadius: '6px', backgroundColor: '#f0fdfa', color: '#0f766e', display: 'inline-block', marginTop: '2px' }}>
                       Wholesale
                     </span>
                   </div>
@@ -1432,7 +1432,7 @@ export default function RetailerDashboard({ reorderToCart }) {
                           ? { bg: '#ecfdf5', text: '#059669', label: 'Paid' }
                           : isOverdue
                           ? { bg: '#fef2f2', text: '#dc2626', label: 'Overdue' }
-                          : { bg: '#eff6ff', text: '#2563eb', label: inv.paidAmount > 0 ? 'Partial' : 'Pending' };
+                          : { bg: '#f0fdfa', text: '#0f766e', label: inv.paidAmount > 0 ? 'Partial' : 'Pending' };
 
                         return (
                           <tr key={inv.invoiceNumber || idx} style={{ borderBottom: '1px solid #f1f5f9' }}>

@@ -308,7 +308,7 @@ function Header({
                     gap: '9px',
                     padding: '4px 12px 4px 5px',
                     height: '38px',
-                    borderRadius: '20px',
+                    borderRadius: '8px',
                     border: `1.5px solid ${
                       (adminUser?.role === 'superadmin' || adminUser?.email === 'info@niyanshpharma.com')
                         ? (isDark ? 'rgba(245, 158, 11, 0.45)' : '#fde68a')
@@ -319,7 +319,7 @@ function Header({
                       : (isDark ? 'rgba(30, 41, 59, 0.9)' : 'var(--bg-surface, #ffffff)'),
                     cursor: 'pointer',
                     boxShadow: isDark ? '0 2px 8px rgba(0,0,0,0.35)' : '0 1px 4px rgba(0,0,0,0.05)',
-                    transition: 'all 0.2s ease'
+                    transition: 'transform 0.16s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.18s ease, border-color 0.18s ease'
                   }}
                   title="My Admin Account"
                 >
@@ -361,13 +361,12 @@ function Header({
                     right: 0,
                     width: '240px',
                     backgroundColor: 'var(--bg-surface, #ffffff)',
-                    backdropFilter: 'blur(20px)',
                     border: '1px solid var(--border-light, #e2e8f0)',
-                    borderRadius: '16px',
-                    boxShadow: '0 12px 32px rgba(12, 61, 108, 0.12)',
+                    borderRadius: '10px',
+                    boxShadow: '0 12px 32px rgba(7, 34, 59, 0.14)',
                     padding: '14px',
                     zIndex: 1050,
-                    animation: 'pwaSlideUp 0.2s cubic-bezier(0.16, 1, 0.3, 1)'
+                    animation: 'pwaSlideUp 0.18s cubic-bezier(0.16, 1, 0.3, 1)'
                   }}>
                     {/* User info */}
                     <div style={{ display: 'flex', alignItems: 'center', gap: '10px', paddingBottom: '12px', borderBottom: '1px solid var(--border-light, #e2e8f0)' }}>
@@ -773,11 +772,11 @@ function Header({
                   display: 'inline-flex',
                   alignItems: 'center',
                   gap: '6px',
-                  backgroundColor: 'rgba(2, 132, 199, 0.08)',
-                  border: '1.5px solid rgba(2, 132, 199, 0.28)',
-                  color: 'var(--primary-blue, #0284c7)',
+                  backgroundColor: 'rgba(15, 118, 110, 0.08)',
+                  border: '1.5px solid rgba(15, 118, 110, 0.28)',
+                  color: 'var(--accent-teal, #0f766e)',
                   padding: '0 12px',
-                  borderRadius: '20px',
+                  borderRadius: '8px',
                   fontSize: '0.80rem',
                   fontWeight: '700',
                   whiteSpace: 'nowrap'
@@ -800,13 +799,13 @@ function Header({
                   backgroundColor: cartCount > 0 ? '#ea580c' : 'var(--bg-surface-alt, #f8fafc)',
                   color: cartCount > 0 ? '#ffffff' : 'var(--text-dark)',
                   border: cartCount > 0 ? '1.5px solid #ea580c' : '1.5px solid var(--border-light, #e2e8f0)',
-                  borderRadius: '20px',
+                  borderRadius: '8px',
                   padding: '0 14px',
                   cursor: 'pointer',
                   fontWeight: '700',
                   fontSize: '0.80rem',
                   whiteSpace: 'nowrap',
-                  transition: 'all 0.2s ease'
+                  transition: 'transform 0.16s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.18s ease'
                 }}
                 title={`Wholesale Cart (${cartCount} items)`}
               >
@@ -829,7 +828,7 @@ function Header({
                     gap: '6px',
                     backgroundColor: 'var(--bg-surface-alt, #f8fafc)',
                     border: '1.5px solid var(--border-light, #e2e8f0)',
-                    borderRadius: '20px',
+                    borderRadius: '8px',
                     padding: '0 13px',
                     cursor: 'pointer',
                     fontSize: '0.82rem',
@@ -969,7 +968,7 @@ function Header({
                   display: 'inline-flex',
                   alignItems: 'center',
                   gap: '6px',
-                  borderRadius: '20px',
+                  borderRadius: '8px',
                   border: '1.5px solid var(--border-light, #e2e8f0)',
                   backgroundColor: 'var(--bg-surface-alt, #f8fafc)',
                   color: 'var(--text-medium, #64748b)',
@@ -977,7 +976,7 @@ function Header({
                   padding: '0 12px',
                   fontSize: '0.80rem',
                   fontWeight: '700',
-                  transition: 'all 0.2s ease',
+                  transition: 'all 0.18s cubic-bezier(0.16, 1, 0.3, 1)',
                   flexShrink: 0,
                   whiteSpace: 'nowrap'
                 }}
@@ -1415,7 +1414,7 @@ function Header({
                 boxSizing: 'border-box',
                 gap: '6px',
                 padding: '0 14px',
-                borderRadius: '20px',
+                borderRadius: '8px',
                 fontSize: '0.78rem',
                 fontWeight: '700',
                 color: 'var(--text-medium, #64748b)',
@@ -1426,7 +1425,7 @@ function Header({
                 verticalAlign: 'middle'
               }}
             >
-              <Shield size={14} style={{ color: 'var(--primary-blue, #2563eb)', flexShrink: 0 }} />
+              <Shield size={14} style={{ color: 'var(--primary-blue, #0a365c)', flexShrink: 0 }} />
               <span style={{ lineHeight: 1 }}>Admin</span>
             </Link>
 
@@ -1524,7 +1523,7 @@ function Header({
                   color: '#059669',
                   border: '1px solid #a7f3d0',
                   padding: '5px 12px',
-                  borderRadius: '20px',
+                  borderRadius: '8px',
                   fontSize: '0.82rem',
                   fontWeight: '700',
                   textDecoration: 'none',
@@ -1713,7 +1712,7 @@ function Header({
                   <Shield size={15} color="#d97706" /> {t('services.thirdPartyManufacturing', 'Supplier Registration')}
                 </Link>
                 <Link to="/career" onClick={() => setIsMobileMenuOpen(false)} style={{ padding: '7px 10px', borderRadius: '8px', fontWeight: '600', color: 'var(--text-dark)', textDecoration: 'none', display: 'flex', alignItems: 'center', gap: '10px', fontSize: '0.86rem' }}>
-                  <Users size={15} color="#7c3aed" /> {t('nav.career', 'Career With Us')}
+                  <Users size={15} color="#0f766e" /> {t('nav.career', 'Career With Us')}
                 </Link>
                 <Link to="/news" onClick={() => setIsMobileMenuOpen(false)} style={{ padding: '7px 10px', borderRadius: '8px', fontWeight: '600', color: 'var(--text-dark)', textDecoration: 'none', display: 'flex', alignItems: 'center', gap: '10px', fontSize: '0.86rem' }}>
                   <Tag size={15} color="#ea580c" /> {t('nav.marginSchemes', 'Margin Schemes & Bulletins')}

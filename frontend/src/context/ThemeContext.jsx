@@ -48,12 +48,12 @@ export function ThemeProvider({ children }) {
       }
     }
 
-    // Update browser status bar meta tag
+    // Update browser status bar meta tags
     try {
-      const metaThemeColor = document.querySelector('meta[name="theme-color"]');
-      if (metaThemeColor) {
-        metaThemeColor.setAttribute('content', theme === 'dark' ? '#0b0f19' : '#0c3d6c');
-      }
+      const metaThemeColors = document.querySelectorAll('meta[name="theme-color"]');
+      metaThemeColors.forEach((el) => {
+        el.setAttribute('content', theme === 'dark' ? '#07111e' : '#ffffff');
+      });
     } catch {
       // ignore
     }
@@ -91,7 +91,7 @@ export function ThemeProvider({ children }) {
       setTimeout(() => {
         root.classList.remove('theme-switching');
         if (document.body) document.body.classList.remove('theme-switching');
-      }, 350);
+      }, 220);
     } catch {
       setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
     }

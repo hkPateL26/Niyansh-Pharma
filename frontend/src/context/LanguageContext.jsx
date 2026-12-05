@@ -273,7 +273,7 @@ export function LanguageSelector({ variant = 'default' }) {
 
   if (variant === 'pill-buttons') {
     return (
-      <div style={{ display: 'inline-flex', alignItems: 'center', flexWrap: 'nowrap', backgroundColor: 'var(--bg-main, #f1f5f9)', padding: '3px', borderRadius: '24px', border: '1px solid var(--border-light, #e2e8f0)', gap: '3px' }}>
+      <div style={{ display: 'inline-flex', alignItems: 'center', flexWrap: 'nowrap', backgroundColor: 'var(--bg-main, #f1f5f9)', padding: '3px', borderRadius: '8px', border: '1px solid var(--border-light, #e2e8f0)', gap: '3px' }}>
         {supportedLanguages.map((lang) => (
           <button
             key={lang.code}
@@ -286,14 +286,14 @@ export function LanguageSelector({ variant = 'default' }) {
             }}
             style={{
               padding: '5px 10px',
-              borderRadius: '20px',
+              borderRadius: '6px',
               border: 'none',
               backgroundColor: language === lang.code ? 'var(--primary-blue, #0c3d6c)' : 'transparent',
               color: language === lang.code ? '#ffffff' : 'var(--text-medium, #475569)',
               fontSize: '0.78rem',
               fontWeight: language === lang.code ? '800' : '600',
               cursor: 'pointer',
-              transition: 'all 0.2s ease',
+              transition: 'background-color 0.16s cubic-bezier(0.16, 1, 0.3, 1), color 0.16s ease',
               display: 'inline-flex',
               alignItems: 'center',
               gap: '4px',
@@ -322,14 +322,14 @@ export function LanguageSelector({ variant = 'default' }) {
           alignItems: 'center',
           gap: '6px',
           padding: '0 12px',
-          borderRadius: '20px',
+          borderRadius: '8px',
           border: '1.5px solid var(--border-light, #e2e8f0)',
           backgroundColor: 'var(--bg-card, #ffffff)',
           color: 'var(--text-dark, #0f172a)',
           fontSize: '0.82rem',
           fontWeight: '700',
           cursor: 'pointer',
-          transition: 'all 0.2s ease',
+          transition: 'border-color 0.16s ease, background-color 0.16s ease',
           boxShadow: '0 1px 3px rgba(0,0,0,0.06)',
           whiteSpace: 'nowrap'
         }}

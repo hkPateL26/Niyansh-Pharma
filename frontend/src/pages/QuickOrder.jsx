@@ -2278,15 +2278,15 @@ _Rajkot Wholesale Hub | Support: +91 9316566894_`;
                       key={product._id}
                       className="quickorder-mobile-card"
                       style={{
-                        backgroundColor: isSelected ? 'rgba(52, 211, 153, 0.12)' : 'var(--bg-card)',
-                        borderRadius: '12px',
+                        backgroundColor: isSelected ? 'rgba(15, 118, 110, 0.08)' : 'var(--bg-card)',
+                        borderRadius: '10px',
                         padding: '14px',
-                        boxShadow: isSelected ? '0 4px 15px rgba(34, 197, 94, 0.15)' : '0 2px 10px rgba(0,0,0,0.03)',
-                        border: isSelected ? '2px solid #22c55e' : '1px solid var(--border-light)',
+                        boxShadow: isSelected ? '0 4px 14px rgba(15, 118, 110, 0.14)' : '0 2px 8px rgba(0,0,0,0.03)',
+                        border: isSelected ? '2px solid #0f766e' : '1px solid var(--border-light)',
                         display: 'flex',
                         flexDirection: 'column',
                         justifyContent: 'space-between',
-                        transition: 'all 0.2s ease',
+                        transition: 'transform 0.16s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.16s ease, box-shadow 0.16s ease',
                         minWidth: 0,
                         width: '100%',
                         boxSizing: 'border-box',

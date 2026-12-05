@@ -517,7 +517,7 @@ function ProductDetail({ addToCart }) {
                 </div>
 
                 {/* Stock Status Badge */}
-                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.88rem', fontWeight: '700', padding: '6px 12px', borderRadius: '20px', backgroundColor: product.inStock ? '#ecfdf5' : '#fef2f2', border: product.inStock ? '1px solid #a7f3d0' : '1px solid #fecaca' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.88rem', fontWeight: '700', padding: '5px 12px', borderRadius: '8px', backgroundColor: product.inStock ? '#ecfdf5' : '#fef2f2', border: product.inStock ? '1px solid #a7f3d0' : '1px solid #fecaca' }}>
                   {product.inStock && (!product.stockQuantity || product.stockQuantity > 0) ? (
                     <>
                       <CheckCircle2 size={16} color="var(--secondary-green)" />

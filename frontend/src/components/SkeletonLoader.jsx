@@ -49,7 +49,7 @@ export default function SkeletonLoader({ variant = 'product-grid', count = 8, ro
                 <div className="skeleton-shimmer" style={{ width: '50px', height: '12px', marginBottom: '4px' }} />
                 <div className="skeleton-shimmer" style={{ width: '90px', height: '24px' }} />
               </div>
-              <div className="skeleton-shimmer" style={{ width: '95px', height: '36px', borderRadius: '20px' }} />
+              <div className="skeleton-shimmer" style={{ width: '95px', height: '36px', borderRadius: '8px' }} />
             </div>
           </div>
         ))}
@@ -267,7 +267,7 @@ export default function SkeletonLoader({ variant = 'product-grid', count = 8, ro
         {/* Category Filter Chips Shimmer */}
         <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', marginBottom: '10px' }}>
           {Array.from({ length: 5 }).map((_, i) => (
-            <div key={i} className="skeleton-shimmer" style={{ width: i === 0 ? '70px' : '110px', height: '36px', borderRadius: '20px' }} />
+            <div key={i} className="skeleton-shimmer" style={{ width: i === 0 ? '70px' : '110px', height: '36px', borderRadius: '8px' }} />
           ))}
         </div>
 
@@ -494,7 +494,7 @@ export default function SkeletonLoader({ variant = 'product-grid', count = 8, ro
         {/* Filter Pills row shimmer */}
         <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
           {Array.from({ length: 5 }).map((_, idx) => (
-            <div key={idx} className="skeleton-shimmer" style={{ width: idx === 0 ? '90px' : '120px', height: '34px', borderRadius: '20px' }} />
+            <div key={idx} className="skeleton-shimmer" style={{ width: idx === 0 ? '90px' : '120px', height: '34px', borderRadius: '8px' }} />
           ))}
         </div>
 

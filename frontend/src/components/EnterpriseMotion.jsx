@@ -2,13 +2,13 @@ import React from 'react';
 import { m } from 'framer-motion';
 import clsx from 'clsx';
 
-const ENTERPRISE_EASE = [0.22, 1, 0.36, 1];
+const ENTERPRISE_EASE = [0.16, 1, 0.3, 1];
 
 export function EnterpriseReveal({
   children,
   className = '',
   delay = 0,
-  y = 12,
+  y = 8,
   style = undefined,
 }) {
   return (
@@ -16,7 +16,7 @@ export function EnterpriseReveal({
       initial={{ opacity: 0, y }}
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true, amount: 0.14 }}
-      transition={{ duration: 0.32, delay, ease: ENTERPRISE_EASE }}
+      transition={{ duration: 0.22, delay, ease: ENTERPRISE_EASE }}
       className={clsx(className)}
       style={style}
     >
@@ -34,7 +34,8 @@ export function EnterpriseSurface({
   return (
     <m.div
       whileHover={{ y: -2 }}
-      transition={{ duration: 0.18, ease: ENTERPRISE_EASE }}
+      whileTap={{ scale: 0.985 }}
+      transition={{ duration: 0.16, ease: ENTERPRISE_EASE }}
       className={clsx('card', className)}
       style={style}
       onClick={onClick}
@@ -50,13 +51,13 @@ export function EnterpriseStaggerItem({
   className = '',
   style = undefined,
 }) {
-  const safeDelay = Math.min(index * 0.04, 0.24);
+  const safeDelay = Math.min(index * 0.03, 0.16);
   return (
     <m.div
-      initial={{ opacity: 0, y: 10 }}
+      initial={{ opacity: 0, y: 8 }}
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true, amount: 0.12 }}
-      transition={{ duration: 0.26, delay: safeDelay, ease: ENTERPRISE_EASE }}
+      transition={{ duration: 0.2, delay: safeDelay, ease: ENTERPRISE_EASE }}
       className={clsx(className)}
       style={style}
     >

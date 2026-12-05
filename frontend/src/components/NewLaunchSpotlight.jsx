@@ -667,10 +667,10 @@ export default function NewLaunchSpotlight() {
           <div 
             data-lenis-prevent
             style={{
-              backgroundColor: '#0f172a',
+              backgroundColor: '#07223B',
               color: '#ffffff',
-              borderRadius: '20px',
-              border: '1px solid rgba(74, 222, 128, 0.4)',
+              borderRadius: '12px',
+              border: '1px solid rgba(45, 212, 191, 0.35)',
               width: '100%',
               maxWidth: '640px',
               maxHeight: '92dvh',
@@ -698,7 +698,7 @@ export default function NewLaunchSpotlight() {
             </div>
 
             {saveSuccess && (
-              <div style={{ padding: '12px', backgroundColor: 'rgba(34, 197, 94, 0.2)', border: '1px solid #22c55e', borderRadius: '10px', color: '#86efac', marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.9rem', fontWeight: '700' }}>
+              <div style={{ padding: '12px', backgroundColor: 'rgba(16, 185, 129, 0.16)', border: '1px solid #10b981', borderRadius: '8px', color: '#86efac', marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.9rem', fontWeight: '700' }}>
                 <Check size={18} /> Settings & Photo saved successfully!
               </div>
             )}

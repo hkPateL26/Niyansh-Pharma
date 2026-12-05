@@ -118,11 +118,11 @@ function InstallAppBanner() {
               type="button"
               onClick={handleInstallClick}
               style={{
-                background: 'linear-gradient(135deg, #2563eb, #1d4ed8)',
+                background: 'linear-gradient(135deg, #0f766e, #0a365c)',
                 color: '#ffffff',
                 border: 'none',
                 padding: '8px 13px',
-                borderRadius: '10px',
+                borderRadius: '8px',
                 fontWeight: 700,
                 fontSize: '0.78rem',
                 minHeight: '36px',
@@ -130,7 +130,7 @@ function InstallAppBanner() {
                 alignItems: 'center',
                 gap: '5px',
                 cursor: 'pointer',
-                boxShadow: '0 4px 14px rgba(37, 99, 235, 0.4)'
+                boxShadow: '0 4px 12px rgba(7, 34, 59, 0.25)'
               }}
             >
               <Download size={14} strokeWidth={2.5} />
@@ -226,14 +226,14 @@ function InstallAppBanner() {
                 <div className="np-ios-step-card">
                   <span className="np-ios-step-num">1</span>
                   <div style={{ fontSize: '0.88rem', fontWeight: 600, color: 'var(--text-dark)' }}>
-                    Tap the <Share size={15} style={{ display: 'inline', verticalAlign: 'middle', color: '#2563eb', margin: '0 2px' }} /> <strong>Share</strong> icon in Safari toolbar
+                    Tap the <Share size={15} style={{ display: 'inline', verticalAlign: 'middle', color: '#0f766e', margin: '0 2px' }} /> <strong>Share</strong> icon in Safari toolbar
                   </div>
                 </div>
 
                 <div className="np-ios-step-card">
                   <span className="np-ios-step-num">2</span>
                   <div style={{ fontSize: '0.88rem', fontWeight: 600, color: 'var(--text-dark)' }}>
-                    Scroll down &amp; tap <PlusSquare size={15} style={{ display: 'inline', verticalAlign: 'middle', color: '#2563eb', margin: '0 2px' }} /> <strong>Add to Home Screen</strong>
+                    Scroll down &amp; tap <PlusSquare size={15} style={{ display: 'inline', verticalAlign: 'middle', color: '#0f766e', margin: '0 2px' }} /> <strong>Add to Home Screen</strong>
                   </div>
                 </div>
 

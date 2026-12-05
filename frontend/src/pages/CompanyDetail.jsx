@@ -419,7 +419,7 @@ function CompanyDetail({ addToCart }) {
 
                         <td style={{ padding: '10px 16px', verticalAlign: 'middle' }}>
                           <span style={{
-                            padding: '3px 8px', borderRadius: '20px', fontSize: '0.75rem', fontWeight: '700',
+                            padding: '3px 8px', borderRadius: '6px', fontSize: '0.75rem', fontWeight: '700',
                             backgroundColor: p.inStock ? 'rgba(16, 185, 129, 0.15)' : 'rgba(239, 68, 68, 0.15)',
                             color: p.inStock ? '#059669' : '#dc2626'
                           }}>
