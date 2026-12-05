@@ -1,6 +1,9 @@
 const express = require('express');
 const router = express.Router();
-const { optionalProtect } = require('../middleware/authMiddleware');
+const fs = require('fs');
+const path = require('path');
+const { protect, adminOnly, optionalProtect } = require('../middleware/authMiddleware');
+const Product = require('../models/Product');
 const ChatSession = require('../models/ChatSession');
 const {
   detectLanguage,
@@ -86,17 +89,18 @@ async function callGemini({
   maxOutputTokens = 2048,
   temperature = 0.5,
   enableWebSearch = false,
+  responseMimeType = null,
 }) {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) return { text: null, usedWebSearch: false };
 
-  const models = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-2.5-flash-lite'];
+  const models = ['gemini-3.5-flash-lite', 'gemini-3.5-flash', 'gemini-3-flash-preview', 'gemini-2.5-flash'];
   const searchAttempts = enableWebSearch ? [true, false] : [false];
 
   for (const useSearch of searchAttempts) {
     for (const model of models) {
       try {
-        const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
         const payload = {
           contents,
           generationConfig: {
@@ -104,6 +108,10 @@ async function callGemini({
             maxOutputTokens,
           },
         };
+
+        if (responseMimeType) {
+          payload.generationConfig.responseMimeType = responseMimeType;
+        }
 
         if (systemInstruction) {
           payload.systemInstruction = {
@@ -116,7 +124,7 @@ async function callGemini({
         }
 
         const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), 18000);
+        const timeoutId = setTimeout(() => controller.abort(), 22000);
 
         const res = await fetch(url, {
           method: 'POST',
@@ -130,10 +138,14 @@ async function callGemini({
         if (res.ok) {
           const data = await res.json();
           const candidate = data?.candidates?.[0];
-          const text = candidate?.content?.parts?.map((p) => p?.text || '').join('').trim();
+          const text = candidate?.content?.parts
+            ?.filter((p) => !p?.thought && typeof p?.text === 'string')
+            .map((p) => p.text)
+            .join('')
+            .trim();
           if (text) {
             const sources = useSearch ? formatGroundingSources(candidate) : '';
-            return { text: `${text}${sources}`.trim(), usedWebSearch: useSearch };
+            return { text: `${text}${sources}`.trim(), usedWebSearch: useSearch, modelUsed: model };
           }
         } else {
           const errorText = await res.text();
@@ -473,6 +485,286 @@ router.delete('/history/:sessionId', async (req, res) => {
     return res.json({ success: true });
   } catch (err) {
     return res.json({ success: false });
+  }
+});
+
+// @desc    Extract structured Hero Slider copy & match catalog product from an uploaded banner image
+// @route   POST /api/ai/extract-hero-slide
+// @access  Admin / SuperAdmin
+function inferMimeFromPath(filePath, fallback = 'image/jpeg') {
+  const ext = path.extname(String(filePath || '')).toLowerCase();
+  if (ext === '.png') return 'image/png';
+  if (ext === '.webp') return 'image/webp';
+  if (ext === '.jpg' || ext === '.jpeg') return 'image/jpeg';
+  return fallback;
+}
+
+async function resolveBannerImageInput({ imageBase64, imageMimeType, imageUrl }) {
+  if (typeof imageBase64 === 'string' && imageBase64.trim().length > 0) {
+    const trimmed = imageBase64.trim();
+    const dataMatch = /^data:(image\/[a-zA-Z0-9+.-]+);base64,(.+)$/i.exec(trimmed);
+    const rawMime = (dataMatch ? dataMatch[1] : (imageMimeType || 'image/jpeg')).toLowerCase();
+    const mime = rawMime === 'image/jpg' ? 'image/jpeg' : rawMime;
+    const base64 = (dataMatch ? dataMatch[2] : trimmed).trim();
+    return { base64, mime };
+  }
+
+  if (typeof imageUrl === 'string' && imageUrl.trim().length > 0) {
+    const src = imageUrl.trim();
+    const dataMatch = /^data:(image\/[a-zA-Z0-9+.-]+);base64,(.+)$/i.exec(src);
+    if (dataMatch) {
+      const mime = dataMatch[1].toLowerCase() === 'image/jpg' ? 'image/jpeg' : dataMatch[1].toLowerCase();
+      return { base64: dataMatch[2].trim(), mime };
+    }
+
+    if (/^https?:\/\//i.test(src)) {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 12000);
+      const res = await fetch(src, { signal: controller.signal });
+      clearTimeout(timeoutId);
+      if (!res.ok) {
+        throw new Error(`Could not fetch image URL (HTTP ${res.status})`);
+      }
+      const arrBuf = await res.arrayBuffer();
+      const ct = (res.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
+      const mime = ALLOWED_IMAGE_MIMES.has(ct) ? (ct === 'image/jpg' ? 'image/jpeg' : ct) : inferMimeFromPath(src);
+      return { base64: Buffer.from(arrBuf).toString('base64'), mime };
+    }
+
+    // Local relative path under frontend/public, frontend/dist, or backend/uploads
+    const cleanRel = src.split('?')[0].replace(/^\/+/, '');
+    const allowedRoots = [
+      path.resolve(__dirname, '../../frontend/public'),
+      path.resolve(__dirname, '../../frontend/dist'),
+      path.resolve(__dirname, '../uploads'),
+    ];
+    for (const root of allowedRoots) {
+      const candidate = path.resolve(root, cleanRel.replace(/^uploads\//, ''));
+      const candidateDirect = path.resolve(root, cleanRel);
+      for (const filePath of [candidateDirect, candidate]) {
+        if (filePath.startsWith(root + path.sep) && fs.existsSync(filePath) && fs.statSync(filePath).isFile()) {
+          const buf = fs.readFileSync(filePath);
+          return { base64: buf.toString('base64'), mime: inferMimeFromPath(filePath) };
+        }
+      }
+    }
+  }
+
+  return { base64: '', mime: '' };
+}
+
+function escapeRegexChars(str) {
+  return String(str || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+async function findBestCatalogProductMatch(productName, composition) {
+  try {
+    const cleanName = String(productName || '').trim();
+    const cleanComp = String(composition || '').trim();
+    if (!cleanName && !cleanComp) return null;
+
+    // 1. Try exact/partial match on product name tokens (ignoring generic dosage words)
+    const nameTokens = cleanName
+      .split(/[\s,/()-]+/)
+      .map((t) => t.trim())
+      .filter((t) => t.length >= 3 && !/^(tab|tabs|tablet|tablets|cap|caps|capsule|capsules|syrup|inj|injection|mg|ml|ip|usp|bp)$/i.test(t));
+
+    if (nameTokens.length > 0) {
+      const primaryToken = nameTokens[0];
+      const candidates = await Product.find({
+        isActive: { $ne: false },
+        $or: [
+          { name: { $regex: escapeRegexChars(primaryToken), $options: 'i' } },
+          { brand: { $regex: escapeRegexChars(primaryToken), $options: 'i' } },
+        ],
+      })
+        .select('_id name brand company category sku price mrp inStock packing composition')
+        .limit(12)
+        .lean();
+
+      if (candidates.length > 0) {
+        const lowerFull = cleanName.toLowerCase();
+        const ranked = candidates
+          .map((item) => {
+            const hay = `${item.name || ''} ${item.brand || ''} ${item.composition || ''}`.toLowerCase();
+            let score = 0;
+            if ((item.name || '').toLowerCase() === lowerFull) score += 100;
+            if ((item.name || '').toLowerCase().includes(nameTokens[0].toLowerCase())) score += 40;
+            for (const tok of nameTokens.slice(1)) {
+              if (hay.includes(tok.toLowerCase())) score += 20;
+            }
+            if (cleanComp && item.composition && item.composition.toLowerCase().includes(cleanComp.split(/\s+/)[0].toLowerCase())) {
+              score += 15;
+            }
+            return { item, score };
+          })
+          .sort((a, b) => b.score - a.score);
+
+        if (ranked[0] && ranked[0].score >= 30) {
+          return ranked[0].item;
+        }
+      }
+    }
+  } catch (err) {
+    console.warn('Catalog match notice:', err.message);
+  }
+  return null;
+}
+
+router.post('/extract-hero-slide', protect, adminOnly, async (req, res) => {
+  try {
+    if (!process.env.GEMINI_API_KEY) {
+      return res.status(503).json({
+        success: false,
+        code: 'MISSING_API_KEY',
+        message: 'GEMINI_API_KEY is not configured on the server. Please add it or enter slide fields manually.',
+      });
+    }
+
+    const { base64, mime } = await resolveBannerImageInput(req.body || {});
+    if (!base64) {
+      return res.status(400).json({
+        success: false,
+        message: 'Please provide a valid image file or image URL to extract content.',
+      });
+    }
+
+    if (!ALLOWED_IMAGE_MIMES.has(mime)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Unsupported image format. Please use JPG, PNG, or WEBP.',
+      });
+    }
+
+    if (base64.length > MAX_IMAGE_BASE64_LEN) {
+      return res.status(400).json({
+        success: false,
+        message: 'Image exceeds 4.5MB limit for extraction.',
+      });
+    }
+
+    const extractionPrompt = [
+      'You are reading a promotional pharmaceutical banner for Niyansh Pharma (a B2B wholesale medicine distributor in Rajkot, Gujarat).',
+      'Inspect EVERY visible text element in this banner image carefully (badges, brand name, salt composition, key benefits, MRP / offer / scheme, tagline).',
+      'Return strictly valid JSON with these keys:',
+      '{',
+      '  "badge": "Short 2-4 word pill badge e.g. NEWLY LAUNCHED, B2B TRADE SCHEME, CARDIAC CARE, or FEATURED FORMULATION (max 40 chars)",',
+      '  "title": "Concise impactful website hero headline featuring the brand/product and key formulation (4 to 10 words, max 85 chars)",',
+      '  "subtitle": "Clear 1-2 line summary combining full salt composition, strength, and key clinical/wholesale benefits shown on banner (max 210 chars)",',
+      '  "productName": "Exact medicine / brand name e.g. Levniya-500 Tablets or Vilniya-M Tablets (empty string if general company banner)",',
+      '  "composition": "Exact salt composition & strength if shown e.g. Levetiracetam Tablets I.P. 500 mg (empty string if not shown)",',
+      '  "mrpLabel": "Exact MRP or pricing text if shown e.g. MRP ₹139.60 (empty string if not shown)",',
+      '  "schemeTag": "Launch or trade offer pill if shown e.g. Newly Launched or 10+1 Bonus Scheme (empty string if not shown)",',
+      '  "highlights": ["Up to 3 or 4 concise key benefit / feature bullets extracted from the poster, each max 45 chars"],',
+      '  "ctaText": "Short 2-3 word button label e.g. Order Levniya-500 or Explore Formulation"',
+      '}',
+      'Rules: Do NOT invent phone numbers, fake prices, or facts not visible in the image. Keep copy professional, clinical, and clear.',
+    ].join('\n');
+
+    const { text, modelUsed } = await callGemini({
+      contents: [
+        {
+          role: 'user',
+          parts: [
+            { text: extractionPrompt },
+            { inlineData: { mimeType: mime, data: base64 } },
+          ],
+        },
+      ],
+      maxOutputTokens: 700,
+      temperature: 0.15,
+      enableWebSearch: false,
+      responseMimeType: 'application/json',
+    });
+
+    if (!text) {
+      return res.status(502).json({
+        success: false,
+        message: 'AI Vision could not extract text from this image. Please try again or enter details manually.',
+      });
+    }
+
+    let parsed = {};
+    try {
+      const cleanedJson = text.replace(/^```json\s*/i, '').replace(/```\s*$/i, '').trim();
+      try {
+        parsed = JSON.parse(cleanedJson);
+      } catch (_) {
+        const jsonSlice = cleanedJson.match(/\{[\s\S]*\}/);
+        if (!jsonSlice) throw new Error('No JSON object found');
+        parsed = JSON.parse(jsonSlice[0]);
+      }
+    } catch (parseErr) {
+      return res.status(502).json({
+        success: false,
+        message: 'Could not parse structured slide content from AI response.',
+      });
+    }
+
+    const productName = typeof parsed.productName === 'string' ? parsed.productName.trim().slice(0, 100) : '';
+    const composition = typeof parsed.composition === 'string' ? parsed.composition.trim().slice(0, 180) : '';
+    const badge = (typeof parsed.badge === 'string' ? parsed.badge.trim() : '').slice(0, 80) || 'FEATURED PROMO';
+    const title = (typeof parsed.title === 'string' ? parsed.title.trim() : '').slice(0, 140);
+    const subtitle = (typeof parsed.subtitle === 'string' ? parsed.subtitle.trim() : '').slice(0, 280);
+    const mrpLabel = (typeof parsed.mrpLabel === 'string' ? parsed.mrpLabel.trim() : '').slice(0, 60);
+    const schemeTag = (typeof parsed.schemeTag === 'string' ? parsed.schemeTag.trim() : '').slice(0, 60);
+    const highlights = Array.isArray(parsed.highlights)
+      ? parsed.highlights.map((h) => String(h || '').trim().slice(0, 55)).filter(Boolean).slice(0, 4)
+      : [];
+
+    const matchedProduct = productName
+      ? await findBestCatalogProductMatch(productName, composition)
+      : null;
+
+    const combinedBannerCopy = `${badge} ${title} ${subtitle} ${schemeTag}`.toLowerCase();
+    const isCareerBanner = /\b(recruit|recruitment|hiring|vacancy|vacancies|job|jobs|career|careers|biodata|cv)\b/i.test(combinedBannerCopy);
+    const isPartnerBanner = /\b(distributor|distributorship|franchise|pcd|partner|supplier)\b/i.test(combinedBannerCopy);
+    const isSchemeBanner = /\b(scheme|bonus|free|10\+1|15\+2|discount|deal)\b/i.test(combinedBannerCopy);
+
+    const ctaText =
+      (typeof parsed.ctaText === 'string' ? parsed.ctaText.trim().slice(0, 50) : '') ||
+      (isCareerBanner ? 'Apply Now' : productName ? `Explore ${productName.split(/\s+/)[0]}` : 'Explore Products');
+
+    let ctaLink = '/products';
+    if (matchedProduct) {
+      ctaLink = `/products/${matchedProduct._id}`;
+    } else if (isCareerBanner) {
+      ctaLink = '/career';
+    } else if (isPartnerBanner) {
+      ctaLink = '/partner';
+    } else if (productName) {
+      ctaLink = `/products?search=${encodeURIComponent(productName.split(/\s+/)[0])}`;
+    } else if (isSchemeBanner) {
+      ctaLink = '/quick-order';
+    }
+
+    return res.json({
+      success: true,
+      modelUsed: modelUsed || 'gemini-vision',
+      isCatalogMatch: Boolean(matchedProduct),
+      matchedProduct: matchedProduct || null,
+      extracted: {
+        badge,
+        title,
+        subtitle,
+        productName,
+        composition,
+        mrpLabel,
+        schemeTag,
+        highlights,
+        ctaText,
+        ctaLink,
+        linkedProductId: matchedProduct ? String(matchedProduct._id) : '',
+        linkedProductName: matchedProduct ? matchedProduct.name : '',
+        aiExtracted: true,
+      },
+    });
+  } catch (err) {
+    console.error('Hero slide extraction error:', err);
+    return res.status(500).json({
+      success: false,
+      message: err.message || 'Failed to analyze promotional banner image.',
+    });
   }
 });
 

@@ -373,6 +373,10 @@ function Home({ addToCart }) {
   const activeSubtitleText =
     (activeSlide?.subtitle || '').trim() ||
     t('hero.subtitle', 'Niyansh Pharma delivers genuine healthcare formulations, generic medicines, and hospital consumables from certified manufacturers with verified batch compliance and prompt delivery across Saurashtra & Gujarat.');
+  const activeHighlights = Array.isArray(activeSlide?.highlights) ? activeSlide.highlights.filter(Boolean).slice(0, 4) : [];
+  const activeMrpLabel = (activeSlide?.mrpLabel || '').trim();
+  const activeSchemeTag = (activeSlide?.schemeTag || '').trim();
+  const activeComposition = (activeSlide?.composition || '').trim();
   const activeCtaText = (activeSlide?.ctaText || '').trim();
   const activeCtaLink = (activeSlide?.ctaLink || '').trim() || '/products';
   const isExternalCta = /^https?:\/\//i.test(activeCtaLink);
@@ -402,9 +406,40 @@ function Home({ addToCart }) {
           <div className="hero-container-grid">
             <div style={{ minWidth: 0 }}>
               <div key={activeSlide?.id || `hero-slide-${safeSlideIndex}`} className="hero-dynamic-copy">
-                {/* Clinical Accreditation Kicker */}
-                <div className="np-hero-kicker">
-                  <span>{activeBadgeText}</span>
+                {/* Clinical Accreditation Kicker + Optional MRP/Scheme Pill */}
+                <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '8px', marginBottom: '12px' }}>
+                  <div className="np-hero-kicker" style={{ marginBottom: 0 }}>
+                    <span>{activeBadgeText}</span>
+                  </div>
+                  {activeSchemeTag && activeSchemeTag.toLowerCase() !== activeBadgeText.toLowerCase() && (
+                    <span style={{
+                      fontSize: '0.7rem',
+                      fontWeight: '800',
+                      padding: '3px 9px',
+                      borderRadius: '999px',
+                      backgroundColor: 'rgba(245, 158, 11, 0.18)',
+                      border: '1px solid rgba(251, 191, 36, 0.45)',
+                      color: '#fde68a',
+                      letterSpacing: '0.04em',
+                      textTransform: 'uppercase'
+                    }}>
+                      {activeSchemeTag}
+                    </span>
+                  )}
+                  {activeMrpLabel && (
+                    <span style={{
+                      fontSize: '0.72rem',
+                      fontWeight: '800',
+                      fontFamily: 'var(--font-family-mono)',
+                      padding: '3px 10px',
+                      borderRadius: '999px',
+                      backgroundColor: 'rgba(20, 184, 166, 0.2)',
+                      border: '1px solid rgba(94, 234, 212, 0.45)',
+                      color: '#5eead4'
+                    }}>
+                      {activeMrpLabel}
+                    </span>
+                  )}
                 </div>
 
                 <h1 style={{
@@ -429,9 +464,46 @@ function Home({ addToCart }) {
                   )}
                 </h1>
 
-                <p style={{ fontSize: 'clamp(0.92rem, 2.2vw, 1.02rem)', color: '#cbd5e1', marginBottom: '20px', maxWidth: '580px', fontWeight: '400', lineHeight: '1.6' }}>
+                {activeComposition && !activeSubtitleText.toLowerCase().includes(activeComposition.toLowerCase().split(' ')[0]) && (
+                  <div style={{
+                    fontSize: '0.86rem',
+                    fontWeight: '700',
+                    color: '#99f6e4',
+                    marginBottom: '6px',
+                    letterSpacing: '0.01em'
+                  }}>
+                    {activeComposition}
+                  </div>
+                )}
+
+                <p style={{ fontSize: 'clamp(0.92rem, 2.2vw, 1.02rem)', color: '#cbd5e1', marginBottom: activeHighlights.length > 0 ? '14px' : '20px', maxWidth: '580px', fontWeight: '400', lineHeight: '1.6' }}>
                   {activeSubtitleText}
                 </p>
+
+                {activeHighlights.length > 0 && (
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '7px', marginBottom: '18px' }}>
+                    {activeHighlights.map((item, hIdx) => (
+                      <span
+                        key={hIdx}
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '5px',
+                          padding: '4px 10px',
+                          borderRadius: '8px',
+                          backgroundColor: 'rgba(255, 255, 255, 0.08)',
+                          border: '1px solid rgba(94, 234, 212, 0.28)',
+                          color: '#e2e8f0',
+                          fontSize: '0.76rem',
+                          fontWeight: '600'
+                        }}
+                      >
+                        <CheckCircle2 size={12} color="#5eead4" style={{ flexShrink: 0 }} />
+                        <span>{item}</span>
+                      </span>
+                    ))}
+                  </div>
+                )}
 
                 {/* Direct B2B Medicine / Salt / Company Search Bar */}
                 <form onSubmit={handleHeroSearchSubmit} className="np-hero-search-form" role="search" aria-label="Search pharmaceutical catalog">

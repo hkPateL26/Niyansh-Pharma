@@ -71,6 +71,16 @@ const sanitizeHeroSlides = (slides) => {
       badge: typeof s.badge === 'string' ? s.badge.trim().slice(0, 80) : '',
       title: typeof s.title === 'string' ? s.title.trim().slice(0, 140) : '',
       subtitle: typeof s.subtitle === 'string' ? s.subtitle.trim().slice(0, 280) : '',
+      productName: typeof s.productName === 'string' ? s.productName.trim().slice(0, 100) : '',
+      composition: typeof s.composition === 'string' ? s.composition.trim().slice(0, 180) : '',
+      mrpLabel: typeof s.mrpLabel === 'string' ? s.mrpLabel.trim().slice(0, 60) : '',
+      schemeTag: typeof s.schemeTag === 'string' ? s.schemeTag.trim().slice(0, 60) : '',
+      highlights: Array.isArray(s.highlights)
+        ? s.highlights.map((h) => String(h || '').trim().slice(0, 55)).filter(Boolean).slice(0, 4)
+        : [],
+      linkedProductId: typeof s.linkedProductId === 'string' ? s.linkedProductId.trim().slice(0, 64) : '',
+      linkedProductName: typeof s.linkedProductName === 'string' ? s.linkedProductName.trim().slice(0, 140) : '',
+      aiExtracted: Boolean(s.aiExtracted),
       ctaText: typeof s.ctaText === 'string' ? s.ctaText.trim().slice(0, 50) : '',
       ctaLink: typeof s.ctaLink === 'string' && s.ctaLink.trim() ? s.ctaLink.trim().slice(0, 200) : '/products',
       fitMode: s.fitMode === 'cover' ? 'cover' : 'fit',

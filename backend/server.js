@@ -6,7 +6,8 @@ const dotenv = require('dotenv');
 const connectDB = require('./config/db');
 const initDefaults = require('./config/initDefaults');
 
-// Load environment variables
+// Load environment variables (supports starting from repo root or backend/)
+dotenv.config({ path: path.join(__dirname, '../.env') });
 dotenv.config();
 
 // Connect to Database and initialize defaults asynchronously

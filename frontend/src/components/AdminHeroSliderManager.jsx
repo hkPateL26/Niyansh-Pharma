@@ -12,7 +12,13 @@ import {
   RotateCcw,
   CheckCircle2,
   AlertCircle,
-  ExternalLink
+  ExternalLink,
+  Sparkles,
+  Package,
+  Search,
+  X,
+  RefreshCw,
+  Tag
 } from 'lucide-react';
 import { broadcastLiveEvent, SYNC_EVENTS } from '../utils/liveSync';
 import { setCachedBanners } from '../utils/settingsCache';
@@ -90,6 +96,13 @@ export default function AdminHeroSliderManager({ token, showToast }) {
   const [saving, setSaving] = useState(false);
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
   const [statusMsg, setStatusMsg] = useState(null);
+  const [extractingMap, setExtractingMap] = useState({});
+  const [isBulkExtracting, setIsBulkExtracting] = useState(false);
+  const [productPickerSlideId, setProductPickerSlideId] = useState(null);
+  const [productQuery, setProductQuery] = useState('');
+  const [productResults, setProductResults] = useState([]);
+  const [isSearchingProducts, setIsSearchingProducts] = useState(false);
+  const [draftHighlightsMap, setDraftHighlightsMap] = useState({});
 
   const getAuthToken = () => {
     if (token) return token;
@@ -144,6 +157,14 @@ export default function AdminHeroSliderManager({ token, showToast }) {
         badge: 'NEW PROMO',
         title: `Featured Wholesale Banner ${nextIdx}`,
         subtitle: '',
+        productName: '',
+        composition: '',
+        mrpLabel: '',
+        schemeTag: '',
+        highlights: [],
+        linkedProductId: '',
+        linkedProductName: '',
+        aiExtracted: false,
         ctaText: 'Explore Products',
         ctaLink: '/products',
         fitMode: 'fit',
@@ -152,6 +173,149 @@ export default function AdminHeroSliderManager({ token, showToast }) {
       ...prev
     ]);
     setHasUnsavedChanges(true);
+  };
+
+  const extractSlideFromImage = async (slideId, imageSource, { silentSuccess = false } = {}) => {
+    const authToken = getAuthToken();
+    if (!authToken) {
+      notify('Admin session token missing. Please sign in again to run AI extraction.', 'error');
+      return false;
+    }
+    if (!imageSource || !String(imageSource).trim()) {
+      notify('Upload or select an image first before extracting content.', 'error');
+      return false;
+    }
+
+    setExtractingMap((prev) => ({ ...prev, [slideId]: true }));
+    try {
+      const isDataUrl = String(imageSource).startsWith('data:');
+      const bodyPayload = isDataUrl ? { imageBase64: imageSource } : { imageUrl: imageSource };
+
+      const res = await fetch('/api/ai/extract-hero-slide', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${authToken}`
+        },
+        body: JSON.stringify(bodyPayload)
+      });
+
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.success || !data.extracted) {
+        if (!silentSuccess) {
+          notify(data.message || 'Could not auto-extract text from image. You can still type details manually.', 'error');
+        }
+        return false;
+      }
+
+      const ex = data.extracted;
+      setSlides((prev) =>
+        prev.map((s) =>
+          s.id === slideId
+            ? {
+                ...s,
+                badge: ex.badge || s.badge || '',
+                title: ex.title || s.title || '',
+                subtitle: ex.subtitle || s.subtitle || '',
+                productName: ex.productName || s.productName || '',
+                composition: ex.composition || s.composition || '',
+                mrpLabel: ex.mrpLabel || s.mrpLabel || '',
+                schemeTag: ex.schemeTag || s.schemeTag || '',
+                highlights: Array.isArray(ex.highlights) ? ex.highlights : (s.highlights || []),
+                ctaText: ex.ctaText || s.ctaText || 'Explore Products',
+                ctaLink: ex.ctaLink || s.ctaLink || '/products',
+                linkedProductId: ex.linkedProductId || '',
+                linkedProductName: ex.linkedProductName || '',
+                aiExtracted: true
+              }
+            : s
+        )
+      );
+      setHasUnsavedChanges(true);
+
+      if (!silentSuccess) {
+        notify(
+          ex.linkedProductName
+            ? `Auto-extracted poster & linked catalog product "${ex.linkedProductName}"! Review or edit below, then click "Save & Publish Live".`
+            : 'Auto-extracted poster content & benefits! You can edit or link a product manually below.'
+        );
+      }
+      return true;
+    } catch (err) {
+      if (!silentSuccess) {
+        notify(`AI extraction error: ${err.message}`, 'error');
+      }
+      return false;
+    } finally {
+      setExtractingMap((prev) => ({ ...prev, [slideId]: false }));
+    }
+  };
+
+  const handleBulkAutoFillBlankSlides = async () => {
+    const targets = slides.filter(
+      (s) => s && s.image && (!String(s.title || '').trim() || !String(s.subtitle || '').trim())
+    );
+    if (targets.length === 0) {
+      notify('All slides already have headlines and descriptions.');
+      return;
+    }
+    setIsBulkExtracting(true);
+    let updatedCount = 0;
+    for (const slide of targets) {
+      const ok = await extractSlideFromImage(slide.id, slide.image, { silentSuccess: true });
+      if (ok) updatedCount += 1;
+    }
+    setIsBulkExtracting(false);
+    if (updatedCount > 0) {
+      notify(`Auto-extracted content for ${updatedCount} slide${updatedCount > 1 ? 's' : ''}! Review & click "Save & Publish Live".`);
+    } else {
+      notify('Could not extract text automatically. Please verify AI key or edit fields manually.', 'error');
+    }
+  };
+
+  useEffect(() => {
+    if (!productPickerSlideId) return;
+    const q = productQuery.trim();
+    const timer = setTimeout(async () => {
+      setIsSearchingProducts(true);
+      try {
+        const url = q
+          ? `/api/products?search=${encodeURIComponent(q)}&limit=8&fields=catalog`
+          : `/api/products?limit=6&fields=catalog`;
+        const res = await fetch(url, { headers: { 'x-silent-request': 'true' } });
+        const data = await res.json().catch(() => ({}));
+        setProductResults(Array.isArray(data.products) ? data.products : []);
+      } catch (_) {
+        setProductResults([]);
+      } finally {
+        setIsSearchingProducts(false);
+      }
+    }, 220);
+    return () => clearTimeout(timer);
+  }, [productPickerSlideId, productQuery]);
+
+  const handleLinkCatalogProduct = (slideId, product) => {
+    const cleanName = String(product.name || '').trim();
+    setSlides((prev) =>
+      prev.map((s) =>
+        s.id === slideId
+          ? {
+              ...s,
+              linkedProductId: product._id,
+              linkedProductName: cleanName,
+              productName: s.productName || cleanName,
+              composition: s.composition || product.composition || '',
+              mrpLabel: s.mrpLabel || (product.mrp ? `MRP ₹${product.mrp}` : ''),
+              ctaText: s.ctaText && s.ctaText !== 'Explore Products' ? s.ctaText : `Order ${cleanName.split(/\s+/)[0]}`,
+              ctaLink: `/products/${product._id}`
+            }
+          : s
+      )
+    );
+    setHasUnsavedChanges(true);
+    setProductPickerSlideId(null);
+    setProductQuery('');
+    notify(`Linked "${cleanName}" to slide! Click "Save & Publish Live" when ready.`);
   };
 
   const handleUploadAndAddSlide = async (e) => {
@@ -164,13 +328,22 @@ export default function AdminHeroSliderManager({ token, showToast }) {
     }
     try {
       const dataUrl = await compressImageToDataUrl(file);
+      const newSlideId = `slide-${Date.now()}`;
       setSlides((prev) => [
         {
-          id: `slide-${Date.now()}`,
+          id: newSlideId,
           image: dataUrl,
           badge: '',
           title: '',
           subtitle: '',
+          productName: '',
+          composition: '',
+          mrpLabel: '',
+          schemeTag: '',
+          highlights: [],
+          linkedProductId: '',
+          linkedProductName: '',
+          aiExtracted: false,
           ctaText: '',
           ctaLink: '/products',
           fitMode: 'fit',
@@ -179,7 +352,8 @@ export default function AdminHeroSliderManager({ token, showToast }) {
         ...prev
       ]);
       setHasUnsavedChanges(true);
-      notify('Photo added as Slide #1! Click "Save & Publish Live" to publish.');
+      notify('Photo uploaded! Reading poster with AI Vision to auto-fill text & product link...');
+      extractSlideFromImage(newSlideId, dataUrl);
     } catch (err) {
       notify(err.message || 'Could not process image', 'error');
     }
@@ -218,7 +392,8 @@ export default function AdminHeroSliderManager({ token, showToast }) {
     try {
       const dataUrl = await compressImageToDataUrl(file);
       updateSlide(id, { image: dataUrl });
-      notify('Image uploaded! Click "Save & Publish Live" to update the website.');
+      notify('Image updated! Reading poster with AI Vision to refresh text...');
+      extractSlideFromImage(id, dataUrl);
     } catch (err) {
       notify(err.message || 'Could not process image', 'error');
     }
@@ -297,6 +472,31 @@ export default function AdminHeroSliderManager({ token, showToast }) {
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+          {slides.some((s) => s.image && (!String(s.title || '').trim() || !String(s.subtitle || '').trim())) && (
+            <button
+              type="button"
+              onClick={handleBulkAutoFillBlankSlides}
+              disabled={isBulkExtracting}
+              className="btn btn-outline btn-sm"
+              style={{
+                padding: '9px 14px',
+                borderRadius: '10px',
+                gap: '6px',
+                borderColor: '#0f766e',
+                color: '#0f766e',
+                backgroundColor: 'rgba(15, 118, 110, 0.08)',
+                fontWeight: '700'
+              }}
+              title="Run AI Vision on all slides that still have blank headlines or subtitles"
+            >
+              {isBulkExtracting ? <RefreshCw size={15} className="animate-spin" /> : <Sparkles size={15} />}
+              <span>
+                {isBulkExtracting
+                  ? 'AI Extracting...'
+                  : `Auto-Fill Blank Slides (${slides.filter((s) => s.image && (!String(s.title || '').trim() || !String(s.subtitle || '').trim())).length})`}
+              </span>
+            </button>
+          )}
           <button type="button" onClick={handleResetDefaults} className="btn btn-outline btn-sm" style={{ padding: '9px 14px', borderRadius: '10px', gap: '6px' }}>
             <RotateCcw size={15} /> Reset Defaults
           </button>
@@ -486,7 +686,7 @@ export default function AdminHeroSliderManager({ token, showToast }) {
                     )}
                   </div>
 
-                  {/* Upload File + Fit Mode */}
+                  {/* Upload File + Fit Mode + AI Auto-Fill */}
                   <div className="np-responsive-2col" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
                     <label
                       style={{
@@ -531,6 +731,30 @@ export default function AdminHeroSliderManager({ token, showToast }) {
                       <option value="cover">Full Cover (Crop Edges)</option>
                     </select>
                   </div>
+
+                  <button
+                    type="button"
+                    onClick={() => extractSlideFromImage(slide.id, slide.image)}
+                    disabled={Boolean(extractingMap[slide.id]) || !slide.image}
+                    style={{
+                      width: '100%',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: '7px',
+                      padding: '9px 12px',
+                      borderRadius: '9px',
+                      border: '1px solid rgba(15, 118, 110, 0.38)',
+                      backgroundColor: extractingMap[slide.id] ? 'rgba(15, 118, 110, 0.16)' : 'rgba(15, 118, 110, 0.08)',
+                      color: '#0f766e',
+                      fontWeight: '700',
+                      fontSize: '0.82rem',
+                      cursor: extractingMap[slide.id] ? 'wait' : 'pointer'
+                    }}
+                  >
+                    {extractingMap[slide.id] ? <RefreshCw size={15} className="animate-spin" /> : <Sparkles size={15} />}
+                    <span>{extractingMap[slide.id] ? 'Reading Poster with AI Vision...' : '✨ Auto-Extract Content from Photo'}</span>
+                  </button>
                 </div>
 
                 {/* Right: Slide Fields */}
@@ -628,6 +852,221 @@ export default function AdminHeroSliderManager({ token, showToast }) {
                         placeholder="/products or /quick-order"
                         style={{ padding: '8px 10px', borderRadius: '8px', border: '1px solid var(--border-medium)', backgroundColor: 'var(--bg-input)', color: 'var(--text-dark)', fontSize: '0.84rem' }}
                       />
+                    </div>
+                  </div>
+
+                  {/* Extra Manual / Auto-Extracted Product & Promo Metadata */}
+                  <div
+                    style={{
+                      marginTop: '4px',
+                      padding: '12px',
+                      borderRadius: '10px',
+                      backgroundColor: 'var(--bg-surface-alt, #f8fafc)',
+                      border: '1px solid var(--border-light, #e2e8f0)',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '10px'
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
+                      <span style={{ fontSize: '0.76rem', fontWeight: '800', color: 'var(--primary-blue)', textTransform: 'uppercase', letterSpacing: '0.4px', display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                        <Package size={14} /> Product Link &amp; Poster Metadata (Editable)
+                      </span>
+                      {slide.aiExtracted && (
+                        <span style={{ fontSize: '0.68rem', fontWeight: '700', padding: '2px 8px', borderRadius: '10px', backgroundColor: 'rgba(15, 118, 110, 0.14)', color: '#0f766e' }}>
+                          AI Extracted
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="np-responsive-2col" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
+                        <label style={{ fontSize: '0.74rem', fontWeight: '700', color: 'var(--text-medium)' }}>
+                          Product / Brand Name
+                        </label>
+                        <input
+                          type="text"
+                          className="no-uppercase"
+                          data-no-uppercase="true"
+                          value={slide.productName || ''}
+                          onChange={(e) => updateSlide(slide.id, { productName: e.target.value })}
+                          placeholder="E.g., Levniya-500 Tablets"
+                          style={{ padding: '7px 10px', borderRadius: '7px', border: '1px solid var(--border-medium)', backgroundColor: 'var(--bg-input)', color: 'var(--text-dark)', fontSize: '0.82rem' }}
+                        />
+                      </div>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
+                        <label style={{ fontSize: '0.74rem', fontWeight: '700', color: 'var(--text-medium)' }}>
+                          Salt Composition
+                        </label>
+                        <input
+                          type="text"
+                          className="no-uppercase"
+                          data-no-uppercase="true"
+                          value={slide.composition || ''}
+                          onChange={(e) => updateSlide(slide.id, { composition: e.target.value })}
+                          placeholder="E.g., Levetiracetam I.P. 500 mg"
+                          style={{ padding: '7px 10px', borderRadius: '7px', border: '1px solid var(--border-medium)', backgroundColor: 'var(--bg-input)', color: 'var(--text-dark)', fontSize: '0.82rem' }}
+                        />
+                      </div>
+                    </div>
+
+                    <div className="np-responsive-2col" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
+                        <label style={{ fontSize: '0.74rem', fontWeight: '700', color: 'var(--text-medium)' }}>
+                          MRP / Price Pill
+                        </label>
+                        <input
+                          type="text"
+                          className="no-uppercase"
+                          data-no-uppercase="true"
+                          value={slide.mrpLabel || ''}
+                          onChange={(e) => updateSlide(slide.id, { mrpLabel: e.target.value })}
+                          placeholder="E.g., MRP ₹139.60"
+                          style={{ padding: '7px 10px', borderRadius: '7px', border: '1px solid var(--border-medium)', backgroundColor: 'var(--bg-input)', color: 'var(--text-dark)', fontSize: '0.82rem' }}
+                        />
+                      </div>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
+                        <label style={{ fontSize: '0.74rem', fontWeight: '700', color: 'var(--text-medium)' }}>
+                          Launch / Scheme Tag
+                        </label>
+                        <input
+                          type="text"
+                          className="no-uppercase"
+                          data-no-uppercase="true"
+                          value={slide.schemeTag || ''}
+                          onChange={(e) => updateSlide(slide.id, { schemeTag: e.target.value })}
+                          placeholder="E.g., Newly Launched / 10+1 Free"
+                          style={{ padding: '7px 10px', borderRadius: '7px', border: '1px solid var(--border-medium)', backgroundColor: 'var(--bg-input)', color: 'var(--text-dark)', fontSize: '0.82rem' }}
+                        />
+                      </div>
+                    </div>
+
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
+                      <label style={{ fontSize: '0.74rem', fontWeight: '700', color: 'var(--text-medium)' }}>
+                        Key Highlights / Benefits (comma-separated, shown as pills on Hero)
+                      </label>
+                      <input
+                        type="text"
+                        className="no-uppercase"
+                        data-no-uppercase="true"
+                        value={
+                          draftHighlightsMap[slide.id] !== undefined
+                            ? draftHighlightsMap[slide.id]
+                            : (Array.isArray(slide.highlights) ? slide.highlights.join(', ') : '')
+                        }
+                        onChange={(e) => {
+                          const raw = e.target.value;
+                          setDraftHighlightsMap((prev) => ({ ...prev, [slide.id]: raw }));
+                          updateSlide(slide.id, {
+                            highlights: raw
+                              .split(',')
+                              .map((part) => part.trim())
+                              .filter(Boolean)
+                              .slice(0, 4)
+                          });
+                        }}
+                        onBlur={() =>
+                          setDraftHighlightsMap((prev) => {
+                            const next = { ...prev };
+                            delete next[slide.id];
+                            return next;
+                          })
+                        }
+                        placeholder="E.g., Seizure Control, Epilepsy Management, WHO-GMP"
+                        style={{ padding: '7px 10px', borderRadius: '7px', border: '1px solid var(--border-medium)', backgroundColor: 'var(--bg-input)', color: 'var(--text-dark)', fontSize: '0.82rem' }}
+                      />
+                    </div>
+
+                    {/* Linked Catalog Product Selector */}
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
+                        <span style={{ fontSize: '0.74rem', fontWeight: '700', color: 'var(--text-medium)' }}>
+                          Linked Catalog Product:
+                        </span>
+                        {slide.linkedProductId && slide.linkedProductName ? (
+                          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', backgroundColor: 'rgba(2, 132, 199, 0.12)', border: '1px solid rgba(2, 132, 199, 0.35)', color: '#0284c7', padding: '3px 9px', borderRadius: '8px', fontSize: '0.76rem', fontWeight: '700' }}>
+                            <Package size={12} />
+                            <span>{slide.linkedProductName}</span>
+                            <button
+                              type="button"
+                              onClick={() => updateSlide(slide.id, { linkedProductId: '', linkedProductName: '' })}
+                              title="Unlink product"
+                              style={{ background: 'none', border: 'none', color: '#0284c7', cursor: 'pointer', padding: 0, display: 'inline-flex' }}
+                            >
+                              <X size={13} />
+                            </button>
+                          </div>
+                        ) : (
+                          <span style={{ fontSize: '0.74rem', color: 'var(--text-light)' }}>Not linked to a specific catalog item</span>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setProductPickerSlideId((cur) => (cur === slide.id ? null : slide.id));
+                            setProductQuery(slide.productName || '');
+                          }}
+                          className="btn btn-outline btn-sm"
+                          style={{ padding: '4px 10px', fontSize: '0.74rem', borderRadius: '7px', gap: '5px' }}
+                        >
+                          <Search size={12} />
+                          {productPickerSlideId === slide.id ? 'Close Picker' : (slide.linkedProductId ? 'Change Product' : 'Link Catalog Product')}
+                        </button>
+                      </div>
+
+                      {productPickerSlideId === slide.id && (
+                        <div style={{ padding: '10px', borderRadius: '8px', border: '1px solid var(--border-medium)', backgroundColor: 'var(--bg-card)', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                          <div style={{ position: 'relative' }}>
+                            <Search size={14} style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-light)' }} />
+                            <input
+                              type="text"
+                              className="no-uppercase"
+                              data-no-uppercase="true"
+                              value={productQuery}
+                              onChange={(e) => setProductQuery(e.target.value)}
+                              placeholder="Search catalog by brand name or salt..."
+                              style={{ width: '100%', padding: '7px 10px 7px 32px', borderRadius: '7px', border: '1px solid var(--border-medium)', backgroundColor: 'var(--bg-input)', color: 'var(--text-dark)', fontSize: '0.82rem' }}
+                            />
+                          </div>
+                          <div style={{ maxHeight: '160px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                            {isSearchingProducts ? (
+                              <div style={{ fontSize: '0.78rem', color: 'var(--text-light)', padding: '6px' }}>Searching live catalog...</div>
+                            ) : productResults.length === 0 ? (
+                              <div style={{ fontSize: '0.78rem', color: 'var(--text-light)', padding: '6px' }}>
+                                No matching product found in catalog — you can still type product info &amp; link manually.
+                              </div>
+                            ) : (
+                              productResults.map((prod) => (
+                                <button
+                                  key={prod._id}
+                                  type="button"
+                                  onClick={() => handleLinkCatalogProduct(slide.id, prod)}
+                                  style={{
+                                    textAlign: 'left',
+                                    padding: '7px 10px',
+                                    borderRadius: '6px',
+                                    border: '1px solid var(--border-light)',
+                                    backgroundColor: 'var(--bg-surface-alt)',
+                                    color: 'var(--text-dark)',
+                                    cursor: 'pointer',
+                                    display: 'flex',
+                                    justifyContent: 'space-between',
+                                    alignItems: 'center',
+                                    gap: '8px',
+                                    fontSize: '0.78rem'
+                                  }}
+                                >
+                                  <span style={{ fontWeight: '700', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                    {prod.name}
+                                  </span>
+                                  <span style={{ color: 'var(--text-medium)', flexShrink: 0, fontSize: '0.72rem' }}>
+                                    {prod.company || prod.brand}
+                                  </span>
+                                </button>
+                              ))
+                            )}
+                          </div>
+                        </div>
+                      )}
                     </div>
                   </div>
                 </div>
