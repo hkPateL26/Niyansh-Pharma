@@ -26,86 +26,16 @@ import {
   Copy,
   Check
 } from 'lucide-react';
+import { useAutoAnimate } from '@formkit/auto-animate/react';
 import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
 
-// Sample SVG document data for realistic offline preview
-const SAMPLE_DL_SVG = 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="600" height="400" viewBox="0 0 600 400"><rect width="100%" height="100%" fill="%23f8fafc" stroke="%230284c7" stroke-width="6"/><rect x="20" y="20" width="560" height="60" fill="%230284c7"/><text x="300" y="55" fill="%23ffffff" font-size="20" font-weight="bold" text-anchor="middle" font-family="sans-serif">FOOD %26 DRUGS CONTROL ADMINISTRATION, GUJARAT</text><text x="300" y="115" fill="%230f172a" font-size="18" font-weight="bold" text-anchor="middle" font-family="sans-serif">FORM 20 / 21 - LICENSE TO SELL, STOCK OR EXHIBIT</text><line x1="40" y1="130" x2="560" y2="130" stroke="%23cbd5e1" stroke-width="2"/><text x="50" y="170" fill="%23334155" font-size="14" font-weight="bold" font-family="sans-serif">Pharmacy Store: Shree Krishna Medical Store</text><text x="50" y="205" fill="%23334155" font-size="14" font-family="sans-serif">License No. 1 (20B): GJ-RAJ-198421</text><text x="50" y="240" fill="%23334155" font-size="14" font-family="sans-serif">License No. 2 (21B): GJ-RAJ-198422</text><text x="50" y="275" fill="%23334155" font-size="14" font-family="sans-serif">Jurisdiction: Rajkot Circle, Gujarat</text><text x="50" y="310" fill="%23334155" font-size="14" font-family="sans-serif">Valid Up to: 31-12-2028</text><circle cx="480" cy="270" r="45" fill="none" stroke="%2316a34a" stroke-width="4"/><text x="480" y="265" fill="%2316a34a" font-size="13" font-weight="bold" text-anchor="middle" font-family="sans-serif">VERIFIED</text><text x="480" y="285" fill="%2316a34a" font-size="11" font-weight="bold" text-anchor="middle" font-family="sans-serif">FDCA GUJ</text></svg>';
-
-const SAMPLE_GST_SVG = 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="600" height="400" viewBox="0 0 600 400"><rect width="100%" height="100%" fill="%23f0fdf4" stroke="%2316a34a" stroke-width="6"/><rect x="20" y="20" width="560" height="60" fill="%2316a34a"/><text x="300" y="55" fill="%23ffffff" font-size="20" font-weight="bold" text-anchor="middle" font-family="sans-serif">GOVERNMENT OF INDIA - GOODS AND SERVICES TAX</text><text x="300" y="115" fill="%230f172a" font-size="18" font-weight="bold" text-anchor="middle" font-family="sans-serif">FORM GST REG-06 - REGISTRATION CERTIFICATE</text><line x1="40" y1="130" x2="560" y2="130" stroke="%23cbd5e1" stroke-width="2"/><text x="50" y="170" fill="%23334155" font-size="14" font-weight="bold" font-family="sans-serif">Registration No. (GSTIN): 24AABCS1429B1Z2</text><text x="50" y="205" fill="%23334155" font-size="14" font-family="sans-serif">Legal Name: SHREE KRISHNA HEALTHCARE</text><text x="50" y="240" fill="%23334155" font-size="14" font-family="sans-serif">Trade Name: SHREE KRISHNA MEDICAL STORE</text><text x="50" y="275" fill="%23334155" font-size="14" font-family="sans-serif">Constitution: Proprietorship</text><text x="50" y="310" fill="%23334155" font-size="14" font-family="sans-serif">State: Gujarat (24)</text></svg>';
-
-const SAMPLE_PAN_SVG = 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="600" height="380" viewBox="0 0 600 380"><rect width="100%" height="100%" fill="%23fefce8" stroke="%23ca8a04" stroke-width="6"/><rect x="20" y="20" width="560" height="60" fill="%23ca8a04"/><text x="300" y="55" fill="%23ffffff" font-size="20" font-weight="bold" text-anchor="middle" font-family="sans-serif">INCOME TAX DEPARTMENT - GOVT. OF INDIA</text><text x="300" y="115" fill="%230f172a" font-size="18" font-weight="bold" text-anchor="middle" font-family="sans-serif">PERMANENT ACCOUNT NUMBER CARD</text><line x1="40" y1="130" x2="560" y2="130" stroke="%23cbd5e1" stroke-width="2"/><text x="50" y="175" fill="%23334155" font-size="15" font-family="sans-serif">Name: HASMUKHBHAI PATEL</text><text x="50" y="215" fill="%23334155" font-size="15" font-family="sans-serif">Father Name: RAMESHBHAI PATEL</text><text x="50" y="255" fill="%23334155" font-size="18" font-weight="bold" font-family="monospace">PAN: AABCS1429B</text></svg>';
-
-const FALLBACK_CHEMISTS = [
-  {
-    _id: 'ch-101',
-    name: 'Hasmukhbhai Patel',
-    companyName: 'Shree Krishna Medical & Surgical Store',
-    email: 'krishna.medical.rajkot@gmail.com',
-    phone: '9825123456',
-    drugLicense: 'GJ-RAJ-198421',
-    drugLicense1: 'GJ-RAJ-198421',
-    drugLicense2: 'GJ-RAJ-198422',
-    drugLicense1Doc: SAMPLE_DL_SVG,
-    drugLicense2Doc: SAMPLE_DL_SVG,
-    gstin: '24AABCS1429B1Z2',
-    gstinDoc: SAMPLE_GST_SVG,
-    pan: 'AABCS1429B',
-    panDoc: SAMPLE_PAN_SVG,
-    isApproved: false,
-    status: 'pending',
-    isActive: false,
-    rejectionReason: '',
-    createdAt: new Date(Date.now() - 3600000 * 4).toISOString()
-  },
-  {
-    _id: 'ch-102',
-    name: 'Kishorbhai Radadiya',
-    companyName: 'Maruti Pharma & Chemist',
-    email: 'maruti.pharma.gondal@gmail.com',
-    phone: '9909988776',
-    drugLicense: 'GJ-GON-883109',
-    drugLicense1: 'GJ-GON-883109',
-    drugLicense2: 'GJ-GON-883110',
-    drugLicense1Doc: SAMPLE_DL_SVG,
-    drugLicense2Doc: SAMPLE_DL_SVG,
-    gstin: '24JKLMN4321P1Z9',
-    gstinDoc: SAMPLE_GST_SVG,
-    pan: 'JKLMN4321P',
-    panDoc: SAMPLE_PAN_SVG,
-    isApproved: true,
-    status: 'approved',
-    isActive: true,
-    rejectionReason: '',
-    createdAt: new Date(Date.now() - 86400000 * 2).toISOString()
-  },
-  {
-    _id: 'ch-103',
-    name: 'Jayeshbhai Joshi',
-    companyName: 'Somnath Healthcare Agency',
-    email: 'somnath.agency.veraval@gmail.com',
-    phone: '9428012345',
-    drugLicense: 'GJ-JND-554210',
-    drugLicense1: 'GJ-JND-554210',
-    drugLicense2: '',
-    drugLicense1Doc: SAMPLE_DL_SVG,
-    drugLicense2Doc: '',
-    gstin: '24XYZPA9988Q1Z4',
-    gstinDoc: SAMPLE_GST_SVG,
-    pan: 'XYZPA9988Q',
-    panDoc: SAMPLE_PAN_SVG,
-    isApproved: false,
-    status: 'rejected',
-    isActive: false,
-    rejectionReason: 'Drug License 20B image is blurred and unreadable. Please re-upload clear scan.',
-    createdAt: new Date(Date.now() - 86400000 * 5).toISOString()
-  }
-];
-
-export default function AdminChemistApprovals({ token, showNotification }) {
+export default function AdminChemistApprovals({ token, showNotification, onChemistsLoaded }) {
   const [chemists, setChemists] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [fetchError, setFetchError] = useState(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('All'); // 'All' | 'pending' | 'approved' | 'rejected'
+  const [rosterAnimRef] = useAutoAnimate({ duration: 220, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' });
 
   // Safe notification helper
   const notify = (msg, type = 'info') => {
@@ -262,24 +192,37 @@ export default function AdminChemistApprovals({ token, showNotification }) {
     return delivered;
   };
 
-  // Fetch all registered chemists
+  // Fetch all real registered chemists from live database
   const fetchChemists = async () => {
+    const activeToken = token || localStorage.getItem('niyansh_admin_token') || '';
+    if (!activeToken) {
+      setLoading(false);
+      setFetchError('Admin authentication token is initializing. Click "Refresh List" to reload verified chemist registrations.');
+      return;
+    }
+
     setLoading(true);
+    setFetchError(null);
     try {
-      const headers = token ? { Authorization: `Bearer ${token}` } : {};
+      const headers = { Authorization: `Bearer ${activeToken}` };
       const res = await fetch('/api/users/chemists', { headers });
-      const data = await res.json();
-      if (data.success && Array.isArray(data.chemists) && data.chemists.length > 0) {
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.success && Array.isArray(data.chemists)) {
         setChemists(data.chemists);
-      } else if (data.success && Array.isArray(data.chemists)) {
-        // If server returned 0 registered chemists, combine with fallback demo list so admin can explore
-        setChemists(data.chemists.length > 0 ? data.chemists : FALLBACK_CHEMISTS);
+        setFetchError(null);
+        if (typeof onChemistsLoaded === 'function') {
+          onChemistsLoaded(data.chemists);
+        }
       } else {
-        setChemists(FALLBACK_CHEMISTS);
+        const msg = data?.message || `Unable to fetch chemist registrations (HTTP ${res.status}).`;
+        setFetchError(msg);
+        if (res.status === 401 || res.status === 403) {
+          setChemists([]);
+        }
       }
     } catch (err) {
-      console.warn('Network issue fetching chemists, using verified roster:', err);
-      setChemists(FALLBACK_CHEMISTS);
+      console.error('Error fetching registered chemists:', err);
+      setFetchError('Network error while connecting to live chemist registry. Click Refresh List to retry.');
     } finally {
       setLoading(false);
     }
@@ -287,7 +230,7 @@ export default function AdminChemistApprovals({ token, showNotification }) {
 
   useEffect(() => {
     fetchChemists();
-  }, []);
+  }, [token]);
 
   // Execute Approve Chemist (Called from in-place inline confirmation — never overwrites user's registration password)
   const executeApprove = async (chemist) => {
@@ -492,7 +435,7 @@ export default function AdminChemistApprovals({ token, showNotification }) {
       </div>
 
       {/* KPI Stats Cards */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '14px' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 210px), 1fr))', gap: '14px' }}>
         <div className="card" style={{ padding: '16px 20px', border: '1px solid var(--border-light, #e2e8f0)' }}>
           <div style={{ fontSize: '0.8rem', color: 'var(--text-light, #64748b)', fontWeight: '700', textTransform: 'uppercase' }}>Total Chemist Applications</div>
           <div className="tabular-nums" style={{ fontSize: '1.8rem', fontWeight: '900', color: 'var(--primary-blue, #0a365c)', marginTop: '4px' }}>{totalCount}</div>
@@ -541,18 +484,19 @@ export default function AdminChemistApprovals({ token, showNotification }) {
           />
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-          <span style={{ fontSize: '0.86rem', color: '#64748b', fontWeight: '600' }}>Filter Status:</span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+          <span style={{ fontSize: '0.86rem', color: 'var(--text-medium)', fontWeight: '600' }}>Filter Status:</span>
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
             style={{
               padding: '9px 14px',
               borderRadius: '8px',
-              border: '1px solid #cbd5e1',
+              border: '1px solid var(--border-medium, #cbd5e1)',
               fontSize: '0.88rem',
               fontWeight: '600',
-              backgroundColor: '#ffffff'
+              backgroundColor: 'var(--bg-input, #ffffff)',
+              color: 'var(--text-dark)'
             }}
           >
             <option value="All">All Registrations ({totalCount})</option>
@@ -563,16 +507,60 @@ export default function AdminChemistApprovals({ token, showNotification }) {
         </div>
       </div>
 
+      {fetchError && (
+        <div
+          style={{
+            padding: '14px 18px',
+            borderRadius: '12px',
+            backgroundColor: 'rgba(239, 68, 68, 0.08)',
+            border: '1px solid rgba(239, 68, 68, 0.35)',
+            color: '#ef4444',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            flexWrap: 'wrap',
+            gap: '12px',
+            fontSize: '0.88rem',
+            fontWeight: '600'
+          }}
+        >
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
+            <AlertCircle size={18} />
+            {fetchError}
+          </span>
+          <button
+            type="button"
+            onClick={fetchChemists}
+            className="btn btn-sm"
+            style={{ backgroundColor: '#ef4444', color: '#ffffff', border: 'none', padding: '6px 14px', fontWeight: '700' }}
+          >
+            <RefreshCw size={14} /> Retry
+          </button>
+        </div>
+      )}
+
       {/* Chemist Registrations Roster */}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+      <div ref={rosterAnimRef} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
         {loading ? (
-          <div className="card" style={{ padding: '60px 20px', textAlign: 'center', color: '#64748b' }}>
+          <div className="card" style={{ padding: '60px 20px', textAlign: 'center', color: 'var(--text-medium)' }}>
             <RefreshCw size={28} className="animate-spin" style={{ margin: '0 auto 12px', display: 'block', color: 'var(--primary-blue)' }} />
-            Loading chemist KYC registrations...
+            Loading live chemist KYC registrations...
           </div>
         ) : filteredChemists.length === 0 ? (
-          <div className="card" style={{ padding: '50px 20px', textAlign: 'center', color: '#64748b' }}>
-            No chemist registrations match your current filter.
+          <div className="card" style={{ padding: '50px 20px', textAlign: 'center', color: 'var(--text-medium)', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '10px' }}>
+            <Building2 size={32} style={{ opacity: 0.4 }} />
+            <div style={{ fontWeight: '700', color: 'var(--text-dark)' }}>
+              {chemists.length === 0 ? 'No chemist applications in database yet.' : 'No chemist registrations match your current filter.'}
+            </div>
+            {(searchTerm || statusFilter !== 'All') && (
+              <button
+                type="button"
+                onClick={() => { setSearchTerm(''); setStatusFilter('All'); }}
+                className="btn btn-outline btn-sm"
+              >
+                Reset Search & Filter
+              </button>
+            )}
           </div>
         ) : (
           filteredChemists.map((c) => {
@@ -590,18 +578,18 @@ export default function AdminChemistApprovals({ token, showNotification }) {
                   flexDirection: 'column',
                   gap: '16px',
                   borderLeft: isApproved ? '5px solid #10b981' : isRejected ? '5px solid #ef4444' : '5px solid #f59e0b',
-                  backgroundColor: isPending ? '#fffdfa' : undefined
+                  backgroundColor: isPending ? 'rgba(245, 158, 11, 0.04)' : undefined
                 }}
               >
                 {/* Row 1: Pharmacy Name, Status Badge, Reg Date & Actions */}
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '14px', borderBottom: '1px solid #f1f5f9', paddingBottom: '14px' }}>
-                  <div style={{ display: 'flex', alignItems: 'flex-start', gap: '14px' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '14px', borderBottom: '1px solid var(--border-light, #e2e8f0)', paddingBottom: '14px' }}>
+                  <div style={{ display: 'flex', alignItems: 'flex-start', gap: '14px', minWidth: 0, flex: '1 1 260px' }}>
                     <div style={{
                       width: '44px',
                       height: '44px',
                       borderRadius: '10px',
-                      backgroundColor: isApproved ? '#dcfce7' : isRejected ? '#fee2e2' : '#fef3c7',
-                      color: isApproved ? '#15803d' : isRejected ? '#b91c1c' : '#b45309',
+                      backgroundColor: isApproved ? 'rgba(16, 185, 129, 0.14)' : isRejected ? 'rgba(239, 68, 68, 0.14)' : 'rgba(245, 158, 11, 0.16)',
+                      color: isApproved ? '#10b981' : isRejected ? '#ef4444' : '#f59e0b',
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',
@@ -610,31 +598,31 @@ export default function AdminChemistApprovals({ token, showNotification }) {
                       <Building2 size={24} />
                     </div>
 
-                    <div>
+                    <div style={{ minWidth: 0 }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
-                        <h3 style={{ margin: 0, fontSize: '1.25rem', fontWeight: '800', color: '#0f172a' }}>
-                          {c.companyName || 'Pharmacy Store Name'}
+                        <h3 style={{ margin: 0, fontSize: '1.2rem', fontWeight: '800', color: 'var(--text-dark)' }}>
+                          {c.companyName || c.name || 'Pharmacy Store'}
                         </h3>
                         
                         {/* Status Badge */}
                         {isApproved && (
-                          <span style={{ fontSize: '0.75rem', backgroundColor: '#dcfce7', color: '#166534', fontWeight: '800', padding: '3px 10px', borderRadius: '12px', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                          <span style={{ fontSize: '0.75rem', backgroundColor: 'rgba(16, 185, 129, 0.14)', color: '#10b981', border: '1px solid rgba(16, 185, 129, 0.25)', fontWeight: '800', padding: '3px 10px', borderRadius: '12px', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
                             <CheckCircle2 size={13} /> APPROVED & ACTIVE
                           </span>
                         )}
                         {isPending && (
-                          <span style={{ fontSize: '0.75rem', backgroundColor: '#fef3c7', color: '#92400e', fontWeight: '800', padding: '3px 10px', borderRadius: '12px', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                          <span style={{ fontSize: '0.75rem', backgroundColor: 'rgba(245, 158, 11, 0.16)', color: '#d97706', border: '1px solid rgba(245, 158, 11, 0.3)', fontWeight: '800', padding: '3px 10px', borderRadius: '12px', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
                             <Clock size={13} /> PENDING VERIFICATION
                           </span>
                         )}
                         {isRejected && (
-                          <span style={{ fontSize: '0.75rem', backgroundColor: '#fee2e2', color: '#991b1b', fontWeight: '800', padding: '3px 10px', borderRadius: '12px', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                          <span style={{ fontSize: '0.75rem', backgroundColor: 'rgba(239, 68, 68, 0.14)', color: '#ef4444', border: '1px solid rgba(239, 68, 68, 0.28)', fontWeight: '800', padding: '3px 10px', borderRadius: '12px', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
                             <XCircle size={13} /> REJECTED
                           </span>
                         )}
                       </div>
 
-                      <div style={{ fontSize: '0.82rem', color: '#64748b', marginTop: '4px' }}>
+                      <div style={{ fontSize: '0.82rem', color: 'var(--text-medium)', marginTop: '4px' }}>
                         Registered on: {new Date(c.createdAt).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}
                       </div>
                     </div>
@@ -911,29 +899,29 @@ export default function AdminChemistApprovals({ token, showNotification }) {
                 {/* Row 2: Chemist Contact & Regulatory Details Grid - 100% RESPONSIVE NO TEXT OVERLAP */}
                 <div style={{ 
                   display: 'grid', 
-                  gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', 
+                  gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 245px), 1fr))', 
                   gap: '14px 18px', 
-                  backgroundColor: '#f8fafc', 
+                  backgroundColor: 'var(--bg-surface-alt, #f8fafc)', 
                   padding: '14px 16px', 
                   borderRadius: '10px',
-                  border: '1px solid #e2e8f0',
+                  border: '1px solid var(--border-light, #e2e8f0)',
                   width: '100%',
                   boxSizing: 'border-box'
                 }}>
                   {/* Contact Person */}
-                  <div style={{ minWidth: 0, overflow: 'hidden' }}>
-                    <span style={{ fontSize: '0.72rem', color: '#64748b', fontWeight: '700', textTransform: 'uppercase', letterSpacing: '0.5px', display: 'block' }}>Contact Person</span>
-                    <div style={{ fontSize: '0.9rem', fontWeight: '700', color: '#1e293b', marginTop: '3px', display: 'flex', alignItems: 'center', gap: '6px', minWidth: 0 }}>
-                      <User size={15} color="#0c3d6c" style={{ flexShrink: 0 }} />
+                  <div style={{ minWidth: 0 }}>
+                    <span style={{ fontSize: '0.72rem', color: 'var(--text-light, #64748b)', fontWeight: '700', textTransform: 'uppercase', letterSpacing: '0.5px', display: 'block' }}>Contact Person</span>
+                    <div style={{ fontSize: '0.9rem', fontWeight: '700', color: 'var(--text-dark)', marginTop: '3px', display: 'flex', alignItems: 'center', gap: '6px', minWidth: 0 }}>
+                      <User size={15} color="var(--primary-blue, #0c3d6c)" style={{ flexShrink: 0 }} />
                       <span style={{ wordBreak: 'break-word', overflow: 'hidden', textOverflow: 'ellipsis' }}>{c.name}</span>
                     </div>
                   </div>
 
                   {/* Mobile & Direct WhatsApp */}
-                  <div style={{ minWidth: 0, overflow: 'hidden' }}>
-                    <span style={{ fontSize: '0.72rem', color: '#64748b', fontWeight: '700', textTransform: 'uppercase', letterSpacing: '0.5px', display: 'block' }}>Phone / WhatsApp</span>
-                    <div style={{ fontSize: '0.9rem', fontWeight: '700', color: '#1e293b', marginTop: '3px', display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
-                      <a href={`tel:${c.phone}`} style={{ color: '#0c3d6c', textDecoration: 'none', whiteSpace: 'nowrap' }}>+91 {c.phone}</a>
+                  <div style={{ minWidth: 0 }}>
+                    <span style={{ fontSize: '0.72rem', color: 'var(--text-light, #64748b)', fontWeight: '700', textTransform: 'uppercase', letterSpacing: '0.5px', display: 'block' }}>Phone / WhatsApp</span>
+                    <div style={{ fontSize: '0.9rem', fontWeight: '700', color: 'var(--text-dark)', marginTop: '3px', display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
+                      <a href={`tel:${c.phone}`} style={{ color: 'var(--primary-blue)', textDecoration: 'none', whiteSpace: 'nowrap' }}>+91 {c.phone}</a>
                       <a 
                         href={`https://wa.me/91${c.phone}?text=Hello%20${encodeURIComponent(c.name)}%2C%20regarding%20your%20Niyansh%20Pharma%20chemist%20registration%20for%20${encodeURIComponent(c.companyName)}.`} 
                         target="_blank" 
@@ -947,36 +935,36 @@ export default function AdminChemistApprovals({ token, showNotification }) {
                   </div>
 
                   {/* Registered Email */}
-                  <div style={{ minWidth: 0, overflow: 'hidden' }}>
-                    <span style={{ fontSize: '0.72rem', color: '#64748b', fontWeight: '700', textTransform: 'uppercase', letterSpacing: '0.5px', display: 'block' }}>Email Address</span>
-                    <div style={{ fontSize: '0.86rem', fontWeight: '600', color: '#1e293b', marginTop: '3px', display: 'flex', alignItems: 'center', gap: '6px', minWidth: 0 }}>
-                      <Mail size={15} color="#64748b" style={{ flexShrink: 0 }} />
-                      <a href={`mailto:${c.email}`} style={{ color: '#0369a1', textDecoration: 'none', wordBreak: 'break-all', overflowWrap: 'anywhere', minWidth: 0 }} title={c.email}>{c.email}</a>
+                  <div style={{ minWidth: 0 }}>
+                    <span style={{ fontSize: '0.72rem', color: 'var(--text-light, #64748b)', fontWeight: '700', textTransform: 'uppercase', letterSpacing: '0.5px', display: 'block' }}>Email Address</span>
+                    <div style={{ fontSize: '0.84rem', fontWeight: '600', color: 'var(--text-dark)', marginTop: '3px', display: 'flex', alignItems: 'center', gap: '6px', minWidth: 0 }}>
+                      <Mail size={15} color="var(--text-light, #64748b)" style={{ flexShrink: 0 }} />
+                      <a href={`mailto:${c.email}`} style={{ color: '#0284c7', textDecoration: 'none', wordBreak: 'normal', overflowWrap: 'break-word', whiteSpace: 'normal', minWidth: 0, flex: 1 }} title={c.email}>{c.email}</a>
                     </div>
                   </div>
 
                   {/* Drug License 1 (Form 20) */}
-                  <div style={{ minWidth: 0, overflow: 'hidden' }}>
-                    <span style={{ fontSize: '0.72rem', color: '#64748b', fontWeight: '700', textTransform: 'uppercase', letterSpacing: '0.5px', display: 'block' }}>Drug License 1 (Form 20)</span>
-                    <div style={{ fontSize: '0.9rem', fontWeight: '800', color: '#047857', marginTop: '3px', wordBreak: 'break-word', overflowWrap: 'anywhere' }}>
+                  <div style={{ minWidth: 0 }}>
+                    <span style={{ fontSize: '0.72rem', color: 'var(--text-light, #64748b)', fontWeight: '700', textTransform: 'uppercase', letterSpacing: '0.5px', display: 'block' }}>Drug License 1 (Form 20)</span>
+                    <div style={{ fontSize: '0.9rem', fontWeight: '800', color: '#10b981', marginTop: '3px', wordBreak: 'break-word', overflowWrap: 'break-word' }}>
                       {c.drugLicense1 || c.drugLicense || 'N/A'}
                     </div>
                   </div>
 
                   {/* Drug License 2 (Form 21) */}
-                  <div style={{ minWidth: 0, overflow: 'hidden' }}>
-                    <span style={{ fontSize: '0.72rem', color: '#64748b', fontWeight: '700', textTransform: 'uppercase', letterSpacing: '0.5px', display: 'block' }}>Drug License 2 (Form 21)</span>
-                    <div style={{ fontSize: '0.9rem', fontWeight: '800', color: '#047857', marginTop: '3px', wordBreak: 'break-word', overflowWrap: 'anywhere' }}>
+                  <div style={{ minWidth: 0 }}>
+                    <span style={{ fontSize: '0.72rem', color: 'var(--text-light, #64748b)', fontWeight: '700', textTransform: 'uppercase', letterSpacing: '0.5px', display: 'block' }}>Drug License 2 (Form 21)</span>
+                    <div style={{ fontSize: '0.9rem', fontWeight: '800', color: '#10b981', marginTop: '3px', wordBreak: 'break-word', overflowWrap: 'break-word' }}>
                       {c.drugLicense2 || 'N/A'}
                     </div>
                   </div>
 
                   {/* Tax Identity (PAN & GSTIN) */}
-                  <div style={{ minWidth: 0, overflow: 'hidden' }}>
-                    <span style={{ fontSize: '0.72rem', color: '#64748b', fontWeight: '700', textTransform: 'uppercase', letterSpacing: '0.5px', display: 'block' }}>Tax Identity (PAN / GSTIN)</span>
-                    <div style={{ fontSize: '0.86rem', fontWeight: '700', color: '#334155', marginTop: '3px', wordBreak: 'break-word', overflowWrap: 'anywhere' }}>
-                      {c.pan ? <span>PAN: <strong style={{ color: '#0c3d6c' }}>{c.pan}</strong></span> : null}
-                      {c.gstin ? <span style={{ display: 'block', fontSize: '0.8rem', color: '#64748b' }}>GST: {c.gstin}</span> : null}
+                  <div style={{ minWidth: 0 }}>
+                    <span style={{ fontSize: '0.72rem', color: 'var(--text-light, #64748b)', fontWeight: '700', textTransform: 'uppercase', letterSpacing: '0.5px', display: 'block' }}>Tax Identity (PAN / GSTIN)</span>
+                    <div style={{ fontSize: '0.86rem', fontWeight: '700', color: 'var(--text-dark)', marginTop: '3px', wordBreak: 'break-word', overflowWrap: 'break-word' }}>
+                      {c.pan ? <span>PAN: <strong style={{ color: 'var(--primary-blue)' }}>{c.pan}</strong></span> : null}
+                      {c.gstin ? <span style={{ display: 'block', fontSize: '0.8rem', color: 'var(--text-medium)' }}>GST: {c.gstin}</span> : null}
                       {!c.pan && !c.gstin && 'N/A'}
                     </div>
                   </div>
@@ -984,31 +972,30 @@ export default function AdminChemistApprovals({ token, showNotification }) {
                   {/* B2B Wholesale Credentials Preview */}
                   <div style={{ 
                     minWidth: 0, 
-                    overflow: 'hidden', 
-                    backgroundColor: isApproved ? '#f0fdfa' : '#f8fafc', 
+                    backgroundColor: isApproved ? 'rgba(15, 118, 110, 0.08)' : 'var(--bg-surface, #ffffff)', 
                     padding: '8px 12px', 
                     borderRadius: '8px', 
-                    border: '1px solid ' + (isApproved ? '#99f6e4' : '#cbd5e1') 
+                    border: '1px solid ' + (isApproved ? 'rgba(15, 118, 110, 0.35)' : 'var(--border-medium, #cbd5e1)') 
                   }}>
-                    <span style={{ fontSize: '0.72rem', color: isApproved ? '#0f766e' : '#64748b', fontWeight: '800', textTransform: 'uppercase', letterSpacing: '0.5px', display: 'flex', alignItems: 'center', gap: '5px' }}>
+                    <span style={{ fontSize: '0.72rem', color: isApproved ? '#0f766e' : 'var(--text-light, #64748b)', fontWeight: '800', textTransform: 'uppercase', letterSpacing: '0.5px', display: 'flex', alignItems: 'center', gap: '5px' }}>
                       <Key size={12} /> Wholesale Login Credentials
                     </span>
-                    <div style={{ fontSize: '0.84rem', marginTop: '4px', color: '#1e293b' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '4px', marginBottom: '2px', minWidth: 0 }}>
-                        <span style={{ color: '#64748b', fontSize: '0.75rem' }}>User:</span>
-                        <strong style={{ color: '#0c3d6c', wordBreak: 'break-all', fontSize: '0.8rem' }}>{c.email}</strong>
+                    <div style={{ fontSize: '0.82rem', marginTop: '4px', color: 'var(--text-dark)' }}>
+                      <div style={{ display: 'flex', alignItems: 'baseline', gap: '5px', marginBottom: '3px', minWidth: 0, flexWrap: 'wrap' }}>
+                        <span style={{ color: 'var(--text-light, #64748b)', fontSize: '0.74rem', flexShrink: 0 }}>User:</span>
+                        <strong style={{ color: 'var(--primary-blue)', wordBreak: 'normal', overflowWrap: 'break-word', fontSize: '0.78rem', minWidth: 0 }}>{c.email}</strong>
                       </div>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                        <span style={{ color: '#64748b', fontSize: '0.75rem' }}>Pass:</span>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '5px', flexWrap: 'wrap' }}>
+                        <span style={{ color: 'var(--text-light, #64748b)', fontSize: '0.74rem' }}>Pass:</span>
                         <span style={{ 
-                          backgroundColor: c.plainPassword ? '#fef3c7' : '#e0f2fe', 
-                          color: c.plainPassword ? '#b45309' : '#0369a1', 
+                          backgroundColor: c.plainPassword ? 'rgba(245, 158, 11, 0.14)' : 'rgba(2, 132, 199, 0.12)', 
+                          color: c.plainPassword ? '#d97706' : '#0284c7', 
                           padding: '1px 6px', 
                           borderRadius: '4px', 
                           fontFamily: c.plainPassword ? 'monospace' : 'inherit', 
                           fontWeight: '700', 
-                          fontSize: '0.76rem',
-                          border: c.plainPassword ? '1px solid #fde68a' : '1px solid #bae6fd' 
+                          fontSize: '0.74rem',
+                          border: c.plainPassword ? '1px solid rgba(245, 158, 11, 0.35)' : '1px solid rgba(2, 132, 199, 0.3)' 
                         }}>
                           {c.plainPassword || 'Set by User at Registration'}
                         </span>

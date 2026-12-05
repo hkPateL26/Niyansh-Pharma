@@ -610,7 +610,7 @@ function AppContent() {
       )}
       <ScrollToTop />
       <PwaManager />
-      <div style={{ display: 'flex', flexDirection: 'column', minHeight: '100dvh', position: 'relative' }}>
+      <div className={location.pathname.startsWith('/admin') ? 'admin-app-shell-root' : undefined} style={{ display: 'flex', flexDirection: 'column', minHeight: '100dvh', position: 'relative' }}>
         <Header 
           cartCount={enquiryCart.reduce((total, item) => total + item.quantity, 0)} 
           onOpenCart={() => setIsCartOpen(true)}
@@ -630,6 +630,7 @@ function AppContent() {
               <Suspense fallback={<RoutePageFallback />}>
                 <m.div
                   key={location.pathname}
+                  className={location.pathname.startsWith('/admin') ? 'admin-route-stage' : undefined}
                   initial={isStandalone ? { opacity: 0.9 } : false}
                   animate={{ opacity: 1 }}
                   transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
@@ -725,7 +726,7 @@ function AppContent() {
           </PullToRefreshShell>
         </main>
 
-        <Footer compact={isB2BPortal} />
+        {!location.pathname.startsWith('/admin') && <Footer compact={isB2BPortal} />}
 
         {/* Mobile Bottom Navigation: Strictly rendered for installed PWA standalone mode only */}
         {isStandalone && (

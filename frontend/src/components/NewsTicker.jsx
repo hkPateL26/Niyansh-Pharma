@@ -23,66 +23,6 @@ import { useLiveSync, SYNC_EVENTS } from '../utils/liveSync';
 import { useLanguage } from '../context/LanguageContext';
 import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
 
-const getFutureDate = (daysAhead) => new Date(Date.now() + daysAhead * 24 * 60 * 60 * 1000).toISOString();
-
-const FALLBACK_TICKER_ITEMS = [
-  {
-    _id: 'mock-1',
-    title: 'Special Trade Scheme: Buy 10 Get 1 Free on all Daxia Formulations',
-    content: 'Avail 10+1 free bonus strip on Mucidax 600, Clobedax-GM Cream, and Moxidax-D drops throughout this month. Fast dispatch and standard WHO-GMP quality guaranteed across Gujarat.',
-    category: 'Scheme',
-    company: 'DAXIA',
-    isTickerActive: true,
-    priority: 1,
-    expiryDate: getFutureDate(25),
-    createdAt: new Date().toISOString()
-  },
-  {
-    _id: 'mock-2',
-    title: 'New Product Launch: Lulidax 1% Cream 30g & Ketodax 2% Soap',
-    content: 'High-potency dermatological range now available in bulk for wholesale booking. Attractive PTR rates with WHO-GMP certification. Order today for prompt delivery.',
-    category: 'New Launch',
-    company: 'DAXIA',
-    isTickerActive: true,
-    priority: 2,
-    expiryDate: getFutureDate(45),
-    createdAt: new Date().toISOString()
-  },
-  {
-    _id: 'mock-3',
-    title: 'Price Drop Alert: Ceftriaxone 1gm & Pantoprazole 40mg Injections',
-    content: 'Direct manufacturer PTR reduced by 8% on hospital critical care injectable batches. Check revised pricing in Quick Order portal or contact our wholesale desk.',
-    category: 'Price Update',
-    company: 'General',
-    isTickerActive: true,
-    priority: 3,
-    expiryDate: getFutureDate(18),
-    createdAt: new Date().toISOString()
-  },
-  {
-    _id: 'mock-4',
-    title: 'Ayurvedic Rasayan & Herbal Joint Oils Special 15+2 Scheme',
-    content: 'Order 15 boxes of Mahavishgarbha Pain Oil (100ml) or Ashwagandhadax Rasayan (200ml) and receive 2 complimentary retail boxes plus promotional counter displays.',
-    category: 'Scheme',
-    company: 'DAXIA',
-    isTickerActive: true,
-    priority: 1,
-    expiryDate: getFutureDate(30),
-    createdAt: new Date().toISOString()
-  },
-  {
-    _id: 'mock-5',
-    title: 'GST Regulatory Notice: E-Invoicing Updates for Pharma Retailers',
-    content: 'Please ensure valid 15-digit GSTIN is updated on your retailer profile for automated QR code tax invoices and seamless input tax credit compliance.',
-    category: 'Notice',
-    company: 'General',
-    isTickerActive: true,
-    priority: 4,
-    expiryDate: getFutureDate(90),
-    createdAt: new Date().toISOString()
-  }
-];
-
 function NewsTicker() {
   const { t } = useLanguage();
   const [newsList, setNewsList] = useState([]);
@@ -101,14 +41,14 @@ function NewsTicker() {
         throw new Error(`HTTP error! status: ${response.status}`);
       }
       const data = await response.json();
-      if (data && data.success && Array.isArray(data.news) && data.news.length > 0) {
+      if (data && data.success && Array.isArray(data.news)) {
         setNewsList(data.news);
       } else {
-        setNewsList(FALLBACK_TICKER_ITEMS);
+        setNewsList([]);
       }
     } catch (err) {
-      console.warn('News ticker API offline or unreachable, using default announcements:', err.message);
-      setNewsList(FALLBACK_TICKER_ITEMS);
+      console.warn('News ticker API unavailable:', err.message);
+      setNewsList([]);
     } finally {
       setIsLoading(false);
     }
@@ -246,11 +186,14 @@ function NewsTicker() {
     window.open(`https://wa.me/919909923130?text=${encoded}`, '_blank');
   };
 
-  if (newsList.length === 0 && !isLoading) {
+  if (newsList.length === 0) {
     return null;
   }
 
-  const currentItem = newsList[currentIndex] || FALLBACK_TICKER_ITEMS[0];
+  const currentItem = newsList[currentIndex] || newsList[0];
+  if (!currentItem) {
+    return null;
+  }
   const catMeta = getCategoryMeta(currentItem.category);
   const expiryInfo = formatExpiry(currentItem.expiryDate);
 

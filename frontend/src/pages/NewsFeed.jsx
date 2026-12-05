@@ -30,86 +30,6 @@ import {
   X
 } from 'lucide-react';
 
-const FALLBACK_NEWS_ITEMS = [
-  {
-    _id: 'feed-1',
-    title: 'Special Monsoon Scheme: Buy 10 Get 1 Free on all Daxia Formulations',
-    content: 'Avail 10+1 free bonus strip on Mucidax 600, Clobedax-GM Cream, and Moxidax-D drops throughout this month. Fast dispatch and standard WHO-GMP quality guaranteed across Gujarat.',
-    category: 'Scheme',
-    company: 'DAXIA',
-    isTickerActive: true,
-    priority: 1,
-    expiryDate: '2026-09-30T23:59:59.000Z',
-    createdAt: '2026-08-20T10:00:00.000Z'
-  },
-  {
-    _id: 'feed-2',
-    title: 'New Product Launch: Lulidax 1% Cream 30g & Ketodax 2% Soap',
-    content: 'High-potency dermatological range now available in bulk for wholesale booking. Attractive PTR rates with WHO-GMP certification. Order today for prompt delivery to pharmacies and clinics.',
-    category: 'New Launch',
-    company: 'DAXIA',
-    isTickerActive: true,
-    priority: 2,
-    expiryDate: '2026-10-15T23:59:59.000Z',
-    createdAt: '2026-08-19T14:30:00.000Z'
-  },
-  {
-    _id: 'feed-3',
-    title: 'Price Drop Alert: Ceftriaxone 1gm & Pantoprazole 40mg Injections',
-    content: 'Direct manufacturer PTR reduced by 8% on hospital critical care injectable batches. Check revised pricing in Quick Order portal or contact our wholesale distribution desk.',
-    category: 'Price Update',
-    company: 'General',
-    isTickerActive: true,
-    priority: 3,
-    expiryDate: '2026-09-15T23:59:59.000Z',
-    createdAt: '2026-08-18T09:15:00.000Z'
-  },
-  {
-    _id: 'feed-4',
-    title: 'Ayurvedic Rasayan & Herbal Joint Oils Special 15+2 Scheme',
-    content: 'Order 15 boxes of Mahavishgarbha Pain Oil (100ml) or Ashwagandhadax Rasayan (200ml) and receive 2 complimentary retail boxes plus promotional counter display standees.',
-    category: 'Scheme',
-    company: 'DAXIA',
-    isTickerActive: true,
-    priority: 1,
-    expiryDate: '2026-09-25T23:59:59.000Z',
-    createdAt: '2026-08-17T11:45:00.000Z'
-  },
-  {
-    _id: 'feed-5',
-    title: 'GST Regulatory Notice: E-Invoicing Updates for Pharma Retailers',
-    content: 'Please ensure valid 15-digit GSTIN is updated on your retailer profile for automated QR code tax invoices and seamless input tax credit reconciliation.',
-    category: 'Notice',
-    company: 'General',
-    isTickerActive: true,
-    priority: 4,
-    expiryDate: '2026-12-31T23:59:59.000Z',
-    createdAt: '2026-08-16T08:00:00.000Z'
-  },
-  {
-    _id: 'feed-6',
-    title: 'Cipla Critical Care & Respiratory Portfolio Bulk Rebate Offer',
-    content: 'Special 5% trade discount on inhalers, respules, and nebulization solutions for qualifying bulk orders above 50 units. Valid across all certified retail chemists.',
-    category: 'Scheme',
-    company: 'Cipla',
-    isTickerActive: true,
-    priority: 2,
-    expiryDate: '2026-09-28T23:59:59.000Z',
-    createdAt: '2026-08-15T16:20:00.000Z'
-  },
-  {
-    _id: 'feed-7',
-    title: 'Troikaa & Namcare Injectable Supply Assurance Announcement',
-    content: 'Fresh batches of Diclofenac 75mg/ml and Paracetamol IV infusions have arrived with 24-month shelf life. Pre-order open for Saurashtra hospital chains.',
-    category: 'Market News',
-    company: 'Troikaa',
-    isTickerActive: false,
-    priority: 3,
-    expiryDate: '2026-10-01T23:59:59.000Z',
-    createdAt: '2026-08-14T12:00:00.000Z'
-  }
-];
-
 const CATEGORIES = [
   { id: 'All', label: 'All Updates', icon: Globe },
   { id: 'Scheme', label: 'Schemes', icon: Flame },
@@ -148,14 +68,15 @@ function NewsFeed() {
         throw new Error(`Server returned ${response.status}`);
       }
       const data = await response.json();
-      if (data && data.success && Array.isArray(data.news) && data.news.length > 0) {
+      if (data && data.success && Array.isArray(data.news)) {
         setNews(data.news);
       } else {
-        setNews(FALLBACK_NEWS_ITEMS);
+        setNews([]);
       }
     } catch (err) {
-      console.warn('Could not fetch news from server, using preloaded updates:', err.message);
-      setNews(FALLBACK_NEWS_ITEMS);
+      console.error('Could not fetch news from server:', err.message);
+      setError('Unable to load latest news and schemes right now.');
+      setNews([]);
     } finally {
       if (!isSilent) setLoading(false);
     }

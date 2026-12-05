@@ -1342,47 +1342,19 @@ function QuickOrder() {
         throw new Error('Ledger data not found');
       }
     } catch (err) {
-      console.warn('Ledger fetch fallback mock:', err);
-      // Fallback mock ledger
+      console.error('Error fetching live retailer ledger:', err);
       setLedgerData({
         retailerMobile: targetMobile,
         shopName: shopName || 'Retailer Pharmacy',
-        email: retailerEmail || 'pharmacy@gmail.com',
-        gstin: gstin || '24AAACS1234F1Z5',
-        totalBilled: 125000,
-        totalPaid: 85000,
-        outstandingBalance: 40000,
-        creditLimit: 150000,
-        invoices: [
-          {
-            invoiceNumber: 'INV-2026-0812',
-            date: new Date(Date.now() - 20 * 86400000).toISOString(),
-            dueDate: new Date(Date.now() + 5 * 86400000).toISOString(),
-            amount: 45000,
-            paidAmount: 45000,
-            balance: 0,
-            status: 'Paid'
-          },
-          {
-            invoiceNumber: 'INV-2026-0888',
-            date: new Date(Date.now() - 5 * 86400000).toISOString(),
-            dueDate: new Date(Date.now() + 15 * 86400000).toISOString(),
-            amount: 40000,
-            paidAmount: 0,
-            balance: 40000,
-            status: 'Pending'
-          }
-        ],
-        payments: [
-          {
-            paymentId: 'PMT-9812',
-            date: new Date(Date.now() - 10 * 86400000).toISOString(),
-            amount: 45000,
-            method: 'UPI',
-            transactionRef: 'UPI/260810381920',
-            notes: 'Cleared INV-2026-0812'
-          }
-        ]
+        email: retailerEmail || '',
+        gstin: gstin || '',
+        totalBilled: 0,
+        totalPaid: 0,
+        outstandingBalance: 0,
+        creditLimit: 100000,
+        invoices: [],
+        payments: [],
+        loadError: 'Could not reach ledger server. Please retry shortly.'
       });
     } finally {
       setLedgerLoading(false);

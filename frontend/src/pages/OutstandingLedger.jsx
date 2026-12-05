@@ -38,199 +38,6 @@ import {
 import PaymentGatewayModal from '../components/PaymentGatewayModal';
 import { getPaymentStatusMeta, getMethodLabel, isPaymentCleared, isPaymentPending } from '../utils/paymentStatusBadge';
 
-// Robust fallback ledger data covering the 3 primary wholesale retailer accounts
-const FALLBACK_LEDGERS = {
-  '9825012345': {
-    retailerMobile: '9825012345',
-    shopName: 'Shanti Medico',
-    email: 'shanti.medico@gmail.com',
-    gstin: '24AAACS1234F1Z5',
-    totalBilled: 145200,
-    totalPaid: 98000,
-    outstandingBalance: 47200,
-    creditLimit: 150000,
-    invoices: [
-      {
-        invoiceNumber: 'INV-2026-0801',
-        date: '2026-07-15T00:00:00.000Z',
-        dueDate: '2026-08-05T00:00:00.000Z',
-        amount: 32000,
-        paidAmount: 32000,
-        balance: 0,
-        status: 'Paid',
-      },
-      {
-        invoiceNumber: 'INV-2026-0824',
-        date: '2026-07-28T00:00:00.000Z',
-        dueDate: '2026-08-18T00:00:00.000Z',
-        amount: 66000,
-        paidAmount: 66000,
-        balance: 0,
-        status: 'Paid',
-      },
-      {
-        invoiceNumber: 'INV-2026-0872',
-        date: '2026-08-05T00:00:00.000Z',
-        dueDate: '2026-08-26T00:00:00.000Z',
-        amount: 28500,
-        paidAmount: 0,
-        balance: 28500,
-        status: 'Pending',
-      },
-      {
-        invoiceNumber: 'INV-2026-0899',
-        date: '2026-08-14T00:00:00.000Z',
-        dueDate: '2026-09-04T00:00:00.000Z',
-        amount: 18700,
-        paidAmount: 0,
-        balance: 18700,
-        status: 'Pending',
-      },
-    ],
-    payments: [
-      {
-        paymentId: 'PMT-1001',
-        date: '2026-07-25T14:30:00.000Z',
-        amount: 32000,
-        method: 'UPI',
-        transactionRef: 'UPI/260725183921',
-        notes: 'Cleared against INV-2026-0801',
-      },
-      {
-        paymentId: 'PMT-1002',
-        date: '2026-08-10T11:15:00.000Z',
-        amount: 66000,
-        method: 'NetBanking',
-        transactionRef: 'NEFT/HDFC26081029',
-        notes: 'Full payment INV-2026-0824',
-      },
-    ],
-  },
-  '9876543210': {
-    retailerMobile: '9876543210',
-    shopName: 'Patel Pharmacy',
-    email: 'patel.pharmacy.ahmedabad@gmail.com',
-    gstin: '24ABCDE5678G1Z2',
-    totalBilled: 220000,
-    totalPaid: 145000,
-    outstandingBalance: 75000,
-    creditLimit: 200000,
-    invoices: [
-      {
-        invoiceNumber: 'INV-2026-0710',
-        date: '2026-06-20T00:00:00.000Z',
-        dueDate: '2026-07-11T00:00:00.000Z',
-        amount: 85000,
-        paidAmount: 85000,
-        balance: 0,
-        status: 'Paid',
-      },
-      {
-        invoiceNumber: 'INV-2026-0785',
-        date: '2026-07-12T00:00:00.000Z',
-        dueDate: '2026-08-02T00:00:00.000Z',
-        amount: 60000,
-        paidAmount: 60000,
-        balance: 0,
-        status: 'Paid',
-      },
-      {
-        invoiceNumber: 'INV-2026-0842',
-        date: '2026-07-20T00:00:00.000Z',
-        dueDate: '2026-08-10T00:00:00.000Z',
-        amount: 45000,
-        paidAmount: 0,
-        balance: 45000,
-        status: 'Overdue',
-      },
-      {
-        invoiceNumber: 'INV-2026-0891',
-        date: '2026-08-08T00:00:00.000Z',
-        dueDate: '2026-08-29T00:00:00.000Z',
-        amount: 30000,
-        paidAmount: 0,
-        balance: 30000,
-        status: 'Pending',
-      },
-    ],
-    payments: [
-      {
-        paymentId: 'PMT-2001',
-        date: '2026-07-05T16:20:00.000Z',
-        amount: 85000,
-        method: 'Cheque',
-        transactionRef: 'CHQ-984021-SBI',
-        notes: 'Cheque Cleared for June batch',
-      },
-      {
-        paymentId: 'PMT-2002',
-        date: '2026-07-28T09:45:00.000Z',
-        amount: 60000,
-        method: 'UPI',
-        transactionRef: 'UPI/260728994812',
-        notes: 'Payment for July order',
-      },
-    ],
-  },
-  '9316566894': {
-    retailerMobile: '9316566894',
-    shopName: 'City Chemist',
-    email: 'citychemist.surat@gmail.com',
-    gstin: '24XYZPA9988B1Z7',
-    totalBilled: 94500,
-    totalPaid: 65000,
-    outstandingBalance: 29500,
-    creditLimit: 100000,
-    invoices: [
-      {
-        invoiceNumber: 'INV-2026-0812',
-        date: '2026-07-18T00:00:00.000Z',
-        dueDate: '2026-08-08T00:00:00.000Z',
-        amount: 40000,
-        paidAmount: 40000,
-        balance: 0,
-        status: 'Paid',
-      },
-      {
-        invoiceNumber: 'INV-2026-0865',
-        date: '2026-08-02T00:00:00.000Z',
-        dueDate: '2026-08-23T00:00:00.000Z',
-        amount: 25000,
-        paidAmount: 25000,
-        balance: 0,
-        status: 'Paid',
-      },
-      {
-        invoiceNumber: 'INV-2026-0905',
-        date: '2026-08-16T00:00:00.000Z',
-        dueDate: '2026-09-06T00:00:00.000Z',
-        amount: 29500,
-        paidAmount: 0,
-        balance: 29500,
-        status: 'Pending',
-      },
-    ],
-    payments: [
-      {
-        paymentId: 'PMT-3001',
-        date: '2026-07-29T18:00:00.000Z',
-        amount: 40000,
-        method: 'UPI',
-        transactionRef: 'UPI/260729381920',
-        notes: 'Auto-verified UPI Payment',
-      },
-      {
-        paymentId: 'PMT-3002',
-        date: '2026-08-12T12:30:00.000Z',
-        amount: 25000,
-        method: 'Card',
-        transactionRef: 'CARD/TXN882910',
-        notes: 'Debit Card Portal Pay',
-      },
-    ],
-  },
-};
-
 export default function OutstandingLedger({ user }) {
   const { t } = useLanguage();
   const { token, user: authUser } = useAuth();
@@ -243,15 +50,26 @@ export default function OutstandingLedger({ user }) {
     effectiveUser?.phone ||
     effectiveUser?.mobile ||
     localStorage.getItem('niyansh_retailer_mobile') ||
-    '9825012345';
+    '';
 
   const [activeMobile, setActiveMobile] = useState(initialMobile);
   const [searchInput, setSearchInput] = useState(initialMobile);
   const [isSwitchAccountOpen, setIsSwitchAccountOpen] = useState(false);
 
-  // Ledger state
-  const [ledgerData, setLedgerData] = useState(FALLBACK_LEDGERS[initialMobile] || FALLBACK_LEDGERS['9825012345']);
-  const [isLoading, setIsLoading] = useState(false);
+  // Ledger state (real database records only)
+  const [ledgerData, setLedgerData] = useState({
+    retailerMobile: initialMobile,
+    shopName: effectiveUser?.companyName || effectiveUser?.name || '',
+    email: effectiveUser?.email || '',
+    gstin: effectiveUser?.gstin || '',
+    totalBilled: 0,
+    totalPaid: 0,
+    outstandingBalance: 0,
+    creditLimit: 100000,
+    invoices: [],
+    payments: [],
+  });
+  const [isLoading, setIsLoading] = useState(Boolean(initialMobile));
   const [lastSyncTime, setLastSyncTime] = useState(new Date());
 
   // Filter & Search states
@@ -312,31 +130,23 @@ export default function OutstandingLedger({ user }) {
         setLedgerData(data.ledger);
         setLastSyncTime(new Date());
       } else {
-        // Fallback to mock data if not found or server is down
-        if (FALLBACK_LEDGERS[cleanMobile]) {
-          setLedgerData(FALLBACK_LEDGERS[cleanMobile]);
-        } else {
-          // Generate new mock ledger for this mobile
-          setLedgerData({
-            retailerMobile: cleanMobile,
-            shopName: `Retailer ${cleanMobile}`,
-            email: `retailer.${cleanMobile}@niyanshpharma.com`,
-            gstin: '24AAAAA0000A1Z5',
-            totalBilled: 0,
-            totalPaid: 0,
-            outstandingBalance: 0,
-            creditLimit: 100000,
-            invoices: [],
-            payments: [],
-          });
-        }
+        setLedgerData({
+          retailerMobile: cleanMobile,
+          shopName: effectiveUser?.companyName || effectiveUser?.name || `Retailer ${cleanMobile}`,
+          email: effectiveUser?.email || '',
+          gstin: effectiveUser?.gstin || '',
+          totalBilled: 0,
+          totalPaid: 0,
+          outstandingBalance: 0,
+          creditLimit: 100000,
+          invoices: [],
+          payments: [],
+        });
         setLastSyncTime(new Date());
       }
     } catch (err) {
-      console.warn('API error, using local fallback ledger:', err);
-      if (FALLBACK_LEDGERS[cleanMobile]) {
-        setLedgerData(FALLBACK_LEDGERS[cleanMobile]);
-      }
+      console.error('Error loading live ledger:', err);
+      showToast('Unable to fetch latest ledger from server. Please check connection.');
       setLastSyncTime(new Date());
     } finally {
       setIsLoading(false);
@@ -753,20 +563,22 @@ Rajkot, Gujarat`);
             </div>
 
             {/* 10-Digit Mobile Search Form */}
-            <form onSubmit={handleSearchSubmit} style={{ display: 'flex', gap: '10px', marginBottom: '16px' }}>
-              <div style={{ position: 'relative', flex: 1 }}>
+            <form onSubmit={handleSearchSubmit} style={{ display: 'flex', gap: '10px', marginBottom: '4px', flexWrap: 'wrap' }}>
+              <div style={{ position: 'relative', flex: '1 1 240px' }}>
                 <Search size={18} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: '#94a3b8' }} />
                 <input
                   type="tel"
                   maxLength={10}
-                  placeholder="Enter 10-digit Retailer Mobile Number (e.g. 9825012345)"
+                  placeholder="Enter your 10-digit Registered Chemist Mobile Number"
                   value={searchInput}
                   onChange={(e) => setSearchInput(e.target.value.replace(/\D/g, '').slice(0, 10))}
                   style={{
                     width: '100%',
                     padding: '10px 12px 10px 38px',
                     borderRadius: '8px',
-                    border: '1px solid #cbd5e1',
+                    border: '1px solid var(--border-medium, #cbd5e1)',
+                    backgroundColor: 'var(--bg-input, #ffffff)',
+                    color: 'var(--text-dark)',
                     fontSize: '0.92rem',
                     fontWeight: 600
                   }}
@@ -787,61 +599,6 @@ Rajkot, Gujarat`);
                 Fetch Statement
               </button>
             </form>
-
-            {/* Quick Demo Switcher Pills */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
-              <span style={{ fontSize: '0.8rem', fontWeight: 600, color: '#64748b' }}>{t('ledger.quickSampleAccounts', 'Quick Sample Accounts:')}</span>
-              <button
-                type="button"
-                onClick={() => handleSwitchAccount('9825012345')}
-                style={{
-                  padding: '6px 12px',
-                  borderRadius: '8px',
-                  fontSize: '0.8rem',
-                  fontWeight: 700,
-                  backgroundColor: activeMobile === '9825012345' ? 'var(--primary-blue, #0a365c)' : 'var(--bg-surface-alt, #eef2f7)',
-                  color: activeMobile === '9825012345' ? '#ffffff' : 'var(--text-medium)',
-                  border: '1px solid var(--border-medium)',
-                  cursor: 'pointer'
-                }}
-              >
-                Shanti Medico (9825012345) • ₹47.2k Due
-              </button>
-
-              <button
-                type="button"
-                onClick={() => handleSwitchAccount('9876543210')}
-                style={{
-                  padding: '6px 12px',
-                  borderRadius: '8px',
-                  fontSize: '0.8rem',
-                  fontWeight: 700,
-                  backgroundColor: activeMobile === '9876543210' ? 'var(--primary-blue, #0a365c)' : 'var(--bg-surface-alt, #eef2f7)',
-                  color: activeMobile === '9876543210' ? '#ffffff' : 'var(--text-medium)',
-                  border: '1px solid var(--border-medium)',
-                  cursor: 'pointer'
-                }}
-              >
-                Patel Pharmacy (9876543210) • ₹75k Overdue
-              </button>
-
-              <button
-                type="button"
-                onClick={() => handleSwitchAccount('9316566894')}
-                style={{
-                  padding: '6px 12px',
-                  borderRadius: '8px',
-                  fontSize: '0.8rem',
-                  fontWeight: 700,
-                  backgroundColor: activeMobile === '9316566894' ? 'var(--primary-blue, #0a365c)' : 'var(--bg-surface-alt, #eef2f7)',
-                  color: activeMobile === '9316566894' ? '#ffffff' : 'var(--text-medium)',
-                  border: '1px solid var(--border-medium)',
-                  cursor: 'pointer'
-                }}
-              >
-                City Chemist (9316566894) • ₹29.5k Due
-              </button>
-            </div>
           </div>
         )}
 

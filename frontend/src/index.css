@@ -3830,7 +3830,7 @@ body.dark-theme {
 .admin-layout-container {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
-  gap: 24px;
+  gap: clamp(16px, 1.8vw, 24px);
   align-items: start;
 }
 
@@ -6657,5 +6657,159 @@ html, body {
     grid-template-columns: 1fr !important;
   }
 }
+
+/* ==========================================================================
+   ADMIN BOUNDED VIEWPORT APP-SHELL & CONTAINER-QUERY RESPONSIVENESS
+   Keeps desktop Admin header fixed-top, sidebar + right pane locked to
+   exact equal viewport height, and scrolls all long lists cleanly inside
+   .admin-main-scroll-pane without pushing the screen down.
+   ========================================================================== */
+
+.admin-main-scroll-pane {
+  min-width: 0;
+  width: 100%;
+  box-sizing: border-box;
+  container-type: inline-size;
+  container-name: admin-main;
+}
+
+.admin-main-scroll-pane .card,
+.admin-main-scroll-pane .admin-glass-card,
+.admin-main-scroll-pane .admin-stat-glass-card {
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+/* Automatic container-query grid adaptation when sidebar hovers/expands or screen resizes */
+@container admin-main (max-width: 1060px) {
+  .admin-stat-tiles-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+  .admin-mgmt-kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+}
+
+@container admin-main (max-width: 680px) {
+  .admin-stat-tiles-grid,
+  .admin-stat-5-grid,
+  .admin-funnel-grid,
+  .admin-category-grid,
+  .admin-mgmt-kpis {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+}
+
+@media (min-width: 993px) {
+  html:has(.admin-main-scroll-pane),
+  body:has(.admin-main-scroll-pane) {
+    height: 100dvh !important;
+    max-height: 100dvh !important;
+    overflow: hidden !important;
+  }
+
+  .admin-app-shell-root:has(.admin-main-scroll-pane) {
+    height: 100dvh !important;
+    max-height: 100dvh !important;
+    overflow: hidden !important;
+    display: flex !important;
+    flex-direction: column !important;
+  }
+
+  .admin-app-shell-root:has(.admin-main-scroll-pane) > header {
+    flex-shrink: 0 !important;
+  }
+
+  .admin-app-shell-root:has(.admin-main-scroll-pane) > main,
+  .admin-app-shell-root:has(.admin-main-scroll-pane) .np-ptr-shell,
+  .admin-app-shell-root:has(.admin-main-scroll-pane) .admin-route-stage {
+    flex: 1 1 auto !important;
+    min-height: 0 !important;
+    display: flex !important;
+    flex-direction: column !important;
+    overflow: hidden !important;
+  }
+
+  .admin-glass-workspace:has(.admin-main-scroll-pane) {
+    flex: 1 1 auto !important;
+    min-height: 0 !important;
+    height: 100% !important;
+    max-height: 100% !important;
+    padding: 14px 0 !important;
+    display: flex !important;
+    flex-direction: column !important;
+    overflow: hidden !important;
+    box-sizing: border-box !important;
+  }
+
+  .admin-workspace-container.admin-layout-container:has(.admin-main-scroll-pane) {
+    flex: 1 1 auto !important;
+    min-height: 0 !important;
+    height: 100% !important;
+    max-height: 100% !important;
+    align-items: stretch !important;
+  }
+
+  .admin-layout-container:has(.admin-main-scroll-pane) .admin-glass-sidebar {
+    position: relative !important;
+    top: 0 !important;
+    height: 100% !important;
+    max-height: 100% !important;
+    align-self: stretch !important;
+  }
+
+  .admin-main-scroll-pane {
+    height: 100% !important;
+    max-height: 100% !important;
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+    overscroll-behavior: contain !important;
+    padding: 2px 10px 24px 2px !important;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(100, 116, 139, 0.42) transparent;
+  }
+
+  .admin-main-scroll-pane::-webkit-scrollbar {
+    width: 7px;
+  }
+
+  .admin-main-scroll-pane::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  .admin-main-scroll-pane::-webkit-scrollbar-thumb {
+    background: rgba(100, 116, 139, 0.38);
+    border-radius: 999px;
+  }
+
+  .admin-main-scroll-pane::-webkit-scrollbar-thumb:hover {
+    background: rgba(15, 118, 110, 0.65);
+  }
+}
+
+/* Dark mode polish across Admin form controls & virtualized surfaces */
+[data-theme="dark"] .admin-main-scroll-pane::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.4);
+}
+
+[data-theme="dark"] .admin-main-scroll-pane select {
+  background-color: var(--bg-input, #131c2e) !important;
+  color: var(--text-dark, #f1f5f9) !important;
+  border-color: var(--border-medium, #2a3a54) !important;
+}
+
+[data-theme="dark"] .admin-virtual-table-wrap thead th {
+  background-color: #132033 !important;
+}
+
+@media (max-width: 560px) {
+  .admin-header-profile-text {
+    display: none !important;
+  }
+  .admin-header-shell .header-brand-logo {
+    height: 54px !important;
+  }
+}
+
 
 

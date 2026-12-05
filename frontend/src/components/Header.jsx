@@ -334,7 +334,7 @@ function Header({
                       border: `1.5px solid ${(adminUser?.role === 'superadmin' || adminUser?.email === 'info@niyanshpharma.com') ? '#f59e0b' : '#0284c7'}`
                     }}
                   />
-                  <div style={{ textAlign: 'left', display: 'flex', flexDirection: 'column' }}>
+                  <div className="admin-header-profile-text" style={{ textAlign: 'left', display: 'flex', flexDirection: 'column' }}>
                     <span style={{ fontSize: '0.82rem', fontWeight: '700', color: isDark ? '#f8fafc' : '#1e293b', lineHeight: 1.1, maxWidth: '120px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                       {adminUser?.name || ((adminUser?.role === 'superadmin' || adminUser?.email === 'info@niyanshpharma.com') ? 'Super Admin' : 'Admin')}
                     </span>

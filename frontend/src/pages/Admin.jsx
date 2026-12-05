@@ -39,613 +39,17 @@ import {
 import ErrorBoundary from '../components/ErrorBoundary';
 import WatermarkedImage, { markUrlAsWatermarked } from '../components/WatermarkedImage';
 import { applyNiyanshWatermark } from '../utils/watermark';
+import { useAutoAnimate } from '@formkit/auto-animate/react';
+import { useVirtualizer } from '@tanstack/react-virtual';
+import { motion } from 'framer-motion';
 
-// ==========================================
-// FALLBACK DATASETS FOR OFFLINE / ROBUST DEMO
-// ==========================================
 
-const FALLBACK_PRODUCTS = [
-  {
-    _id: 'p-1',
-    name: 'MUCIDAX 600 TAB',
-    brand: 'Daxia Healthcare',
-    company: 'DAXIA',
-    category: 'Pharma Products',
-    sku: 'DAX-MUC-600',
-    price: 185.0,
-    mrp: 260.0,
-    inStock: true,
-    packing: '10 x 10 Tablets',
-    composition: 'Acetylcysteine Effervescent 600mg',
-    form: 'Tablet',
-    manufacturer: 'Daxia Healthcare Pvt. Ltd.',
-    imageUrl: 'https://images.unsplash.com/photo-1584308666744-24d5c474f2ae?auto=format&fit=crop&w=400&q=80',
-    description: 'Mucolytic effervescent formulation indicated for respiratory conditions.'
-  },
-  {
-    _id: 'p-2',
-    name: 'AMLOSKY - 2.5 TAB',
-    brand: 'Daxia Healthcare',
-    company: 'DAXIA',
-    category: 'Pharma Products',
-    sku: 'DAX-AML-25',
-    price: 28.5,
-    mrp: 45.0,
-    inStock: true,
-    packing: '10 x 10 Tablets',
-    composition: 'Amlodipine Besylate IP 2.5mg',
-    form: 'Tablet',
-    manufacturer: 'Daxia Healthcare Pvt. Ltd.',
-    imageUrl: 'https://images.unsplash.com/photo-1584017911766-d451b3d0e843?auto=format&fit=crop&w=400&q=80',
-    description: 'First-line calcium channel blocker for hypertension management.'
-  },
-  {
-    _id: 'p-3',
-    name: 'BENIDAX 4 mg TAB',
-    brand: 'Daxia Healthcare',
-    company: 'DAXIA',
-    category: 'Pharma Products',
-    sku: 'DAX-BEN-4',
-    price: 72.0,
-    mrp: 110.0,
-    inStock: true,
-    packing: '10 x 10 Tablets',
-    composition: 'Benidipine Hydrochloride 4mg',
-    form: 'Tablet',
-    manufacturer: 'Daxia Healthcare Pvt. Ltd.',
-    imageUrl: 'https://images.unsplash.com/photo-1471864190281-a93a3070b6de?auto=format&fit=crop&w=400&q=80',
-    description: 'Triple calcium channel blocker for renal protective therapy.'
-  },
-  {
-    _id: 'p-4',
-    name: 'CLOBEDAX-GM CREAM 15g',
-    brand: 'Daxia Healthcare',
-    company: 'DAXIA',
-    category: 'Pharma Products',
-    sku: 'DAX-CLO-GM',
-    price: 48.0,
-    mrp: 75.0,
-    inStock: true,
-    packing: '15g Tube',
-    composition: 'Clobetasol Propionate 0.05% + Neomycin 0.5% + Miconazole 2.0%',
-    form: 'Ointment',
-    manufacturer: 'Daxia Healthcare Pvt. Ltd.',
-    imageUrl: 'https://images.unsplash.com/photo-1556228720-195a672e8a03?auto=format&fit=crop&w=400&q=80',
-    description: 'Broad-spectrum anti-inflammatory, antibacterial & antifungal topical cream.'
-  },
-  {
-    _id: 'p-5',
-    name: 'Ceftriaxone 1gm Injection',
-    brand: 'General Critical Care',
-    company: 'General',
-    category: 'Injectables',
-    sku: 'GEN-CEF-1G',
-    price: 42.0,
-    mrp: 68.0,
-    inStock: true,
-    packing: 'Vial with WFI',
-    composition: 'Ceftriaxone Sodium Sterile IP 1000mg',
-    form: 'Injection',
-    manufacturer: 'General Pharma Partner Units',
-    imageUrl: 'https://images.unsplash.com/photo-1587854692152-cbe660dbde88?auto=format&fit=crop&w=400&q=80',
-    description: 'Third-generation cephalosporin antibiotic injection for hospital use.'
-  }
-];
 
-const FALLBACK_ORDERS = [
-  {
-    _id: 'ord-101',
-    orderNumber: 'NP-ORD-881290-4102',
-    shopName: 'Shanti Medico',
-    retailerMobile: '9825012345',
-    retailerEmail: 'shanti.medico@gmail.com',
-    gstin: '24AAACS1234F1Z5',
-    destinationWhatsApp: '9316566894',
-    items: [
-      {
-        product: 'p-1',
-        productName: 'MUCIDAX 600 TAB',
-        company: 'DAXIA',
-        form: 'Tablet',
-        boxes: 5,
-        unitsPerBox: 10,
-        totalUnits: 50,
-        unitPrice: 185.0,
-        gstRate: 12,
-        itemTotal: 9250.0
-      },
-      {
-        product: 'p-2',
-        productName: 'AMLOSKY - 2.5 TAB',
-        company: 'DAXIA',
-        form: 'Tablet',
-        boxes: 10,
-        unitsPerBox: 10,
-        totalUnits: 100,
-        unitPrice: 28.5,
-        gstRate: 12,
-        itemTotal: 2850.0
-      }
-    ],
-    subTotal: 12100.0,
-    gstAmount: 1452.0,
-    discountAmount: 500.0,
-    grandTotal: 13052.0,
-    paymentStatus: 'Paid',
-    orderStatus: 'Delivered',
-    trackingId: 'NP-TRK-882410-1042',
-    dispatchDetails: {
-      mode: 'transport',
-      transportName: 'Mahasagar Transport',
-      biltyNo: 'LR-2026-4412',
-      dispatchDate: '2026-08-22',
-    },
-    createdAt: '2026-08-22T14:20:00.000Z'
-  },
-  {
-    _id: 'ord-102',
-    orderNumber: 'NP-ORD-773412-8821',
-    shopName: 'Patel Pharmacy',
-    retailerMobile: '9876543210',
-    retailerEmail: 'patel.pharmacy@gmail.com',
-    gstin: '24ABCDE5678G1Z2',
-    destinationWhatsApp: '9316566894',
-    items: [
-      {
-        product: 'p-3',
-        productName: 'BENIDAX 4 mg TAB',
-        company: 'DAXIA',
-        form: 'Tablet',
-        boxes: 8,
-        unitsPerBox: 10,
-        totalUnits: 80,
-        unitPrice: 72.0,
-        gstRate: 12,
-        itemTotal: 5760.0
-      },
-      {
-        product: 'p-4',
-        productName: 'CLOBEDAX-GM CREAM 15g',
-        company: 'DAXIA',
-        form: 'Ointment',
-        boxes: 12,
-        unitsPerBox: 1,
-        totalUnits: 12,
-        unitPrice: 48.0,
-        gstRate: 12,
-        itemTotal: 576.0
-      }
-    ],
-    subTotal: 6336.0,
-    gstAmount: 760.32,
-    discountAmount: 0.0,
-    grandTotal: 7096.32,
-    paymentStatus: 'Partially Paid',
-    orderStatus: 'Dispatched',
-    trackingId: 'NP-TRK-773412-9015',
-    dispatchDetails: {
-      mode: 'courier',
-      courierName: 'Shree Maruti Courier',
-      trackingId: 'NP-TRK-773412-9015',
-      dispatchDate: '2026-08-23',
-    },
-    createdAt: '2026-08-23T10:15:00.000Z'
-  },
-  {
-    _id: 'ord-103',
-    orderNumber: 'NP-ORD-654129-3390',
-    shopName: 'Krishna Medical & Surgical',
-    retailerMobile: '9428123456',
-    retailerEmail: 'krishna.meds.rajkot@yahoo.com',
-    gstin: '24XYZPA9988Q1Z4',
-    destinationWhatsApp: '9316566894',
-    items: [
-      {
-        product: 'p-5',
-        productName: 'Ceftriaxone 1gm Injection',
-        company: 'General',
-        form: 'Injection',
-        boxes: 20,
-        unitsPerBox: 1,
-        totalUnits: 20,
-        unitPrice: 42.0,
-        gstRate: 12,
-        itemTotal: 840.0
-      },
-      {
-        product: 'p-1',
-        productName: 'MUCIDAX 600 TAB',
-        company: 'DAXIA',
-        form: 'Tablet',
-        boxes: 4,
-        unitsPerBox: 10,
-        totalUnits: 40,
-        unitPrice: 185.0,
-        gstRate: 12,
-        itemTotal: 7400.0
-      }
-    ],
-    subTotal: 8240.0,
-    gstAmount: 988.8,
-    discountAmount: 300.0,
-    grandTotal: 8928.8,
-    paymentStatus: 'Pending',
-    orderStatus: 'Confirmed',
-    createdAt: '2026-08-23T12:45:00.000Z'
-  },
-  {
-    _id: 'ord-104',
-    orderNumber: 'NP-ORD-519823-1104',
-    shopName: 'Maruti Pharma Chemist',
-    retailerMobile: '9909988776',
-    retailerEmail: 'maruti.pharma@gmail.com',
-    gstin: '24JKLMN4321P1Z9',
-    destinationWhatsApp: '9316566894',
-    items: [
-      {
-        product: 'p-2',
-        productName: 'AMLOSKY - 2.5 TAB',
-        company: 'DAXIA',
-        form: 'Tablet',
-        boxes: 15,
-        unitsPerBox: 10,
-        totalUnits: 150,
-        unitPrice: 28.5,
-        gstRate: 12,
-        itemTotal: 4275.0
-      }
-    ],
-    subTotal: 4275.0,
-    gstAmount: 513.0,
-    discountAmount: 0.0,
-    grandTotal: 4788.0,
-    paymentStatus: 'Pending',
-    orderStatus: 'Booked',
-    createdAt: '2026-08-23T16:30:00.000Z'
-  }
-];
 
-const FALLBACK_LEDGERS = [
-  {
-    _id: 'led-1',
-    retailerMobile: '9825012345',
-    shopName: 'Shanti Medico',
-    email: 'shanti.medico@gmail.com',
-    gstin: '24AAACS1234F1Z5',
-    totalBilled: 145200,
-    totalPaid: 98000,
-    outstandingBalance: 47200,
-    creditLimit: 150000,
-    invoices: [
-      {
-        invoiceNumber: 'INV-2026-0801',
-        date: '2026-07-15T00:00:00.000Z',
-        dueDate: '2026-08-05T00:00:00.000Z',
-        amount: 32000,
-        paidAmount: 32000,
-        balance: 0,
-        status: 'Paid',
-      },
-      {
-        invoiceNumber: 'INV-2026-0824',
-        date: '2026-07-28T00:00:00.000Z',
-        dueDate: '2026-08-18T00:00:00.000Z',
-        amount: 66000,
-        paidAmount: 66000,
-        balance: 0,
-        status: 'Paid',
-      },
-      {
-        invoiceNumber: 'INV-2026-0872',
-        date: '2026-08-05T00:00:00.000Z',
-        dueDate: '2026-08-26T00:00:00.000Z',
-        amount: 28500,
-        paidAmount: 0,
-        balance: 28500,
-        status: 'Pending',
-      },
-      {
-        invoiceNumber: 'INV-2026-0899',
-        date: '2026-08-14T00:00:00.000Z',
-        dueDate: '2026-08-21T00:00:00.000Z',
-        amount: 18700,
-        paidAmount: 0,
-        balance: 18700,
-        status: 'Overdue',
-      },
-    ],
-    payments: [
-      {
-        paymentId: 'PMT-1001',
-        date: '2026-07-25T14:30:00.000Z',
-        amount: 32000,
-        method: 'UPI',
-        transactionRef: 'UPI/260725183921',
-        notes: 'Cleared against INV-2026-0801',
-      },
-      {
-        paymentId: 'PMT-1002',
-        date: '2026-08-10T11:15:00.000Z',
-        amount: 66000,
-        method: 'NetBanking',
-        transactionRef: 'NEFT/HDFC26081029',
-        notes: 'Full payment INV-2026-0824',
-      },
-    ],
-  },
-  {
-    _id: 'led-2',
-    retailerMobile: '9876543210',
-    shopName: 'Patel Pharmacy',
-    email: 'patel.pharmacy.ahmedabad@gmail.com',
-    gstin: '24ABCDE5678G1Z2',
-    totalBilled: 220000,
-    totalPaid: 145000,
-    outstandingBalance: 75000,
-    creditLimit: 200000,
-    invoices: [
-      {
-        invoiceNumber: 'INV-2026-0710',
-        date: '2026-06-20T00:00:00.000Z',
-        dueDate: '2026-07-11T00:00:00.000Z',
-        amount: 85000,
-        paidAmount: 85000,
-        balance: 0,
-        status: 'Paid',
-      },
-      {
-        invoiceNumber: 'INV-2026-0785',
-        date: '2026-07-10T00:00:00.000Z',
-        dueDate: '2026-07-31T00:00:00.000Z',
-        amount: 60000,
-        paidAmount: 60000,
-        balance: 0,
-        status: 'Paid',
-      },
-      {
-        invoiceNumber: 'INV-2026-0830',
-        date: '2026-08-01T00:00:00.000Z',
-        dueDate: '2026-08-20T00:00:00.000Z',
-        amount: 75000,
-        paidAmount: 0,
-        balance: 75000,
-        status: 'Overdue',
-      },
-    ],
-    payments: [
-      {
-        paymentId: 'PMT-2001',
-        date: '2026-07-05T16:00:00.000Z',
-        amount: 85000,
-        method: 'Cheque',
-        transactionRef: 'CHQ-448102-SBI',
-        notes: 'Cheque cleared INV-0710',
-      },
-      {
-        paymentId: 'PMT-2002',
-        date: '2026-07-28T12:00:00.000Z',
-        amount: 60000,
-        method: 'RTGS',
-        transactionRef: 'RTGS/AXIS26072899',
-        notes: 'Cleared INV-0785',
-      },
-    ],
-  },
-  {
-    _id: 'led-3',
-    retailerMobile: '9428123456',
-    shopName: 'Krishna Medical & Surgical',
-    email: 'krishna.meds.rajkot@yahoo.com',
-    gstin: '24XYZPA9988Q1Z4',
-    totalBilled: 310000,
-    totalPaid: 195000,
-    outstandingBalance: 115000,
-    creditLimit: 120000,
-    invoices: [
-      {
-        invoiceNumber: 'INV-2026-0740',
-        date: '2026-07-02T00:00:00.000Z',
-        dueDate: '2026-07-22T00:00:00.000Z',
-        amount: 120000,
-        paidAmount: 120000,
-        balance: 0,
-        status: 'Paid',
-      },
-      {
-        invoiceNumber: 'INV-2026-0815',
-        date: '2026-07-24T00:00:00.000Z',
-        dueDate: '2026-08-14T00:00:00.000Z',
-        amount: 75000,
-        paidAmount: 75000,
-        balance: 0,
-        status: 'Paid',
-      },
-      {
-        invoiceNumber: 'INV-2026-0888',
-        date: '2026-08-08T00:00:00.000Z',
-        dueDate: '2026-08-20T00:00:00.000Z',
-        amount: 115000,
-        paidAmount: 0,
-        balance: 115000,
-        status: 'Overdue',
-      },
-    ],
-    payments: [
-      {
-        paymentId: 'PMT-3001',
-        date: '2026-07-20T10:00:00.000Z',
-        amount: 120000,
-        method: 'NetBanking',
-        transactionRef: 'NEFT/ICICI26072044',
-        notes: 'Settled INV-0740',
-      },
-      {
-        paymentId: 'PMT-3002',
-        date: '2026-08-12T14:30:00.000Z',
-        amount: 75000,
-        method: 'UPI',
-        transactionRef: 'UPI/260812998811',
-        notes: 'Settled INV-0815',
-      },
-    ],
-  },
-  {
-    _id: 'led-4',
-    retailerMobile: '9909988776',
-    shopName: 'Maruti Pharma Chemist',
-    email: 'maruti.pharma@gmail.com',
-    gstin: '24JKLMN4321P1Z9',
-    totalBilled: 85000,
-    totalPaid: 85000,
-    outstandingBalance: 0,
-    creditLimit: 100000,
-    invoices: [
-      {
-        invoiceNumber: 'INV-2026-0845',
-        date: '2026-08-02T00:00:00.000Z',
-        dueDate: '2026-08-23T00:00:00.000Z',
-        amount: 85000,
-        paidAmount: 85000,
-        balance: 0,
-        status: 'Paid',
-      }
-    ],
-    payments: [
-      {
-        paymentId: 'PMT-4001',
-        date: '2026-08-18T11:00:00.000Z',
-        amount: 85000,
-        method: 'UPI',
-        transactionRef: 'UPI/260818331122',
-        notes: 'Full payment INV-0845',
-      }
-    ],
-  }
-];
 
-const FALLBACK_NEWS = [
-  {
-    _id: 'news-1',
-    title: 'Special Monsoon Scheme: Buy 10 Get 1 Free on all Daxia Formulations',
-    content: 'Avail 10+1 free bonus strip on Mucidax 600, Clobedax-GM Cream, and Moxidax-D drops throughout this month. Fast dispatch and standard WHO-GMP quality guaranteed across Gujarat.',
-    category: 'Scheme',
-    company: 'DAXIA',
-    isTickerActive: true,
-    priority: 1,
-    expiryDate: '2026-09-30T23:59:59.000Z',
-    createdAt: '2026-08-20T10:00:00.000Z'
-  },
-  {
-    _id: 'news-2',
-    title: 'New Product Launch: Lulidax 1% Cream 30g & Ketodax 2% Soap',
-    content: 'High-potency dermatological range now available in bulk for wholesale booking. Attractive PTR rates with WHO-GMP certification. Order today for prompt delivery to pharmacies and clinics.',
-    category: 'New Launch',
-    company: 'DAXIA',
-    isTickerActive: true,
-    priority: 2,
-    expiryDate: '2026-10-15T23:59:59.000Z',
-    createdAt: '2026-08-19T14:30:00.000Z'
-  },
-  {
-    _id: 'news-3',
-    title: 'Price Drop Alert: Ceftriaxone 1gm & Pantoprazole 40mg Injections',
-    content: 'Direct manufacturer PTR reduced by 8% on hospital critical care injectable batches. Check revised pricing in Quick Order portal or contact our wholesale distribution desk.',
-    category: 'Price Update',
-    company: 'General',
-    isTickerActive: true,
-    priority: 3,
-    expiryDate: '2026-09-15T23:59:59.000Z',
-    createdAt: '2026-08-18T09:15:00.000Z'
-  },
-  {
-    _id: 'news-4',
-    title: 'Ayurvedic Rasayan & Herbal Joint Oils Special 15+2 Scheme',
-    content: 'Order 15 boxes of Mahavishgarbha Pain Oil (100ml) or Ashwagandhadax Rasayan (200ml) and receive 2 complimentary retail boxes plus promotional counter display standees.',
-    category: 'Scheme',
-    company: 'DAXIA',
-    isTickerActive: true,
-    priority: 1,
-    expiryDate: '2026-09-25T23:59:59.000Z',
-    createdAt: '2026-08-17T11:45:00.000Z'
-  },
-  {
-    _id: 'news-5',
-    title: 'GST Regulatory Notice: E-Invoicing Updates for Pharma Retailers',
-    content: 'Please ensure valid 15-digit GSTIN is updated on your retailer profile for automated QR code tax invoices and seamless input tax credit reconciliation.',
-    category: 'Notice',
-    company: 'General',
-    isTickerActive: false,
-    priority: 4,
-    expiryDate: '2026-12-31T23:59:59.000Z',
-    createdAt: '2026-08-16T08:00:00.000Z'
-  }
-];
 
-const FALLBACK_ADMINS = [
-  {
-    _id: 'adm-super-1',
-    name: 'Niyansh Super Admin',
-    email: 'info@niyanshpharma.com',
-    role: 'superadmin',
-    phone: '9316566894',
-    plainPassword: 'NiyanshSuper@2026',
-    isActive: true,
-    createdAt: '2026-08-01T00:00:00.000Z',
-    permissions: {
-      canManageProducts: true,
-      canDeleteProducts: true,
-      canBulkImport: true,
-      canManageOrders: true,
-      canManageLedgers: true,
-      canManageCompanies: true,
-      canManageNews: true,
-      canManageEnquiries: true,
-      canClearDatabase: true
-    }
-  },
-  {
-    _id: 'adm-hari-2',
-    name: 'Hari Patel',
-    email: 'hari@niyanshpharma.com',
-    role: 'superadmin',
-    phone: '9825012345',
-    plainPassword: 'admin123',
-    isActive: true,
-    createdAt: '2026-08-01T00:00:00.000Z',
-    permissions: {
-      canManageProducts: true,
-      canDeleteProducts: true,
-      canBulkImport: true,
-      canManageOrders: true,
-      canManageLedgers: true,
-      canManageCompanies: true,
-      canManageNews: true,
-      canManageEnquiries: true,
-      canClearDatabase: true
-    }
-  },
-  {
-    _id: 'adm-ops-3',
-    name: 'Operations Admin',
-    email: 'admin@niyanshpharma.com',
-    role: 'admin',
-    phone: '9316566894',
-    plainPassword: 'admin123',
-    isActive: true,
-    createdAt: '2026-08-01T00:00:00.000Z',
-    permissions: {
-      canManageProducts: true,
-      canDeleteProducts: false,
-      canBulkImport: true,
-      canManageOrders: true,
-      canManageLedgers: false,
-      canManageCompanies: true,
-      canManageNews: true,
-      canManageEnquiries: true,
-      canClearDatabase: false
-    }
-  }
-];
+
+
 
 // Formatting helper
 const formatCurrency = (val) => {
@@ -854,7 +258,7 @@ function Admin() {
   };
 
   // Staff & Admin Management State (SuperAdmin Only)
-  const [adminList, setAdminList] = useState(FALLBACK_ADMINS);
+  const [adminList, setAdminList] = useState([]);
   const [isAdminListLoading, setIsAdminListLoading] = useState(false);
   const [isAdminModalOpen, setIsAdminModalOpen] = useState(false);
   const [editingAdmin, setEditingAdmin] = useState(null);
@@ -981,32 +385,13 @@ function Admin() {
     return 'Good evening';
   };
 
-  // Database / Live States (Cached for Instant 0ms Load)
-  const [products, setProducts] = useState(() => {
-    try {
-      const cached = localStorage.getItem('cached_admin_products');
-      if (cached) {
-        const parsed = JSON.parse(cached);
-        // Clean legacy partial snapshot if stuck below full catalog size
-        if (Array.isArray(parsed) && parsed.length > 0 && parsed.length < 5000) {
-          localStorage.removeItem('cached_admin_products');
-        } else if (Array.isArray(parsed) && parsed.length > 0) {
-          return parsed;
-        }
-      }
-    } catch (_) {}
-    return FALLBACK_PRODUCTS;
-  });
-  const [orders, setOrders] = useState(() => {
-    try {
-      const cached = localStorage.getItem('cached_admin_orders');
-      if (cached) {
-        const parsed = JSON.parse(cached);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
-      }
-    } catch (_) {}
-    return FALLBACK_ORDERS;
-  });
+  // Database / Live States (100% live MongoDB records)
+  const [products, setProducts] = useState([]);
+  const [orders, setOrders] = useState([]);
+  const [chemistsSummary, setChemistsSummary] = useState({ total: 0, approved: 0, pending: 0, rejected: 0 });
+  const [dataSyncError, setDataSyncError] = useState('');
+  const adminMainScrollRef = useRef(null);
+  const productVirtualScrollRef = useRef(null);
   const [ledgers, setLedgers] = useState([]);
   const [news, setNews] = useState([]);
   const [enquiries, setEnquiries] = useState([]);
@@ -1234,6 +619,12 @@ function Admin() {
     el.addEventListener('wheel', handleSidebarWheel, { passive: false });
     return () => el.removeEventListener('wheel', handleSidebarWheel);
   }, [isAuthenticated]);
+
+  useEffect(() => {
+    if (adminMainScrollRef.current && window.innerWidth >= 993) {
+      adminMainScrollRef.current.scrollTop = 0;
+    }
+  }, [activeTab]);
 
   // Form Fields for Add/Edit Product
   const [prodName, setProdName] = useState('');
@@ -1694,7 +1085,7 @@ function Admin() {
     }
   };
 
-  // Fetch all dashboard data when authenticated
+  // Fetch all dashboard data when authenticated (re-runs once adminToken finishes initializing)
   useEffect(() => {
     if (isAuthenticated) {
       fetchDashboardData();
@@ -1704,7 +1095,7 @@ function Admin() {
         fetchAuditLogs();
       }
     }
-  }, [isAuthenticated, isSuperAdmin]);
+  }, [isAuthenticated, isSuperAdmin, adminToken]);
 
   // Refetch audit logs on tab switch or filter changes
   useEffect(() => {
@@ -1733,6 +1124,7 @@ function Admin() {
 
     try {
       const headers = getAuthHeaders();
+      setDataSyncError('');
 
       // 1. Fetch authoritative product stats immediately (lightning fast <50ms)
       fetch('/api/products/stats')
@@ -1740,7 +1132,7 @@ function Admin() {
         .then(sData => {
           if (sData?.stats) {
             setProductAdminStats(sData.stats);
-          } else if (sData?.totalProducts) {
+          } else if (sData?.totalProducts !== undefined) {
             setProductAdminStats({
               totalProducts: sData.totalProducts,
               activeProducts: sData.activeProducts ?? sData.totalProducts,
@@ -1761,16 +1153,15 @@ function Admin() {
             const data = await res.json();
             if (Array.isArray(data.products)) {
               setProducts(data.products);
-              // Clean stale cache to avoid browser 5MB QuotaExceededError
               try { localStorage.removeItem('cached_admin_products'); } catch (_) {}
               if (data.stats) setProductAdminStats(data.stats);
               return;
             }
           }
-          setProducts(prev => prev.length > 0 ? prev : FALLBACK_PRODUCTS);
+          setDataSyncError('Could not load live product catalog from server.');
         } catch (err) {
-          console.warn('Products fast fetch notice:', err.message);
-          setProducts(prev => prev.length > 0 ? prev : FALLBACK_PRODUCTS);
+          console.warn('Products fast fetch error:', err.message);
+          setDataSyncError('Network issue while loading product catalog.');
         } finally {
           setIsLoading(false);
           clearTimeout(safetyTimer);
@@ -1780,32 +1171,50 @@ function Admin() {
       // Trigger products fetch immediately
       fetchProducts();
 
-      // 2. Fetch all other dashboard metrics asynchronously in background (never blocks table)
-      fetch('/api/orders?limit=100', { headers })
-        .then(r => r.ok ? r.json() : { orders: FALLBACK_ORDERS })
-        .then(oData => {
-          if (oData?.orders) {
-            setOrders(oData.orders.length > 0 ? oData.orders : FALLBACK_ORDERS);
-            try { localStorage.setItem('cached_admin_orders', JSON.stringify(oData.orders)); } catch (_) {}
+      // Fetch real chemist roster counts for Overview & navigation badges
+      fetch('/api/users/chemists', { headers })
+        .then(async r => ({ ok: r.ok, status: r.status, data: await r.json().catch(() => ({})) }))
+        .then(({ ok, status, data }) => {
+          if (ok && data?.success && Array.isArray(data.chemists)) {
+            const list = data.chemists;
+            setChemistsSummary({
+              total: list.length,
+              approved: list.filter(c => c.status === 'approved' || c.isApproved === true).length,
+              pending: list.filter(c => c.status !== 'approved' && !c.isApproved && c.status !== 'rejected').length,
+              rejected: list.filter(c => c.status === 'rejected').length,
+            });
+          } else if (status === 401 && headers.Authorization) {
+            setDataSyncError('Admin session token expired or unauthorized. Please re-authenticate or click Refresh.');
           }
         })
-        .catch(() => setOrders(FALLBACK_ORDERS));
+        .catch(() => {});
 
-      fetch('/api/ledger?limit=100', { headers })
-        .then(r => r.ok ? r.json() : { ledgers: FALLBACK_LEDGERS })
-        .then(lData => {
-          if (lData?.ledgers) setLedgers(lData.ledgers.length > 0 ? lData.ledgers : FALLBACK_LEDGERS);
+      // Fetch all other dashboard collections directly from MongoDB (never fake fallbacks)
+      fetch('/api/orders?limit=150', { headers })
+        .then(r => r.ok ? r.json() : null)
+        .then(oData => {
+          if (Array.isArray(oData?.orders)) {
+            setOrders(oData.orders);
+            try { localStorage.removeItem('cached_admin_orders'); } catch (_) {}
+          }
         })
-        .catch(() => setLedgers(FALLBACK_LEDGERS));
+        .catch(() => {});
+
+      fetch('/api/ledger?limit=150', { headers })
+        .then(r => r.ok ? r.json() : null)
+        .then(lData => {
+          if (Array.isArray(lData?.ledgers)) setLedgers(lData.ledgers);
+        })
+        .catch(() => {});
 
       fetchPendingPayments(pendingScope);
 
-      fetch('/api/news?limit=100', { headers })
-        .then(r => r.ok ? r.json() : { news: FALLBACK_NEWS })
+      fetch('/api/news?limit=150', { headers })
+        .then(r => r.ok ? r.json() : null)
         .then(nData => {
-          if (nData?.news) setNews(nData.news.length > 0 ? nData.news : FALLBACK_NEWS);
+          if (Array.isArray(nData?.news)) setNews(nData.news);
         })
-        .catch(() => setNews(FALLBACK_NEWS));
+        .catch(() => {});
 
       fetch('/api/enquiries', { headers })
         .then(r => r.ok ? r.json() : [])
@@ -1983,15 +1392,15 @@ function Admin() {
       let res = await fetch('/api/users/admins', { headers: getAuthHeaders() }).catch(() => null);
       if (res && res.ok) {
         const data = await res.json();
-        if (data.success && Array.isArray(data.admins) && data.admins.length > 0) {
+        if (data.success && Array.isArray(data.admins)) {
           setAdminList(data.admins);
           return;
         }
       }
-      setAdminList(prev => prev.length > 0 ? prev : FALLBACK_ADMINS);
+      setAdminList([]);
     } catch (err) {
-      console.warn('Error fetching admin accounts, using fallback:', err);
-      setAdminList(prev => prev.length > 0 ? prev : FALLBACK_ADMINS);
+      console.error('Error fetching admin accounts:', err);
+      setAdminList([]);
     } finally {
       setIsAdminListLoading(false);
     }
@@ -5354,12 +4763,42 @@ function Admin() {
     };
   }, [products, productAdminStats]);
 
+  const [gridBatchLimit, setGridBatchLimit] = useState(60);
+  const [ordersCardsAnimRef] = useAutoAnimate({ duration: 200 });
+  const [ledgersCardsAnimRef] = useAutoAnimate({ duration: 200 });
+  const [newsListAnimRef] = useAutoAnimate({ duration: 200 });
+  const [enquiriesListAnimRef] = useAutoAnimate({ duration: 200 });
+
+  const isVirtualizedProducts = productPerPage >= 99999;
+
+  useEffect(() => {
+    setGridBatchLimit(60);
+  }, [productSearch, productCategoryFilter, productStockFilter, productActiveFilter, productSort, productPerPage]);
+
   const paginatedProducts = useMemo(() => {
+    if (isVirtualizedProducts) return filteredProducts;
     const start = (productPage - 1) * productPerPage;
     return filteredProducts.slice(start, start + productPerPage);
-  }, [filteredProducts, productPage, productPerPage]);
+  }, [filteredProducts, productPage, productPerPage, isVirtualizedProducts]);
 
-  const totalProductPages = Math.max(1, Math.ceil(filteredProducts.length / productPerPage));
+  const totalProductPages = isVirtualizedProducts ? 1 : Math.max(1, Math.ceil(filteredProducts.length / productPerPage));
+
+  const isVirtualizedProductTable = isVirtualizedProducts && activeTab === 'products' && productViewMode === 'table';
+  const productVirtualizer = useVirtualizer({
+    count: isVirtualizedProductTable ? paginatedProducts.length : 0,
+    getScrollElement: () => productVirtualScrollRef.current,
+    estimateSize: () => 86,
+    overscan: 12,
+  });
+  const virtualProductItems = isVirtualizedProductTable ? productVirtualizer.getVirtualItems() : [];
+  const virtualProductPaddingTop = virtualProductItems.length > 0 ? virtualProductItems[0].start : 0;
+  const virtualProductPaddingBottom =
+    virtualProductItems.length > 0
+      ? Math.max(0, productVirtualizer.getTotalSize() - virtualProductItems[virtualProductItems.length - 1].end)
+      : 0;
+  const displayedTableProducts = isVirtualizedProductTable
+    ? virtualProductItems.map((vItem) => paginatedProducts[vItem.index]).filter(Boolean)
+    : paginatedProducts;
 
   const filteredOrders = useMemo(() => {
     const q = orderSearch.trim().toLowerCase();
@@ -5918,9 +5357,39 @@ function Admin() {
         </aside>
 
         {/* ============================================================
-            COLUMN 2 (RIGHT): MAIN CONTENT AREA
+            COLUMN 2 (RIGHT): BOUNDED SCROLLABLE WORKSPACE AREA
             ============================================================ */}
-        <main style={{ minWidth: 0 }}>
+        <main ref={adminMainScrollRef} data-lenis-prevent="true" className="admin-main-scroll-pane" style={{ minWidth: 0 }}>
+          {dataSyncError && (
+            <div style={{
+              marginBottom: '16px',
+              padding: '12px 16px',
+              borderRadius: '10px',
+              backgroundColor: 'rgba(239, 68, 68, 0.08)',
+              border: '1px solid rgba(239, 68, 68, 0.35)',
+              color: '#ef4444',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '12px',
+              flexWrap: 'wrap',
+              fontSize: '0.86rem',
+              fontWeight: '600'
+            }}>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
+                <AlertCircle size={16} />
+                {dataSyncError}
+              </span>
+              <button
+                type="button"
+                onClick={() => fetchDashboardData(true)}
+                className="btn btn-sm"
+                style={{ backgroundColor: '#ef4444', color: '#ffffff', border: 'none', padding: '5px 12px', fontWeight: '700' }}
+              >
+                <RefreshCw size={13} /> Retry Sync
+              </button>
+            </div>
+          )}
           {/* Mobile & Tablet Responsive Horizontal Tab Bar */}
           <div className="admin-mobile-tabs-bar" style={{ marginBottom: '18px' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px' }}>
@@ -6023,7 +5492,12 @@ function Admin() {
           {isLoading && (activeTab === 'products' ? products.length === 0 : activeTab === 'orders' ? orders.length === 0 : false) ? (
             <SkeletonLoader variant="admin-table" rows={6} />
           ) : (
-            <>
+            <motion.div
+              key={activeTab}
+              initial={{ opacity: 0.92, y: 4 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.16, ease: [0.23, 1, 0.32, 1] }}
+            >
               {/* ==========================================
                   TAB 1: OVERVIEW / COMMAND CENTER (100% REAL DYNAMIC TELEMETRY)
                   ========================================== */}
@@ -6079,7 +5553,7 @@ function Admin() {
                   </div>
 
                   {/* 2. Top Stats Cards Grid (100% Dynamic from live database states) */}
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))', gap: '16px' }}>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))', gap: '16px' }}>
                     
                     {/* Stat 1: Total Orders */}
                     <div 
@@ -6092,13 +5566,13 @@ function Admin() {
                           <span style={{ fontSize: '0.8rem', fontWeight: '700', color: 'var(--text-medium)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
                             Wholesale B2B Orders
                           </span>
-                          <div style={{ fontSize: '1.9rem', fontWeight: '800', color: 'var(--text-dark)', margin: '6px 0 4px 0' }}>
+                          <div className="tabular-nums" style={{ fontSize: '1.9rem', fontWeight: '800', color: 'var(--text-dark)', margin: '6px 0 4px 0' }}>
                             {orders.length}
                           </div>
                           <div style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '0.78rem', color: '#10b981', fontWeight: '700' }}>
-                            <span>{orders.filter(o => (o.status || '').toLowerCase() === 'booked').length} Booked</span>
+                            <span>{orders.filter(o => (o.orderStatus || o.status || 'Booked').toLowerCase() === 'booked').length} Booked</span>
                             <span>•</span>
-                            <span>{orders.filter(o => (o.status || '').toLowerCase() === 'delivered').length} Delivered</span>
+                            <span>{orders.filter(o => (o.orderStatus || o.status || '').toLowerCase() === 'delivered').length} Delivered</span>
                           </div>
                         </div>
                         <div style={{ width: '46px', height: '46px', borderRadius: '14px', backgroundColor: 'rgba(2, 132, 199, 0.12)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#0284c7', flexShrink: 0 }}>
@@ -6118,11 +5592,11 @@ function Admin() {
                           <span style={{ fontSize: '0.8rem', fontWeight: '700', color: 'var(--text-medium)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
                             B2B Chemist Network
                           </span>
-                          <div style={{ fontSize: '1.9rem', fontWeight: '800', color: 'var(--text-dark)', margin: '6px 0 4px 0' }}>
-                            Active
+                          <div className="tabular-nums" style={{ fontSize: '1.9rem', fontWeight: '800', color: 'var(--text-dark)', margin: '6px 0 4px 0' }}>
+                            {chemistsSummary.total} Registered
                           </div>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '0.78rem', color: '#10b981', fontWeight: '700' }}>
-                            <ShieldCheck size={15} /> Verified Retail Pharmacies
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '0.78rem', color: chemistsSummary.pending > 0 ? '#d97706' : '#10b981', fontWeight: '700' }}>
+                            <ShieldCheck size={15} /> {chemistsSummary.approved} Active • {chemistsSummary.pending} Pending KYC
                           </div>
                         </div>
                         <div style={{ width: '46px', height: '46px', borderRadius: '14px', backgroundColor: 'rgba(16, 185, 129, 0.12)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#10b981', flexShrink: 0 }}>
@@ -6142,11 +5616,11 @@ function Admin() {
                           <span style={{ fontSize: '0.8rem', fontWeight: '700', color: 'var(--text-medium)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
                             Catalog Formulations
                           </span>
-                          <div style={{ fontSize: '1.9rem', fontWeight: '800', color: 'var(--text-dark)', margin: '6px 0 4px 0' }}>
+                          <div className="tabular-nums" style={{ fontSize: '1.9rem', fontWeight: '800', color: 'var(--text-dark)', margin: '6px 0 4px 0' }}>
                             {(productStats.totalProducts || products.length).toLocaleString()}
                           </div>
                           <div style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '0.78rem', color: '#0284c7', fontWeight: '700' }}>
-                            <CheckCircle2 size={15} /> {productStats.activeProducts || products.length} Live Formulations
+                            <CheckCircle2 size={15} /> {(productStats.activeProducts ?? products.filter(p => p.isActive !== false).length).toLocaleString()} Live Formulations
                           </div>
                         </div>
                         <div style={{ width: '46px', height: '46px', borderRadius: '14px', backgroundColor: 'rgba(99, 102, 241, 0.12)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#6366f1', flexShrink: 0 }}>
@@ -6166,7 +5640,7 @@ function Admin() {
                           <span style={{ fontSize: '0.8rem', fontWeight: '700', color: 'var(--text-medium)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
                             Outstanding Ledger
                           </span>
-                          <div style={{ fontSize: '1.9rem', fontWeight: '800', color: overdueLedgersCount > 0 ? '#ef4444' : 'var(--text-dark)', margin: '6px 0 4px 0' }}>
+                          <div className="tabular-nums" style={{ fontSize: '1.9rem', fontWeight: '800', color: overdueLedgersCount > 0 ? '#ef4444' : 'var(--text-dark)', margin: '6px 0 4px 0' }}>
                             {totalOutstandingDues > 0 ? '₹' + Math.round(totalOutstandingDues).toLocaleString('en-IN') : '₹0.00'}
                           </div>
                           <div style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '0.78rem', color: overdueLedgersCount > 0 ? '#ef4444' : '#f59e0b', fontWeight: '700' }}>
@@ -6182,7 +5656,7 @@ function Admin() {
                   </div>
 
                   {/* 3. Middle Dynamic Section: Live Orders Pipeline & Real Live Categories */}
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', gap: '18px' }}>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 310px), 1fr))', gap: '18px' }}>
                     
                     {/* Live Order Velocity Pipeline */}
                     <div className="admin-glass-card" style={{ padding: '22px' }}>
@@ -6281,7 +5755,7 @@ function Admin() {
                   </div>
 
                   {/* 4. Recent Wholesale Orders Queue & Telemetry Shortcuts */}
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', gap: '18px' }}>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 310px), 1fr))', gap: '18px' }}>
                     
                     {/* Recent Orders Queue */}
                     <div className="admin-glass-card" style={{ padding: '22px' }}>
@@ -6671,7 +6145,7 @@ function Admin() {
                         <select 
                           value={orderStatusFilter}
                           onChange={(e) => setOrderStatusFilter(e.target.value)}
-                          style={{ padding: '10px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '0.85rem', backgroundColor: '#fff' }}
+                          style={{ padding: '10px 12px', borderRadius: '8px', border: '1px solid var(--border-medium, #cbd5e1)', fontSize: '0.85rem', backgroundColor: 'var(--bg-input, #fff)', color: 'var(--text-dark)' }}
                         >
                           <option value="All">All Orders</option>
                           <option value="Booked">Booked</option>
@@ -6688,7 +6162,7 @@ function Admin() {
                         <select 
                           value={paymentStatusFilter}
                           onChange={(e) => setPaymentStatusFilter(e.target.value)}
-                          style={{ padding: '10px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '0.85rem', backgroundColor: '#fff' }}
+                          style={{ padding: '10px 12px', borderRadius: '8px', border: '1px solid var(--border-medium, #cbd5e1)', fontSize: '0.85rem', backgroundColor: 'var(--bg-input, #fff)', color: 'var(--text-dark)' }}
                         >
                           <option value="All">All Payments</option>
                           <option value="Pending">Pending</option>
@@ -6903,7 +6377,7 @@ function Admin() {
                     </div>
 
                     {/* Pocket Mobile Cards View */}
-                    <div className={`admin-orders-mobile-cards ${orderViewMode === 'table' ? 'mode-mobile-only' : 'mode-always-visible'}`}>
+                    <div ref={ordersCardsAnimRef} className={`admin-orders-mobile-cards ${orderViewMode === 'table' ? 'mode-mobile-only' : 'mode-always-visible'}`}>
                       {filteredOrders.length === 0 ? (
                         <div style={{ textAlign: 'center', padding: '30px', color: 'var(--text-light)' }}>
                           No B2B orders match your current filters.
@@ -7324,7 +6798,7 @@ function Admin() {
                     </div>
 
                     {/* Pocket Mobile Cards View for Ledgers */}
-                    <div className="admin-ledgers-mobile-cards">
+                    <div ref={ledgersCardsAnimRef} className="admin-ledgers-mobile-cards">
                       {filteredLedgers.length === 0 ? (
                         <div style={{ textAlign: 'center', padding: '30px', color: 'var(--text-light)' }}>
                           No retailer ledgers match your search.
@@ -7487,15 +6961,15 @@ function Admin() {
 
                   {/* Filter Toolbar */}
                   <div className="card" style={{ padding: '20px' }}>
-                    <div style={{ display: 'grid', gridTemplateColumns: '1fr auto auto', gap: '15px', alignItems: 'center' }}>
-                      <div style={{ position: 'relative' }}>
+                    <div className="admin-filter-bar" style={{ width: '100%' }}>
+                      <div className="admin-filter-search" style={{ position: 'relative' }}>
                         <Search size={16} style={{ position: 'absolute', left: '14px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-light)' }} />
                         <input 
                           type="text"
                           placeholder="Search announcements by title or content..."
                           value={newsSearch}
                           onChange={(e) => setNewsSearch(e.target.value)}
-                          style={{ width: '100%', padding: '10px 14px 10px 38px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '0.9rem' }}
+                          style={{ width: '100%', padding: '10px 14px 10px 38px', borderRadius: '8px', border: '1px solid var(--border-medium, #cbd5e1)', backgroundColor: 'var(--bg-input)', color: 'var(--text-dark)', fontSize: '0.9rem' }}
                         />
                       </div>
 
@@ -7504,7 +6978,7 @@ function Admin() {
                         <select 
                           value={newsCategoryFilter}
                           onChange={(e) => setNewsCategoryFilter(e.target.value)}
-                          style={{ padding: '10px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '0.85rem', backgroundColor: '#fff' }}
+                          style={{ padding: '10px 12px', borderRadius: '8px', border: '1px solid var(--border-medium, #cbd5e1)', fontSize: '0.85rem', backgroundColor: 'var(--bg-input, #fff)', color: 'var(--text-dark)' }}
                         >
                           <option value="All">All Categories</option>
                           <option value="Scheme">Scheme</option>
@@ -7520,7 +6994,7 @@ function Admin() {
                         <select 
                           value={newsCompanyFilter}
                           onChange={(e) => setNewsCompanyFilter(e.target.value)}
-                          style={{ padding: '10px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '0.85rem', backgroundColor: '#fff' }}
+                          style={{ padding: '10px 12px', borderRadius: '8px', border: '1px solid var(--border-medium, #cbd5e1)', fontSize: '0.85rem', backgroundColor: 'var(--bg-input, #fff)', color: 'var(--text-dark)' }}
                         >
                           <option value="All">All Companies</option>
                           <option value="DAXIA">DAXIA</option>
@@ -7533,7 +7007,7 @@ function Admin() {
                   </div>
 
                   {/* News Announcements List */}
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '15px' }}>
+                  <div ref={newsListAnimRef} style={{ display: 'flex', flexDirection: 'column', gap: '15px' }}>
                     {filteredNews.length === 0 ? (
                       <div className="card" style={{ padding: '50px 20px', textAlign: 'center', color: 'var(--text-light)' }}>
                         No announcements or schemes match your search criteria.
@@ -7799,7 +7273,7 @@ function Admin() {
                             style={{
                               padding: '8px 12px',
                               border: 'none',
-                              backgroundColor: productViewMode === 'table' ? 'var(--primary-blue)' : '#fff',
+                              backgroundColor: productViewMode === 'table' ? 'var(--primary-blue)' : 'var(--bg-input, #fff)',
                               color: productViewMode === 'table' ? '#fff' : 'var(--text-medium)',
                               cursor: 'pointer',
                               display: 'flex',
@@ -7818,7 +7292,7 @@ function Admin() {
                             style={{
                               padding: '8px 12px',
                               border: 'none',
-                              backgroundColor: productViewMode === 'grid' ? 'var(--primary-blue)' : '#fff',
+                              backgroundColor: productViewMode === 'grid' ? 'var(--primary-blue)' : 'var(--bg-input, #fff)',
                               color: productViewMode === 'grid' ? '#fff' : 'var(--text-medium)',
                               cursor: 'pointer',
                               display: 'flex',
@@ -7833,28 +7307,29 @@ function Admin() {
                           </button>
                         </div>
 
-                        {/* Per-page selector */}
+                        {/* Per-page selector (including 60fps @tanstack/react-virtual Show All mode) */}
                         <select
                           value={productPerPage}
                           onChange={(e) => { setProductPerPage(Number(e.target.value)); setProductPage(1); }}
-                          style={{ padding: '8px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '0.85rem', backgroundColor: '#fff', color: 'var(--text-dark)' }}
+                          style={{ padding: '8px 12px', borderRadius: '8px', border: '1px solid var(--border-medium, #cbd5e1)', fontSize: '0.85rem', backgroundColor: 'var(--bg-input, #fff)', color: 'var(--text-dark)' }}
                         >
                           <option value={10}>10 per page</option>
                           <option value={25}>25 per page</option>
                           <option value={50}>50 per page</option>
                           <option value={100}>100 per page</option>
+                          <option value={99999}>Show All ({filteredProducts.length.toLocaleString()} • Virtual Scroll)</option>
                         </select>
                       </div>
                     </div>
 
                     {/* Row 2: Category, Stock, Active, Sort filters */}
-                    <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '12px', paddingTop: '10px', borderTop: '1px solid #f1f5f9' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '12px', paddingTop: '10px', borderTop: '1px solid var(--border-light, #f1f5f9)' }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                         <span style={{ fontSize: '0.8rem', fontWeight: '600', color: 'var(--text-medium)' }}>Category:</span>
                         <select 
                           value={productCategoryFilter} 
                           onChange={(e) => { setProductCategoryFilter(e.target.value); setProductPage(1); }}
-                          style={{ padding: '6px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.85rem', backgroundColor: '#fff' }}
+                          style={{ padding: '6px 10px', borderRadius: '6px', border: '1px solid var(--border-medium, #cbd5e1)', fontSize: '0.85rem', backgroundColor: 'var(--bg-input, #fff)', color: 'var(--text-dark)' }}
                         >
                           <option value="All">All Categories ({uniqueCategories.length})</option>
                           {uniqueCategories.map(cat => (
@@ -7868,7 +7343,7 @@ function Admin() {
                         <select 
                           value={productStockFilter} 
                           onChange={(e) => { setProductStockFilter(e.target.value); setProductPage(1); }}
-                          style={{ padding: '6px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.85rem', backgroundColor: '#fff' }}
+                          style={{ padding: '6px 10px', borderRadius: '6px', border: '1px solid var(--border-medium, #cbd5e1)', fontSize: '0.85rem', backgroundColor: 'var(--bg-input, #fff)', color: 'var(--text-dark)' }}
                         >
                           <option value="All">All Stock</option>
                           <option value="InStock">In Stock Only</option>
@@ -7881,7 +7356,7 @@ function Admin() {
                         <select 
                           value={productActiveFilter} 
                           onChange={(e) => { setProductActiveFilter(e.target.value); setProductPage(1); }}
-                          style={{ padding: '6px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.85rem', backgroundColor: '#fff' }}
+                          style={{ padding: '6px 10px', borderRadius: '6px', border: '1px solid var(--border-medium, #cbd5e1)', fontSize: '0.85rem', backgroundColor: 'var(--bg-input, #fff)', color: 'var(--text-dark)' }}
                         >
                           <option value="All">All Status</option>
                           <option value="Active">Active / Live Only</option>
@@ -7894,7 +7369,7 @@ function Admin() {
                         <select 
                           value={productSort} 
                           onChange={(e) => setProductSort(e.target.value)}
-                          style={{ padding: '6px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.85rem', backgroundColor: '#fff' }}
+                          style={{ padding: '6px 10px', borderRadius: '6px', border: '1px solid var(--border-medium, #cbd5e1)', fontSize: '0.85rem', backgroundColor: 'var(--bg-input, #fff)', color: 'var(--text-dark)' }}
                         >
                           <option value="newest">Recently Added</option>
                           <option value="nameAsc">Name (A → Z)</option>
@@ -7962,11 +7437,23 @@ function Admin() {
                        TABLE & MOBILE CARDS DUAL-MODE VIEW
                        ========================================== */
                     <>
-                      {/* Desktop Data Grid View (Screens >= 993px - Streamlined 5-Column Single View, Zero Horizontal Scroll) */}
+                      {/* Desktop Data Grid View (Screens >= 993px - Streamlined 5-Column Single View + Virtual Scroll when Show All) */}
                       <div className="admin-product-desktop-table card" style={{ padding: '0', overflow: 'hidden' }}>
-                        <div className="admin-table-container" style={{ width: '100%', overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
+                        <div
+                          ref={productVirtualScrollRef}
+                          data-lenis-prevent="true"
+                          className={`admin-table-container ${isVirtualizedProductTable ? 'admin-virtual-table-wrap' : ''}`}
+                          style={{
+                            width: '100%',
+                            overflowX: 'auto',
+                            WebkitOverflowScrolling: 'touch',
+                            ...(isVirtualizedProductTable
+                              ? { maxHeight: 'min(64dvh, 620px)', overflowY: 'auto', overscrollBehavior: 'contain' }
+                              : {})
+                          }}
+                        >
                           <table className="admin-table" style={{ width: '100%', minWidth: '780px', tableLayout: 'auto', borderCollapse: 'collapse' }}>
-                            <thead>
+                            <thead style={isVirtualizedProductTable ? { position: 'sticky', top: 0, zIndex: 2, backgroundColor: 'var(--bg-surface-alt, #f8fafc)' } : undefined}>
                               <tr>
                                 <th style={{ width: '42%', padding: '12px 14px' }}>Product & Formulation</th>
                                 <th style={{ width: '18%', padding: '12px 12px' }}>Category & Tax</th>
@@ -7976,7 +7463,12 @@ function Admin() {
                               </tr>
                             </thead>
                             <tbody>
-                              {paginatedProducts.map((p) => {
+                              {isVirtualizedProductTable && virtualProductPaddingTop > 0 && (
+                                <tr aria-hidden="true">
+                                  <td colSpan={5} style={{ height: `${virtualProductPaddingTop}px`, padding: 0, border: 'none' }} />
+                                </tr>
+                              )}
+                              {displayedTableProducts.map((p) => {
                                 const photoUrl = (p.images && p.images.length > 0) ? p.images[0] : (p.imageUrl || '');
                                 const hasMultiplePhotos = p.images && p.images.length > 1;
                                 const isOutOfStock = !p.inStock || (p.stockQuantity !== undefined && p.stockQuantity <= 0);
@@ -8185,6 +7677,11 @@ function Admin() {
                                   </tr>
                                 );
                               })}
+                              {isVirtualizedProductTable && virtualProductPaddingBottom > 0 && (
+                                <tr aria-hidden="true">
+                                  <td colSpan={5} style={{ height: `${virtualProductPaddingBottom}px`, padding: 0, border: 'none' }} />
+                                </tr>
+                              )}
                             </tbody>
                           </table>
                         </div>
@@ -8409,8 +7906,8 @@ function Admin() {
                     /* ==========================================
                        GRID VIEW
                        ========================================== */
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: '20px' }}>
-                      {paginatedProducts.map((p) => {
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 260px), 1fr))', gap: '20px' }}>
+                      {(isVirtualizedProducts ? paginatedProducts.slice(0, gridBatchLimit) : paginatedProducts).map((p) => {
                         const photoUrl = (p.images && p.images.length > 0) ? p.images[0] : (p.imageUrl || '');
                         const hasMultiplePhotos = p.images && p.images.length > 1;
                         const isOutOfStock = !p.inStock || (p.stockQuantity !== undefined && p.stockQuantity <= 0);
@@ -8599,35 +8096,59 @@ function Admin() {
                   {/* Pagination Bar */}
                   {filteredProducts.length > 0 && (
                     <div className="card" style={{ padding: '14px 20px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '15px' }}>
-                      <div style={{ fontSize: '0.85rem', color: 'var(--text-medium)' }}>
-                        Showing <strong>{((productPage - 1) * productPerPage) + 1}</strong> to <strong>{Math.min(productPage * productPerPage, filteredProducts.length)}</strong> of <strong>{filteredProducts.length}</strong> products
-                      </div>
+                      {isVirtualizedProducts ? (
+                        <>
+                          <div style={{ fontSize: '0.85rem', color: 'var(--text-medium)' }}>
+                            {productViewMode === 'table' ? (
+                              <>Virtual Scroll Active: browsing all <strong>{filteredProducts.length.toLocaleString()}</strong> live products smoothly at 60fps</>
+                            ) : (
+                              <>Showing <strong>{Math.min(gridBatchLimit, filteredProducts.length).toLocaleString()}</strong> of <strong>{filteredProducts.length.toLocaleString()}</strong> matching products</>
+                            )}
+                          </div>
+                          {productViewMode === 'grid' && gridBatchLimit < filteredProducts.length && (
+                            <button
+                              type="button"
+                              onClick={() => setGridBatchLimit(prev => prev + 60)}
+                              className="btn btn-outline btn-sm"
+                              style={{ gap: '6px' }}
+                            >
+                              Load Next 60 ({filteredProducts.length - gridBatchLimit} remaining)
+                            </button>
+                          )}
+                        </>
+                      ) : (
+                        <>
+                          <div style={{ fontSize: '0.85rem', color: 'var(--text-medium)' }}>
+                            Showing <strong>{((productPage - 1) * productPerPage) + 1}</strong> to <strong>{Math.min(productPage * productPerPage, filteredProducts.length)}</strong> of <strong>{filteredProducts.length}</strong> products
+                          </div>
 
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                        <button
-                          type="button"
-                          onClick={() => setProductPage(prev => Math.max(1, prev - 1))}
-                          disabled={productPage === 1}
-                          className="btn btn-outline btn-sm"
-                          style={{ padding: '6px 10px', opacity: productPage === 1 ? 0.5 : 1, cursor: productPage === 1 ? 'not-allowed' : 'pointer', gap: '4px' }}
-                        >
-                          <ChevronLeft size={16} /> Prev
-                        </button>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                            <button
+                              type="button"
+                              onClick={() => setProductPage(prev => Math.max(1, prev - 1))}
+                              disabled={productPage === 1}
+                              className="btn btn-outline btn-sm"
+                              style={{ padding: '6px 10px', opacity: productPage === 1 ? 0.5 : 1, cursor: productPage === 1 ? 'not-allowed' : 'pointer', gap: '4px' }}
+                            >
+                              <ChevronLeft size={16} /> Prev
+                            </button>
 
-                        <span style={{ fontSize: '0.85rem', fontWeight: '600', color: 'var(--text-dark)', padding: '0 8px' }}>
-                          Page {productPage} of {totalProductPages}
-                        </span>
+                            <span style={{ fontSize: '0.85rem', fontWeight: '600', color: 'var(--text-dark)', padding: '0 8px' }}>
+                              Page {productPage} of {totalProductPages}
+                            </span>
 
-                        <button
-                          type="button"
-                          onClick={() => setProductPage(prev => Math.min(totalProductPages, prev + 1))}
-                          disabled={productPage >= totalProductPages}
-                          className="btn btn-outline btn-sm"
-                          style={{ padding: '6px 10px', opacity: productPage >= totalProductPages ? 0.5 : 1, cursor: productPage >= totalProductPages ? 'not-allowed' : 'pointer', gap: '4px' }}
-                        >
-                          Next <ChevronRight size={16} />
-                        </button>
-                      </div>
+                            <button
+                              type="button"
+                              onClick={() => setProductPage(prev => Math.min(totalProductPages, prev + 1))}
+                              disabled={productPage >= totalProductPages}
+                              className="btn btn-outline btn-sm"
+                              style={{ padding: '6px 10px', opacity: productPage >= totalProductPages ? 0.5 : 1, cursor: productPage >= totalProductPages ? 'not-allowed' : 'pointer', gap: '4px' }}
+                            >
+                              Next <ChevronRight size={16} />
+                            </button>
+                          </div>
+                        </>
+                      )}
                     </div>
                   )}
 
@@ -8713,7 +8234,7 @@ function Admin() {
                         <select
                           value={companyCategoryFilter}
                           onChange={(e) => setCompanyCategoryFilter(e.target.value)}
-                          style={{ padding: '8px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '0.85rem', backgroundColor: '#fff' }}
+                          style={{ padding: '8px 12px', borderRadius: '8px', border: '1px solid var(--border-medium, #cbd5e1)', fontSize: '0.85rem', backgroundColor: 'var(--bg-input, #fff)', color: 'var(--text-dark)' }}
                         >
                           {uniqueCompanyCategories.map(cat => (
                             <option key={cat} value={cat}>{cat}</option>
@@ -8885,7 +8406,7 @@ function Admin() {
                       <select 
                         value={enquiryFilter} 
                         onChange={(e) => setEnquiryFilter(e.target.value)}
-                        style={{ padding: '8px 12px', borderRadius: '6px', border: '1px solid var(--border-light)', fontSize: '0.9rem', backgroundColor: '#fff' }}
+                        style={{ padding: '8px 12px', borderRadius: '6px', border: '1px solid var(--border-light)', fontSize: '0.9rem', backgroundColor: 'var(--bg-input, #fff)', color: 'var(--text-dark)' }}
                       >
                         <option value="All">All Submissions</option>
                         <option value="Cart Quote">Quote Carts</option>
@@ -8897,7 +8418,7 @@ function Admin() {
                     </div>
                   </div>
 
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '15px' }}>
+                  <div ref={enquiriesListAnimRef} style={{ display: 'flex', flexDirection: 'column', gap: '15px' }}>
                     {filteredEnquiries.length === 0 ? (
                       <div className="card" style={{ padding: '50px 20px', textAlign: 'center', color: 'var(--text-light)' }}>
                         No enquiries found for the selected filter.
@@ -10871,7 +10392,19 @@ function Admin() {
                   ========================================== */}
               {activeTab === 'chemists' && (
                 <ErrorBoundary title="Chemist Approvals & KYC Console">
-                  <AdminChemistApprovals token={adminToken} showNotification={showToast} />
+                  <AdminChemistApprovals
+                    token={adminToken}
+                    showNotification={showToast}
+                    onChemistsLoaded={(list) => {
+                      if (!Array.isArray(list)) return;
+                      setChemistsSummary({
+                        total: list.length,
+                        approved: list.filter(c => c.status === 'approved' || c.isApproved === true).length,
+                        pending: list.filter(c => c.status !== 'approved' && !c.isApproved && c.status !== 'rejected').length,
+                        rejected: list.filter(c => c.status === 'rejected').length,
+                      });
+                    }}
+                  />
                 </ErrorBoundary>
               )}
 
@@ -11551,15 +11084,15 @@ function Admin() {
               {activeTab === 'traffic' && (
                 <div className="admin-traffic-section animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
                   {/* Top Bar Banner */}
-                  <div className="card" style={{ padding: '20px', borderRadius: '12px', background: 'linear-gradient(135deg, #f0fdf4 0%, #ecfdf5 100%)', border: '1px solid #a7f3d0' }}>
+                  <div className="card" style={{ padding: '20px', borderRadius: '12px', background: 'linear-gradient(135deg, rgba(16, 185, 129, 0.12) 0%, rgba(5, 150, 105, 0.05) 100%)', border: '1px solid rgba(16, 185, 129, 0.3)' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '15px' }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                        <div style={{ width: '44px', height: '44px', borderRadius: '10px', backgroundColor: '#10b981', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', boxShadow: '0 4px 12px rgba(16, 185, 129, 0.3)' }}>
+                        <div style={{ width: '44px', height: '44px', borderRadius: '10px', backgroundColor: '#10b981', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', boxShadow: '0 4px 12px rgba(16, 185, 129, 0.3)', flexShrink: 0 }}>
                           <Globe size={24} />
                         </div>
                         <div>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                            <h2 style={{ fontSize: '1.25rem', fontWeight: '700', color: '#065f46', margin: 0 }}>Live Public Traffic & Visitor Analytics</h2>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                            <h2 style={{ fontSize: '1.25rem', fontWeight: '700', color: 'var(--text-dark)', margin: 0 }}>Live Public Traffic & Visitor Analytics</h2>
                             <span style={{ 
                               display: 'inline-flex', alignItems: 'center', gap: '5px', 
                               backgroundColor: '#059669', color: '#fff', fontSize: '0.7rem', 
@@ -11569,7 +11102,7 @@ function Admin() {
                               Live Engine
                             </span>
                           </div>
-                          <p style={{ margin: '3px 0 0', fontSize: '0.85rem', color: '#047857' }}>
+                          <p style={{ margin: '3px 0 0', fontSize: '0.85rem', color: '#10b981', fontWeight: '600' }}>
                             Real-time tracking of public website visitors, client IP addresses, timestamps with seconds, visited URLs, and referral sources.
                           </p>
                         </div>
@@ -11584,14 +11117,14 @@ function Admin() {
                           style={{
                             display: 'inline-flex', alignItems: 'center', gap: '6px',
                             padding: '7px 12px', borderRadius: '8px', fontSize: '0.82rem', fontWeight: '600',
-                            backgroundColor: visitorAutoRefresh ? '#d1fae5' : '#f3f4f6',
-                            color: visitorAutoRefresh ? '#065f46' : '#6b7280',
-                            border: `1px solid ${visitorAutoRefresh ? '#6ee7b7' : '#e5e7eb'}`,
+                            backgroundColor: visitorAutoRefresh ? 'rgba(16, 185, 129, 0.16)' : 'var(--bg-input)',
+                            color: visitorAutoRefresh ? '#10b981' : 'var(--text-medium)',
+                            border: `1px solid ${visitorAutoRefresh ? 'rgba(16, 185, 129, 0.45)' : 'var(--border-medium)'}`,
                             cursor: 'pointer'
                           }}
                           title="Toggle automatic live polling every 6 seconds"
                         >
-                          <Activity size={14} color={visitorAutoRefresh ? '#059669' : '#9ca3af'} />
+                          <Activity size={14} color={visitorAutoRefresh ? '#10b981' : '#9ca3af'} />
                           {visitorAutoRefresh ? 'Auto-Polling: ON (6s)' : 'Auto-Polling: OFF'}
                         </button>
 
@@ -11601,7 +11134,7 @@ function Admin() {
                           onClick={() => fetchVisitorAnalytics(false)}
                           disabled={visitorLoading}
                           className="btn btn-outline btn-sm"
-                          style={{ borderColor: '#10b981', color: '#059669', backgroundColor: '#fff', fontSize: '0.82rem', padding: '7px 12px' }}
+                          style={{ borderColor: '#10b981', color: '#10b981', backgroundColor: 'var(--bg-input)', fontSize: '0.82rem', padding: '7px 12px' }}
                         >
                           <RefreshCw size={14} className={visitorLoading ? 'animate-spin' : ''} />
                           {visitorLoading ? 'Updating...' : 'Refresh Now'}
@@ -12002,7 +11535,7 @@ function Admin() {
                   </div>
                 </div>
               )}
-            </>
+            </motion.div>
           )}
         </main>
       </div>
