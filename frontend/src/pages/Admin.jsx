@@ -15854,22 +15854,23 @@ _Helpline: +91 9316566894_`;
           MODAL: CREATE / EDIT SUB-ADMIN (SUPERADMIN ONLY)
           ========================================== */}
       {isAdminModalOpen && typeof document !== 'undefined' && createPortal(
-        <div data-lenis-prevent data-modal-lock="true" role="dialog" aria-modal="true" style={{
-          position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
-          width: '100vw', height: '100dvh',
-          backgroundColor: 'rgba(15, 23, 42, 0.75)',
+        <div data-lenis-prevent data-modal-lock="true" style={{
+          position: 'fixed', inset: 0, top: 0, left: 0, right: 0, bottom: 0,
+          width: '100%', height: '100%',
+          backgroundColor: 'rgba(15, 23, 42, 0.78)',
           backdropFilter: 'blur(6px)', WebkitBackdropFilter: 'blur(6px)',
-          zIndex: 100020,
+          zIndex: 10050,
           display: 'flex', alignItems: 'center', justifyContent: 'center',
           padding: '16px', boxSizing: 'border-box',
-          overflow: 'hidden',
+          overflowY: 'auto',
           overscrollBehavior: 'contain'
         }}>
-          <div data-lenis-prevent className="np-modal-shell" style={{
-            backgroundColor: '#ffffff',
+          <div data-lenis-prevent role="dialog" aria-modal="true" className="np-modal-shell" style={{
+            backgroundColor: 'var(--bg-card, #ffffff)',
             borderRadius: '16px',
             width: '100%',
             maxWidth: '680px',
+            margin: 'auto',
             maxHeight: '90dvh',
             display: 'flex',
             flexDirection: 'column',
@@ -16204,28 +16205,29 @@ _Helpline: +91 9316566894_`;
           MODAL: SUPERADMIN / USER PROFILE & SETTINGS
           ========================================== */}
       {isProfileModalOpen && typeof document !== 'undefined' && createPortal(
-        <div data-lenis-prevent data-modal-lock="true" role="dialog" aria-modal="true" style={{
-          position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
-          width: '100vw', height: '100dvh',
-          backgroundColor: 'rgba(15, 23, 42, 0.75)',
+        <div data-lenis-prevent data-modal-lock="true" style={{
+          position: 'fixed', inset: 0, top: 0, left: 0, right: 0, bottom: 0,
+          width: '100%', height: '100%',
+          backgroundColor: 'rgba(15, 23, 42, 0.78)',
           backdropFilter: 'blur(6px)', WebkitBackdropFilter: 'blur(6px)',
-          zIndex: 100020,
+          zIndex: 10050,
           display: 'flex', alignItems: 'center', justifyContent: 'center',
           padding: '16px', boxSizing: 'border-box',
-          overflow: 'hidden',
+          overflowY: 'auto',
           overscrollBehavior: 'contain'
         }}>
-          <div data-lenis-prevent className="np-modal-shell" style={{
-            backgroundColor: '#ffffff',
+          <div data-lenis-prevent role="dialog" aria-modal="true" className="np-modal-shell" style={{
+            backgroundColor: 'var(--bg-card, #ffffff)',
             borderRadius: '16px',
             width: '100%',
             maxWidth: '560px',
+            margin: 'auto',
             maxHeight: '90dvh',
             display: 'flex',
             flexDirection: 'column',
             overflow: 'hidden',
             boxShadow: '0 25px 60px -15px rgba(0,0,0,0.4)',
-            border: isSuperAdmin ? '1.5px solid #fde68a' : '1px solid #cbd5e1'
+            border: isSuperAdmin ? '1.5px solid #fde68a' : '1px solid var(--border-medium, #cbd5e1)'
           }}>
             {/* Header */}
             <div style={{

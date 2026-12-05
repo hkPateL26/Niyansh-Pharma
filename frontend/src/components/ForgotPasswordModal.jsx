@@ -116,15 +116,50 @@ export default function ForgotPasswordModal({
       data-lenis-prevent
       data-modal-lock="true"
       onClick={handleBackdropClick}
-      className="fixed inset-0 z-[10050] flex items-center justify-center p-4 bg-slate-900/65 backdrop-blur-sm animate-fade-in overflow-hidden overscroll-contain"
+      className="animate-fade-in"
+      style={{
+        position: 'fixed',
+        inset: 0,
+        top: 0,
+        left: 0,
+        right: 0,
+        bottom: 0,
+        width: '100%',
+        height: '100%',
+        zIndex: 10050,
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        padding: '16px',
+        backgroundColor: 'rgba(15, 23, 42, 0.72)',
+        backdropFilter: 'blur(6px)',
+        overflowY: 'auto',
+        overflowX: 'hidden',
+        overscrollBehavior: 'contain',
+        boxSizing: 'border-box',
+      }}
     >
       <div
         role="dialog"
         aria-modal="true"
         data-lenis-prevent
         aria-label="Forgot Password Modal"
-        className="relative w-full max-w-md max-h-[90dvh] rounded-2xl border shadow-2xl p-6 sm:p-8 overflow-y-auto overscroll-contain transition-all np-modal-shell"
-        style={{ backgroundColor: 'var(--bg-card, #ffffff)', borderColor: 'var(--border-light, #e2e8f0)', color: 'var(--text-dark, #0f172a)' }}
+        className="np-modal-shell"
+        style={{
+          position: 'relative',
+          width: '100%',
+          maxWidth: '460px',
+          margin: 'auto',
+          maxHeight: 'min(90dvh, calc(100dvh - 32px))',
+          borderRadius: '16px',
+          border: '1px solid var(--border-light, #e2e8f0)',
+          padding: '24px',
+          overflowY: 'auto',
+          overscrollBehavior: 'contain',
+          backgroundColor: 'var(--bg-card, #ffffff)',
+          color: 'var(--text-dark, #0f172a)',
+          boxShadow: '0 24px 60px rgba(4, 15, 28, 0.4)',
+        }}
       >
         {/* Header & Navigation */}
         <div className="flex items-center justify-between mb-5">

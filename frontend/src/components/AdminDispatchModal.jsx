@@ -202,14 +202,12 @@ export default function AdminDispatchModal({
     <div
       data-lenis-prevent
       data-modal-lock="true"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="dispatch-modal-title"
       onClick={(e) => {
         if (e.target === e.currentTarget && !isSubmitting) onClose();
       }}
       style={{
         position: 'fixed',
+        inset: 0,
         top: 0,
         left: 0,
         right: 0,
@@ -223,18 +221,23 @@ export default function AdminDispatchModal({
         justifyContent: 'center',
         alignItems: 'center',
         padding: '16px',
-        overflow: 'hidden',
+        overflowY: 'auto',
+        overflowX: 'hidden',
         overscrollBehavior: 'contain',
         boxSizing: 'border-box',
       }}
     >
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="dispatch-modal-title"
         data-lenis-prevent
         className="card admin-modal-card np-modal-shell"
         style={{
           maxWidth: '620px',
           width: '100%',
-          maxHeight: 'min(92dvh, calc(100% - 16px))',
+          margin: 'auto',
+          maxHeight: 'min(90dvh, calc(100dvh - 32px))',
           overflowY: 'auto',
           WebkitOverflowScrolling: 'touch',
           overscrollBehavior: 'contain',

@@ -515,14 +515,12 @@ export function OrderTrackingModal({ order, isOpen, onClose, fullDetailsUrl }) {
     <div
       data-lenis-prevent
       data-modal-lock="true"
-      role="dialog"
-      aria-modal="true"
-      aria-label={`Live tracking for ${order.orderNumber}`}
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose?.();
       }}
       style={{
         position: 'fixed',
+        inset: 0,
         top: 0,
         left: 0,
         right: 0,
@@ -536,12 +534,16 @@ export function OrderTrackingModal({ order, isOpen, onClose, fullDetailsUrl }) {
         alignItems: 'center',
         justifyContent: 'center',
         padding: '16px',
-        overflow: 'hidden',
+        overflowY: 'auto',
+        overflowX: 'hidden',
         overscrollBehavior: 'contain',
         boxSizing: 'border-box',
       }}
     >
       <m.div
+        role="dialog"
+        aria-modal="true"
+        aria-label={`Live tracking for ${order.orderNumber}`}
         data-lenis-prevent
         className="card np-modal-shell"
         initial={{ opacity: 0, scale: 0.96, y: 8 }}
@@ -551,7 +553,8 @@ export function OrderTrackingModal({ order, isOpen, onClose, fullDetailsUrl }) {
         style={{
           maxWidth: '780px',
           width: '100%',
-          maxHeight: 'min(92dvh, calc(100% - 16px))',
+          margin: 'auto',
+          maxHeight: 'min(90dvh, calc(100dvh - 32px))',
           overflowY: 'auto',
           WebkitOverflowScrolling: 'touch',
           overscrollBehavior: 'contain',

@@ -4878,16 +4878,37 @@ html[lang="gu"] .nav-link, html[lang="hi"] .nav-link {
   white-space: nowrap;
 }
 
-/* Modals & Dialogs Dynamic Viewport & Safe Area Rules (Exclude Vaul & full-height drawers!) */
+/* Backdrop overlays MUST span 100% of the viewport with zero max-height clamp */
+[data-modal-lock="true"],
+.admin-modal-overlay,
+.modal-backdrop-center,
+.sidebar-backdrop {
+  position: fixed !important;
+  inset: 0 !important;
+  top: 0 !important;
+  left: 0 !important;
+  right: 0 !important;
+  bottom: 0 !important;
+  width: 100% !important;
+  max-width: none !important;
+  height: 100vh !important;
+  height: 100dvh !important;
+  min-height: 100vh !important;
+  min-height: 100dvh !important;
+  max-height: none !important;
+  margin: 0 !important;
+}
+
+/* Modals & Dialogs Dynamic Viewport & Safe Area Rules (Strictly inner dialog cards; exclude full-bleed backdrops & Vaul!) */
 .modal-dialog,
-[role="dialog"]:not(.mobile-nav-drawer):not(.sidebar-panel):not(.np-vaul-drawer):not([data-vaul-drawer]) {
+[role="dialog"]:not([data-modal-lock="true"]):not(.admin-modal-overlay):not(.modal-backdrop-center):not(.sidebar-backdrop):not(.mobile-nav-drawer):not(.sidebar-panel):not(.np-vaul-drawer):not([data-vaul-drawer]) {
   max-height: min(92vh, 92dvh);
   box-sizing: border-box;
 }
 
 @media (max-width: 480px) {
   .modal-dialog,
-  [role="dialog"]:not(.mobile-nav-drawer):not(.sidebar-panel):not(.np-vaul-drawer):not([data-vaul-drawer]):not(.np-modal-shell) {
+  [role="dialog"]:not([data-modal-lock="true"]):not(.admin-modal-overlay):not(.modal-backdrop-center):not(.sidebar-backdrop):not(.mobile-nav-drawer):not(.sidebar-panel):not(.np-vaul-drawer):not([data-vaul-drawer]):not(.np-modal-shell) {
     width: calc(100vw - 20px) !important;
     max-width: calc(100vw - 20px) !important;
     margin: 10px auto !important;
