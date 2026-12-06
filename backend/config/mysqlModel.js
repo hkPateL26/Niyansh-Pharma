@@ -1,6 +1,40 @@
 const crypto = require('crypto');
 const { getPool } = require('./db');
 
+// Fast in-memory cache (Redis-like speed without needing external Redis)
+const tableCache = new Map(); // tableName -> Map(cacheKey -> { data, expiresAt })
+const CACHE_TTL_MS = 60 * 1000; // 60 seconds
+
+function getCached(tableName, key) {
+  const tMap = tableCache.get(tableName);
+  if (!tMap) return undefined;
+  const entry = tMap.get(key);
+  if (!entry) return undefined;
+  if (Date.now() > entry.expiresAt) {
+    tMap.delete(key);
+    return undefined;
+  }
+  return entry.data;
+}
+
+function setCached(tableName, key, data) {
+  let tMap = tableCache.get(tableName);
+  if (!tMap) {
+    tMap = new Map();
+    tableCache.set(tableName, tMap);
+  }
+  // Cap per-table cache entries to prevent unbounded RAM growth
+  if (tMap.size > 200) {
+    const firstKey = tMap.keys().next().value;
+    tMap.delete(firstKey);
+  }
+  tMap.set(key, { data, expiresAt: Date.now() + CACHE_TTL_MS });
+}
+
+function invalidateTableCache(tableName) {
+  tableCache.delete(tableName);
+}
+
 function generateObjectId() {
   return crypto.randomBytes(12).toString('hex');
 }
@@ -191,6 +225,7 @@ function createMySQLModel(tableName, defaults = {}) {
         const params = cols.map((k) => serializeValue(this[k]));
         params.push(this._id);
         await pool.query(`UPDATE \`${tableName}\` SET ${setSql} WHERE \`_id\` = ?`, params);
+        invalidateTableCache(tableName);
         return this;
       },
     });
@@ -221,6 +256,10 @@ function createMySQLModel(tableName, defaults = {}) {
 
   Model.find = (query = {}) => {
     return new QueryBuilder(async ({ sort, limit, skip }) => {
+      const cacheKey = `find:${JSON.stringify({ query, sort, limit, skip })}`;
+      const cached = getCached(tableName, cacheKey);
+      if (cached !== undefined) return cached.map((r) => attachMethods({ ...r }));
+
       const pool = getPool();
       const { sql: whereSql, params } = buildWhereClause(query);
       let sql = `SELECT * FROM \`${tableName}\``;
@@ -236,7 +275,9 @@ function createMySQLModel(tableName, defaults = {}) {
         sql += ` LIMIT 18446744073709551615 OFFSET ${skip}`;
       }
       const [rows] = await pool.query(sql, params);
-      return rows.map((r) => attachMethods(hydrateRow(r)));
+      const hydrated = rows.map((r) => hydrateRow(r));
+      setCached(tableName, cacheKey, hydrated);
+      return hydrated.map((r) => attachMethods({ ...r }));
     });
   };
 
@@ -276,6 +317,7 @@ function createMySQLModel(tableName, defaults = {}) {
     const placeholders = keys.map(() => '?').join(', ');
     const params = keys.map((k) => serializeValue(doc[k]));
     await pool.query(`INSERT INTO \`${tableName}\` (${cols}) VALUES (${placeholders})`, params);
+    invalidateTableCache(tableName);
     return attachMethods(doc);
   };
 
@@ -311,6 +353,7 @@ function createMySQLModel(tableName, defaults = {}) {
       const params = keys.map((k) => serializeValue(patch[k]));
       params.push(existing._id);
       await pool.query(`UPDATE \`${tableName}\` SET ${setSql} WHERE \`_id\` = ?`, params);
+      invalidateTableCache(tableName);
     }
     return Model.findById(existing._id);
   };
@@ -324,6 +367,7 @@ function createMySQLModel(tableName, defaults = {}) {
     if (!existing) return null;
     const pool = getPool();
     await pool.query(`DELETE FROM \`${tableName}\` WHERE \`_id\` = ?`, [existing._id]);
+    invalidateTableCache(tableName);
     return existing;
   };
 
@@ -337,6 +381,7 @@ function createMySQLModel(tableName, defaults = {}) {
     let sql = `DELETE FROM \`${tableName}\``;
     if (whereSql) sql += ` WHERE ${whereSql}`;
     const [res] = await pool.query(sql, params);
+    invalidateTableCache(tableName);
     return { deletedCount: res.affectedRows };
   };
 
@@ -350,6 +395,7 @@ function createMySQLModel(tableName, defaults = {}) {
     let sql = `UPDATE \`${tableName}\` SET ${setSql}`;
     if (whereSql) sql += ` WHERE ${whereSql}`;
     const [res] = await pool.query(sql, [...setParams, ...whereParams]);
+    invalidateTableCache(tableName);
     return { modifiedCount: res.affectedRows };
   };
 
