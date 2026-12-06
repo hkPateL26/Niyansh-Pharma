@@ -1,6 +1,6 @@
 const express = require('express');
 const router = express.Router();
-const mongoose = require('mongoose');
+// MySQL-backed user routes
 const jwt = require('jsonwebtoken');
 const multer = require('multer');
 const path = require('path');
