@@ -70,7 +70,7 @@ function hydrateRow(row) {
   return doc;
 }
 
-function buildWhereClause(query = {}) {
+function buildWhereClause(query = {}, tableName = '') {
   const conditions = [];
   const params = [];
 
@@ -80,7 +80,7 @@ function buildWhereClause(query = {}) {
     if (key === '$or' && Array.isArray(val)) {
       const orParts = [];
       for (const sub of val) {
-        const subRes = buildWhereClause(sub);
+        const subRes = buildWhereClause(sub, tableName);
         if (subRes.sql) {
           orParts.push(`(${subRes.sql})`);
           params.push(...subRes.params);
@@ -94,10 +94,41 @@ function buildWhereClause(query = {}) {
 
     if (key === '$and' && Array.isArray(val)) {
       for (const sub of val) {
-        const subRes = buildWhereClause(sub);
+        const subRes = buildWhereClause(sub, tableName);
         if (subRes.sql) {
           conditions.push(`(${subRes.sql})`);
           params.push(...subRes.params);
+        }
+      }
+      continue;
+    }
+
+    if (key === '$text' && val && typeof val === 'object' && typeof val.$search === 'string') {
+      const tokens = val.$search.trim().split(/\s+/).filter((t) => t.length >= 2).slice(0, 4);
+      if (tokens.length > 0 && tableName === 'products') {
+        const tokenParts = [];
+        for (const tok of tokens) {
+          tokenParts.push(
+            "(COALESCE(`name`, '') LIKE ? OR COALESCE(`brand`, '') LIKE ? OR COALESCE(`composition`, '') LIKE ? OR COALESCE(`company`, '') LIKE ? OR COALESCE(`category`, '') LIKE ?)"
+          );
+          const likeTok = `%${tok}%`;
+          params.push(likeTok, likeTok, likeTok, likeTok, likeTok);
+        }
+        conditions.push(`(${tokenParts.join(' OR ')})`);
+      }
+      continue;
+    }
+
+    // Handle dot-notation JSON array checks e.g. { 'payments.0': { $exists: true } }
+    if (key.includes('.')) {
+      const rootField = key.split('.')[0].replace(/[^a-zA-Z0-9_]/g, '');
+      if (!rootField) continue;
+      const colRoot = `\`${rootField}\``;
+      if (val && typeof val === 'object' && val.$exists !== undefined) {
+        if (val.$exists) {
+          conditions.push(`(${colRoot} IS NOT NULL AND CHAR_LENGTH(TRIM(${colRoot})) > 2 AND TRIM(${colRoot}) != '[]' AND TRIM(${colRoot}) != '{}')`);
+        } else {
+          conditions.push(`(${colRoot} IS NULL OR CHAR_LENGTH(TRIM(${colRoot})) <= 2 OR TRIM(${colRoot}) = '[]' OR TRIM(${colRoot}) = '{}')`);
         }
       }
       continue;
@@ -111,10 +142,30 @@ function buildWhereClause(query = {}) {
       conditions.push(`${col} LIKE ?`);
       params.push(`%${val.source}%`);
     } else if (typeof val === 'object' && !Array.isArray(val) && !(val instanceof Date)) {
+      if (val.$exists !== undefined) {
+        if (val.$exists) {
+          conditions.push(`(${col} IS NOT NULL AND ${col} != '')`);
+        } else {
+          conditions.push(`(${col} IS NULL OR ${col} = '')`);
+        }
+      }
       if (val.$regex !== undefined) {
         const pattern = val.$regex instanceof RegExp ? val.$regex.source : String(val.$regex);
         conditions.push(`${col} LIKE ?`);
         params.push(`%${pattern}%`);
+      }
+      if (val.$not !== undefined) {
+        if (val.$not instanceof RegExp) {
+          conditions.push(`(${col} IS NULL OR ${col} NOT LIKE ?)`);
+          params.push(`%${val.$not.source}%`);
+        } else if (val.$not && typeof val.$not === 'object' && val.$not.$regex !== undefined) {
+          const pattern = val.$not.$regex instanceof RegExp ? val.$not.$regex.source : String(val.$not.$regex);
+          conditions.push(`(${col} IS NULL OR ${col} NOT LIKE ?)`);
+          params.push(`%${pattern}%`);
+        } else if (val.$not !== null) {
+          conditions.push(`(${col} IS NULL OR ${col} != ?)`);
+          params.push(serializeValue(val.$not));
+        }
       }
       if (val.$in !== undefined && Array.isArray(val.$in)) {
         if (val.$in.length === 0) {
@@ -172,7 +223,9 @@ function buildOrderBy(sortObj) {
     });
     return parts.length ? `ORDER BY ${parts.join(', ')}` : '';
   }
-  const parts = Object.entries(sortObj).map(([k, v]) => `\`${k}\` ${v === -1 || v === 'desc' ? 'DESC' : 'ASC'}`);
+  const parts = Object.entries(sortObj)
+    .filter(([, v]) => !(v && typeof v === 'object' && v.$meta))
+    .map(([k, v]) => `\`${k}\` ${v === -1 || v === 'desc' ? 'DESC' : 'ASC'}`);
   return parts.length ? `ORDER BY ${parts.join(', ')}` : '';
 }
 
@@ -261,7 +314,7 @@ function createMySQLModel(tableName, defaults = {}) {
       if (cached !== undefined) return cached.map((r) => attachMethods({ ...r }));
 
       const pool = getPool();
-      const { sql: whereSql, params } = buildWhereClause(query);
+      const { sql: whereSql, params } = buildWhereClause(query, tableName);
       let sql = `SELECT * FROM \`${tableName}\``;
       if (whereSql) sql += ` WHERE ${whereSql}`;
       const orderSql = buildOrderBy(sort);
@@ -284,7 +337,7 @@ function createMySQLModel(tableName, defaults = {}) {
   Model.findOne = (query = {}) => {
     return new QueryBuilder(async ({ sort }) => {
       const pool = getPool();
-      const { sql: whereSql, params } = buildWhereClause(query);
+      const { sql: whereSql, params } = buildWhereClause(query, tableName);
       let sql = `SELECT * FROM \`${tableName}\``;
       if (whereSql) sql += ` WHERE ${whereSql}`;
       const orderSql = buildOrderBy(sort);
@@ -334,13 +387,20 @@ function createMySQLModel(tableName, defaults = {}) {
     const existing = await Model.findOne(query);
     if (!existing) {
       if (opts.upsert) {
-        const merged = { ...query, ...(update.$set || update) };
+        const merged = {
+          ...query,
+          ...(update.$setOnInsert || {}),
+          ...(update.$set || (!update.$setOnInsert && !update.$inc ? update : {})),
+        };
         return Model.create(merged);
       }
       return null;
     }
     const pool = getPool();
-    const patch = { ...(update.$set || {}), ...(!update.$set && !update.$inc ? update : {}) };
+    const patch = {
+      ...(update.$set || {}),
+      ...(!update.$set && !update.$inc && !update.$setOnInsert ? update : {}),
+    };
     if (update.$inc) {
       for (const [k, v] of Object.entries(update.$inc)) {
         patch[k] = (Number(existing[k]) || 0) + Number(v);
@@ -353,13 +413,28 @@ function createMySQLModel(tableName, defaults = {}) {
       const params = keys.map((k) => serializeValue(patch[k]));
       params.push(existing._id);
       await pool.query(`UPDATE \`${tableName}\` SET ${setSql} WHERE \`_id\` = ?`, params);
-      invalidateTableCache(tableName);
+      if (!opts._skipCacheInvalidate) {
+        invalidateTableCache(tableName);
+      }
     }
     return Model.findById(existing._id);
   };
 
   Model.findByIdAndUpdate = async (id, update = {}, opts = {}) => {
     return Model.findOneAndUpdate({ _id: String(id) }, update, opts);
+  };
+
+  Model.updateOne = async (query, update = {}, opts = {}) => {
+    const existing = await Model.findOne(query);
+    if (!existing) {
+      if (opts.upsert) {
+        await Model.findOneAndUpdate(query, update, opts);
+        return { matchedCount: 0, modifiedCount: 0, upsertedCount: 1 };
+      }
+      return { matchedCount: 0, modifiedCount: 0, upsertedCount: 0 };
+    }
+    await Model.findOneAndUpdate({ _id: existing._id }, update, { ...opts, upsert: false });
+    return { matchedCount: 1, modifiedCount: 1, upsertedCount: 0 };
   };
 
   Model.findOneAndDelete = async (query) => {
@@ -371,13 +446,18 @@ function createMySQLModel(tableName, defaults = {}) {
     return existing;
   };
 
+  Model.deleteOne = async (query) => {
+    const deleted = await Model.findOneAndDelete(query);
+    return { deletedCount: deleted ? 1 : 0 };
+  };
+
   Model.findByIdAndDelete = async (id) => {
     return Model.findOneAndDelete({ _id: String(id) });
   };
 
   Model.deleteMany = async (query = {}) => {
     const pool = getPool();
-    const { sql: whereSql, params } = buildWhereClause(query);
+    const { sql: whereSql, params } = buildWhereClause(query, tableName);
     let sql = `DELETE FROM \`${tableName}\``;
     if (whereSql) sql += ` WHERE ${whereSql}`;
     const [res] = await pool.query(sql, params);
@@ -387,7 +467,7 @@ function createMySQLModel(tableName, defaults = {}) {
 
   Model.updateMany = async (query = {}, update = {}) => {
     const pool = getPool();
-    const { sql: whereSql, params: whereParams } = buildWhereClause(query);
+    const { sql: whereSql, params: whereParams } = buildWhereClause(query, tableName);
     const patch = { ...(update.$set || update), updatedAt: new Date().toISOString() };
     const keys = Object.keys(patch).filter((k) => k !== '_id');
     const setSql = keys.map((k) => `\`${k}\` = ?`).join(', ');
@@ -401,7 +481,7 @@ function createMySQLModel(tableName, defaults = {}) {
 
   Model.countDocuments = async (query = {}) => {
     const pool = getPool();
-    const { sql: whereSql, params } = buildWhereClause(query);
+    const { sql: whereSql, params } = buildWhereClause(query, tableName);
     let sql = `SELECT COUNT(*) AS cnt FROM \`${tableName}\``;
     if (whereSql) sql += ` WHERE ${whereSql}`;
     const [rows] = await pool.query(sql, params);
@@ -410,11 +490,169 @@ function createMySQLModel(tableName, defaults = {}) {
 
   Model.distinct = async (field, query = {}) => {
     const pool = getPool();
-    const { sql: whereSql, params } = buildWhereClause(query);
+    const { sql: whereSql, params } = buildWhereClause(query, tableName);
     let sql = `SELECT DISTINCT \`${field}\` AS val FROM \`${tableName}\``;
     if (whereSql) sql += ` WHERE ${whereSql}`;
     const [rows] = await pool.query(sql, params);
     return rows.map((r) => parseJsonSafe(r.val)).filter((v) => v !== null && v !== undefined);
+  };
+
+  Model.bulkWrite = async (ops = [], opts = {}) => {
+    const summary = { modifiedCount: 0, upsertedCount: 0, matchedCount: 0, deletedCount: 0 };
+    if (!Array.isArray(ops) || ops.length === 0) return summary;
+
+    const ordered = opts?.ordered !== false;
+    const CONCURRENCY = ordered ? 1 : 6;
+
+    const runSingleOp = async (op) => {
+      if (op.updateOne) {
+        const { filter = {}, update = {}, upsert = false } = op.updateOne;
+        const existing = await Model.findOne(filter);
+        if (!existing) {
+          if (upsert) {
+            await Model.findOneAndUpdate(filter, update, { upsert: true, _skipCacheInvalidate: true });
+            summary.upsertedCount += 1;
+          }
+        } else {
+          await Model.findOneAndUpdate({ _id: existing._id }, update, { upsert: false, _skipCacheInvalidate: true });
+          summary.matchedCount += 1;
+          summary.modifiedCount += 1;
+        }
+      } else if (op.insertOne && op.insertOne.document) {
+        await Model.create(op.insertOne.document);
+        summary.upsertedCount += 1;
+      } else if (op.deleteOne) {
+        const res = await Model.deleteOne(op.deleteOne.filter || {});
+        summary.deletedCount += res.deletedCount || 0;
+      }
+    };
+
+    for (let i = 0; i < ops.length; i += CONCURRENCY) {
+      const slice = ops.slice(i, i + CONCURRENCY);
+      if (ordered) {
+        await runSingleOp(slice[0]);
+      } else {
+        await Promise.all(
+          slice.map((op) =>
+            runSingleOp(op).catch((err) => {
+              console.warn(`bulkWrite notice (${tableName}):`, err.message);
+            })
+          )
+        );
+      }
+    }
+
+    invalidateTableCache(tableName);
+    return summary;
+  };
+
+  Model.aggregate = async (pipeline = []) => {
+    const evalExpr = (expr, doc) => {
+      if (expr === null || expr === undefined) return expr;
+      if (typeof expr === 'string') {
+        return expr.startsWith('$') ? doc[expr.slice(1)] : expr;
+      }
+      if (typeof expr !== 'object' || Array.isArray(expr)) return expr;
+      if (expr.$ifNull && Array.isArray(expr.$ifNull)) {
+        for (const sub of expr.$ifNull) {
+          const v = evalExpr(sub, doc);
+          if (v !== null && v !== undefined && v !== '') return v;
+        }
+        return null;
+      }
+      if (expr.$cond && Array.isArray(expr.$cond) && expr.$cond.length === 3) {
+        const cond = Boolean(evalExpr(expr.$cond[0], doc));
+        return evalExpr(cond ? expr.$cond[1] : expr.$cond[2], doc);
+      }
+      if (expr.$eq && Array.isArray(expr.$eq) && expr.$eq.length === 2) {
+        const a = evalExpr(expr.$eq[0], doc);
+        const b = evalExpr(expr.$eq[1], doc);
+        if (a === b) return true;
+        if ((a === 1 && b === true) || (a === true && b === 1)) return true;
+        if ((a === 0 && b === false) || (a === false && b === 0)) return true;
+        return false;
+      }
+      return expr;
+    };
+
+    let rows = null;
+    for (let idx = 0; idx < pipeline.length; idx++) {
+      const stage = pipeline[idx];
+      if (stage.$match) {
+        if (idx === 0) {
+          rows = await Model.find(stage.$match);
+        } else {
+          if (rows === null) rows = await Model.find({});
+          const m = stage.$match;
+          rows = rows.filter((doc) =>
+            Object.entries(m).every(([k, v]) => {
+              if (typeof v === 'boolean') return Boolean(doc[k]) === v;
+              if (v && typeof v === 'object' && v.$gte !== undefined) return String(doc[k] || '') >= String(v.$gte);
+              return doc[k] === v;
+            })
+          );
+        }
+        continue;
+      }
+
+      if (rows === null) rows = await Model.find({});
+
+      if (stage.$group) {
+        const spec = stage.$group;
+        const groups = new Map();
+        for (const doc of rows) {
+          let groupId;
+          if (spec._id === null) {
+            groupId = null;
+          } else if (typeof spec._id === 'object' && !spec._id.$ifNull) {
+            groupId = {};
+            for (const [gk, gv] of Object.entries(spec._id)) {
+              groupId[gk] = evalExpr(gv, doc);
+            }
+          } else {
+            groupId = evalExpr(spec._id, doc);
+          }
+          const mapKey = JSON.stringify(groupId);
+          let acc = groups.get(mapKey);
+          if (!acc) {
+            acc = { _id: groupId };
+            for (const field of Object.keys(spec)) {
+              if (field !== '_id') acc[field] = 0;
+            }
+            groups.set(mapKey, acc);
+          }
+          for (const [field, opObj] of Object.entries(spec)) {
+            if (field === '_id' || !opObj || typeof opObj !== 'object') continue;
+            if (opObj.$sum !== undefined) {
+              const inc = typeof opObj.$sum === 'number' ? opObj.$sum : Number(evalExpr(opObj.$sum, doc)) || 0;
+              acc[field] = (Number(acc[field]) || 0) + inc;
+            } else if (opObj.$last !== undefined) {
+              acc[field] = evalExpr(opObj.$last, doc);
+            } else if (opObj.$first !== undefined && acc[field] === 0) {
+              acc[field] = evalExpr(opObj.$first, doc);
+            }
+          }
+        }
+        rows = Array.from(groups.values());
+      } else if (stage.$sort) {
+        const entries = Object.entries(stage.$sort);
+        rows = [...rows].sort((a, b) => {
+          for (const [k, dir] of entries) {
+            const va = a[k] ?? '';
+            const vb = b[k] ?? '';
+            if (va < vb) return dir === -1 || dir === 'desc' ? 1 : -1;
+            if (va > vb) return dir === -1 || dir === 'desc' ? -1 : 1;
+          }
+          return 0;
+        });
+      } else if (stage.$skip !== undefined) {
+        rows = rows.slice(Number(stage.$skip) || 0);
+      } else if (stage.$limit !== undefined) {
+        rows = rows.slice(0, Number(stage.$limit) || 0);
+      }
+    }
+
+    return rows || [];
   };
 
   return Model;

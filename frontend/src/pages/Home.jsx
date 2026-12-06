@@ -1,12 +1,14 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { 
-  ShieldCheck, Truck, Percent, Headset, Globe, ShoppingCart, MessageSquare, 
+import { m, AnimatePresence } from 'framer-motion';
+import {
+  ShieldCheck, Truck, Percent, Headset, Globe, ShoppingCart, MessageSquare,
   PhoneCall, Mail, Search, ArrowRight, Award, Building2, Package, CheckCircle2, X, ChevronRight
 } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 import AnimatedCounter from '../components/AnimatedCounter';
 import HeroSlider from '../components/HeroSlider';
+import { HeroAnimatedHeadline, TypewriterSpan, HERO_EASE_OUT } from '../components/HeroKineticText';
 import ErrorBoundary from '../components/ErrorBoundary';
 import { EnterpriseReveal, EnterpriseStaggerItem } from '../components/EnterpriseMotion';
 import useScrollReveal from '../hooks/useScrollReveal';
@@ -405,105 +407,146 @@ function Home({ addToCart }) {
         <div className="container" style={{ position: 'relative', zIndex: 2 }}>
           <div className="hero-container-grid">
             <div style={{ minWidth: 0 }}>
-              <div key={activeSlide?.id || `hero-slide-${safeSlideIndex}`} className="hero-dynamic-copy">
-                {/* Clinical Accreditation Kicker + Optional MRP/Scheme Pill */}
-                <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '8px', marginBottom: '12px' }}>
-                  <div className="np-hero-kicker" style={{ marginBottom: 0 }}>
-                    <span>{activeBadgeText}</span>
-                  </div>
-                  {activeSchemeTag && activeSchemeTag.toLowerCase() !== activeBadgeText.toLowerCase() && (
-                    <span style={{
-                      fontSize: '0.7rem',
-                      fontWeight: '800',
-                      padding: '3px 9px',
-                      borderRadius: '999px',
-                      backgroundColor: 'rgba(245, 158, 11, 0.18)',
-                      border: '1px solid rgba(251, 191, 36, 0.45)',
-                      color: '#fde68a',
-                      letterSpacing: '0.04em',
-                      textTransform: 'uppercase'
-                    }}>
-                      {activeSchemeTag}
-                    </span>
-                  )}
-                  {activeMrpLabel && (
-                    <span style={{
-                      fontSize: '0.72rem',
-                      fontWeight: '800',
-                      fontFamily: 'var(--font-family-mono)',
-                      padding: '3px 10px',
-                      borderRadius: '999px',
-                      backgroundColor: 'rgba(20, 184, 166, 0.2)',
-                      border: '1px solid rgba(94, 234, 212, 0.45)',
-                      color: '#5eead4'
-                    }}>
-                      {activeMrpLabel}
-                    </span>
-                  )}
-                </div>
-
-                <h1 style={{
-                  fontSize: 'clamp(1.75rem, 3.9vw, 2.85rem)',
-                  color: '#ffffff',
-                  lineHeight: '1.14',
-                  fontWeight: '800',
-                  letterSpacing: '-0.025em',
-                  marginBottom: '14px',
-                  fontFamily: 'var(--font-family-headings)'
-                }}>
-                  {dynamicHeadline ? (
-                    <>
-                      {dynamicHeadline.lead && <>{dynamicHeadline.lead} </>}
-                      <span style={{ color: '#5eead4' }}>{dynamicHeadline.highlight}</span>
-                    </>
-                  ) : (
-                    <>
-                      {t('hero.title', 'Your Trusted Partner in')} <br />
-                      <span style={{ color: '#5eead4' }}>{t('hero.titleHighlight', 'Pharma, OTC & Surgical')}</span> {t('hero.titleEnd', 'Supplies')}
-                    </>
-                  )}
-                </h1>
-
-                {activeComposition && !activeSubtitleText.toLowerCase().includes(activeComposition.toLowerCase().split(' ')[0]) && (
-                  <div style={{
-                    fontSize: '0.86rem',
-                    fontWeight: '700',
-                    color: '#99f6e4',
-                    marginBottom: '6px',
-                    letterSpacing: '0.01em'
-                  }}>
-                    {activeComposition}
-                  </div>
-                )}
-
-                <p style={{ fontSize: 'clamp(0.92rem, 2.2vw, 1.02rem)', color: '#cbd5e1', marginBottom: activeHighlights.length > 0 ? '14px' : '20px', maxWidth: '580px', fontWeight: '400', lineHeight: '1.6' }}>
-                  {activeSubtitleText}
-                </p>
-
-                {activeHighlights.length > 0 && (
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '7px', marginBottom: '18px' }}>
-                    {activeHighlights.map((item, hIdx) => (
-                      <span
-                        key={hIdx}
-                        style={{
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: '5px',
-                          padding: '4px 10px',
-                          borderRadius: '8px',
-                          backgroundColor: 'rgba(255, 255, 255, 0.08)',
-                          border: '1px solid rgba(94, 234, 212, 0.28)',
-                          color: '#e2e8f0',
-                          fontSize: '0.76rem',
-                          fontWeight: '600'
-                        }}
-                      >
-                        <CheckCircle2 size={12} color="#5eead4" style={{ flexShrink: 0 }} />
-                        <span>{item}</span>
+              <AnimatePresence mode="wait" initial={false}>
+                <m.div
+                  key={activeSlide?.id || `hero-slide-${safeSlideIndex}`}
+                  className="hero-dynamic-copy"
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -8 }}
+                  transition={{ duration: 0.24, ease: HERO_EASE_OUT }}
+                >
+                  {/* Clinical Accreditation Kicker + Optional MRP/Scheme Pill */}
+                  <m.div
+                    initial={{ opacity: 0, y: -4 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.22, ease: HERO_EASE_OUT }}
+                    style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '8px', marginBottom: '12px' }}
+                  >
+                    <div className="np-hero-kicker" style={{ marginBottom: 0 }}>
+                      <span>{activeBadgeText}</span>
+                    </div>
+                    {activeSchemeTag && activeSchemeTag.toLowerCase() !== activeBadgeText.toLowerCase() && (
+                      <span style={{
+                        fontSize: '0.7rem',
+                        fontWeight: '800',
+                        padding: '3px 9px',
+                        borderRadius: '999px',
+                        backgroundColor: 'rgba(245, 158, 11, 0.18)',
+                        border: '1px solid rgba(251, 191, 36, 0.45)',
+                        color: '#fde68a',
+                        letterSpacing: '0.04em',
+                        textTransform: 'uppercase'
+                      }}>
+                        {activeSchemeTag}
                       </span>
-                    ))}
-                  </div>
-                )}
+                    )}
+                    {activeMrpLabel && (
+                      <span style={{
+                        fontSize: '0.72rem',
+                        fontWeight: '800',
+                        fontFamily: 'var(--font-family-mono)',
+                        padding: '3px 10px',
+                        borderRadius: '999px',
+                        backgroundColor: 'rgba(20, 184, 166, 0.2)',
+                        border: '1px solid rgba(94, 234, 212, 0.45)',
+                        color: '#5eead4'
+                      }}>
+                        {activeMrpLabel}
+                      </span>
+                    )}
+                  </m.div>
+
+                  {dynamicHeadline ? (
+                    <HeroAnimatedHeadline
+                      lead={dynamicHeadline.lead}
+                      highlight={dynamicHeadline.highlight}
+                      style={{
+                        fontSize: 'clamp(1.75rem, 3.9vw, 2.85rem)',
+                        color: '#ffffff',
+                        lineHeight: '1.14',
+                        fontWeight: '800',
+                        letterSpacing: '-0.025em',
+                        marginBottom: '14px',
+                        fontFamily: 'var(--font-family-headings)'
+                      }}
+                    />
+                  ) : (
+                    <HeroAnimatedHeadline
+                      lead={t('hero.title', 'Your Trusted Partner in')}
+                      highlight={t('hero.titleHighlight', 'Pharma, OTC & Surgical')}
+                      tail={t('hero.titleEnd', 'Supplies')}
+                      style={{
+                        fontSize: 'clamp(1.75rem, 3.9vw, 2.85rem)',
+                        color: '#ffffff',
+                        lineHeight: '1.14',
+                        fontWeight: '800',
+                        letterSpacing: '-0.025em',
+                        marginBottom: '14px',
+                        fontFamily: 'var(--font-family-headings)'
+                      }}
+                    />
+                  )}
+
+                  {activeComposition && !activeSubtitleText.toLowerCase().includes(activeComposition.toLowerCase().split(' ')[0]) && (
+                    <m.div
+                      initial={{ opacity: 0, x: -6 }}
+                      animate={{ opacity: 1, x: 0 }}
+                      transition={{ duration: 0.26, delay: 0.08, ease: HERO_EASE_OUT }}
+                      style={{
+                        fontSize: '0.86rem',
+                        fontWeight: '700',
+                        color: '#99f6e4',
+                        marginBottom: '6px',
+                        letterSpacing: '0.01em'
+                      }}
+                    >
+                      <TypewriterSpan text={activeComposition} delayMs={150} speedMs={16} showCursor={false} />
+                    </m.div>
+                  )}
+
+                  <m.p
+                    initial={{ opacity: 0, y: 8 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.28, delay: 0.12, ease: HERO_EASE_OUT }}
+                    style={{ fontSize: 'clamp(0.92rem, 2.2vw, 1.02rem)', color: '#cbd5e1', marginBottom: activeHighlights.length > 0 ? '14px' : '20px', maxWidth: '580px', fontWeight: '400', lineHeight: '1.6' }}
+                  >
+                    {activeSubtitleText}
+                  </m.p>
+
+                  {activeHighlights.length > 0 && (
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '7px', marginBottom: '18px' }}>
+                      {activeHighlights.map((item, hIdx) => (
+                        <m.span
+                          key={`${safeSlideIndex}-${item}-${hIdx}`}
+                          initial={{ opacity: 0, y: 6 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          transition={{
+                            duration: 0.22,
+                            delay: 0.15 + Math.max(0, hIdx * 0.045 - hIdx * hIdx * 0.004),
+                            ease: HERO_EASE_OUT
+                          }}
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '5px',
+                            padding: '4px 10px',
+                            borderRadius: '8px',
+                            backgroundColor: 'rgba(255, 255, 255, 0.08)',
+                            border: '1px solid rgba(94, 234, 212, 0.28)',
+                            color: '#e2e8f0',
+                            fontSize: '0.76rem',
+                            fontWeight: '600'
+                          }}
+                        >
+                          <CheckCircle2 size={12} color="#5eead4" style={{ flexShrink: 0 }} />
+                          <span>{item}</span>
+                        </m.span>
+                      ))}
+                    </div>
+                  )}
+                </m.div>
+              </AnimatePresence>
 
                 {/* Direct B2B Medicine / Salt / Company Search Bar */}
                 <form onSubmit={handleHeroSearchSubmit} className="np-hero-search-form" role="search" aria-label="Search pharmaceutical catalog">
@@ -536,11 +579,33 @@ function Home({ addToCart }) {
                   {activeCtaText ? (
                     isExternalCta ? (
                       <a href={activeCtaLink} target="_blank" rel="noopener noreferrer" className="btn hero-quick-order-btn" style={{ padding: '11px 20px', fontSize: '0.92rem', fontWeight: '600', display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
-                        <span>{activeCtaText}</span> <ArrowRight size={16} />
+                        <AnimatePresence mode="popLayout" initial={false}>
+                          <m.span
+                            key={activeCtaText}
+                            initial={{ opacity: 0, y: 5 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            exit={{ opacity: 0, y: -5 }}
+                            transition={{ duration: 0.18, ease: HERO_EASE_OUT }}
+                          >
+                            {activeCtaText}
+                          </m.span>
+                        </AnimatePresence>
+                        <ArrowRight size={16} />
                       </a>
                     ) : (
                       <Link to={activeCtaLink} className="btn hero-quick-order-btn" style={{ padding: '11px 20px', fontSize: '0.92rem', fontWeight: '600', display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
-                        <span>{activeCtaText}</span> <ArrowRight size={16} />
+                        <AnimatePresence mode="popLayout" initial={false}>
+                          <m.span
+                            key={activeCtaText}
+                            initial={{ opacity: 0, y: 5 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            exit={{ opacity: 0, y: -5 }}
+                            transition={{ duration: 0.18, ease: HERO_EASE_OUT }}
+                          >
+                            {activeCtaText}
+                          </m.span>
+                        </AnimatePresence>
+                        <ArrowRight size={16} />
                       </Link>
                     )
                   ) : (
@@ -559,7 +624,6 @@ function Home({ addToCart }) {
                     <MessageSquare size={15} color="#2dd4bf" /> {t('hero.whatsappOrder', 'WhatsApp Order')}
                   </button>
                 </div>
-              </div>
             </div>
 
             {/* Right Column: Embedded Hero Slider or Wholesale Advantage Frame */}

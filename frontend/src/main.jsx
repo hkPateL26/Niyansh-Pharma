@@ -19,9 +19,9 @@ import './hooks/usePwaInstall';
 // Initialize Global Haptic Touch Engine for PWA & Mobile Web
 initGlobalHaptics();
 
-// Cloud API Backend URL with automatic multi-origin failover so products never disappear on config/host changes
+// Same-origin GoDaddy MySQL API first in production, with automatic failover to cloud API host if Apache returns non-JSON
 const FALLBACK_CLOUD_API_HOST = 'https://pharma-bay-two.vercel.app';
-const PRIMARY_API_HOST = (import.meta.env.VITE_API_URL || FALLBACK_CLOUD_API_HOST).replace(/\/+$/, '');
+const EXPLICIT_API_HOST = (import.meta.env.VITE_API_URL || '').replace(/\/+$/, '');
 
 const originalFetch = window.fetch.bind(window);
 
@@ -62,10 +62,15 @@ window.fetch = async (...args) => {
   }
 
   const candidateHosts = [];
-  if (PRIMARY_API_HOST) candidateHosts.push(PRIMARY_API_HOST);
-  if (!candidateHosts.includes(FALLBACK_CLOUD_API_HOST)) candidateHosts.push(FALLBACK_CLOUD_API_HOST);
-  // Also allow same-origin /api as last resort if Passenger is active
-  if (!candidateHosts.includes('')) candidateHosts.push('');
+  if (EXPLICIT_API_HOST) {
+    candidateHosts.push(EXPLICIT_API_HOST);
+    if (!candidateHosts.includes('')) candidateHosts.push('');
+    if (!candidateHosts.includes(FALLBACK_CLOUD_API_HOST)) candidateHosts.push(FALLBACK_CLOUD_API_HOST);
+  } else {
+    // Prefer same-origin (/api -> GoDaddy MySQL Node.js App) first, fail over to cloud backup if needed
+    candidateHosts.push('');
+    if (FALLBACK_CLOUD_API_HOST) candidateHosts.push(FALLBACK_CLOUD_API_HOST);
+  }
 
   const callHost = (host, reqResource, reqConfig) => {
     const targetUrl = buildApiTarget(host, apiPath);

@@ -83,7 +83,7 @@ const sanitizeHeroSlides = (slides) => {
       aiExtracted: Boolean(s.aiExtracted),
       ctaText: typeof s.ctaText === 'string' ? s.ctaText.trim().slice(0, 50) : '',
       ctaLink: typeof s.ctaLink === 'string' && s.ctaLink.trim() ? s.ctaLink.trim().slice(0, 200) : '/products',
-      fitMode: s.fitMode === 'cover' ? 'cover' : 'fit',
+      fitMode: ['cover', 'fit', 'smart16x9'].includes(s.fitMode) ? s.fitMode : 'fit',
       enabled: s.enabled !== false
     }));
 };

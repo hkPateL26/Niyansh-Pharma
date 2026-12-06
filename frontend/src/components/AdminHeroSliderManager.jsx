@@ -18,7 +18,9 @@ import {
   Search,
   X,
   RefreshCw,
-  Tag
+  Tag,
+  Maximize2,
+  KeyRound
 } from 'lucide-react';
 import { broadcastLiveEvent, SYNC_EVENTS } from '../utils/liveSync';
 import { setCachedBanners } from '../utils/settingsCache';
@@ -48,45 +50,200 @@ const DEFAULT_SLIDES = [
   }
 ];
 
-function compressImageToDataUrl(file, maxDim = 1280, initialQuality = 0.84) {
+const HERO_BOX_WIDTH = 1280;
+const HERO_BOX_HEIGHT = 720;
+
+function readFileAsDataUrl(file) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onerror = () => reject(new Error('Failed to read image file'));
-    reader.onload = (event) => {
-      const img = new Image();
-      img.onerror = () => reject(new Error('Invalid image file'));
-      img.onload = () => {
-        const canvas = document.createElement('canvas');
-        let { width, height } = img;
-        if (width > height) {
-          if (width > maxDim) {
-            height = Math.round((height * maxDim) / width);
-            width = maxDim;
-          }
-        } else if (height > maxDim) {
-          width = Math.round((width * maxDim) / height);
-          height = maxDim;
-        }
-        canvas.width = width;
-        canvas.height = height;
-        const ctx = canvas.getContext('2d');
-        ctx.fillStyle = '#08111f';
-        ctx.fillRect(0, 0, width, height);
-        ctx.drawImage(img, 0, 0, width, height);
-
-        let quality = initialQuality;
-        let dataUrl = canvas.toDataURL('image/jpeg', quality);
-        // Ensure compressed image stays well under Vercel's 4.5MB serverless request limit
-        while (dataUrl.length > 480000 && quality > 0.45) {
-          quality = Number((quality - 0.12).toFixed(2));
-          dataUrl = canvas.toDataURL('image/jpeg', quality);
-        }
-        resolve(dataUrl);
-      };
-      img.src = event.target.result;
-    };
+    reader.onload = (ev) => resolve(ev.target.result);
     reader.readAsDataURL(file);
   });
+}
+
+function loadHtmlImage(src) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    if (/^https?:\/\//i.test(src)) {
+      img.crossOrigin = 'anonymous';
+    }
+    img.onerror = () => reject(new Error('Could not load image for 16:9 composition'));
+    img.onload = () => resolve(img);
+    img.src = src;
+  });
+}
+
+function sampleEdgeRgb(pixels, width, height, xStart, xEnd, yStart, yEnd) {
+  let r = 0;
+  let g = 0;
+  let b = 0;
+  let count = 0;
+  for (let y = yStart; y < yEnd; y++) {
+    for (let x = xStart; x < xEnd; x++) {
+      const idx = (y * width + x) * 4;
+      r += pixels[idx];
+      g += pixels[idx + 1];
+      b += pixels[idx + 2];
+      count += 1;
+    }
+  }
+  if (!count) return [12, 61, 108];
+  return [Math.round(r / count), Math.round(g / count), Math.round(b / count)];
+}
+
+/**
+ * Generates an exact 1280x720 (16:9) Home Hero Box image from any uploaded flyer/banner.
+ * Widescreen posters fill edge-to-edge; square/tall posters receive a seamless edge-matched studio canvas.
+ */
+async function generateHeroBoxImageDataUrl(sourceOrFile, { maxBytes = 290000 } = {}) {
+  const src = sourceOrFile instanceof File ? await readFileAsDataUrl(sourceOrFile) : String(sourceOrFile || '');
+  const img = await loadHtmlImage(src);
+
+  const canvas = document.createElement('canvas');
+  canvas.width = HERO_BOX_WIDTH;
+  canvas.height = HERO_BOX_HEIGHT;
+  const ctx = canvas.getContext('2d');
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+
+  const srcW = img.naturalWidth || img.width;
+  const srcH = img.naturalHeight || img.height;
+  const srcRatio = srcW / Math.max(1, srcH);
+
+  if (srcRatio >= 1.56 && srcRatio <= 1.98) {
+    // Already close to 16:9 — scale cleanly to fill the exact Hero Box without distortion
+    const scale = Math.max(HERO_BOX_WIDTH / srcW, HERO_BOX_HEIGHT / srcH);
+    const drawW = Math.round(srcW * scale);
+    const drawH = Math.round(srcH * scale);
+    const dx = Math.round((HERO_BOX_WIDTH - drawW) / 2);
+    const dy = Math.round((HERO_BOX_HEIGHT - drawH) / 2);
+    ctx.fillStyle = '#081b33';
+    ctx.fillRect(0, 0, HERO_BOX_WIDTH, HERO_BOX_HEIGHT);
+    ctx.drawImage(img, dx, dy, drawW, drawH);
+  } else {
+    // Sample left/right outer poster colors so extended side margins match the flyer's palette seamlessly
+    const probeSize = 36;
+    const probeCanvas = document.createElement('canvas');
+    probeCanvas.width = probeSize;
+    probeCanvas.height = probeSize;
+    const pCtx = probeCanvas.getContext('2d');
+    pCtx.drawImage(img, 0, 0, probeSize, probeSize);
+    const px = pCtx.getImageData(0, 0, probeSize, probeSize).data;
+
+    const [lr, lg, lb] = sampleEdgeRgb(px, probeSize, probeSize, 0, 3, 2, probeSize - 2);
+    const [rr, rg, rb] = sampleEdgeRgb(px, probeSize, probeSize, probeSize - 3, probeSize, 2, probeSize - 2);
+    const midR = Math.round((lr + rr) / 2);
+    const midG = Math.round((lg + rg) / 2);
+    const midB = Math.round((lb + rb) / 2);
+
+    const bgGrad = ctx.createLinearGradient(0, 0, HERO_BOX_WIDTH, 0);
+    bgGrad.addColorStop(0, `rgb(${lr}, ${lg}, ${lb})`);
+    bgGrad.addColorStop(0.5, `rgb(${midR}, ${midG}, ${midB})`);
+    bgGrad.addColorStop(1, `rgb(${rr}, ${rg}, ${rb})`);
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, HERO_BOX_WIDTH, HERO_BOX_HEIGHT);
+
+    // Draw mirrored outer 10% edge slices blurred into side wings so edges blend organically with zero text ghosting
+    const fitScale = Math.min(HERO_BOX_WIDTH / srcW, HERO_BOX_HEIGHT / srcH);
+    const drawW = Math.round(srcW * fitScale);
+    const drawH = Math.round(srcH * fitScale);
+    const drawX = Math.round((HERO_BOX_WIDTH - drawW) / 2);
+    const drawY = Math.round((HERO_BOX_HEIGHT - drawH) / 2);
+
+    const wingSliceW = Math.max(12, Math.round(srcW * 0.1));
+    ctx.save();
+    ctx.filter = 'blur(26px) saturate(1.06)';
+    ctx.globalAlpha = 0.65;
+    if (drawX > 0) {
+      ctx.drawImage(img, 0, 0, wingSliceW, srcH, -24, -20, drawX + 48, HERO_BOX_HEIGHT + 40);
+      ctx.drawImage(
+        img,
+        srcW - wingSliceW,
+        0,
+        wingSliceW,
+        srcH,
+        drawX + drawW - 24,
+        -20,
+        HERO_BOX_WIDTH - (drawX + drawW) + 48,
+        HERO_BOX_HEIGHT + 40
+      );
+    }
+    if (drawY > 0) {
+      const topSliceH = Math.max(12, Math.round(srcH * 0.1));
+      ctx.drawImage(img, 0, 0, srcW, topSliceH, -20, -20, HERO_BOX_WIDTH + 40, drawY + 40);
+      ctx.drawImage(
+        img,
+        0,
+        srcH - topSliceH,
+        srcW,
+        topSliceH,
+        -20,
+        drawY + drawH - 20,
+        HERO_BOX_WIDTH + 40,
+        HERO_BOX_HEIGHT - (drawY + drawH) + 40
+      );
+    }
+    ctx.restore();
+
+    // Draw full crisp poster centered without cropping any text, MRP, or packshot
+    ctx.drawImage(img, drawX, drawY, drawW, drawH);
+
+    // Subtle linear feather over vertical seam lines for wide studio continuity
+    if (drawX > 4) {
+      const featherW = Math.min(28, Math.round(drawW * 0.04));
+      const leftFeather = ctx.createLinearGradient(drawX - featherW, 0, drawX + featherW, 0);
+      leftFeather.addColorStop(0, `rgba(${lr}, ${lg}, ${lb}, 0.88)`);
+      leftFeather.addColorStop(0.5, `rgba(${lr}, ${lg}, ${lb}, 0.28)`);
+      leftFeather.addColorStop(1, `rgba(${lr}, ${lg}, ${lb}, 0)`);
+      ctx.fillStyle = leftFeather;
+      ctx.fillRect(drawX - featherW, 0, featherW * 2, HERO_BOX_HEIGHT);
+
+      const rightEdge = drawX + drawW;
+      const rightFeather = ctx.createLinearGradient(rightEdge - featherW, 0, rightEdge + featherW, 0);
+      rightFeather.addColorStop(0, `rgba(${rr}, ${rg}, ${rb}, 0)`);
+      rightFeather.addColorStop(0.5, `rgba(${rr}, ${rg}, ${rb}, 0.28)`);
+      rightFeather.addColorStop(1, `rgba(${rr}, ${rg}, ${rb}, 0.88)`);
+      ctx.fillStyle = rightFeather;
+      ctx.fillRect(rightEdge - featherW, 0, featherW * 2, HERO_BOX_HEIGHT);
+    }
+  }
+
+  let quality = 0.86;
+  let dataUrl = canvas.toDataURL('image/jpeg', quality);
+  while (dataUrl.length > maxBytes && quality > 0.52) {
+    quality = Number((quality - 0.1).toFixed(2));
+    dataUrl = canvas.toDataURL('image/jpeg', quality);
+  }
+  return dataUrl;
+}
+
+async function compressImageForAi(file, maxDim = 1280, initialQuality = 0.84) {
+  const raw = await readFileAsDataUrl(file);
+  const img = await loadHtmlImage(raw);
+  const canvas = document.createElement('canvas');
+  let { width, height } = img;
+  if (width > height && width > maxDim) {
+    height = Math.round((height * maxDim) / width);
+    width = maxDim;
+  } else if (height > maxDim) {
+    width = Math.round((width * maxDim) / height);
+    height = maxDim;
+  }
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, width, height);
+  ctx.drawImage(img, 0, 0, width, height);
+
+  let quality = initialQuality;
+  let dataUrl = canvas.toDataURL('image/jpeg', quality);
+  while (dataUrl.length > 420000 && quality > 0.45) {
+    quality = Number((quality - 0.12).toFixed(2));
+    dataUrl = canvas.toDataURL('image/jpeg', quality);
+  }
+  return dataUrl;
 }
 
 export default function AdminHeroSliderManager({ token, showToast }) {
@@ -103,6 +260,12 @@ export default function AdminHeroSliderManager({ token, showToast }) {
   const [productResults, setProductResults] = useState([]);
   const [isSearchingProducts, setIsSearchingProducts] = useState(false);
   const [draftHighlightsMap, setDraftHighlightsMap] = useState({});
+  const [fittingMap, setFittingMap] = useState({});
+  const [isBulkFitting, setIsBulkFitting] = useState(false);
+  const [aiConfig, setAiConfig] = useState({ checked: false, geminiConfigured: true, source: 'unknown', maskedKey: '' });
+  const [showKeyConfig, setShowKeyConfig] = useState(false);
+  const [geminiKeyInput, setGeminiKeyInput] = useState('');
+  const [savingKey, setSavingKey] = useState(false);
 
   const getAuthToken = () => {
     if (token) return token;
@@ -137,6 +300,28 @@ export default function AdminHeroSliderManager({ token, showToast }) {
       .finally(() => {
         if (active) setLoading(false);
       });
+
+    const authToken = getAuthToken();
+    if (authToken) {
+      fetch('/api/ai/config', {
+        cache: 'no-store',
+        headers: { Authorization: `Bearer ${authToken}`, 'x-silent-request': 'true' }
+      })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((cfg) => {
+          if (active && cfg?.success) {
+            setAiConfig({
+              checked: true,
+              geminiConfigured: Boolean(cfg.geminiConfigured),
+              source: cfg.source || 'none',
+              maskedKey: cfg.maskedKey || ''
+            });
+            if (!cfg.geminiConfigured) setShowKeyConfig(true);
+          }
+        })
+        .catch(() => {});
+    }
+
     return () => {
       active = false;
     };
@@ -202,8 +387,15 @@ export default function AdminHeroSliderManager({ token, showToast }) {
 
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.success || !data.extracted) {
+        if (data.code === 'MISSING_API_KEY' || data.code === 'INVALID_API_KEY' || res.status === 404) {
+          setShowKeyConfig(true);
+        }
         if (!silentSuccess) {
-          notify(data.message || 'Could not auto-extract text from image. You can still type details manually.', 'error');
+          const fallbackErr =
+            res.status === 404
+              ? 'Backend AI extraction endpoint not active on current API server (HTTP 404). Make sure GoDaddy MySQL backend is updated.'
+              : 'Could not auto-extract text from image. You can still type details manually.';
+          notify(data.message || fallbackErr, 'error');
         }
         return false;
       }
@@ -318,6 +510,91 @@ export default function AdminHeroSliderManager({ token, showToast }) {
     notify(`Linked "${cleanName}" to slide! Click "Save & Publish Live" when ready.`);
   };
 
+  const handleSaveGeminiKey = async () => {
+    const cleanKey = geminiKeyInput.trim();
+    if (cleanKey.length < 12) {
+      notify('Please paste a valid Gemini API key.', 'error');
+      return;
+    }
+    const authToken = getAuthToken();
+    if (!authToken) {
+      notify('Admin session token missing. Please log in again.', 'error');
+      return;
+    }
+    setSavingKey(true);
+    try {
+      const res = await fetch('/api/ai/config', {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${authToken}`
+        },
+        body: JSON.stringify({ geminiApiKey: cleanKey })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.success) {
+        setAiConfig({
+          checked: true,
+          geminiConfigured: true,
+          source: data.source || 'database',
+          maskedKey: data.maskedKey || ''
+        });
+        setGeminiKeyInput('');
+        setShowKeyConfig(false);
+        notify(data.message || 'Gemini Vision API key saved! Click "Auto-Extract Content from Photo" now.');
+      } else {
+        notify(data.message || `Could not save API key (HTTP ${res.status}). Ensure GoDaddy MySQL backend is running.`, 'error');
+      }
+    } catch (err) {
+      notify(`Failed to save API key: ${err.message}`, 'error');
+    } finally {
+      setSavingKey(false);
+    }
+  };
+
+  const handleFitSlideToHeroBox = async (slideId, imageSrc) => {
+    if (!imageSrc) return;
+    setFittingMap((prev) => ({ ...prev, [slideId]: true }));
+    try {
+      const fittedDataUrl = await generateHeroBoxImageDataUrl(imageSrc);
+      updateSlide(slideId, { image: fittedDataUrl, fitMode: 'cover' });
+      notify('Generated exact 16:9 Home Hero Box banner! Click "Save & Publish Live" to update the homepage.');
+    } catch (err) {
+      notify(err.message || 'Could not re-compose image (CORS restricted remote URL — upload image directly instead).', 'error');
+    } finally {
+      setFittingMap((prev) => ({ ...prev, [slideId]: false }));
+    }
+  };
+
+  const handleFitAllSlidesToHeroBox = async () => {
+    const valid = slides.filter((s) => s && s.image);
+    if (valid.length === 0) return;
+    setIsBulkFitting(true);
+    let converted = 0;
+    const updated = [];
+    for (const s of slides) {
+      if (!s || !s.image) {
+        updated.push(s);
+        continue;
+      }
+      try {
+        const fitted = await generateHeroBoxImageDataUrl(s.image);
+        updated.push({ ...s, image: fitted, fitMode: 'cover' });
+        converted += 1;
+      } catch (_) {
+        updated.push(s);
+      }
+    }
+    setSlides(updated);
+    if (converted > 0) {
+      setHasUnsavedChanges(true);
+      notify(`Re-generated ${converted} slide${converted > 1 ? 's' : ''} in exact 16:9 Home Hero Box dimensions! Click "Save & Publish Live".`);
+    } else {
+      notify('Could not convert external image URLs due to browser CORS.', 'error');
+    }
+    setIsBulkFitting(false);
+  };
+
   const handleUploadAndAddSlide = async (e) => {
     const file = e.target.files?.[0];
     e.target.value = '';
@@ -327,12 +604,15 @@ export default function AdminHeroSliderManager({ token, showToast }) {
       return;
     }
     try {
-      const dataUrl = await compressImageToDataUrl(file);
+      const [heroBoxDataUrl, aiSourceDataUrl] = await Promise.all([
+        generateHeroBoxImageDataUrl(file),
+        compressImageForAi(file)
+      ]);
       const newSlideId = `slide-${Date.now()}`;
       setSlides((prev) => [
         {
           id: newSlideId,
-          image: dataUrl,
+          image: heroBoxDataUrl,
           badge: '',
           title: '',
           subtitle: '',
@@ -346,14 +626,14 @@ export default function AdminHeroSliderManager({ token, showToast }) {
           aiExtracted: false,
           ctaText: '',
           ctaLink: '/products',
-          fitMode: 'fit',
+          fitMode: 'cover',
           enabled: true
         },
         ...prev
       ]);
       setHasUnsavedChanges(true);
-      notify('Photo uploaded! Reading poster with AI Vision to auto-fill text & product link...');
-      extractSlideFromImage(newSlideId, dataUrl);
+      notify('Photo fitted cleanly to 16:9 Home Hero Box! Reading poster with AI Vision...');
+      extractSlideFromImage(newSlideId, aiSourceDataUrl);
     } catch (err) {
       notify(err.message || 'Could not process image', 'error');
     }
@@ -390,10 +670,13 @@ export default function AdminHeroSliderManager({ token, showToast }) {
       return;
     }
     try {
-      const dataUrl = await compressImageToDataUrl(file);
-      updateSlide(id, { image: dataUrl });
-      notify('Image updated! Reading poster with AI Vision to refresh text...');
-      extractSlideFromImage(id, dataUrl);
+      const [heroBoxDataUrl, aiSourceDataUrl] = await Promise.all([
+        generateHeroBoxImageDataUrl(file),
+        compressImageForAi(file)
+      ]);
+      updateSlide(id, { image: heroBoxDataUrl, fitMode: 'cover' });
+      notify('Photo updated & fitted to exact 16:9 Hero Box! Reading poster with AI Vision...');
+      extractSlideFromImage(id, aiSourceDataUrl);
     } catch (err) {
       notify(err.message || 'Could not process image', 'error');
     }
@@ -463,15 +746,54 @@ export default function AdminHeroSliderManager({ token, showToast }) {
               <ImageIcon size={24} /> Home Hero Slider Manager
             </h2>
             <span style={{ fontSize: '0.74rem', backgroundColor: '#dcfce7', color: '#15803d', border: '1px solid #bbf7d0', padding: '3px 10px', borderRadius: '12px', fontWeight: '700' }}>
-              Auto-Fit Any Photo (Zero Crop)
+              Auto-Generate 16:9 Hero Box
             </span>
           </div>
           <p style={{ color: 'var(--text-medium)', fontSize: '0.88rem', margin: 0, maxWidth: '720px' }}>
-            Upload custom banners or promotional flyers (wide, square, or portrait). Using <strong>Auto-Fit</strong> mode, every uploaded photo fits cleanly without awkward cropping. Leave Title/Subtitle blank if your poster already has text.
+            Upload any pharma poster (square, portrait, or wide). It automatically generates a seamless <strong>1280&times;720 (16:9)</strong> Home Hero Box banner with zero ugly sidebars and reads text via AI Vision.
           </p>
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+          <button
+            type="button"
+            onClick={() => setShowKeyConfig((v) => !v)}
+            className="btn btn-outline btn-sm"
+            style={{
+              padding: '9px 13px',
+              borderRadius: '10px',
+              gap: '6px',
+              borderColor: aiConfig.geminiConfigured ? 'var(--border-medium)' : '#d97706',
+              color: aiConfig.geminiConfigured ? 'var(--text-dark)' : '#b45309',
+              backgroundColor: aiConfig.geminiConfigured ? 'transparent' : 'rgba(245, 158, 11, 0.1)',
+              fontWeight: '700'
+            }}
+            title="Configure Gemini Vision API Key for AI poster text extraction"
+          >
+            <KeyRound size={15} />
+            <span>{aiConfig.geminiConfigured ? 'AI Key' : 'Set AI Key'}</span>
+          </button>
+          {slides.length > 0 && (
+            <button
+              type="button"
+              onClick={handleFitAllSlidesToHeroBox}
+              disabled={isBulkFitting}
+              className="btn btn-outline btn-sm"
+              style={{
+                padding: '9px 14px',
+                borderRadius: '10px',
+                gap: '6px',
+                borderColor: '#0284c7',
+                color: '#0284c7',
+                backgroundColor: 'rgba(2, 132, 199, 0.08)',
+                fontWeight: '700'
+              }}
+              title="Re-generate all existing slides into exact 16:9 (1280x720) Home Hero Box fit"
+            >
+              {isBulkFitting ? <RefreshCw size={15} className="animate-spin" /> : <Maximize2 size={15} />}
+              <span>{isBulkFitting ? 'Fitting...' : 'Fit All to 16:9 Box'}</span>
+            </button>
+          )}
           {slides.some((s) => s.image && (!String(s.title || '').trim() || !String(s.subtitle || '').trim())) && (
             <button
               type="button"
@@ -528,6 +850,63 @@ export default function AdminHeroSliderManager({ token, showToast }) {
           </button>
         </div>
       </div>
+
+      {showKeyConfig && (
+        <div
+          className="card"
+          style={{
+            padding: '14px 16px',
+            borderRadius: '12px',
+            border: '1px solid rgba(15, 118, 110, 0.3)',
+            backgroundColor: 'var(--bg-surface-alt, #f8fafc)',
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            gap: '10px',
+            justifyContent: 'space-between'
+          }}
+        >
+          <div style={{ flex: '1 1 280px', minWidth: 0 }}>
+            <div style={{ fontSize: '0.84rem', fontWeight: '800', color: 'var(--primary-blue)', display: 'flex', alignItems: 'center', gap: '6px' }}>
+              <KeyRound size={15} /> Gemini Vision API Key (Live Server Extraction)
+            </div>
+            <div style={{ fontSize: '0.76rem', color: 'var(--text-medium)', marginTop: '2px' }}>
+              {aiConfig.geminiConfigured
+                ? `Active key (${aiConfig.source}${aiConfig.maskedKey ? `: ${aiConfig.maskedKey}` : ''}). Paste a new key only if you want to rotate it.`
+                : 'Live backend needs a Gemini API key saved once in MySQL / .env so Auto-Extract works in production.'}
+            </div>
+          </div>
+          <div style={{ display: 'flex', gap: '8px', flex: '1 1 320px', maxWidth: '460px' }}>
+            <input
+              type="password"
+              className="no-uppercase"
+              data-no-uppercase="true"
+              value={geminiKeyInput}
+              onChange={(e) => setGeminiKeyInput(e.target.value)}
+              placeholder="Paste Gemini API Key (AIza...)"
+              style={{
+                flex: 1,
+                minWidth: 0,
+                padding: '8px 11px',
+                borderRadius: '8px',
+                border: '1px solid var(--border-medium)',
+                backgroundColor: 'var(--bg-input)',
+                color: 'var(--text-dark)',
+                fontSize: '0.82rem'
+              }}
+            />
+            <button
+              type="button"
+              onClick={handleSaveGeminiKey}
+              disabled={savingKey}
+              className="btn btn-primary btn-sm"
+              style={{ borderRadius: '8px', padding: '8px 14px', whiteSpace: 'nowrap' }}
+            >
+              {savingKey ? 'Saving...' : 'Save AI Key'}
+            </button>
+          </div>
+        </div>
+      )}
 
       {statusMsg && (
         <div
@@ -635,7 +1014,7 @@ export default function AdminHeroSliderManager({ token, showToast }) {
                     style={{
                       position: 'relative',
                       width: '100%',
-                      height: '200px',
+                      aspectRatio: '16 / 9',
                       borderRadius: '14px',
                       overflow: 'hidden',
                       backgroundColor: '#08111f',
@@ -727,34 +1106,61 @@ export default function AdminHeroSliderManager({ token, showToast }) {
                         fontWeight: '600'
                       }}
                     >
+                      <option value="cover">16:9 Hero Box (Full Fit)</option>
                       <option value="fit">Auto-Fit (No Crop)</option>
-                      <option value="cover">Full Cover (Crop Edges)</option>
                     </select>
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={() => extractSlideFromImage(slide.id, slide.image)}
-                    disabled={Boolean(extractingMap[slide.id]) || !slide.image}
-                    style={{
-                      width: '100%',
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      gap: '7px',
-                      padding: '9px 12px',
-                      borderRadius: '9px',
-                      border: '1px solid rgba(15, 118, 110, 0.38)',
-                      backgroundColor: extractingMap[slide.id] ? 'rgba(15, 118, 110, 0.16)' : 'rgba(15, 118, 110, 0.08)',
-                      color: '#0f766e',
-                      fontWeight: '700',
-                      fontSize: '0.82rem',
-                      cursor: extractingMap[slide.id] ? 'wait' : 'pointer'
-                    }}
-                  >
-                    {extractingMap[slide.id] ? <RefreshCw size={15} className="animate-spin" /> : <Sparkles size={15} />}
-                    <span>{extractingMap[slide.id] ? 'Reading Poster with AI Vision...' : '✨ Auto-Extract Content from Photo'}</span>
-                  </button>
+                  <div className="np-responsive-2col" style={{ display: 'grid', gridTemplateColumns: '1fr auto', gap: '8px' }}>
+                    <button
+                      type="button"
+                      onClick={() => extractSlideFromImage(slide.id, slide.image)}
+                      disabled={Boolean(extractingMap[slide.id]) || !slide.image}
+                      style={{
+                        width: '100%',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: '7px',
+                        padding: '9px 12px',
+                        borderRadius: '9px',
+                        border: '1px solid rgba(15, 118, 110, 0.38)',
+                        backgroundColor: extractingMap[slide.id] ? 'rgba(15, 118, 110, 0.16)' : 'rgba(15, 118, 110, 0.08)',
+                        color: '#0f766e',
+                        fontWeight: '700',
+                        fontSize: '0.82rem',
+                        cursor: extractingMap[slide.id] ? 'wait' : 'pointer'
+                      }}
+                    >
+                      {extractingMap[slide.id] ? <RefreshCw size={15} className="animate-spin" /> : <Sparkles size={15} />}
+                      <span>{extractingMap[slide.id] ? 'Reading Poster...' : '✨ Auto-Extract Text'}</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => handleFitSlideToHeroBox(slide.id, slide.image)}
+                      disabled={Boolean(fittingMap[slide.id]) || !slide.image}
+                      title="Re-generate this image to exact 1280x720 (16:9) Home Hero Box size"
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: '6px',
+                        padding: '9px 11px',
+                        borderRadius: '9px',
+                        border: '1px solid rgba(2, 132, 199, 0.35)',
+                        backgroundColor: 'rgba(2, 132, 199, 0.08)',
+                        color: '#0284c7',
+                        fontWeight: '700',
+                        fontSize: '0.78rem',
+                        cursor: fittingMap[slide.id] ? 'wait' : 'pointer',
+                        whiteSpace: 'nowrap'
+                      }}
+                    >
+                      {fittingMap[slide.id] ? <RefreshCw size={14} className="animate-spin" /> : <Maximize2 size={14} />}
+                      <span>16:9 Box</span>
+                    </button>
+                  </div>
                 </div>
 
                 {/* Right: Slide Fields */}

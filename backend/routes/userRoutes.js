@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 // MySQL-backed user routes
+const isValidObjectId = (id) => typeof id === 'string' && /^[a-fA-F0-9]{24}$/.test(id.trim());
 const jwt = require('jsonwebtoken');
 const multer = require('multer');
 const path = require('path');
@@ -1312,7 +1313,7 @@ router.get('/inspect/:identifier', async (req, res) => {
       $or: [
         { email: identifier },
         ...(cleanPhone && cleanPhone.length === 10 ? [{ phone: cleanPhone }] : []),
-        ...(mongoose.isValidObjectId(identifier) ? [{ _id: identifier }] : [])
+        ...(isValidObjectId(identifier) ? [{ _id: identifier }] : [])
       ]
     }).select('-password -resetPasswordOtp').lean();
 
@@ -1364,7 +1365,7 @@ router.delete('/account/:identifier', async (req, res) => {
       $or: [
         { email: identifier },
         ...(cleanPhone && cleanPhone.length === 10 ? [{ phone: cleanPhone }] : []),
-        ...(mongoose.isValidObjectId(identifier) ? [{ _id: identifier }] : [])
+        ...(isValidObjectId(identifier) ? [{ _id: identifier }] : [])
       ],
       role: { $ne: 'superadmin' }
     };

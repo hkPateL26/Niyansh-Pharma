@@ -1,64 +1,29 @@
 const express = require('express');
 const router = express.Router();
-const mongoose = require('mongoose');
+const SyncLog = require('../models/SyncLog');
 const Product = require('../models/Product');
 const Company = require('../models/Company');
 const { protect, adminOnly, superAdminOnly } = require('../middleware/authMiddleware');
 
-// Persistent MongoDB Schema for ERP Sync Audit Trail with rich delta tracking
-const syncLogSchema = new mongoose.Schema(
-  {
-    syncId: { type: String, required: true, index: true },
-    timestamp: { type: String, default: () => new Date().toISOString() },
-    source: { type: String, default: 'Prompt ERP Desktop Bridge' },
-    itemsRead: { type: Number, default: 0 },
-    updated: { type: Number, default: 0 },
-    inserted: { type: Number, default: 0 },
-    stockIncreasedCount: { type: Number, default: 0 },
-    stockDecreasedCount: { type: Number, default: 0 },
-    stockUnchangedCount: { type: Number, default: 0 },
-    totalStockAdded: { type: Number, default: 0 },
-    totalStockReduced: { type: Number, default: 0 },
-    duplicateRowsDetected: { type: Number, default: 0 },
-    duplicatesPrevented: { type: Number, default: 0 },
-    duplicateItems: { type: Array, default: [] },
-    stockChanges: { type: Array, default: [] },
-    unmatchedCount: { type: Number, default: 0 },
-    unmatchedSample: { type: Array, default: [] },
-    matchedSample: { type: Array, default: [] },
-    failed: { type: Number, default: 0 },
-    successRate: { type: String, default: '100%' },
-    durationMs: { type: Number, default: 0 },
-    status: { type: String, default: 'SUCCESS' },
-    mode: { type: String, default: 'STRICT_EXISTING_ONLY' },
-    triggeredBy: { type: String, default: 'Prompt ERP Desktop Bridge' }
-  },
-  { timestamps: true }
-);
-
-syncLogSchema.index({ createdAt: 1 }, { expireAfterSeconds: 7 * 24 * 60 * 60 }); // 7-day automatic MongoDB TTL retention
-
-const SyncLog = mongoose.models.SyncLog || mongoose.model('SyncLog', syncLogSchema);
-
-// Helper to read sync logs from persistent MongoDB
+// Helper to read sync logs from persistent MySQL synclogs table
 async function getSyncLogs() {
   try {
-    const dbLogs = await SyncLog.find({}).sort({ createdAt: -1 }).limit(50).lean();
-    if (dbLogs && dbLogs.length > 0) {
+    const dbLogs = await SyncLog.findRecent(50);
+    if (Array.isArray(dbLogs) && dbLogs.length > 0) {
       return dbLogs;
     }
   } catch (e) {
-    console.warn('Could not read sync logs from MongoDB:', e.message);
+    console.warn('Could not read sync logs from MySQL:', e.message);
   }
   return [];
 }
 
-// Helper to save sync log to persistent MongoDB
+// Helper to save sync log to persistent MySQL synclogs table
 async function saveSyncLog(entry) {
   try {
     await SyncLog.create(entry);
   } catch (e) {
-    console.error('Error saving sync log to MongoDB:', e.message);
+    console.error('Error saving sync log to MySQL:', e.message);
   }
 }
 

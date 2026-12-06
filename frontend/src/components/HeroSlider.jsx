@@ -1,9 +1,11 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { Link } from 'react-router-dom';
+import { m, AnimatePresence } from 'framer-motion';
 import useEmblaCarousel from 'embla-carousel-react';
 import Autoplay from 'embla-carousel-autoplay';
 import Fade from 'embla-carousel-fade';
 import { ChevronLeft, ChevronRight, ArrowRight, ShieldCheck } from 'lucide-react';
+import { TypewriterSpan, HERO_EASE_OUT } from './HeroKineticText';
 
 export default function HeroSlider({
   slides = [],
@@ -115,7 +117,7 @@ export default function HeroSlider({
                 className="np-embla-slide"
                 data-active={selectedIndex === idx ? 'true' : 'false'}
               >
-                {/* Blurred ambient backdrop guarantees zero ugly bars in auto-fit mode */}
+                {/* Ambient backdrop for legacy non-16:9 photos */}
                 {!isCover && (
                   <img
                     src={slide.image}
@@ -129,7 +131,7 @@ export default function HeroSlider({
                   />
                 )}
 
-                {/* Foreground Photo: 'contain' fits 100% of any aspect ratio without cropping */}
+                {/* Foreground Photo */}
                 <img
                   src={slide.image}
                   alt={slide.title || `Niyansh Pharma Banner ${idx + 1}`}
@@ -144,33 +146,48 @@ export default function HeroSlider({
                 {/* Optional Overlay Text & CTA */}
                 {hasOverlayContent && (
                   <div className="np-slide-overlay">
-                    <div className="np-slide-overlay-content">
-                      {slide.badge && (
-                        <span className="np-slide-badge">
-                          <ShieldCheck size={12} /> {slide.badge}
-                        </span>
-                      )}
-                      {slide.title && <h2 className="np-slide-title">{slide.title}</h2>}
-                      {slide.subtitle && <p className="np-slide-subtitle">{slide.subtitle}</p>}
-                      {slide.ctaText && (
-                        <Link
-                          to={slide.ctaLink || '/products'}
-                          className="btn btn-secondary btn-sm"
-                          style={{
-                            borderRadius: '8px',
-                            padding: '8px 18px',
-                            fontSize: '0.84rem',
-                            fontWeight: '700',
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: '6px',
-                          }}
+                    <AnimatePresence mode="wait">
+                      {selectedIndex === idx && (
+                        <m.div
+                          key={`overlay-${slide.id || idx}`}
+                          className="np-slide-overlay-content"
+                          initial={{ opacity: 0, y: 12 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          exit={{ opacity: 0, y: -8 }}
+                          transition={{ duration: 0.3, ease: HERO_EASE_OUT }}
                         >
-                          <span>{slide.ctaText}</span>
-                          <ArrowRight size={15} />
-                        </Link>
+                          {slide.badge && (
+                            <span className="np-slide-badge">
+                              <ShieldCheck size={12} /> {slide.badge}
+                            </span>
+                          )}
+                          {slide.title && (
+                            <h2 className="np-slide-title">
+                              <TypewriterSpan text={slide.title} delayMs={60} speedMs={22} />
+                            </h2>
+                          )}
+                          {slide.subtitle && <p className="np-slide-subtitle">{slide.subtitle}</p>}
+                          {slide.ctaText && (
+                            <Link
+                              to={slide.ctaLink || '/products'}
+                              className="btn btn-secondary btn-sm"
+                              style={{
+                                borderRadius: '8px',
+                                padding: '8px 18px',
+                                fontSize: '0.84rem',
+                                fontWeight: '700',
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: '6px',
+                              }}
+                            >
+                              <span>{slide.ctaText}</span>
+                              <ArrowRight size={15} />
+                            </Link>
+                          )}
+                        </m.div>
                       )}
-                    </div>
+                    </AnimatePresence>
                   </div>
                 )}
               </div>
@@ -181,6 +198,16 @@ export default function HeroSlider({
 
       {activeSlides.length > 1 && (
         <>
+          <div className="np-slider-progress-track" aria-hidden="true">
+            <m.div
+              key={`progress-${selectedIndex}`}
+              className="np-slider-progress-bar"
+              initial={{ scaleX: 0 }}
+              animate={{ scaleX: prefersReducedMotion ? 1 : 1 }}
+              transition={prefersReducedMotion ? { duration: 0 } : { duration: 4.8, ease: 'linear' }}
+            />
+          </div>
+
           <button
             type="button"
             className="np-slider-arrow prev"
@@ -208,7 +235,15 @@ export default function HeroSlider({
                 aria-label={`Go to slide ${idx + 1}`}
                 onClick={() => scrollTo(idx)}
                 className={`np-slider-dot ${selectedIndex === idx ? 'active' : ''}`}
-              />
+              >
+                {selectedIndex === idx && (
+                  <m.span
+                    layoutId={embedded ? 'npHeroActiveDotEmbedded' : 'npHeroActiveDot'}
+                    className="np-slider-dot-pill"
+                    transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                  />
+                )}
+              </button>
             ))}
           </div>
         </>

@@ -2,9 +2,10 @@ const express = require('express');
 const router = express.Router();
 const fs = require('fs');
 const path = require('path');
-const { protect, adminOnly, optionalProtect } = require('../middleware/authMiddleware');
+const { protect, adminOnly, superAdminOnly, optionalProtect } = require('../middleware/authMiddleware');
 const Product = require('../models/Product');
 const ChatSession = require('../models/ChatSession');
+const SiteSetting = require('../models/SiteSetting');
 const {
   detectLanguage,
   isPharmaDomainQuery,
@@ -80,6 +81,35 @@ function formatGroundingSources(candidate) {
   return links.length > 0 ? `\n\n**Sources:**\n${links.join('\n')}` : '';
 }
 
+// Cached Gemini API Key resolver: uses env first, then MySQL SiteSetting ('ai_credentials')
+let cachedDbGeminiKey = { value: '', fetchedAt: 0 };
+
+function clearGeminiKeyCache() {
+  cachedDbGeminiKey = { value: '', fetchedAt: 0 };
+}
+
+async function getResolvedGeminiApiKey() {
+  const envKey = String(process.env.GEMINI_API_KEY || '').trim();
+  if (envKey) return { apiKey: envKey, source: 'env' };
+
+  const now = Date.now();
+  if (now - cachedDbGeminiKey.fetchedAt < 60 * 1000) {
+    return {
+      apiKey: cachedDbGeminiKey.value,
+      source: cachedDbGeminiKey.value ? 'database' : 'none',
+    };
+  }
+
+  try {
+    const doc = await SiteSetting.findOne({ key: 'ai_credentials' });
+    const dbKey = String(doc?.value?.geminiApiKey || '').trim();
+    cachedDbGeminiKey = { value: dbKey, fetchedAt: now };
+    return { apiKey: dbKey, source: dbKey ? 'database' : 'none' };
+  } catch (err) {
+    return { apiKey: '', source: 'none' };
+  }
+}
+
 /**
  * Call Google Gemini REST API with multi-turn contents, optional inline image, and optional Google Search grounding.
  */
@@ -91,11 +121,13 @@ async function callGemini({
   enableWebSearch = false,
   responseMimeType = null,
 }) {
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) return { text: null, usedWebSearch: false };
+  const { apiKey } = await getResolvedGeminiApiKey();
+  if (!apiKey) return { text: null, usedWebSearch: false, errorStatus: 503, errorMessage: 'GEMINI_API_KEY is not configured' };
 
   const models = ['gemini-3.5-flash-lite', 'gemini-3.5-flash', 'gemini-3-flash-preview', 'gemini-2.5-flash'];
   const searchAttempts = enableWebSearch ? [true, false] : [false];
+  let lastErrorStatus = 0;
+  let lastErrorMessage = '';
 
   for (const useSearch of searchAttempts) {
     for (const model of models) {
@@ -148,16 +180,24 @@ async function callGemini({
             return { text: `${text}${sources}`.trim(), usedWebSearch: useSearch, modelUsed: model };
           }
         } else {
+          lastErrorStatus = res.status;
           const errorText = await res.text();
+          try {
+            const parsedErr = JSON.parse(errorText);
+            lastErrorMessage = parsedErr?.error?.message || errorText.slice(0, 180);
+          } catch (_) {
+            lastErrorMessage = errorText.slice(0, 180);
+          }
           console.warn(`Gemini API (${model}, search=${useSearch}) returned status ${res.status}:`, errorText);
         }
       } catch (err) {
+        lastErrorMessage = err.message || 'Network request failed';
         console.warn(`Gemini call error on ${model} (search=${useSearch}):`, err.message);
       }
     }
   }
 
-  return { text: null, usedWebSearch: false };
+  return { text: null, usedWebSearch: false, errorStatus: lastErrorStatus || 502, errorMessage: lastErrorMessage };
 }
 
 /**
@@ -287,7 +327,8 @@ router.post('/chat', optionalProtect, async (req, res) => {
     const isAuthorised = isUserAuthorisedForWholesale(req.user);
     const detectedLang = detectLanguage(userQuery, language);
     const intent = detectIntent(userQuery);
-    const hasApiKey = Boolean(process.env.GEMINI_API_KEY);
+    const { apiKey: resolvedGeminiKey } = await getResolvedGeminiApiKey();
+    const hasApiKey = Boolean(resolvedGeminiKey);
     const isPromptInjection = detectPromptInjection(userQuery);
     const isPharma = hasImage || isPharmaDomainQuery(userQuery, history);
 
@@ -613,11 +654,12 @@ async function findBestCatalogProductMatch(productName, composition) {
 
 router.post('/extract-hero-slide', protect, adminOnly, async (req, res) => {
   try {
-    if (!process.env.GEMINI_API_KEY) {
+    const { apiKey } = await getResolvedGeminiApiKey();
+    if (!apiKey) {
       return res.status(503).json({
         success: false,
         code: 'MISSING_API_KEY',
-        message: 'GEMINI_API_KEY is not configured on the server. Please add it or enter slide fields manually.',
+        message: 'GEMINI_API_KEY is not configured on the live backend yet. Save your Gemini API key below or enter slide fields manually.',
       });
     }
 
@@ -661,7 +703,7 @@ router.post('/extract-hero-slide', protect, adminOnly, async (req, res) => {
       'Rules: Do NOT invent phone numbers, fake prices, or facts not visible in the image. Keep copy professional, clinical, and clear.',
     ].join('\n');
 
-    const { text, modelUsed } = await callGemini({
+    const { text, modelUsed, errorStatus, errorMessage } = await callGemini({
       contents: [
         {
           role: 'user',
@@ -678,9 +720,11 @@ router.post('/extract-hero-slide', protect, adminOnly, async (req, res) => {
     });
 
     if (!text) {
-      return res.status(502).json({
+      const reasonHint = errorMessage ? ` (${errorMessage})` : '';
+      return res.status(errorStatus === 401 || errorStatus === 403 ? 403 : 502).json({
         success: false,
-        message: 'AI Vision could not extract text from this image. Please try again or enter details manually.',
+        code: errorStatus === 401 || errorStatus === 403 ? 'INVALID_API_KEY' : 'VISION_FAILED',
+        message: `AI Vision could not extract text from this image${reasonHint}. You can update your Gemini API key or enter details manually.`,
       });
     }
 
@@ -728,12 +772,12 @@ router.post('/extract-hero-slide', protect, adminOnly, async (req, res) => {
     let ctaLink = '/products';
     if (matchedProduct) {
       ctaLink = `/products/${matchedProduct._id}`;
+    } else if (productName) {
+      ctaLink = `/products?search=${encodeURIComponent(productName.split(/\s+/)[0])}`;
     } else if (isCareerBanner) {
       ctaLink = '/career';
     } else if (isPartnerBanner) {
       ctaLink = '/partner';
-    } else if (productName) {
-      ctaLink = `/products?search=${encodeURIComponent(productName.split(/\s+/)[0])}`;
     } else if (isSchemeBanner) {
       ctaLink = '/quick-order';
     }
@@ -768,11 +812,59 @@ router.post('/extract-hero-slide', protect, adminOnly, async (req, res) => {
   }
 });
 
+// @desc    Inspect AI Vision key status (masked) for Admin Portal
+// @route   GET /api/ai/config
+// @access  Admin / SuperAdmin
+router.get('/config', protect, adminOnly, async (req, res) => {
+  try {
+    const { apiKey, source } = await getResolvedGeminiApiKey();
+    const maskedKey = apiKey && apiKey.length > 10 ? `${apiKey.slice(0, 6)}...${apiKey.slice(-4)}` : '';
+    return res.json({
+      success: true,
+      geminiConfigured: Boolean(apiKey),
+      source,
+      maskedKey,
+    });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+// @desc    Save Gemini API Key securely into database SiteSettings
+// @route   PUT /api/ai/config
+// @access  SuperAdmin Only
+router.put('/config', protect, superAdminOnly, async (req, res) => {
+  try {
+    const rawKey = String(req.body?.geminiApiKey || '').trim();
+    if (!rawKey || rawKey.length < 12) {
+      return res.status(400).json({ success: false, message: 'Please enter a valid Gemini API key.' });
+    }
+
+    await SiteSetting.findOneAndUpdate(
+      { key: 'ai_credentials' },
+      { value: { geminiApiKey: rawKey, updatedAt: new Date().toISOString() } },
+      { upsert: true, new: true }
+    );
+    clearGeminiKeyCache();
+
+    return res.json({
+      success: true,
+      message: 'Gemini Vision API key saved securely to database! Auto-Extract is now active.',
+      geminiConfigured: true,
+      source: process.env.GEMINI_API_KEY ? 'env' : 'database',
+      maskedKey: `${rawKey.slice(0, 6)}...${rawKey.slice(-4)}`,
+    });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: 'Failed to save API key: ' + err.message });
+  }
+});
+
 // @desc    Check AI service status
 // @route   GET /api/ai/status
 // @access  Public
 router.get('/status', async (req, res) => {
-  const geminiEnabled = Boolean(process.env.GEMINI_API_KEY);
+  const { apiKey } = await getResolvedGeminiApiKey();
+  const geminiEnabled = Boolean(apiKey);
   const liveSettings = await getLiveSettings();
   res.json({
     active: true,
@@ -781,7 +873,7 @@ router.get('/status', async (req, res) => {
     visionSupported: geminiEnabled,
     webSearchGrounding: geminiEnabled,
     mode: geminiEnabled ? 'niyanshu-gemini-rag' : 'niyanshu-smart-rag',
-    provider: geminiEnabled ? 'Niyanshu (Gemini AI + Live MongoDB RAG)' : 'Niyanshu (Live Catalog & Multilingual RAG Engine)',
+    provider: geminiEnabled ? 'Niyanshu (Gemini AI + Live Catalog RAG)' : 'Niyanshu (Live Catalog & Multilingual RAG Engine)',
     service: 'Niyanshu — Niyansh Pharma AI Assistant',
     responseLanguage: liveSettings.responseLanguage || 'en',
     supportedInputLanguages: ['en', 'gu', 'hi', 'mr', 'bn', 'ta', 'te', 'pa', 'ar', 'fr', 'es'],
