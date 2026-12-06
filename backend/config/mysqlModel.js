@@ -125,13 +125,13 @@ function buildWhereClause(query = {}) {
         }
       }
       if (val.$nin !== undefined && Array.isArray(val.$nin) && val.$nin.length > 0) {
-        conditions.push(`${col} NOT IN (${val.$nin.map(() => '?').join(', ')})`);
+        conditions.push(`(${col} IS NULL OR ${col} NOT IN (${val.$nin.map(() => '?').join(', ')}))`);
         params.push(...val.$nin.map(serializeValue));
       }
       if (val.$ne !== undefined) {
         if (val.$ne === null) conditions.push(`${col} IS NOT NULL`);
         else {
-          conditions.push(`${col} != ?`);
+          conditions.push(`(${col} IS NULL OR ${col} != ?)`);
           params.push(serializeValue(val.$ne));
         }
       }
