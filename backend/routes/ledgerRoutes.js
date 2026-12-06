@@ -1,6 +1,6 @@
 const express = require('express');
 const router = express.Router();
-const mongoose = require('mongoose');
+// MySQL-backed ledger routes
 const Ledger = require('../models/Ledger');
 const Order = require('../models/Order');
 const { protect, optionalProtect, adminOnly, checkPermission } = require('../middleware/authMiddleware');

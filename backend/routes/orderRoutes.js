@@ -1,6 +1,6 @@
 const express = require('express');
 const router = express.Router();
-const mongoose = require('mongoose');
+const isValidObjectId = (id) => typeof id === 'string' && /^[a-fA-F0-9]{24}$/.test(id);
 const Order = require('../models/Order');
 const Ledger = require('../models/Ledger');
 const { protect, optionalProtect, adminOnly, checkPermission } = require('../middleware/authMiddleware');
@@ -293,7 +293,7 @@ router.post('/', optionalProtect, async (req, res) => {
       calculatedGstAmount += itemGst;
 
       return {
-        product: mongoose.Types.ObjectId.isValid(item.product) ? item.product : null,
+        product: isValidObjectId(item.product) ? item.product : null,
         productName: item.productName || 'Pharma Product',
         company: item.company || 'DAXIA',
         form: item.form || 'Tablet',
@@ -602,7 +602,7 @@ router.get('/', optionalProtect, async (req, res) => {
 const findOrderByIdOrNumber = async (idOrNumber, populateProducts = false) => {
   const key = (idOrNumber || '').toString().trim();
   if (!key) return null;
-  const query = mongoose.Types.ObjectId.isValid(key)
+  const query = isValidObjectId(key)
     ? Order.findById(key)
     : Order.findOne({
         $or: [
@@ -706,7 +706,7 @@ router.put('/:id/cancel', protect, async (req, res) => {
 // @access  Private / Admin with canManageOrders
 router.post('/:id/generate-tracking', protect, adminOnly, checkPermission('canManageOrders'), async (req, res) => {
   try {
-    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+    if (!isValidObjectId(req.params.id)) {
       return res.status(404).json({ message: 'Order not found' });
     }
 
@@ -755,7 +755,7 @@ router.put('/:id/status', protect, adminOnly, checkPermission('canManageOrders')
       });
     }
 
-    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+    if (!isValidObjectId(req.params.id)) {
       return res.status(404).json({ message: 'Order not found' });
     }
 
@@ -828,7 +828,7 @@ router.put('/:id/status', protect, adminOnly, checkPermission('canManageOrders')
 // @access  Private/Admin
 router.post('/:id/send-whatsapp', protect, adminOnly, async (req, res) => {
   try {
-    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+    if (!isValidObjectId(req.params.id)) {
       return res.status(404).json({ message: 'Order not found' });
     }
     const order = await Order.findById(req.params.id);

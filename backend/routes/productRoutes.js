@@ -1,6 +1,6 @@
 const express = require('express');
 const router = express.Router();
-const mongoose = require('mongoose');
+const isValidObjectId = (id) => typeof id === 'string' && /^[a-fA-F0-9]{24}$/.test(id);
 const path = require('path');
 const fs = require('fs');
 const https = require('https');
@@ -879,7 +879,7 @@ router.get('/:id', async (req, res) => {
     const rawId = (req.params.id || '').trim();
     let product = null;
 
-    if (mongoose.Types.ObjectId.isValid(rawId)) {
+    if (isValidObjectId(rawId)) {
       product = await Product.findById(rawId).lean();
     }
 
@@ -1070,7 +1070,7 @@ router.post('/', protect, adminOnly, checkPermission('canManageProducts'), async
 // @access  Private/Admin
 router.put('/:id', protect, adminOnly, checkPermission('canManageProducts'), async (req, res) => {
   try {
-    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+    if (!isValidObjectId(req.params.id)) {
       return res.status(404).json({ success: false, message: 'Product not found' });
     }
     const product = await Product.findById(req.params.id);
@@ -1192,7 +1192,7 @@ router.put('/:id', protect, adminOnly, checkPermission('canManageProducts'), asy
 // @access  Private/Admin
 router.delete('/:id', protect, adminOnly, checkPermission('canDeleteProducts'), async (req, res) => {
   try {
-    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+    if (!isValidObjectId(req.params.id)) {
       return res.status(404).json({ success: false, message: 'Product not found' });
     }
     const product = await Product.findById(req.params.id);

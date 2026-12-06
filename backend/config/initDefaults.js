@@ -1,4 +1,5 @@
-const mongoose = require('mongoose');
+const { createMySQLModel } = require('./mysqlModel');
+const SyncLog = createMySQLModel('synclogs');
 const User = require('../models/User');
 const NewsUpdate = require('../models/NewsUpdate');
 const Ledger = require('../models/Ledger');
@@ -213,9 +214,7 @@ const initDefaults = async () => {
               { createdAt: { $lt: sevenDaysAgo } }
             ]
           }),
-          mongoose.models.SyncLog
-            ? mongoose.models.SyncLog.deleteMany({ createdAt: { $lt: sevenDaysAgo } })
-            : Promise.resolve({ deletedCount: 0 })
+          SyncLog.deleteMany({ createdAt: { $lt: sevenDaysAgo } })
         ]);
         if (auditClean && auditClean.deletedCount > 0) {
           console.log(`[Storage Guard] Cleaned ${auditClean.deletedCount} audit logs older than 7 days`);

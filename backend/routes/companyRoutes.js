@@ -1,6 +1,6 @@
 const express = require('express');
 const router = express.Router();
-const mongoose = require('mongoose');
+const isValidObjectId = (id) => typeof id === 'string' && /^[a-fA-F0-9]{24}$/.test(id);
 const Company = require('../models/Company');
 const Product = require('../models/Product');
 const User = require('../models/User');
@@ -141,7 +141,7 @@ router.get('/:id', async (req, res) => {
     const { id } = req.params;
     let company;
 
-    if (mongoose.Types.ObjectId.isValid(id)) {
+    if (isValidObjectId(id)) {
       company = await Company.findById(id).lean();
     }
     if (!company) {
