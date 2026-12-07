@@ -1,11 +1,11 @@
-const { createMySQLModel } = require('./mysqlModel');
-const SyncLog = createMySQLModel('synclogs');
+const { ensureSchema } = require('./ensureSchema');
 const User = require('../models/User');
 const NewsUpdate = require('../models/NewsUpdate');
 const Ledger = require('../models/Ledger');
 const Product = require('../models/Product');
 const Company = require('../models/Company');
 const AuditLog = require('../models/AuditLog');
+const SiteSetting = require('../models/SiteSetting');
 const fs = require('fs');
 const path = require('path');
 
@@ -204,23 +204,19 @@ const initDefaults = async () => {
 
   initPromise = (async () => {
     try {
-      // 0B. Storage Safety Guard: Automatically purge audit & ERP sync logs older than 7 days
+      await ensureSchema();
+
+      // 0B. Storage Safety Guard: Automatically purge audit logs older than 7 days
       try {
-        const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
-        const [auditClean, syncClean] = await Promise.all([
-          AuditLog.deleteMany({
-            $or: [
-              { timestamp: { $lt: sevenDaysAgo } },
-              { createdAt: { $lt: sevenDaysAgo } }
-            ]
-          }),
-          SyncLog.deleteMany({ createdAt: { $lt: sevenDaysAgo } })
-        ]);
+        const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
+        const auditClean = await AuditLog.deleteMany({
+          $or: [
+            { timestamp: { $lt: sevenDaysAgo } },
+            { createdAt: { $lt: sevenDaysAgo } }
+          ]
+        });
         if (auditClean && auditClean.deletedCount > 0) {
           console.log(`[Storage Guard] Cleaned ${auditClean.deletedCount} audit logs older than 7 days`);
-        }
-        if (syncClean && syncClean.deletedCount > 0) {
-          console.log(`[Storage Guard] Cleaned ${syncClean.deletedCount} ERP sync logs older than 7 days`);
         }
       } catch (errClean) {
         console.warn('Warning during 7-day log purge:', errClean.message);
@@ -383,14 +379,38 @@ const initDefaults = async () => {
         // ignore
       }
 
+      // 4B. Ensure Site Settings from backend/data/siteSettings.json if empty
+      try {
+        const settingsCount = await SiteSetting.countDocuments();
+        if (settingsCount === 0) {
+          const settingsPath = path.join(__dirname, '../data/siteSettings.json');
+          if (fs.existsSync(settingsPath)) {
+            const rawSettings = JSON.parse(fs.readFileSync(settingsPath, 'utf8'));
+            const rows = Object.entries(rawSettings || {})
+              .filter(([k, v]) => k && v !== undefined)
+              .map(([key, value]) => ({ key, value, updatedBy: 'initDefaults' }));
+            if (rows.length > 0) {
+              await SiteSetting.insertBatch(rows, 20);
+              console.log(`✅ Default site settings seeded (${rows.length} keys)`);
+            }
+          }
+        }
+      } catch (sErr) {
+        console.warn('SiteSettings seed notice:', sErr.message);
+      }
+
       // 5. Catalog safety auto-recovery (auto-heals if product collection ever drops to 0, or when AUTO_SEED_CATALOG=true)
       try {
-        const productCount = await Product.countDocuments();
+        const [productCount, companyCount] = await Promise.all([
+          Product.countDocuments(),
+          Company.countDocuments()
+        ]);
         const shouldAutoHealCatalog =
           (productCount === 0 && process.env.DISABLE_AUTO_CATALOG_RECOVERY !== 'true') ||
-          (process.env.AUTO_SEED_CATALOG === 'true' && productCount < 500);
+          (process.env.AUTO_SEED_CATALOG === 'true' && productCount < 500) ||
+          companyCount === 0;
         if (shouldAutoHealCatalog) {
-          console.log(`Catalog auto-recovery active (productCount=${productCount}). Starting catalog sync...`);
+          console.log(`Catalog auto-recovery active (productCount=${productCount}, companyCount=${companyCount}). Starting catalog sync...`);
           let companiesData = null;
           let productsData = null;
 
@@ -418,23 +438,35 @@ const initDefaults = async () => {
             }
           }
 
-          if (companiesData && companiesData.length > 0) {
+          if (companiesData && companiesData.length > 0 && companyCount === 0) {
             try {
-              const compOps = companiesData.map(c => ({
-                updateOne: {
-                  filter: { name: c.name },
-                  update: { $set: { ...c, isPublished: true, isVerified: true } },
-                  upsert: true
+              const compMap = new Map();
+              for (const c of companiesData) {
+                if (c && c.name) {
+                  compMap.set(c.name, { ...c, isPublished: true, isVerified: true });
                 }
-              }));
-              await Company.bulkWrite(compOps, { ordered: false });
-              console.log(`✅ ${companiesData.length} companies synced.`);
+              }
+              const insertedCompanies = await Company.insertBatch(Array.from(compMap.values()), 200);
+              console.log(`✅ ${insertedCompanies} companies seeded in batch.`);
             } catch (cErr) {
               console.warn('Company sync notice:', cErr.message);
             }
           }
 
-          if (productsData && productsData.length > 0) {
+          if (productsData && productsData.length > 0 && productCount === 0) {
+            try {
+              const prodMap = new Map();
+              for (const p of productsData) {
+                if (!p) continue;
+                const dedupKey = p.sku || p.name;
+                if (dedupKey) prodMap.set(dedupKey, p);
+              }
+              const insertedProducts = await Product.insertBatch(Array.from(prodMap.values()), 350);
+              console.log(`✅ Full catalog seeded in batch. Total inserted: ${insertedProducts}`);
+            } catch (pErr) {
+              console.warn('Product sync notice:', pErr.message);
+            }
+          } else if (productsData && productsData.length > 0 && productCount < 500 && process.env.AUTO_SEED_CATALOG === 'true') {
             try {
               const BATCH_SIZE = 1500;
               for (let i = 0; i < productsData.length; i += BATCH_SIZE) {
@@ -449,7 +481,7 @@ const initDefaults = async () => {
                 await Product.bulkWrite(bulkOps, { ordered: false });
               }
               const finalCount = await Product.countDocuments();
-              console.log(`✅ Full catalog seeded successfully. Total products: ${finalCount}`);
+              console.log(`✅ Full catalog synced successfully. Total products: ${finalCount}`);
             } catch (pErr) {
               console.warn('Product sync notice:', pErr.message);
             }

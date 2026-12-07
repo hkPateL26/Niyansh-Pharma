@@ -1,5 +1,51 @@
 const crypto = require('crypto');
 const { getPool } = require('./db');
+const { ensureSchema } = require('./ensureSchema');
+
+// Cached table column sets for automatic schema evolution
+const tableColumnsCache = new Map(); // tableName -> Set<string>
+
+async function ensureTableColumns(tableName, keys = []) {
+  await ensureSchema();
+  const validKeys = keys.filter((k) => /^[a-zA-Z0-9_]+$/.test(k));
+  if (!validKeys.length) return;
+
+  const pool = getPool();
+  let colSet = tableColumnsCache.get(tableName);
+  if (!colSet) {
+    const [cols] = await pool.query(`SHOW COLUMNS FROM \`${tableName}\``);
+    colSet = new Set(cols.map((c) => c.Field));
+    tableColumnsCache.set(tableName, colSet);
+  }
+
+  for (const key of validKeys) {
+    if (!colSet.has(key)) {
+      try {
+        await pool.query(`ALTER TABLE \`${tableName}\` ADD COLUMN \`${key}\` LONGTEXT NULL`);
+      } catch (err) {
+        if (err && err.code !== 'ER_DUP_FIELDNAME') {
+          console.warn(`Column auto-add notice (${tableName}.${key}):`, err.message);
+        }
+      }
+      colSet.add(key);
+    }
+  }
+}
+
+function applySelectProjection(doc, selectSpec) {
+  if (!doc || !selectSpec || typeof selectSpec !== 'string') return doc;
+  const tokens = selectSpec.trim().split(/\s+/).filter(Boolean);
+  if (!tokens.length) return doc;
+  const exclusions = tokens.filter((t) => t.startsWith('-')).map((t) => t.slice(1));
+  if (exclusions.length) {
+    const copy = { ...doc };
+    for (const ex of exclusions) {
+      delete copy[ex];
+    }
+    return copy;
+  }
+  return doc;
+}
 
 // Fast in-memory cache (Redis-like speed without needing external Redis)
 const tableCache = new Map(); // tableName -> Map(cacheKey -> { data, expiresAt })
@@ -268,12 +314,14 @@ function createMySQLModel(tableName, defaults = {}) {
     if (!doc) return null;
     Object.defineProperty(doc, 'save', {
       enumerable: false,
+      configurable: true,
       value: async function () {
         const pool = getPool();
         const now = new Date().toISOString();
         this.updatedAt = now;
-        const cols = Object.keys(this).filter((k) => k !== '_id');
+        const cols = Object.keys(this).filter((k) => k !== '_id' && /^[a-zA-Z0-9_]+$/.test(k));
         if (cols.length === 0) return this;
+        await ensureTableColumns(tableName, cols);
         const setSql = cols.map((k) => `\`${k}\` = ?`).join(', ');
         const params = cols.map((k) => serializeValue(this[k]));
         params.push(this._id);
@@ -284,6 +332,7 @@ function createMySQLModel(tableName, defaults = {}) {
     });
     Object.defineProperty(doc, 'toObject', {
       enumerable: false,
+      configurable: true,
       value: function () { return { ...this }; },
     });
     return doc;
@@ -300,6 +349,7 @@ function createMySQLModel(tableName, defaults = {}) {
     };
     Object.defineProperty(doc, 'save', {
       enumerable: false,
+      configurable: true,
       value: async function () {
         return Model.create(this);
       },
@@ -308,11 +358,14 @@ function createMySQLModel(tableName, defaults = {}) {
   };
 
   Model.find = (query = {}) => {
-    return new QueryBuilder(async ({ sort, limit, skip }) => {
+    return new QueryBuilder(async ({ sort, limit, skip, select }) => {
       const cacheKey = `find:${JSON.stringify({ query, sort, limit, skip })}`;
       const cached = getCached(tableName, cacheKey);
-      if (cached !== undefined) return cached.map((r) => attachMethods({ ...r }));
+      if (cached !== undefined) {
+        return cached.map((r) => attachMethods(applySelectProjection({ ...r }, select)));
+      }
 
+      await ensureSchema();
       const pool = getPool();
       const { sql: whereSql, params } = buildWhereClause(query, tableName);
       let sql = `SELECT * FROM \`${tableName}\``;
@@ -330,12 +383,13 @@ function createMySQLModel(tableName, defaults = {}) {
       const [rows] = await pool.query(sql, params);
       const hydrated = rows.map((r) => hydrateRow(r));
       setCached(tableName, cacheKey, hydrated);
-      return hydrated.map((r) => attachMethods({ ...r }));
+      return hydrated.map((r) => attachMethods(applySelectProjection({ ...r }, select)));
     });
   };
 
   Model.findOne = (query = {}) => {
-    return new QueryBuilder(async ({ sort }) => {
+    return new QueryBuilder(async ({ sort, select }) => {
+      await ensureSchema();
       const pool = getPool();
       const { sql: whereSql, params } = buildWhereClause(query, tableName);
       let sql = `SELECT * FROM \`${tableName}\``;
@@ -344,7 +398,7 @@ function createMySQLModel(tableName, defaults = {}) {
       if (orderSql) sql += ` ${orderSql}`;
       sql += ' LIMIT 1';
       const [rows] = await pool.query(sql, params);
-      return rows.length ? attachMethods(hydrateRow(rows[0])) : null;
+      return rows.length ? attachMethods(applySelectProjection(hydrateRow(rows[0]), select)) : null;
     });
   };
 
@@ -365,13 +419,58 @@ function createMySQLModel(tableName, defaults = {}) {
       createdAt: data.createdAt || now,
       updatedAt: data.updatedAt || now,
     };
-    const keys = Object.keys(doc);
+    const keys = Object.keys(doc).filter((k) => /^[a-zA-Z0-9_]+$/.test(k));
+    await ensureTableColumns(tableName, keys);
     const cols = keys.map((k) => `\`${k}\``).join(', ');
     const placeholders = keys.map(() => '?').join(', ');
     const params = keys.map((k) => serializeValue(doc[k]));
     await pool.query(`INSERT INTO \`${tableName}\` (${cols}) VALUES (${placeholders})`, params);
     invalidateTableCache(tableName);
     return attachMethods(doc);
+  };
+
+  Model.insertBatch = async (docs = [], chunkSize = 350) => {
+    if (!Array.isArray(docs) || docs.length === 0) return 0;
+    const now = new Date().toISOString();
+    const normalized = docs.map((d) => ({
+      _id: d._id || generateObjectId(),
+      ...defaults,
+      ...d,
+      createdAt: d.createdAt || now,
+      updatedAt: d.updatedAt || now,
+    }));
+    const keySet = new Set();
+    for (const d of normalized) {
+      for (const k of Object.keys(d)) {
+        if (/^[a-zA-Z0-9_]+$/.test(k)) keySet.add(k);
+      }
+    }
+    const keys = Array.from(keySet);
+    await ensureTableColumns(tableName, keys);
+
+    const pool = getPool();
+    const colsSql = keys.map((k) => `\`${k}\``).join(', ');
+    const rowPlaceholder = `(${keys.map(() => '?').join(', ')})`;
+    let inserted = 0;
+
+    for (let i = 0; i < normalized.length; i += chunkSize) {
+      const batch = normalized.slice(i, i + chunkSize);
+      const placeholders = batch.map(() => rowPlaceholder).join(', ');
+      const params = [];
+      for (const d of batch) {
+        for (const k of keys) {
+          params.push(serializeValue(d[k]));
+        }
+      }
+      const [res] = await pool.query(
+        `INSERT IGNORE INTO \`${tableName}\` (${colsSql}) VALUES ${placeholders}`,
+        params
+      );
+      inserted += res.affectedRows || 0;
+    }
+
+    invalidateTableCache(tableName);
+    return inserted;
   };
 
   Model.insertMany = async (docs = []) => {
@@ -407,8 +506,9 @@ function createMySQLModel(tableName, defaults = {}) {
       }
     }
     patch.updatedAt = new Date().toISOString();
-    const keys = Object.keys(patch).filter((k) => k !== '_id');
+    const keys = Object.keys(patch).filter((k) => k !== '_id' && /^[a-zA-Z0-9_]+$/.test(k));
     if (keys.length) {
+      await ensureTableColumns(tableName, keys);
       const setSql = keys.map((k) => `\`${k}\` = ?`).join(', ');
       const params = keys.map((k) => serializeValue(patch[k]));
       params.push(existing._id);
@@ -456,6 +556,7 @@ function createMySQLModel(tableName, defaults = {}) {
   };
 
   Model.deleteMany = async (query = {}) => {
+    await ensureSchema();
     const pool = getPool();
     const { sql: whereSql, params } = buildWhereClause(query, tableName);
     let sql = `DELETE FROM \`${tableName}\``;
@@ -466,10 +567,12 @@ function createMySQLModel(tableName, defaults = {}) {
   };
 
   Model.updateMany = async (query = {}, update = {}) => {
+    await ensureSchema();
     const pool = getPool();
     const { sql: whereSql, params: whereParams } = buildWhereClause(query, tableName);
     const patch = { ...(update.$set || update), updatedAt: new Date().toISOString() };
-    const keys = Object.keys(patch).filter((k) => k !== '_id');
+    const keys = Object.keys(patch).filter((k) => k !== '_id' && /^[a-zA-Z0-9_]+$/.test(k));
+    await ensureTableColumns(tableName, keys);
     const setSql = keys.map((k) => `\`${k}\` = ?`).join(', ');
     const setParams = keys.map((k) => serializeValue(patch[k]));
     let sql = `UPDATE \`${tableName}\` SET ${setSql}`;
@@ -480,6 +583,7 @@ function createMySQLModel(tableName, defaults = {}) {
   };
 
   Model.countDocuments = async (query = {}) => {
+    await ensureSchema();
     const pool = getPool();
     const { sql: whereSql, params } = buildWhereClause(query, tableName);
     let sql = `SELECT COUNT(*) AS cnt FROM \`${tableName}\``;
@@ -489,6 +593,7 @@ function createMySQLModel(tableName, defaults = {}) {
   };
 
   Model.distinct = async (field, query = {}) => {
+    await ensureSchema();
     const pool = getPool();
     const { sql: whereSql, params } = buildWhereClause(query, tableName);
     let sql = `SELECT DISTINCT \`${field}\` AS val FROM \`${tableName}\``;
