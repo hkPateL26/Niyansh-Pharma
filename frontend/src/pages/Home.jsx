@@ -17,7 +17,7 @@ import {
   ScrollScrubParallax,
   ScrollProgressBar,
 } from '../components/EnterpriseMotion';
-import { gsap, ensureScrollTrigger, isReducedMotion } from '../utils/scrollEngine';
+import { gsap, ScrollTrigger, ensureScrollTrigger, isReducedMotion } from '../utils/scrollEngine';
 import useScrollReveal from '../hooks/useScrollReveal';
 import { useLiveSync, SYNC_EVENTS } from '../utils/liveSync';
 import {

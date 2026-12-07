@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import SkeletonLoader from '../components/SkeletonLoader';
 import { useLiveSync, SYNC_EVENTS } from '../utils/liveSync';
 import { EnterpriseReveal, SplitWordReveal, ScrollProgressBar } from '../components/EnterpriseMotion';
-import { gsap, ensureScrollTrigger, isReducedMotion } from '../utils/scrollEngine';
+import { gsap, ScrollTrigger, ensureScrollTrigger, isReducedMotion } from '../utils/scrollEngine';
 import { 
   Building2, Search, ExternalLink, ShieldCheck, MapPin, 
   Layers, Package, ChevronLeft, ChevronRight, X, ArrowUpDown,
