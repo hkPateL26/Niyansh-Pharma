@@ -142,12 +142,93 @@ function buildFeatheredCenterBuffer(img, drawW, drawH, featherX, featherY) {
 }
 
 /**
+ * Detects whether a wide image has blurred or uniform pillarbox sidebars baked into left/right edges
+ * (for example from older auto-fit uploads) and trims them off so AI Outpaint receives the crisp inner poster.
+ */
+function detectAndTrimBakedSidebars(img) {
+  const srcW = img.naturalWidth || img.width;
+  const srcH = img.naturalHeight || img.height;
+  if (!srcW || !srcH || srcW / Math.max(1, srcH) < 1.35) {
+    return { trimmed: false, srcOrCanvas: img };
+  }
+
+  const probeW = 160;
+  const probeH = 90;
+  const probeCanvas = document.createElement('canvas');
+  probeCanvas.width = probeW;
+  probeCanvas.height = probeH;
+  const pCtx = probeCanvas.getContext('2d');
+  pCtx.drawImage(img, 0, 0, probeW, probeH);
+  const px = pCtx.getImageData(0, 0, probeW, probeH).data;
+
+  // Measure high-frequency vertical edge detail per column in middle 70% height
+  const colDetail = new Float32Array(probeW);
+  const yStart = Math.floor(probeH * 0.15);
+  const yEnd = Math.floor(probeH * 0.85);
+  for (let x = 1; x < probeW - 1; x++) {
+    let diffSum = 0;
+    for (let y = yStart; y < yEnd; y++) {
+      const idx = (y * probeW + x) * 4;
+      const idxPrev = (y * probeW + (x - 1)) * 4;
+      const idxUp = ((y - 1) * probeW + x) * 4;
+      diffSum +=
+        Math.abs(px[idx] - px[idxPrev]) +
+        Math.abs(px[idx + 1] - px[idxPrev + 1]) +
+        Math.abs(px[idx + 2] - px[idxPrev + 2]) +
+        Math.abs(px[idx] - px[idxUp]) +
+        Math.abs(px[idx + 1] - px[idxUp + 1]) +
+        Math.abs(px[idx + 2] - px[idxUp + 2]);
+    }
+    colDetail[x] = diffSum / Math.max(1, yEnd - yStart);
+  }
+
+  let centerDetail = 0;
+  const cStart = Math.floor(probeW * 0.35);
+  const cEnd = Math.floor(probeW * 0.65);
+  for (let x = cStart; x < cEnd; x++) centerDetail += colDetail[x];
+  centerDetail /= Math.max(1, cEnd - cStart);
+
+  // If center has crisp detail while outer bands are significantly softer/blurred, find inner bounds
+  const lowThresh = Math.max(12, centerDetail * 0.38);
+  let leftEdge = 0;
+  while (leftEdge < Math.floor(probeW * 0.28) && colDetail[leftEdge] < lowThresh) {
+    leftEdge += 1;
+  }
+  let rightEdge = probeW - 1;
+  while (rightEdge > Math.floor(probeW * 0.72) && colDetail[rightEdge] < lowThresh) {
+    rightEdge -= 1;
+  }
+
+  const leftFrac = leftEdge / probeW;
+  const rightFrac = (probeW - 1 - rightEdge) / probeW;
+  const isSymmetricSidebar =
+    leftFrac >= 0.06 &&
+    rightFrac >= 0.06 &&
+    Math.abs(leftFrac - rightFrac) <= 0.06 &&
+    (rightEdge - leftEdge) / probeW >= 0.45;
+
+  if (!isSymmetricSidebar) {
+    return { trimmed: false, srcOrCanvas: img };
+  }
+
+  const cropX = Math.round(leftFrac * srcW) + 2;
+  const cropW = Math.max(100, srcW - cropX - Math.round(rightFrac * srcW) - 2);
+  const out = document.createElement('canvas');
+  out.width = cropW;
+  out.height = srcH;
+  const oCtx = out.getContext('2d');
+  oCtx.drawImage(img, cropX, 0, cropW, srcH, 0, 0, cropW, srcH);
+  return { trimmed: true, srcOrCanvas: out, dataUrl: out.toDataURL('image/jpeg', 0.92) };
+}
+
+/**
  * Normalizes any image (uploaded or AI-generated) to exact 1280x720 (16:9) Home Hero Box size.
- * Preserves 100% of inner content cleanly with seamless multi-band studio background extension.
+ * Preserves 100% of inner content cleanly with bright seamless studio edge extension (no dark sidebars).
  */
 async function generateHeroBoxImageDataUrl(sourceOrFile, { maxBytes = 290000 } = {}) {
   const src = sourceOrFile instanceof File ? await readFileAsDataUrl(sourceOrFile) : String(sourceOrFile || '');
-  const img = await loadHtmlImage(src);
+  const loadedImg = await loadHtmlImage(src);
+  const { trimmed, srcOrCanvas } = detectAndTrimBakedSidebars(loadedImg);
 
   const canvas = document.createElement('canvas');
   canvas.width = HERO_BOX_WIDTH;
@@ -156,11 +237,11 @@ async function generateHeroBoxImageDataUrl(sourceOrFile, { maxBytes = 290000 } =
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = 'high';
 
-  const srcW = img.naturalWidth || img.width;
-  const srcH = img.naturalHeight || img.height;
+  const srcW = srcOrCanvas.naturalWidth || srcOrCanvas.width;
+  const srcH = srcOrCanvas.naturalHeight || srcOrCanvas.height;
   const srcRatio = srcW / Math.max(1, srcH);
 
-  if (srcRatio >= 1.66 && srcRatio <= 1.90) {
+  if (!trimmed && srcRatio >= 1.66 && srcRatio <= 1.90) {
     // Already 16:9 widescreen — scale cleanly edge-to-edge without cropping or distorting content
     const scale = Math.max(HERO_BOX_WIDTH / srcW, HERO_BOX_HEIGHT / srcH);
     const drawW = Math.round(srcW * scale);
@@ -169,7 +250,7 @@ async function generateHeroBoxImageDataUrl(sourceOrFile, { maxBytes = 290000 } =
     const dy = Math.round((HERO_BOX_HEIGHT - drawH) / 2);
     ctx.fillStyle = '#081b33';
     ctx.fillRect(0, 0, HERO_BOX_WIDTH, HERO_BOX_HEIGHT);
-    ctx.drawImage(img, dx, dy, drawW, drawH);
+    ctx.drawImage(srcOrCanvas, dx, dy, drawW, drawH);
   } else {
     // Sample edge patches (top, mid, bottom on left & right) for multi-directional studio backdrop continuation
     const probeSize = 48;
@@ -177,7 +258,7 @@ async function generateHeroBoxImageDataUrl(sourceOrFile, { maxBytes = 290000 } =
     probeCanvas.width = probeSize;
     probeCanvas.height = probeSize;
     const pCtx = probeCanvas.getContext('2d');
-    pCtx.drawImage(img, 0, 0, probeSize, probeSize);
+    pCtx.drawImage(srcOrCanvas, 0, 0, probeSize, probeSize);
     const px = pCtx.getImageData(0, 0, probeSize, probeSize).data;
 
     const [ltR, ltG, ltB] = sampleEdgeRgb(px, probeSize, probeSize, 1, 5, 1, 12);
@@ -202,23 +283,16 @@ async function generateHeroBoxImageDataUrl(sourceOrFile, { maxBytes = 290000 } =
     ctx.fillStyle = rightGrad;
     ctx.fillRect(HERO_BOX_WIDTH / 2 - 40, 0, HERO_BOX_WIDTH / 2 + 40, HERO_BOX_HEIGHT);
 
-    // Subtle soft ambient texture layer blended underneath without ghost duplicate objects
+    // Draw centered uncropped original content with gentle edge feathering so zero dark blur bars or hard seams appear
     const fitScale = Math.min(HERO_BOX_WIDTH / srcW, HERO_BOX_HEIGHT / srcH);
     const drawW = Math.round(srcW * fitScale);
     const drawH = Math.round(srcH * fitScale);
     const drawX = Math.round((HERO_BOX_WIDTH - drawW) / 2);
     const drawY = Math.round((HERO_BOX_HEIGHT - drawH) / 2);
 
-    ctx.save();
-    ctx.filter = 'blur(42px) brightness(0.92) saturate(1.05)';
-    ctx.globalAlpha = 0.28;
-    ctx.drawImage(img, -40, -30, HERO_BOX_WIDTH + 80, HERO_BOX_HEIGHT + 60);
-    ctx.restore();
-
-    // Draw centered uncropped original content with gentle edge feathering so zero hard cut line is visible
-    const featherX = drawX > 12 ? Math.min(48, Math.round(drawW * 0.05)) : 0;
-    const featherY = drawY > 12 ? Math.min(36, Math.round(drawH * 0.05)) : 0;
-    const feathered = buildFeatheredCenterBuffer(img, drawW, drawH, featherX, featherY);
+    const featherX = drawX > 12 ? Math.min(44, Math.round(drawW * 0.045)) : 0;
+    const featherY = drawY > 12 ? Math.min(34, Math.round(drawH * 0.045)) : 0;
+    const feathered = buildFeatheredCenterBuffer(srcOrCanvas, drawW, drawH, featherX, featherY);
     ctx.drawImage(feathered, drawX, drawY, drawW, drawH);
   }
 
@@ -233,34 +307,60 @@ async function generateHeroBoxImageDataUrl(sourceOrFile, { maxBytes = 290000 } =
 
 /**
  * Smart 16:9 Hero Box Generator:
- * 1) Keeps exact/near-16:9 images untouched at full 1280x720.
- * 2) For square, portrait, or non-16:9 photos: runs Gemini AI Outpainting on backend so inner content
- *    stays 100% preserved & uncropped while generating natural extended background to fill 16:9.
- * 3) Falls back cleanly to multi-stop Studio Canvas Feathering if AI Key isn't configured or offline.
+ * 1) Automatically trims baked pillarbox sidebars from previously saved slides if present.
+ * 2) When non-16:9, sidebarred, or `forceRegenerate` is true: runs Gemini AI Outpainting on backend
+ *    so inner content stays 100% preserved while generating natural seamless 16:9 composition.
+ * 3) Falls back cleanly to edge-matched Studio Gradient Feathering if AI Key isn't configured or fails.
  */
-async function generateHeroBoxImageSmart(sourceOrFile, { authToken = '', maxBytes = 290000 } = {}) {
+async function generateHeroBoxImageSmart(
+  sourceOrFile,
+  { authToken = '', maxBytes = 290000, forceRegenerate = false } = {}
+) {
   const src = sourceOrFile instanceof File ? await readFileAsDataUrl(sourceOrFile) : String(sourceOrFile || '');
   const img = await loadHtmlImage(src);
-  const srcW = img.naturalWidth || img.width;
-  const srcH = img.naturalHeight || img.height;
+  const { trimmed, srcOrCanvas, dataUrl: trimmedDataUrl } = detectAndTrimBakedSidebars(img);
+  const cleanSrc = trimmed && trimmedDataUrl ? trimmedDataUrl : src;
+  const srcW = srcOrCanvas.naturalWidth || srcOrCanvas.width;
+  const srcH = srcOrCanvas.naturalHeight || srcOrCanvas.height;
   const srcRatio = srcW / Math.max(1, srcH);
 
-  // Already fits 16:9 Hero Box cleanly
-  if (srcRatio >= 1.66 && srcRatio <= 1.90) {
+  // Only skip AI if already clean 16:9 widescreen AND user did not explicitly request regeneration
+  if (!forceRegenerate && !trimmed && srcRatio >= 1.66 && srcRatio <= 1.90) {
     const dataUrl = await generateHeroBoxImageDataUrl(src, { maxBytes });
-    return { dataUrl, method: 'exact-16-9', modelUsed: null };
+    return { dataUrl, method: 'exact-16-9', modelUsed: null, aiError: null };
   }
 
-  // Try AI Outpainting on backend first so non-16:9 photos get genuine natural scene continuation
+  let aiError = null;
+
+  // Try AI Outpainting on backend so existing/uploaded photos get genuine full-box 16:9 scene continuation
   if (authToken) {
     try {
-      const compressedPayload = sourceOrFile instanceof File
-        ? await compressImageForAi(sourceOrFile, 1280, 0.86)
-        : (src.startsWith('data:') ? src : null);
+      let compressedPayload = null;
+      if (trimmed && trimmedDataUrl) {
+        compressedPayload = trimmedDataUrl;
+      } else if (sourceOrFile instanceof File) {
+        compressedPayload = await compressImageForAi(sourceOrFile, 1280, 0.86);
+      } else if (src.startsWith('data:')) {
+        compressedPayload = src;
+      } else {
+        // Convert same-origin or CORS-allowed URL into compressed base64 so backend doesn't have to fetch it
+        const tmpCanvas = document.createElement('canvas');
+        const maxDim = 1280;
+        let tw = srcW;
+        let th = srcH;
+        if (tw > maxDim) {
+          th = Math.round((th * maxDim) / tw);
+          tw = maxDim;
+        }
+        tmpCanvas.width = tw;
+        tmpCanvas.height = th;
+        tmpCanvas.getContext('2d').drawImage(srcOrCanvas, 0, 0, tw, th);
+        compressedPayload = tmpCanvas.toDataURL('image/jpeg', 0.88);
+      }
 
       const reqBody = compressedPayload
         ? { imageBase64: compressedPayload }
-        : { imageUrl: src };
+        : { imageUrl: cleanSrc };
 
       const res = await fetch('/api/ai/outpaint-hero-slide', {
         method: 'POST',
@@ -277,16 +377,22 @@ async function generateHeroBoxImageSmart(sourceOrFile, { authToken = '', maxByte
         return {
           dataUrl: normalizedUrl,
           method: 'ai-outpaint',
-          modelUsed: data.modelUsed || 'gemini-image'
+          modelUsed: data.modelUsed || 'gemini-image',
+          aiError: null
         };
+      } else if (data?.message) {
+        aiError = data.message;
       }
     } catch (err) {
+      aiError = err.message;
       console.warn('AI Outpaint fallback notice:', err.message);
     }
+  } else {
+    aiError = 'Admin session token not present';
   }
 
-  const fallbackUrl = await generateHeroBoxImageDataUrl(src, { maxBytes });
-  return { dataUrl: fallbackUrl, method: 'studio-canvas', modelUsed: null };
+  const fallbackUrl = await generateHeroBoxImageDataUrl(cleanSrc, { maxBytes });
+  return { dataUrl: fallbackUrl, method: 'studio-canvas', modelUsed: null, aiError };
 }
 
 async function compressImageForAi(file, maxDim = 1280, initialQuality = 0.84) {
@@ -626,14 +732,22 @@ export default function AdminHeroSliderManager({ token, showToast }) {
   const handleFitSlideToHeroBox = async (slideId, imageSrc) => {
     if (!imageSrc) return;
     setFittingMap((prev) => ({ ...prev, [slideId]: true }));
+    notify('Re-generating full 16:9 Home Hero Box banner with content preserved...');
     try {
-      const { dataUrl, method } = await generateHeroBoxImageSmart(imageSrc, { authToken: getAuthToken() });
+      const { dataUrl, method, aiError } = await generateHeroBoxImageSmart(imageSrc, {
+        authToken: getAuthToken(),
+        forceRegenerate: true
+      });
       updateSlide(slideId, { image: dataUrl, fitMode: 'cover' });
-      notify(
-        method === 'ai-outpaint'
-          ? 'AI Outpainted & re-generated a seamless 16:9 Hero Box image with inner content preserved! Click "Save & Publish Live".'
-          : 'Re-generated exact 16:9 Home Hero Box banner! Click "Save & Publish Live" to update the homepage.'
-      );
+      if (method === 'ai-outpaint') {
+        notify('AI Outpainted & re-generated a seamless full 16:9 Hero Box image! Click "Save & Publish Live".');
+      } else {
+        notify(
+          aiError
+            ? `Cleaned sidebars & fitted 16:9 Studio Gradient (AI note: ${aiError}). Click "Save & Publish Live".`
+            : 'Re-generated clean 16:9 Home Hero Box banner! Click "Save & Publish Live" to update.'
+        );
+      }
     } catch (err) {
       notify(err.message || 'Could not re-compose image (CORS restricted remote URL — upload image directly instead).', 'error');
     } finally {
@@ -655,7 +769,10 @@ export default function AdminHeroSliderManager({ token, showToast }) {
         continue;
       }
       try {
-        const { dataUrl, method } = await generateHeroBoxImageSmart(s.image, { authToken });
+        const { dataUrl, method } = await generateHeroBoxImageSmart(s.image, {
+          authToken,
+          forceRegenerate: true
+        });
         updated.push({ ...s, image: dataUrl, fitMode: 'cover' });
         converted += 1;
         if (method === 'ai-outpaint') aiCount += 1;
@@ -1292,7 +1409,7 @@ export default function AdminHeroSliderManager({ token, showToast }) {
                       }}
                     >
                       {fittingMap[slide.id] ? <RefreshCw size={14} className="animate-spin" /> : <Maximize2 size={14} />}
-                      <span>16:9 Box</span>
+                      <span>{fittingMap[slide.id] ? 'Generating...' : '✨ AI 16:9 Box'}</span>
                     </button>
                   </div>
                 </div>

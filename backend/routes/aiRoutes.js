@@ -217,6 +217,16 @@ async function callGeminiImageOutpaint({ base64, mime, targetAspectRatio = '16:9
   for (const model of imageModels) {
     try {
       const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
+      const generationConfig = {
+        temperature: 0.25,
+        responseModalities: ['TEXT', 'IMAGE'],
+      };
+      if (model.startsWith('gemini-2.5')) {
+        generationConfig.imageConfig = {
+          aspectRatio: targetAspectRatio,
+        };
+      }
+
       const payload = {
         contents: [
           {
@@ -232,13 +242,7 @@ async function callGeminiImageOutpaint({ base64, mime, targetAspectRatio = '16:9
             ],
           },
         ],
-        generationConfig: {
-          temperature: 0.2,
-          responseModalities: ['TEXT', 'IMAGE'],
-          imageConfig: {
-            aspectRatio: targetAspectRatio,
-          },
-        },
+        generationConfig,
       };
 
       const controller = new AbortController();
@@ -941,11 +945,11 @@ router.post('/outpaint-hero-slide', protect, adminOnly, async (req, res) => {
     }
 
     const outpaintPrompt = [
-      'Extend and re-compose this exact image into a full 16:9 widescreen hero banner frame.',
-      'STRICT CONTENT PRESERVATION RULES:',
-      '1. Keep 100% of the inner subjects, pharmaceutical packs, bottles, tablets, people, logos, brand names, MRP/pricing numbers, badges, typography, and colors from the uploaded image COMPLETELY UNCHANGED and fully visible inside the frame.',
-      '2. Do NOT alter, distort, misspell, erase, replace, or crop out any existing object or text from the original photo.',
-      '3. Only seamlessly outpaint and extend the surrounding background surface, studio gradient, lighting, shadows, and ambient environment outward on the sides (or top/bottom) so it looks like one natural, full-bleed 16:9 composition with NO borders, NO blurred pillarbox bars, and NO visible vertical cut seams.',
+      'Regenerate and expand this exact pharmaceutical poster into a full, seamless 16:9 widescreen hero banner.',
+      'STRICT CONTENT & LAYOUT RULES:',
+      '1. Keep 100% of the inner subjects, medicine packs, bottles, tablets, people, brand logos, product names, compositions, phone numbers, MRP/pricing, badges, and text from the original poster COMPLETELY INTACT, sharp, legible, and properly arranged inside the 16:9 box without cutting anything off.',
+      '2. Do NOT alter, misspell, erase, distort, or crop out any existing text, logo, or product.',
+      '3. If the input image has any dark/blurred pillarbox sidebars or blank edges on the left or right, REMOVE those dark blurred sidebars completely and seamlessly extend the poster’s actual bright background gradients, lighting, and studio design edge-to-edge across the full 16:9 canvas with zero borders or vertical cut seams.',
     ].join(' ');
 
     const result = await callGeminiImageOutpaint({
