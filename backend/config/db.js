@@ -4,12 +4,18 @@ let pool = null;
 
 const getPool = () => {
   if (!pool) {
+    const host = process.env.MYSQL_HOST || process.env.DB_HOST || 'localhost';
+    const port = Number(process.env.MYSQL_PORT || process.env.DB_PORT || 3306);
+    const user = process.env.MYSQL_USER || process.env.DB_USER || 'pharma_user';
+    const password = process.env.MYSQL_PASSWORD || process.env.DB_PASSWORD || '@Neeya262026';
+    const database = process.env.MYSQL_DATABASE || process.env.DB_NAME || 'niyansh_pharma';
+
     pool = mysql.createPool({
-      host: process.env.MYSQL_HOST || 'localhost',
-      port: Number(process.env.MYSQL_PORT || 3306),
-      user: process.env.MYSQL_USER || 'pharma_user',
-      password: process.env.MYSQL_PASSWORD || '@Neeya262026',
-      database: process.env.MYSQL_DATABASE || 'niyansh_pharma',
+      host,
+      port,
+      user,
+      password,
+      database,
       waitForConnections: true,
       connectionLimit: 10,
       queueLimit: 0,
@@ -25,7 +31,9 @@ const connectDB = async () => {
     const conn = await p.getConnection();
     await conn.ping();
     conn.release();
-    console.log(`MySQL Connected: ${process.env.MYSQL_HOST || 'localhost'}/${process.env.MYSQL_DATABASE || 'niyansh_pharma'}`);
+    const host = process.env.MYSQL_HOST || process.env.DB_HOST || 'localhost';
+    const database = process.env.MYSQL_DATABASE || process.env.DB_NAME || 'niyansh_pharma';
+    console.log(`MySQL Connected: ${host}/${database}`);
     return p;
   } catch (error) {
     console.error(`MySQL connection error: ${error.message}`);
