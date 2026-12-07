@@ -6,8 +6,8 @@ const fs = require('fs');
 const Career = require('../models/Career');
 const { protect, adminOnly } = require('../middleware/authMiddleware');
 
-// Ensure uploads directory exists (use /tmp on Vercel serverless)
-const uploadDir = process.env.VERCEL ? path.join('/tmp', 'uploads') : path.join(__dirname, '../uploads');
+// Ensure uploads directory exists
+const uploadDir = path.join(__dirname, '../uploads');
 try {
   if (!fs.existsSync(uploadDir)) {
     fs.mkdirSync(uploadDir, { recursive: true });
@@ -90,16 +90,7 @@ router.post('/', handleUpload, async (req, res) => {
 
     let resumePath = '';
     if (req.file) {
-      if (process.env.VERCEL) {
-        try {
-          const buffer = fs.readFileSync(req.file.path);
-          resumePath = `data:${req.file.mimetype};base64,${buffer.toString('base64')}`;
-        } catch (err) {
-          resumePath = `/uploads/${req.file.filename}`;
-        }
-      } else {
-        resumePath = `/uploads/${req.file.filename}`;
-      }
+      resumePath = `/uploads/${req.file.filename}`;
     }
 
     const careerData = {

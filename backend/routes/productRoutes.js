@@ -16,7 +16,7 @@ const { logAuditEvent } = require('../utils/auditLogger');
 const { sanitizeProduct, cleanStringField, isNiyanshManufacturer } = require('../utils/productSanitizer');
 
 // Upload directory setup (used for local fallback & cleanup of legacy /uploads files)
-const uploadDir = process.env.VERCEL ? path.join('/tmp', 'uploads') : path.join(__dirname, '../uploads');
+const uploadDir = path.join(__dirname, '../uploads');
 try {
   if (!fs.existsSync(uploadDir)) {
     fs.mkdirSync(uploadDir, { recursive: true });
@@ -432,8 +432,8 @@ router.post('/upload', protect, adminOnly, (req, res) => {
           const mime = getMimeFromFile(file);
           urls.push(`data:${mime};base64,${file.buffer.toString('base64')}`);
           storagesUsed.add('data_url');
-        } else if (!process.env.VERCEL) {
-          // Fallback 2 (non-serverless only): Save to local uploads directory
+        } else {
+          // Fallback 2: Save to local uploads directory
           try {
             if (!fs.existsSync(uploadDir)) fs.mkdirSync(uploadDir, { recursive: true });
             const mime = getMimeFromFile(file);

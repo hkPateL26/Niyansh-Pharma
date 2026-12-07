@@ -350,13 +350,6 @@ router.put('/banners', protect, adminOnly, async (req, res) => {
       localSaved = fs.existsSync(SETTINGS_FILE);
     } catch (_) {}
 
-    if (!dbSaved && process.env.VERCEL) {
-      return res.status(500).json({
-        success: false,
-        message: `Could not persist banner slides to database: ${dbErrorMsg || 'Database error'}`
-      });
-    }
-
     if (!dbSaved && !localSaved) {
       return res.status(500).json({
         success: false,

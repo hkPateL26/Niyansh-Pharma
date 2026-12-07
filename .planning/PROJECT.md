@@ -7,8 +7,8 @@ Enterprise pharmaceutical wholesale distribution platform operating in Rajkot & 
 - **Frontend**: React 18, Vite, Tailwind CSS, Lucide Icons, PWA Standalone support.
   - Hosted: GoDaddy cPanel Apache (`public_html/`) via GitHub Actions CI/CD.
   - Live Domain: https://niyanshpharma.com
-- **Backend**: Node.js, Express, MongoDB Atlas, JWT Auth.
-  - Hosted: Vercel Serverless (`https://pharma-bay-two.vercel.app`).
+- **Backend**: Node.js, Express, MySQL (`mysql2`), JWT Auth.
+  - Hosted: GoDaddy cPanel Node.js App (`https://niyanshpharma.com/api`).
 - **Transactional Notifications**: Dual-layer email delivery (Direct SMTP + GoDaddy cPanel PHP Mail fallback).
 
 ## Core Rules & Guardrails

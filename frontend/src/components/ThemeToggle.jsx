@@ -5,7 +5,7 @@ import { useLanguage } from '../context/LanguageContext';
 
 /**
  * Enterprise Single-Button Theme Toggle (Light ☀️ / Dark 🌙 Only)
- * High-performance 1-click switcher matching modern SaaS standards (GitHub, Vercel, Stripe).
+ * High-performance 1-click switcher matching modern SaaS standards (GitHub, Stripe).
  * Fully accessible with multilingual tooltips across English, Gujarati, and Hindi.
  */
 export default function ThemeToggle({ className = '', style = {}, variant = 'default' }) {

@@ -26,7 +26,7 @@ try {
 }
 
 // Multer Storage Configuration for Chemist Document Uploads
-const uploadDir = process.env.VERCEL ? path.join('/tmp', 'uploads') : path.join(__dirname, '../uploads');
+const uploadDir = path.join(__dirname, '../uploads');
 try {
   if (!fs.existsSync(uploadDir)) {
     fs.mkdirSync(uploadDir, { recursive: true });
@@ -109,7 +109,7 @@ router.post('/upload-doc', (req, res) => {
       }
     }
 
-    // Serverless / persistent fallback: convert file to Base64 Data URL (guarantees zero 404s on Vercel lambda recycling)
+    // Persistent fallback: convert file to Base64 Data URL (guarantees zero 404s across deployments)
     if (!finalUrl) {
       try {
         const fileBuffer = fs.readFileSync(req.file.path);
@@ -125,11 +125,6 @@ router.post('/upload-doc', (req, res) => {
       } catch (readErr) {
         finalUrl = `/uploads/${req.file.filename}`;
       }
-    }
-
-    // Clean up temporary local file on serverless environments to free disk
-    if (process.env.VERCEL) {
-      try { fs.unlinkSync(req.file.path); } catch (_) {}
     }
 
     return res.json({ 
@@ -626,10 +621,8 @@ router.post('/forgot-password', async (req, res) => {
 
     const deviceText = getDeviceSummary(req);
 
-    const cityHdr = req.headers['x-vercel-ip-city'] ? decodeURIComponent(String(req.headers['x-vercel-ip-city'])) : '';
-    const regionHdr = req.headers['x-vercel-ip-country-region'] ? String(req.headers['x-vercel-ip-country-region']) : '';
-    const countryHdr = req.headers['x-vercel-ip-country'] || req.headers['cf-ipcountry'] || '';
-    const locationParts = [cityHdr, regionHdr === 'GJ' ? 'Gujarat' : regionHdr, countryHdr === 'IN' ? 'India' : countryHdr].filter(Boolean);
+    const countryHdr = req.headers['cf-ipcountry'] || '';
+    const locationParts = [countryHdr === 'IN' ? 'India' : countryHdr].filter(Boolean);
     const locationText = locationParts.length > 0 ? locationParts.join(', ') : 'Gujarat, India';
 
     const denyToken = jwt.sign(
