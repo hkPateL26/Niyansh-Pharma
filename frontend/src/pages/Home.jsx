@@ -551,13 +551,17 @@ function Home({ addToCart }) {
                 <m.div
                   key={activeSlide?.id || `hero-slide-${safeSlideIndex}`}
                   className="hero-dynamic-copy"
-                  initial={{ opacity: 0, y: 10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -8 }}
-                  transition={{ duration: 0.24, ease: HERO_EASE_OUT }}
+                  initial={{ opacity: 1 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0, y: -6, transition: { duration: 0.16, ease: HERO_EASE_OUT } }}
                 >
-                  {/* Clean Clinical Kicker + Optional MRP/Scheme Tag */}
-                  <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '8px', marginBottom: '12px' }}>
+                  {/* Clean Clinical Kicker + Optional MRP/Scheme Tag (Decoration: fade only) */}
+                  <m.div
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    transition={{ duration: 0.24, ease: HERO_EASE_OUT }}
+                    style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '8px', marginBottom: '12px' }}
+                  >
                     <div className="np-hero-kicker" style={{ marginBottom: 0 }}>
                       <span>{activeBadgeText}</span>
                     </div>
@@ -590,7 +594,7 @@ function Home({ addToCart }) {
                         {activeMrpLabel}
                       </span>
                     )}
-                  </div>
+                  </m.div>
 
                   {dynamicHeadline ? (
                     <HeroAnimatedHeadline
@@ -624,7 +628,10 @@ function Home({ addToCart }) {
                   )}
 
                   {activeComposition && !activeSubtitleText.toLowerCase().includes(activeComposition.toLowerCase().split(' ')[0]) && (
-                    <div
+                    <m.div
+                      initial={{ opacity: 0, y: 8 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ duration: 0.3, delay: 0.08, ease: HERO_EASE_OUT }}
                       style={{
                         fontSize: '0.84rem',
                         fontWeight: '700',
@@ -634,15 +641,25 @@ function Home({ addToCart }) {
                       }}
                     >
                       {activeComposition}
-                    </div>
+                    </m.div>
                   )}
 
-                  <p style={{ fontSize: 'clamp(0.92rem, 1.9vw, 1rem)', color: '#cbd5e1', marginBottom: activeHighlights.length > 0 ? '14px' : '18px', maxWidth: '52ch', fontWeight: '400', lineHeight: '1.58' }}>
+                  <m.p
+                    initial={{ opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.34, delay: 0.09, ease: HERO_EASE_OUT }}
+                    style={{ fontSize: 'clamp(0.92rem, 1.9vw, 1rem)', color: '#cbd5e1', marginBottom: activeHighlights.length > 0 ? '14px' : '18px', maxWidth: '52ch', fontWeight: '400', lineHeight: '1.58' }}
+                  >
                     {activeSubtitleText}
-                  </p>
+                  </m.p>
 
                   {activeHighlights.length > 0 && (
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px 16px', marginBottom: '18px' }}>
+                    <m.div
+                      initial={{ opacity: 0, y: 8 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ duration: 0.3, delay: 0.14, ease: HERO_EASE_OUT }}
+                      style={{ display: 'flex', flexWrap: 'wrap', gap: '8px 16px', marginBottom: '18px' }}
+                    >
                       {activeHighlights.slice(0, 3).map((item, hIdx) => (
                         <span
                           key={`${safeSlideIndex}-${item}-${hIdx}`}
@@ -659,7 +676,7 @@ function Home({ addToCart }) {
                           <span>{item}</span>
                         </span>
                       ))}
-                    </div>
+                    </m.div>
                   )}
                 </m.div>
               </AnimatePresence>
