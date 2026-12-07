@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
+import { m, LayoutGroup } from 'framer-motion';
 import { useAutoAnimate } from '@formkit/auto-animate/react';
 import ProductCard from '../components/ProductCard';
 import SkeletonLoader from '../components/SkeletonLoader';
@@ -267,6 +268,7 @@ export default function OurProducts({ addToCart, searchTerm, setSearchTerm }) {
           </div>
 
           {/* Bottom Row: Dosage Form Filter Chips */}
+          <LayoutGroup id="our-products-forms">
           <div style={{ display: 'flex', alignItems: 'center', gap: '6px', overflowX: 'auto', paddingBottom: '2px' }}>
             <span style={{ fontSize: '0.78rem', fontWeight: '700', color: 'var(--text-medium)', textTransform: 'uppercase', whiteSpace: 'nowrap' }}>
               {language === 'gu' ? 'સ્વરૂપ:' : 'Form:'}
@@ -276,7 +278,9 @@ export default function OurProducts({ addToCart, searchTerm, setSearchTerm }) {
               return (
                 <button
                   key={form}
+                  type="button"
                   onClick={() => setSelectedForm(form)}
+                  className="np-pill-btn"
                   style={{
                     padding: '4px 11px',
                     borderRadius: '16px',
@@ -284,18 +288,27 @@ export default function OurProducts({ addToCart, searchTerm, setSearchTerm }) {
                     fontWeight: isSelected ? '700' : '600',
                     border: '1px solid',
                     borderColor: isSelected ? '#059669' : 'var(--border-light)',
-                    backgroundColor: isSelected ? '#059669' : 'var(--bg-main)',
+                    backgroundColor: isSelected ? 'transparent' : 'var(--bg-main)',
                     color: isSelected ? '#ffffff' : 'var(--text-dark)',
                     cursor: 'pointer',
                     whiteSpace: 'nowrap',
-                    transition: 'all 0.15s'
+                    transition: 'color 0.18s ease, border-color 0.18s ease'
                   }}
                 >
+                  {isSelected && (
+                    <m.span
+                      layoutId="ourProductsActiveFormPill"
+                      className="np-gliding-pill np-gliding-pill--green"
+                      transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                      aria-hidden="true"
+                    />
+                  )}
                   {form === 'All' ? (language === 'gu' ? 'તમામ' : language === 'hi' ? 'सभी' : 'All Forms') : form}
                 </button>
               );
             })}
           </div>
+          </LayoutGroup>
 
         </div>
       </div>

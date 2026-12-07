@@ -6993,3 +6993,110 @@ html, body {
     will-change: transform;
   }
 }
+
+/* ==========================================================================
+   10. BEST-MOTION UPGRADES: Smart Header, Step Glow, Clip-Path, Metric Bars & Gliding Pills
+   ========================================================================== */
+.public-header-shell .main-header {
+  transition: padding 0.26s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.26s ease, box-shadow 0.26s ease;
+}
+
+.public-header-shell .header-brand-logo {
+  transition: transform 0.26s cubic-bezier(0.16, 1, 0.3, 1);
+  transform-origin: left center;
+}
+
+@media (min-width: 1024px) {
+  html[data-np-scrolled="true"] .public-header-shell {
+    box-shadow: 0 10px 30px rgba(15, 23, 42, 0.1) !important;
+  }
+  html[data-np-scrolled="true"] .public-header-shell .main-header {
+    padding: 3px 0;
+    backdrop-filter: blur(10px);
+  }
+  html[data-np-scrolled="true"] .public-header-shell .header-brand-logo {
+    transform: scale(0.92);
+  }
+}
+
+/* Ordering Step Active Illumination */
+.pharma-step-card {
+  transition: box-shadow 0.28s ease, border-color 0.28s ease, transform 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.pharma-step-card.is-step-active {
+  border-color: #0f766e;
+  box-shadow: 0 10px 26px rgba(15, 118, 110, 0.14);
+}
+
+.pharma-step-card.is-step-active .pharma-step-badge {
+  background-color: #0f766e;
+  color: #ffffff;
+  transform: scale(1.06);
+}
+
+/* Spec Matrix & Metric Accent Bars (J&J growBar style) */
+.np-spec-cell {
+  position: relative;
+}
+
+.np-spec-bar {
+  position: absolute;
+  left: 24px;
+  right: 24px;
+  bottom: 0;
+  height: 2px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #0f766e 0%, #38bdf8 100%);
+  transform-origin: left center;
+  transform: scaleX(1);
+  opacity: 0.7;
+  will-change: transform;
+}
+
+.np-metric-bar {
+  width: 44px;
+  height: 3px;
+  margin: 10px auto 0 auto;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #0f766e 0%, #14b8a6 100%);
+  transform-origin: center;
+  transform: scaleX(1);
+  will-change: transform;
+}
+
+/* Framer Motion layoutId Gliding Filter Pills */
+.np-pill-btn {
+  position: relative;
+  z-index: 1;
+  isolation: isolate;
+}
+
+.np-gliding-pill {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  z-index: -1;
+}
+
+.np-gliding-pill--green {
+  background-color: #059669;
+  box-shadow: 0 4px 12px rgba(5, 150, 105, 0.24);
+}
+
+.np-gliding-pill--blue {
+  background-color: var(--primary-blue, #0c3d6c);
+  box-shadow: 0 4px 12px rgba(12, 61, 108, 0.24);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .public-header-shell .main-header,
+  .public-header-shell .header-brand-logo {
+    transition: none !important;
+    transform: none !important;
+  }
+  .np-spec-bar,
+  .np-metric-bar {
+    transform: scaleX(1) !important;
+  }
+}

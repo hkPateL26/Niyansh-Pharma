@@ -58,6 +58,44 @@ function About() {
             },
           });
         }
+
+        const metricBars = aboutRootRef.current.querySelectorAll('.np-metric-bar');
+        if (metricBars.length > 0) {
+          gsap.fromTo(
+            metricBars,
+            { scaleX: 0 },
+            {
+              scaleX: 1,
+              duration: 0.6,
+              stagger: 0.08,
+              ease: 'power3.out',
+              scrollTrigger: {
+                trigger: metricBars[0],
+                start: 'top 88%',
+                once: true,
+              },
+            }
+          );
+        }
+
+        const warehouseClip = aboutRootRef.current.querySelector('.np-warehouse-clip');
+        if (warehouseClip) {
+          gsap.fromTo(
+            warehouseClip,
+            { clipPath: 'inset(7% round 24px)' },
+            {
+              clipPath: 'inset(0% round 12px)',
+              ease: 'none',
+              scrollTrigger: {
+                trigger: warehouseClip,
+                start: 'top 86%',
+                end: 'top 42%',
+                scrub: 0.9,
+                once: true,
+              },
+            }
+          );
+        }
       }, aboutRootRef);
 
       return () => ctx.revert();
@@ -292,6 +330,7 @@ function About() {
                 <div style={{ fontSize: '0.84rem', color: 'var(--text-medium)', lineHeight: '1.4' }}>
                   {item.desc}
                 </div>
+                <div className="np-metric-bar" aria-hidden="true" />
               </div>
             ))}
           </div>
@@ -352,6 +391,7 @@ function About() {
           <div style={{ display: 'flex', flexDirection: 'column' }}>
             <div className="card pharma-reveal" style={{ padding: '30px', backgroundColor: 'var(--bg-card)', borderRadius: '16px' }}>
               <ScrollScrubParallax
+                className="np-warehouse-clip"
                 scaleFrom={1.12}
                 scaleTo={1}
                 yFrom={0}

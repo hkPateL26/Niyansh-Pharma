@@ -61,6 +61,7 @@ function Home({ addToCart }) {
 
         const stepsGrid = homeRootRef.current.querySelector('.pharma-steps-grid');
         const stepsLine = homeRootRef.current.querySelector('.np-steps-progress-line');
+        const stepCards = Array.from(homeRootRef.current.querySelectorAll('.pharma-step-card'));
         if (stepsGrid && stepsLine) {
           gsap.fromTo(
             stepsLine,
@@ -74,9 +75,69 @@ function Home({ addToCart }) {
                 end: 'top 42%',
                 scrub: 0.7,
                 once: true,
+                onUpdate: (self) => {
+                  const activeCount = Math.max(1, Math.ceil(self.progress * stepCards.length));
+                  stepCards.forEach((card, idx) => {
+                    card.classList.toggle('is-step-active', idx < activeCount);
+                  });
+                },
               },
             }
           );
+        }
+
+        const specMatrix = homeRootRef.current.querySelector('.np-spec-matrix');
+        const specBars = homeRootRef.current.querySelectorAll('.np-spec-bar');
+        if (specMatrix && specBars.length > 0) {
+          gsap.fromTo(
+            specBars,
+            { scaleX: 0 },
+            {
+              scaleX: 1,
+              duration: 0.55,
+              stagger: 0.08,
+              ease: 'power3.out',
+              scrollTrigger: {
+                trigger: specMatrix,
+                start: 'top 84%',
+                once: true,
+              },
+            }
+          );
+        }
+
+        const marqueeWrap = homeRootRef.current.querySelector('.brands-marquee-wrap');
+        const marqueeTracks = Array.from(
+          homeRootRef.current.querySelectorAll('.brands-marquee-track, .brands-marquee-track-reverse')
+        );
+        if (marqueeWrap && marqueeTracks.length > 0) {
+          const rateProxy = { rate: 1 };
+          const applyMarqueeRate = () => {
+            marqueeTracks.forEach((track) => {
+              if (typeof track.getAnimations !== 'function') return;
+              track.getAnimations().forEach((anim) => {
+                anim.playbackRate = rateProxy.rate;
+              });
+            });
+          };
+
+          ScrollTrigger.create({
+            trigger: marqueeWrap,
+            start: 'top bottom',
+            end: 'bottom top',
+            onUpdate: (self) => {
+              const boost = 1 + Math.min(2.2, Math.abs(self.getVelocity()) / 700);
+              gsap.killTweensOf(rateProxy);
+              rateProxy.rate = boost;
+              applyMarqueeRate();
+              gsap.to(rateProxy, {
+                rate: 1,
+                duration: 0.75,
+                ease: 'power2.out',
+                onUpdate: applyMarqueeRate,
+              });
+            },
+          });
         }
 
         const actionBand = homeRootRef.current.querySelector('.np-action-band-inner');
@@ -914,6 +975,7 @@ function Home({ addToCart }) {
                   </div>
                   <h3 style={{ fontSize: '1.05rem', fontWeight: '700', margin: 0, color: 'var(--text-dark)' }}>{feat.title}</h3>
                   <p style={{ fontSize: '0.88rem', color: 'var(--text-medium)', lineHeight: '1.55', margin: 0 }}>{feat.desc}</p>
+                  <span className="np-spec-bar" aria-hidden="true" />
                 </div>
               ))}
             </div>

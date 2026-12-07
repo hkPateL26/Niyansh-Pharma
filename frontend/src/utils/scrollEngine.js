@@ -45,13 +45,21 @@ export function attachLenisScrollSync(lenis) {
   const rootStyle = document.documentElement.style;
   rootStyle.setProperty('--np-scroll-progress', '0');
   rootStyle.setProperty('--np-scroll-dir', '1');
+  let lastScrolledState = false;
+  document.documentElement.dataset.npScrolled = 'false';
 
-  const onLenisScroll = ({ progress = 0, direction = 1, velocity = 0 }) => {
+  const onLenisScroll = ({ scroll = 0, progress = 0, direction = 1, velocity = 0 }) => {
     ScrollTrigger.update();
     const clampedProgress = Math.max(0, Math.min(1, Number(progress) || 0));
     rootStyle.setProperty('--np-scroll-progress', clampedProgress.toFixed(4));
     rootStyle.setProperty('--np-scroll-dir', String(direction >= 0 ? 1 : -1));
     rootStyle.setProperty('--np-scroll-velocity', Math.min(2, Math.abs(Number(velocity) || 0) / 25).toFixed(3));
+
+    const isScrolled = Number(scroll) > 64;
+    if (isScrolled !== lastScrolledState) {
+      lastScrolledState = isScrolled;
+      document.documentElement.dataset.npScrolled = isScrolled ? 'true' : 'false';
+    }
   };
 
   const unsubscribeLenis = lenis.on('scroll', onLenisScroll);
@@ -70,6 +78,7 @@ export function attachLenisScrollSync(lenis) {
     rootStyle.removeProperty('--np-scroll-progress');
     rootStyle.removeProperty('--np-scroll-dir');
     rootStyle.removeProperty('--np-scroll-velocity');
+    delete document.documentElement.dataset.npScrolled;
   };
 }
 

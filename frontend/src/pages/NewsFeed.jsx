@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
+import { m, LayoutGroup } from 'framer-motion';
 import SkeletonLoader from '../components/SkeletonLoader';
 import { useLiveSync, SYNC_EVENTS } from '../utils/liveSync';
 import { useLanguage } from '../context/LanguageContext';
@@ -488,6 +489,7 @@ function NewsFeed() {
           }}
         >
           {/* Category Filter Pills */}
+          <LayoutGroup id="news-categories">
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
             <span style={{ fontSize: '0.85rem', fontWeight: '700', color: 'var(--text-medium)', marginRight: '5px' }}>
               Category:
@@ -497,26 +499,36 @@ function NewsFeed() {
               return (
                 <button
                   key={cat.id}
+                  type="button"
                   onClick={() => setSelectedCategory(cat.id)}
+                  className="np-pill-btn"
                   style={{
                     padding: '8px 16px',
                     borderRadius: '8px',
                     fontSize: '0.85rem',
                     fontWeight: isActive ? '700' : '600',
-                    backgroundColor: isActive ? 'var(--primary-blue)' : '#f1f5f9',
+                    backgroundColor: isActive ? 'transparent' : '#f1f5f9',
                     color: isActive ? '#ffffff' : 'var(--text-dark)',
                     border: '1px solid',
                     borderColor: isActive ? 'var(--primary-blue)' : '#e2e8f0',
                     cursor: 'pointer',
-                    transition: 'var(--transition-smooth)',
-                    boxShadow: isActive ? '0 4px 12px rgba(12, 61, 108, 0.2)' : 'none'
+                    transition: 'color 0.2s ease, border-color 0.2s ease'
                   }}
                 >
+                  {isActive && (
+                    <m.span
+                      layoutId="newsActiveCategoryPill"
+                      className="np-gliding-pill np-gliding-pill--blue"
+                      transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                      aria-hidden="true"
+                    />
+                  )}
                   {cat.label}
                 </button>
               );
             })}
           </div>
+          </LayoutGroup>
 
           {/* Company Dropdown & Sort Controls */}
           <div 
