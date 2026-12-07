@@ -1,3 +1,4 @@
+const { getPool } = require('./db');
 const { ensureSchema } = require('./ensureSchema');
 const User = require('../models/User');
 const NewsUpdate = require('../models/NewsUpdate');
@@ -406,7 +407,7 @@ const initDefaults = async () => {
           Company.countDocuments()
         ]);
         const shouldAutoHealCatalog =
-          (productCount < 1000 && process.env.DISABLE_AUTO_CATALOG_RECOVERY !== 'true') ||
+          (productCount < 9500 && process.env.DISABLE_AUTO_CATALOG_RECOVERY !== 'true') ||
           (process.env.AUTO_SEED_CATALOG === 'true' && productCount < 500) ||
           companyCount < 50;
         if (shouldAutoHealCatalog) {
@@ -457,15 +458,37 @@ const initDefaults = async () => {
             }
           }
 
-          if (productsData && productsData.length > 0 && productCount < 1000) {
+          if (productsData && productsData.length > 0 && productCount < 9500) {
             try {
-              const existingSkus = new Set((await Product.distinct('sku')).map((s) => String(s)));
+              const extraFiles = ['../data/backup_all_61_products.json', '../data/backup_the_4_products.json'];
+              const combinedProducts = [...productsData];
+              for (const relPath of extraFiles) {
+                try {
+                  const full = path.join(__dirname, relPath);
+                  if (fs.existsSync(full)) {
+                    const parsed = JSON.parse(fs.readFileSync(full, 'utf8'));
+                    if (Array.isArray(parsed)) combinedProducts.push(...parsed);
+                  }
+                } catch (_) {}
+              }
+
+              const keyOf = (p) =>
+                [p?.sku || '', p?.name || '', p?.company || '']
+                  .map((s) => String(s).trim().toLowerCase())
+                  .join('::');
+
+              const [existingRows] = await getPool().query('SELECT `sku`, `name`, `company` FROM `products`');
+              const existingKeys = new Set(existingRows.map(keyOf));
+
               const prodMap = new Map();
-              for (const p of productsData) {
-                if (!p) continue;
-                const dedupKey = p.sku || p.name;
-                if (dedupKey && !existingSkus.has(String(dedupKey))) {
-                  prodMap.set(dedupKey, p);
+              for (const p of combinedProducts) {
+                if (!p || !p.name) continue;
+                const k = keyOf(p);
+                if (!existingKeys.has(k) && !prodMap.has(k)) {
+                  const clean = { ...p };
+                  delete clean._id;
+                  delete clean.__v;
+                  prodMap.set(k, clean);
                 }
               }
               const toInsert = Array.from(prodMap.values());
