@@ -32,6 +32,40 @@ async function ensureTableColumns(tableName, keys = []) {
   }
 }
 
+function extractQueryColumns(query = {}, sortObj = null, extraField = null) {
+  const cols = new Set();
+  const walk = (q) => {
+    if (!q || typeof q !== 'object' || Array.isArray(q)) return;
+    for (const [k, v] of Object.entries(q)) {
+      if ((k === '$or' || k === '$and') && Array.isArray(v)) {
+        v.forEach(walk);
+      } else if (!k.startsWith('$')) {
+        const root = k.includes('.') ? k.split('.')[0] : k;
+        if (/^[a-zA-Z0-9_]+$/.test(root)) cols.add(root);
+      }
+    }
+  };
+  walk(query);
+  if (sortObj) {
+    if (typeof sortObj === 'string') {
+      sortObj.trim().split(/\s+/).forEach((p) => {
+        const c = p.startsWith('-') ? p.slice(1) : p;
+        if (/^[a-zA-Z0-9_]+$/.test(c)) cols.add(c);
+      });
+    } else if (typeof sortObj === 'object') {
+      for (const [k, v] of Object.entries(sortObj)) {
+        if (!(v && typeof v === 'object' && v.$meta) && /^[a-zA-Z0-9_]+$/.test(k)) {
+          cols.add(k);
+        }
+      }
+    }
+  }
+  if (extraField && /^[a-zA-Z0-9_]+$/.test(extraField)) {
+    cols.add(extraField);
+  }
+  return Array.from(cols);
+}
+
 function applySelectProjection(doc, selectSpec) {
   if (!doc || !selectSpec || typeof selectSpec !== 'string') return doc;
   const tokens = selectSpec.trim().split(/\s+/).filter(Boolean);
@@ -366,6 +400,8 @@ function createMySQLModel(tableName, defaults = {}) {
       }
 
       await ensureSchema();
+      const queryCols = extractQueryColumns(query, sort);
+      if (queryCols.length) await ensureTableColumns(tableName, queryCols);
       const pool = getPool();
       const { sql: whereSql, params } = buildWhereClause(query, tableName);
       let sql = `SELECT * FROM \`${tableName}\``;
@@ -390,6 +426,8 @@ function createMySQLModel(tableName, defaults = {}) {
   Model.findOne = (query = {}) => {
     return new QueryBuilder(async ({ sort, select }) => {
       await ensureSchema();
+      const queryCols = extractQueryColumns(query, sort);
+      if (queryCols.length) await ensureTableColumns(tableName, queryCols);
       const pool = getPool();
       const { sql: whereSql, params } = buildWhereClause(query, tableName);
       let sql = `SELECT * FROM \`${tableName}\``;
@@ -429,7 +467,7 @@ function createMySQLModel(tableName, defaults = {}) {
     return attachMethods(doc);
   };
 
-  Model.insertBatch = async (docs = [], chunkSize = 350) => {
+  Model.insertBatch = async (docs = [], chunkSize = 200) => {
     if (!Array.isArray(docs) || docs.length === 0) return 0;
     const now = new Date().toISOString();
     const normalized = docs.map((d) => ({
@@ -453,8 +491,7 @@ function createMySQLModel(tableName, defaults = {}) {
     const rowPlaceholder = `(${keys.map(() => '?').join(', ')})`;
     let inserted = 0;
 
-    for (let i = 0; i < normalized.length; i += chunkSize) {
-      const batch = normalized.slice(i, i + chunkSize);
+    const runChunk = async (batch) => {
       const placeholders = batch.map(() => rowPlaceholder).join(', ');
       const params = [];
       for (const d of batch) {
@@ -466,7 +503,24 @@ function createMySQLModel(tableName, defaults = {}) {
         `INSERT IGNORE INTO \`${tableName}\` (${colsSql}) VALUES ${placeholders}`,
         params
       );
-      inserted += res.affectedRows || 0;
+      return res.affectedRows || 0;
+    };
+
+    for (let i = 0; i < normalized.length; i += chunkSize) {
+      const batch = normalized.slice(i, i + chunkSize);
+      try {
+        inserted += await runChunk(batch);
+      } catch (err) {
+        console.warn(`insertBatch chunk retry (${tableName} @ ${i}):`, err.message);
+        for (let j = 0; j < batch.length; j += 25) {
+          const sub = batch.slice(j, j + 25);
+          try {
+            inserted += await runChunk(sub);
+          } catch (subErr) {
+            console.warn(`insertBatch sub-chunk notice (${tableName} @ ${i + j}):`, subErr.message);
+          }
+        }
+      }
     }
 
     invalidateTableCache(tableName);
@@ -557,6 +611,8 @@ function createMySQLModel(tableName, defaults = {}) {
 
   Model.deleteMany = async (query = {}) => {
     await ensureSchema();
+    const queryCols = extractQueryColumns(query);
+    if (queryCols.length) await ensureTableColumns(tableName, queryCols);
     const pool = getPool();
     const { sql: whereSql, params } = buildWhereClause(query, tableName);
     let sql = `DELETE FROM \`${tableName}\``;
@@ -572,7 +628,8 @@ function createMySQLModel(tableName, defaults = {}) {
     const { sql: whereSql, params: whereParams } = buildWhereClause(query, tableName);
     const patch = { ...(update.$set || update), updatedAt: new Date().toISOString() };
     const keys = Object.keys(patch).filter((k) => k !== '_id' && /^[a-zA-Z0-9_]+$/.test(k));
-    await ensureTableColumns(tableName, keys);
+    const allCols = Array.from(new Set([...keys, ...extractQueryColumns(query)]));
+    await ensureTableColumns(tableName, allCols);
     const setSql = keys.map((k) => `\`${k}\` = ?`).join(', ');
     const setParams = keys.map((k) => serializeValue(patch[k]));
     let sql = `UPDATE \`${tableName}\` SET ${setSql}`;
@@ -584,6 +641,8 @@ function createMySQLModel(tableName, defaults = {}) {
 
   Model.countDocuments = async (query = {}) => {
     await ensureSchema();
+    const queryCols = extractQueryColumns(query);
+    if (queryCols.length) await ensureTableColumns(tableName, queryCols);
     const pool = getPool();
     const { sql: whereSql, params } = buildWhereClause(query, tableName);
     let sql = `SELECT COUNT(*) AS cnt FROM \`${tableName}\``;
@@ -594,6 +653,8 @@ function createMySQLModel(tableName, defaults = {}) {
 
   Model.distinct = async (field, query = {}) => {
     await ensureSchema();
+    const queryCols = extractQueryColumns(query, null, field);
+    if (queryCols.length) await ensureTableColumns(tableName, queryCols);
     const pool = getPool();
     const { sql: whereSql, params } = buildWhereClause(query, tableName);
     let sql = `SELECT DISTINCT \`${field}\` AS val FROM \`${tableName}\``;

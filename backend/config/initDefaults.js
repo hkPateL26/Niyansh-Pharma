@@ -406,9 +406,9 @@ const initDefaults = async () => {
           Company.countDocuments()
         ]);
         const shouldAutoHealCatalog =
-          (productCount === 0 && process.env.DISABLE_AUTO_CATALOG_RECOVERY !== 'true') ||
+          (productCount < 1000 && process.env.DISABLE_AUTO_CATALOG_RECOVERY !== 'true') ||
           (process.env.AUTO_SEED_CATALOG === 'true' && productCount < 500) ||
-          companyCount === 0;
+          companyCount < 50;
         if (shouldAutoHealCatalog) {
           console.log(`Catalog auto-recovery active (productCount=${productCount}, companyCount=${companyCount}). Starting catalog sync...`);
           let companiesData = null;
@@ -438,31 +438,41 @@ const initDefaults = async () => {
             }
           }
 
-          if (companiesData && companiesData.length > 0 && companyCount === 0) {
+          if (companiesData && companiesData.length > 0 && companyCount < 50) {
             try {
+              const existingNames = new Set((await Company.distinct('name')).map((n) => String(n)));
               const compMap = new Map();
               for (const c of companiesData) {
-                if (c && c.name) {
+                if (c && c.name && !existingNames.has(c.name)) {
                   compMap.set(c.name, { ...c, isPublished: true, isVerified: true });
                 }
               }
-              const insertedCompanies = await Company.insertBatch(Array.from(compMap.values()), 200);
-              console.log(`✅ ${insertedCompanies} companies seeded in batch.`);
+              const toInsert = Array.from(compMap.values());
+              if (toInsert.length > 0) {
+                const insertedCompanies = await Company.insertBatch(toInsert, 150);
+                console.log(`✅ ${insertedCompanies} companies seeded in batch.`);
+              }
             } catch (cErr) {
               console.warn('Company sync notice:', cErr.message);
             }
           }
 
-          if (productsData && productsData.length > 0 && productCount === 0) {
+          if (productsData && productsData.length > 0 && productCount < 1000) {
             try {
+              const existingSkus = new Set((await Product.distinct('sku')).map((s) => String(s)));
               const prodMap = new Map();
               for (const p of productsData) {
                 if (!p) continue;
                 const dedupKey = p.sku || p.name;
-                if (dedupKey) prodMap.set(dedupKey, p);
+                if (dedupKey && !existingSkus.has(String(dedupKey))) {
+                  prodMap.set(dedupKey, p);
+                }
               }
-              const insertedProducts = await Product.insertBatch(Array.from(prodMap.values()), 350);
-              console.log(`✅ Full catalog seeded in batch. Total inserted: ${insertedProducts}`);
+              const toInsert = Array.from(prodMap.values());
+              if (toInsert.length > 0) {
+                const insertedProducts = await Product.insertBatch(toInsert, 200);
+                console.log(`✅ Full catalog seeded in batch. Inserted missing products: ${insertedProducts}`);
+              }
             } catch (pErr) {
               console.warn('Product sync notice:', pErr.message);
             }
