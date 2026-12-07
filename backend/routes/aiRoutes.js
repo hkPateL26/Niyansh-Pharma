@@ -201,6 +201,97 @@ async function callGemini({
 }
 
 /**
+ * Call Gemini Native Image Generation / Outpainting to re-compose any banner image into 16:9 widescreen
+ * while strictly keeping 100% of the original subject/text/product content intact and uncropped.
+ */
+async function callGeminiImageOutpaint({ base64, mime, targetAspectRatio = '16:9', prompt }) {
+  const { apiKey } = await getResolvedGeminiApiKey();
+  if (!apiKey) {
+    return { imageBase64: null, mimeType: null, errorStatus: 503, errorMessage: 'GEMINI_API_KEY is not configured' };
+  }
+
+  const imageModels = ['gemini-2.5-flash-image', 'gemini-2.0-flash-preview-image-generation'];
+  let lastErrorStatus = 0;
+  let lastErrorMessage = '';
+
+  for (const model of imageModels) {
+    try {
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
+      const payload = {
+        contents: [
+          {
+            role: 'user',
+            parts: [
+              { text: prompt },
+              {
+                inlineData: {
+                  mimeType: mime,
+                  data: base64,
+                },
+              },
+            ],
+          },
+        ],
+        generationConfig: {
+          temperature: 0.2,
+          responseModalities: ['TEXT', 'IMAGE'],
+          imageConfig: {
+            aspectRatio: targetAspectRatio,
+          },
+        },
+      };
+
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 32000);
+
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+        signal: controller.signal,
+      });
+
+      clearTimeout(timeoutId);
+
+      if (res.ok) {
+        const data = await res.json();
+        const parts = data?.candidates?.[0]?.content?.parts || [];
+        const imgPart = parts.find((p) => p?.inlineData?.data);
+        if (imgPart && imgPart.inlineData?.data) {
+          return {
+            imageBase64: imgPart.inlineData.data,
+            mimeType: imgPart.inlineData.mimeType || 'image/png',
+            modelUsed: model,
+          };
+        }
+        lastErrorStatus = 502;
+        lastErrorMessage = `Model ${model} did not return an image part`;
+      } else {
+        lastErrorStatus = res.status;
+        const errorText = await res.text();
+        try {
+          const parsedErr = JSON.parse(errorText);
+          lastErrorMessage = parsedErr?.error?.message || errorText.slice(0, 180);
+        } catch (_) {
+          lastErrorMessage = errorText.slice(0, 180);
+        }
+        console.warn(`Gemini Image Outpaint (${model}) returned status ${res.status}:`, lastErrorMessage);
+      }
+    } catch (err) {
+      lastErrorMessage = err.message || 'Image generation request failed';
+      console.warn(`Gemini Image Outpaint error on ${model}:`, err.message);
+    }
+  }
+
+  return {
+    imageBase64: null,
+    mimeType: null,
+    errorStatus: lastErrorStatus || 502,
+    errorMessage: lastErrorMessage,
+  };
+}
+
+/**
  * Extract brand/salt keywords from an uploaded medicine photo before DB lookup.
  */
 async function extractMedicineTermsFromImage(imageBase64, imageMimeType) {
@@ -808,6 +899,83 @@ router.post('/extract-hero-slide', protect, adminOnly, async (req, res) => {
     return res.status(500).json({
       success: false,
       message: err.message || 'Failed to analyze promotional banner image.',
+    });
+  }
+});
+
+// @desc    Outpaint / regenerate any uploaded image to exact 16:9 Home Hero Box dimensions without altering or cropping inner content
+// @route   POST /api/ai/outpaint-hero-slide
+// @access  Admin / SuperAdmin
+router.post('/outpaint-hero-slide', protect, adminOnly, async (req, res) => {
+  try {
+    const { apiKey } = await getResolvedGeminiApiKey();
+    if (!apiKey) {
+      return res.status(503).json({
+        success: false,
+        fallbackAllowed: true,
+        code: 'MISSING_API_KEY',
+        message: 'GEMINI_API_KEY is not configured; using seamless studio canvas fit instead.',
+      });
+    }
+
+    const { base64, mime } = await resolveBannerImageInput(req.body || {});
+    if (!base64) {
+      return res.status(400).json({
+        success: false,
+        message: 'Please provide a valid image to extend to 16:9 hero box.',
+      });
+    }
+
+    if (!ALLOWED_IMAGE_MIMES.has(mime)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Unsupported image format. Please use JPG, PNG, or WEBP.',
+      });
+    }
+
+    if (base64.length > MAX_IMAGE_BASE64_LEN) {
+      return res.status(400).json({
+        success: false,
+        message: 'Image exceeds 4.5MB limit for AI regeneration.',
+      });
+    }
+
+    const outpaintPrompt = [
+      'Extend and re-compose this exact image into a full 16:9 widescreen hero banner frame.',
+      'STRICT CONTENT PRESERVATION RULES:',
+      '1. Keep 100% of the inner subjects, pharmaceutical packs, bottles, tablets, people, logos, brand names, MRP/pricing numbers, badges, typography, and colors from the uploaded image COMPLETELY UNCHANGED and fully visible inside the frame.',
+      '2. Do NOT alter, distort, misspell, erase, replace, or crop out any existing object or text from the original photo.',
+      '3. Only seamlessly outpaint and extend the surrounding background surface, studio gradient, lighting, shadows, and ambient environment outward on the sides (or top/bottom) so it looks like one natural, full-bleed 16:9 composition with NO borders, NO blurred pillarbox bars, and NO visible vertical cut seams.',
+    ].join(' ');
+
+    const result = await callGeminiImageOutpaint({
+      base64,
+      mime,
+      targetAspectRatio: '16:9',
+      prompt: outpaintPrompt,
+    });
+
+    if (!result.imageBase64) {
+      return res.status(result.errorStatus === 401 || result.errorStatus === 403 ? 403 : 502).json({
+        success: false,
+        fallbackAllowed: true,
+        code: result.errorStatus === 401 || result.errorStatus === 403 ? 'INVALID_API_KEY' : 'OUTPAINT_UNAVAILABLE',
+        message: result.errorMessage || 'AI image outpainting unavailable on current key; using studio canvas fallback.',
+      });
+    }
+
+    return res.json({
+      success: true,
+      method: 'ai-outpaint',
+      modelUsed: result.modelUsed,
+      imageBase64: `data:${result.mimeType};base64,${result.imageBase64}`,
+    });
+  } catch (err) {
+    console.error('Hero slide AI outpaint error:', err);
+    return res.status(500).json({
+      success: false,
+      fallbackAllowed: true,
+      message: err.message || 'Failed to regenerate 16:9 hero banner image.',
     });
   }
 });

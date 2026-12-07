@@ -28,24 +28,24 @@ import { setCachedBanners } from '../utils/settingsCache';
 const DEFAULT_SLIDES = [
   {
     id: 'default-slide-1',
-    image: '/banners/hero-banner-2.jpg',
+    image: '/banners/hero-banner-2-wide.jpg',
     badge: 'WHO-GMP CERTIFIED SUPPLY',
     title: 'Genuine Formulations & Critical Care',
     subtitle: 'Direct wholesale distribution across Rajkot & Gujarat with verified batch compliance.',
     ctaText: 'Browse Catalog',
     ctaLink: '/products',
-    fitMode: 'fit',
+    fitMode: 'cover',
     enabled: true
   },
   {
     id: 'default-slide-2',
-    image: '/banners/hero-banner-3.jpg',
+    image: '/banners/hero-banner-3-wide.jpg',
     badge: 'HIGH-MARGIN B2B SCHEMES',
     title: '10+1 & 15+2 Chemist Bonus Deals',
     subtitle: 'Order fast at direct PTR rates with same-day cold-chain dispatch.',
     ctaText: 'Open Quick Order',
     ctaLink: '/quick-order',
-    fitMode: 'fit',
+    fitMode: 'cover',
     enabled: true
   }
 ];
@@ -93,8 +93,57 @@ function sampleEdgeRgb(pixels, width, height, xStart, xEnd, yStart, yEnd) {
 }
 
 /**
- * Generates an exact 1280x720 (16:9) Home Hero Box image from any uploaded flyer/banner.
- * Widescreen posters fill edge-to-edge; square/tall posters receive a seamless edge-matched studio canvas.
+ * Softly feathers the outer edges of an offscreen image buffer so it melts seamlessly
+ * into the extended 16:9 studio canvas without leaving hard cut lines, while keeping 92%+
+ * of the inner content razor-sharp and untouched.
+ */
+function buildFeatheredCenterBuffer(img, drawW, drawH, featherX, featherY) {
+  const buf = document.createElement('canvas');
+  buf.width = drawW;
+  buf.height = drawH;
+  const bCtx = buf.getContext('2d');
+  bCtx.imageSmoothingEnabled = true;
+  bCtx.imageSmoothingQuality = 'high';
+  bCtx.drawImage(img, 0, 0, drawW, drawH);
+
+  bCtx.globalCompositeOperation = 'destination-out';
+  if (featherX > 4) {
+    const gradL = bCtx.createLinearGradient(0, 0, featherX, 0);
+    gradL.addColorStop(0, 'rgba(0,0,0,1)');
+    gradL.addColorStop(0.35, 'rgba(0,0,0,0.45)');
+    gradL.addColorStop(1, 'rgba(0,0,0,0)');
+    bCtx.fillStyle = gradL;
+    bCtx.fillRect(0, 0, featherX, drawH);
+
+    const gradR = bCtx.createLinearGradient(drawW - featherX, 0, drawW, 0);
+    gradR.addColorStop(0, 'rgba(0,0,0,0)');
+    gradR.addColorStop(0.65, 'rgba(0,0,0,0.45)');
+    gradR.addColorStop(1, 'rgba(0,0,0,1)');
+    bCtx.fillStyle = gradR;
+    bCtx.fillRect(drawW - featherX, 0, featherX, drawH);
+  }
+  if (featherY > 4) {
+    const gradT = bCtx.createLinearGradient(0, 0, 0, featherY);
+    gradT.addColorStop(0, 'rgba(0,0,0,1)');
+    gradT.addColorStop(0.35, 'rgba(0,0,0,0.45)');
+    gradT.addColorStop(1, 'rgba(0,0,0,0)');
+    bCtx.fillStyle = gradT;
+    bCtx.fillRect(0, 0, drawW, featherY);
+
+    const gradB = bCtx.createLinearGradient(0, drawH - featherY, 0, drawH);
+    gradB.addColorStop(0, 'rgba(0,0,0,0)');
+    gradB.addColorStop(0.65, 'rgba(0,0,0,0.45)');
+    gradB.addColorStop(1, 'rgba(0,0,0,1)');
+    bCtx.fillStyle = gradB;
+    bCtx.fillRect(0, drawH - featherY, drawW, featherY);
+  }
+  bCtx.globalCompositeOperation = 'source-over';
+  return buf;
+}
+
+/**
+ * Normalizes any image (uploaded or AI-generated) to exact 1280x720 (16:9) Home Hero Box size.
+ * Preserves 100% of inner content cleanly with seamless multi-band studio background extension.
  */
 async function generateHeroBoxImageDataUrl(sourceOrFile, { maxBytes = 290000 } = {}) {
   const src = sourceOrFile instanceof File ? await readFileAsDataUrl(sourceOrFile) : String(sourceOrFile || '');
@@ -111,8 +160,8 @@ async function generateHeroBoxImageDataUrl(sourceOrFile, { maxBytes = 290000 } =
   const srcH = img.naturalHeight || img.height;
   const srcRatio = srcW / Math.max(1, srcH);
 
-  if (srcRatio >= 1.56 && srcRatio <= 1.98) {
-    // Already close to 16:9 — scale cleanly to fill the exact Hero Box without distortion
+  if (srcRatio >= 1.66 && srcRatio <= 1.90) {
+    // Already 16:9 widescreen — scale cleanly edge-to-edge without cropping or distorting content
     const scale = Math.max(HERO_BOX_WIDTH / srcW, HERO_BOX_HEIGHT / srcH);
     const drawW = Math.round(srcW * scale);
     const drawH = Math.round(srcH * scale);
@@ -122,8 +171,8 @@ async function generateHeroBoxImageDataUrl(sourceOrFile, { maxBytes = 290000 } =
     ctx.fillRect(0, 0, HERO_BOX_WIDTH, HERO_BOX_HEIGHT);
     ctx.drawImage(img, dx, dy, drawW, drawH);
   } else {
-    // Sample left/right outer poster colors so extended side margins match the flyer's palette seamlessly
-    const probeSize = 36;
+    // Sample edge patches (top, mid, bottom on left & right) for multi-directional studio backdrop continuation
+    const probeSize = 48;
     const probeCanvas = document.createElement('canvas');
     probeCanvas.width = probeSize;
     probeCanvas.height = probeSize;
@@ -131,91 +180,113 @@ async function generateHeroBoxImageDataUrl(sourceOrFile, { maxBytes = 290000 } =
     pCtx.drawImage(img, 0, 0, probeSize, probeSize);
     const px = pCtx.getImageData(0, 0, probeSize, probeSize).data;
 
-    const [lr, lg, lb] = sampleEdgeRgb(px, probeSize, probeSize, 0, 3, 2, probeSize - 2);
-    const [rr, rg, rb] = sampleEdgeRgb(px, probeSize, probeSize, probeSize - 3, probeSize, 2, probeSize - 2);
-    const midR = Math.round((lr + rr) / 2);
-    const midG = Math.round((lg + rg) / 2);
-    const midB = Math.round((lb + rb) / 2);
+    const [ltR, ltG, ltB] = sampleEdgeRgb(px, probeSize, probeSize, 1, 5, 1, 12);
+    const [lmR, lmG, lmB] = sampleEdgeRgb(px, probeSize, probeSize, 1, 5, 18, 30);
+    const [lbR, lbG, lbB] = sampleEdgeRgb(px, probeSize, probeSize, 1, 5, probeSize - 12, probeSize - 1);
 
-    const bgGrad = ctx.createLinearGradient(0, 0, HERO_BOX_WIDTH, 0);
-    bgGrad.addColorStop(0, `rgb(${lr}, ${lg}, ${lb})`);
-    bgGrad.addColorStop(0.5, `rgb(${midR}, ${midG}, ${midB})`);
-    bgGrad.addColorStop(1, `rgb(${rr}, ${rg}, ${rb})`);
-    ctx.fillStyle = bgGrad;
-    ctx.fillRect(0, 0, HERO_BOX_WIDTH, HERO_BOX_HEIGHT);
+    const [rtR, rtG, rtB] = sampleEdgeRgb(px, probeSize, probeSize, probeSize - 5, probeSize - 1, 1, 12);
+    const [rmR, rmG, rmB] = sampleEdgeRgb(px, probeSize, probeSize, probeSize - 5, probeSize - 1, 18, 30);
+    const [rbR, rbG, rbB] = sampleEdgeRgb(px, probeSize, probeSize, probeSize - 5, probeSize - 1, probeSize - 12, probeSize - 1);
 
-    // Draw mirrored outer 10% edge slices blurred into side wings so edges blend organically with zero text ghosting
+    const leftGrad = ctx.createLinearGradient(0, 0, 0, HERO_BOX_HEIGHT);
+    leftGrad.addColorStop(0, `rgb(${ltR}, ${ltG}, ${ltB})`);
+    leftGrad.addColorStop(0.5, `rgb(${lmR}, ${lmG}, ${lmB})`);
+    leftGrad.addColorStop(1, `rgb(${lbR}, ${lbG}, ${lbB})`);
+    ctx.fillStyle = leftGrad;
+    ctx.fillRect(0, 0, HERO_BOX_WIDTH / 2 + 40, HERO_BOX_HEIGHT);
+
+    const rightGrad = ctx.createLinearGradient(0, 0, 0, HERO_BOX_HEIGHT);
+    rightGrad.addColorStop(0, `rgb(${rtR}, ${rtG}, ${rtB})`);
+    rightGrad.addColorStop(0.5, `rgb(${rmR}, ${rmG}, ${rmB})`);
+    rightGrad.addColorStop(1, `rgb(${rbR}, ${rbG}, ${rbB})`);
+    ctx.fillStyle = rightGrad;
+    ctx.fillRect(HERO_BOX_WIDTH / 2 - 40, 0, HERO_BOX_WIDTH / 2 + 40, HERO_BOX_HEIGHT);
+
+    // Subtle soft ambient texture layer blended underneath without ghost duplicate objects
     const fitScale = Math.min(HERO_BOX_WIDTH / srcW, HERO_BOX_HEIGHT / srcH);
     const drawW = Math.round(srcW * fitScale);
     const drawH = Math.round(srcH * fitScale);
     const drawX = Math.round((HERO_BOX_WIDTH - drawW) / 2);
     const drawY = Math.round((HERO_BOX_HEIGHT - drawH) / 2);
 
-    const wingSliceW = Math.max(12, Math.round(srcW * 0.1));
     ctx.save();
-    ctx.filter = 'blur(26px) saturate(1.06)';
-    ctx.globalAlpha = 0.65;
-    if (drawX > 0) {
-      ctx.drawImage(img, 0, 0, wingSliceW, srcH, -24, -20, drawX + 48, HERO_BOX_HEIGHT + 40);
-      ctx.drawImage(
-        img,
-        srcW - wingSliceW,
-        0,
-        wingSliceW,
-        srcH,
-        drawX + drawW - 24,
-        -20,
-        HERO_BOX_WIDTH - (drawX + drawW) + 48,
-        HERO_BOX_HEIGHT + 40
-      );
-    }
-    if (drawY > 0) {
-      const topSliceH = Math.max(12, Math.round(srcH * 0.1));
-      ctx.drawImage(img, 0, 0, srcW, topSliceH, -20, -20, HERO_BOX_WIDTH + 40, drawY + 40);
-      ctx.drawImage(
-        img,
-        0,
-        srcH - topSliceH,
-        srcW,
-        topSliceH,
-        -20,
-        drawY + drawH - 20,
-        HERO_BOX_WIDTH + 40,
-        HERO_BOX_HEIGHT - (drawY + drawH) + 40
-      );
-    }
+    ctx.filter = 'blur(42px) brightness(0.92) saturate(1.05)';
+    ctx.globalAlpha = 0.28;
+    ctx.drawImage(img, -40, -30, HERO_BOX_WIDTH + 80, HERO_BOX_HEIGHT + 60);
     ctx.restore();
 
-    // Draw full crisp poster centered without cropping any text, MRP, or packshot
-    ctx.drawImage(img, drawX, drawY, drawW, drawH);
-
-    // Subtle linear feather over vertical seam lines for wide studio continuity
-    if (drawX > 4) {
-      const featherW = Math.min(28, Math.round(drawW * 0.04));
-      const leftFeather = ctx.createLinearGradient(drawX - featherW, 0, drawX + featherW, 0);
-      leftFeather.addColorStop(0, `rgba(${lr}, ${lg}, ${lb}, 0.88)`);
-      leftFeather.addColorStop(0.5, `rgba(${lr}, ${lg}, ${lb}, 0.28)`);
-      leftFeather.addColorStop(1, `rgba(${lr}, ${lg}, ${lb}, 0)`);
-      ctx.fillStyle = leftFeather;
-      ctx.fillRect(drawX - featherW, 0, featherW * 2, HERO_BOX_HEIGHT);
-
-      const rightEdge = drawX + drawW;
-      const rightFeather = ctx.createLinearGradient(rightEdge - featherW, 0, rightEdge + featherW, 0);
-      rightFeather.addColorStop(0, `rgba(${rr}, ${rg}, ${rb}, 0)`);
-      rightFeather.addColorStop(0.5, `rgba(${rr}, ${rg}, ${rb}, 0.28)`);
-      rightFeather.addColorStop(1, `rgba(${rr}, ${rg}, ${rb}, 0.88)`);
-      ctx.fillStyle = rightFeather;
-      ctx.fillRect(rightEdge - featherW, 0, featherW * 2, HERO_BOX_HEIGHT);
-    }
+    // Draw centered uncropped original content with gentle edge feathering so zero hard cut line is visible
+    const featherX = drawX > 12 ? Math.min(48, Math.round(drawW * 0.05)) : 0;
+    const featherY = drawY > 12 ? Math.min(36, Math.round(drawH * 0.05)) : 0;
+    const feathered = buildFeatheredCenterBuffer(img, drawW, drawH, featherX, featherY);
+    ctx.drawImage(feathered, drawX, drawY, drawW, drawH);
   }
 
-  let quality = 0.86;
+  let quality = 0.88;
   let dataUrl = canvas.toDataURL('image/jpeg', quality);
-  while (dataUrl.length > maxBytes && quality > 0.52) {
-    quality = Number((quality - 0.1).toFixed(2));
+  while (dataUrl.length > maxBytes && quality > 0.54) {
+    quality = Number((quality - 0.08).toFixed(2));
     dataUrl = canvas.toDataURL('image/jpeg', quality);
   }
   return dataUrl;
+}
+
+/**
+ * Smart 16:9 Hero Box Generator:
+ * 1) Keeps exact/near-16:9 images untouched at full 1280x720.
+ * 2) For square, portrait, or non-16:9 photos: runs Gemini AI Outpainting on backend so inner content
+ *    stays 100% preserved & uncropped while generating natural extended background to fill 16:9.
+ * 3) Falls back cleanly to multi-stop Studio Canvas Feathering if AI Key isn't configured or offline.
+ */
+async function generateHeroBoxImageSmart(sourceOrFile, { authToken = '', maxBytes = 290000 } = {}) {
+  const src = sourceOrFile instanceof File ? await readFileAsDataUrl(sourceOrFile) : String(sourceOrFile || '');
+  const img = await loadHtmlImage(src);
+  const srcW = img.naturalWidth || img.width;
+  const srcH = img.naturalHeight || img.height;
+  const srcRatio = srcW / Math.max(1, srcH);
+
+  // Already fits 16:9 Hero Box cleanly
+  if (srcRatio >= 1.66 && srcRatio <= 1.90) {
+    const dataUrl = await generateHeroBoxImageDataUrl(src, { maxBytes });
+    return { dataUrl, method: 'exact-16-9', modelUsed: null };
+  }
+
+  // Try AI Outpainting on backend first so non-16:9 photos get genuine natural scene continuation
+  if (authToken) {
+    try {
+      const compressedPayload = sourceOrFile instanceof File
+        ? await compressImageForAi(sourceOrFile, 1280, 0.86)
+        : (src.startsWith('data:') ? src : null);
+
+      const reqBody = compressedPayload
+        ? { imageBase64: compressedPayload }
+        : { imageUrl: src };
+
+      const res = await fetch('/api/ai/outpaint-hero-slide', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${authToken}`
+        },
+        body: JSON.stringify(reqBody)
+      });
+
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data?.success && data?.imageBase64) {
+        const normalizedUrl = await generateHeroBoxImageDataUrl(data.imageBase64, { maxBytes });
+        return {
+          dataUrl: normalizedUrl,
+          method: 'ai-outpaint',
+          modelUsed: data.modelUsed || 'gemini-image'
+        };
+      }
+    } catch (err) {
+      console.warn('AI Outpaint fallback notice:', err.message);
+    }
+  }
+
+  const fallbackUrl = await generateHeroBoxImageDataUrl(src, { maxBytes });
+  return { dataUrl: fallbackUrl, method: 'studio-canvas', modelUsed: null };
 }
 
 async function compressImageForAi(file, maxDim = 1280, initialQuality = 0.84) {
@@ -556,9 +627,13 @@ export default function AdminHeroSliderManager({ token, showToast }) {
     if (!imageSrc) return;
     setFittingMap((prev) => ({ ...prev, [slideId]: true }));
     try {
-      const fittedDataUrl = await generateHeroBoxImageDataUrl(imageSrc);
-      updateSlide(slideId, { image: fittedDataUrl, fitMode: 'cover' });
-      notify('Generated exact 16:9 Home Hero Box banner! Click "Save & Publish Live" to update the homepage.');
+      const { dataUrl, method } = await generateHeroBoxImageSmart(imageSrc, { authToken: getAuthToken() });
+      updateSlide(slideId, { image: dataUrl, fitMode: 'cover' });
+      notify(
+        method === 'ai-outpaint'
+          ? 'AI Outpainted & re-generated a seamless 16:9 Hero Box image with inner content preserved! Click "Save & Publish Live".'
+          : 'Re-generated exact 16:9 Home Hero Box banner! Click "Save & Publish Live" to update the homepage.'
+      );
     } catch (err) {
       notify(err.message || 'Could not re-compose image (CORS restricted remote URL — upload image directly instead).', 'error');
     } finally {
@@ -571,6 +646,8 @@ export default function AdminHeroSliderManager({ token, showToast }) {
     if (valid.length === 0) return;
     setIsBulkFitting(true);
     let converted = 0;
+    let aiCount = 0;
+    const authToken = getAuthToken();
     const updated = [];
     for (const s of slides) {
       if (!s || !s.image) {
@@ -578,9 +655,10 @@ export default function AdminHeroSliderManager({ token, showToast }) {
         continue;
       }
       try {
-        const fitted = await generateHeroBoxImageDataUrl(s.image);
-        updated.push({ ...s, image: fitted, fitMode: 'cover' });
+        const { dataUrl, method } = await generateHeroBoxImageSmart(s.image, { authToken });
+        updated.push({ ...s, image: dataUrl, fitMode: 'cover' });
         converted += 1;
+        if (method === 'ai-outpaint') aiCount += 1;
       } catch (_) {
         updated.push(s);
       }
@@ -588,7 +666,11 @@ export default function AdminHeroSliderManager({ token, showToast }) {
     setSlides(updated);
     if (converted > 0) {
       setHasUnsavedChanges(true);
-      notify(`Re-generated ${converted} slide${converted > 1 ? 's' : ''} in exact 16:9 Home Hero Box dimensions! Click "Save & Publish Live".`);
+      notify(
+        aiCount > 0
+          ? `AI regenerated ${aiCount} & fitted ${converted} slide${converted > 1 ? 's' : ''} cleanly to 16:9 Home Hero Box! Click "Save & Publish Live".`
+          : `Re-generated ${converted} slide${converted > 1 ? 's' : ''} in exact 16:9 Home Hero Box dimensions! Click "Save & Publish Live".`
+      );
     } else {
       notify('Could not convert external image URLs due to browser CORS.', 'error');
     }
@@ -603,16 +685,16 @@ export default function AdminHeroSliderManager({ token, showToast }) {
       notify('Please upload a valid JPG, PNG, or WEBP image', 'error');
       return;
     }
+    const newSlideId = `slide-${Date.now()}`;
     try {
-      const [heroBoxDataUrl, aiSourceDataUrl] = await Promise.all([
+      const [instantCanvasUrl, aiSourceDataUrl] = await Promise.all([
         generateHeroBoxImageDataUrl(file),
         compressImageForAi(file)
       ]);
-      const newSlideId = `slide-${Date.now()}`;
       setSlides((prev) => [
         {
           id: newSlideId,
-          image: heroBoxDataUrl,
+          image: instantCanvasUrl,
           badge: '',
           title: '',
           subtitle: '',
@@ -632,10 +714,24 @@ export default function AdminHeroSliderManager({ token, showToast }) {
         ...prev
       ]);
       setHasUnsavedChanges(true);
-      notify('Photo fitted cleanly to 16:9 Home Hero Box! Reading poster with AI Vision...');
-      extractSlideFromImage(newSlideId, aiSourceDataUrl);
+      setFittingMap((prev) => ({ ...prev, [newSlideId]: true }));
+      notify('Generating seamless 16:9 Hero Box banner & extracting poster text...');
+
+      const [smartResult] = await Promise.all([
+        generateHeroBoxImageSmart(file, { authToken: getAuthToken() }).catch(() => null),
+        extractSlideFromImage(newSlideId, aiSourceDataUrl)
+      ]);
+
+      if (smartResult?.dataUrl) {
+        updateSlide(newSlideId, { image: smartResult.dataUrl, fitMode: 'cover' });
+        if (smartResult.method === 'ai-outpaint') {
+          notify('AI Outpainted a brand-new 16:9 Hero Box banner keeping all inner content intact!');
+        }
+      }
     } catch (err) {
       notify(err.message || 'Could not process image', 'error');
+    } finally {
+      setFittingMap((prev) => ({ ...prev, [newSlideId]: false }));
     }
   };
 
@@ -669,16 +765,30 @@ export default function AdminHeroSliderManager({ token, showToast }) {
       notify('Please upload a valid JPG, PNG, or WEBP image', 'error');
       return;
     }
+    setFittingMap((prev) => ({ ...prev, [id]: true }));
     try {
-      const [heroBoxDataUrl, aiSourceDataUrl] = await Promise.all([
+      const [instantCanvasUrl, aiSourceDataUrl] = await Promise.all([
         generateHeroBoxImageDataUrl(file),
         compressImageForAi(file)
       ]);
-      updateSlide(id, { image: heroBoxDataUrl, fitMode: 'cover' });
-      notify('Photo updated & fitted to exact 16:9 Hero Box! Reading poster with AI Vision...');
-      extractSlideFromImage(id, aiSourceDataUrl);
+      updateSlide(id, { image: instantCanvasUrl, fitMode: 'cover' });
+      notify('Generating seamless 16:9 Hero Box image & reading poster...');
+
+      const [smartResult] = await Promise.all([
+        generateHeroBoxImageSmart(file, { authToken: getAuthToken() }).catch(() => null),
+        extractSlideFromImage(id, aiSourceDataUrl)
+      ]);
+
+      if (smartResult?.dataUrl) {
+        updateSlide(id, { image: smartResult.dataUrl, fitMode: 'cover' });
+        if (smartResult.method === 'ai-outpaint') {
+          notify('AI Outpainted a brand-new 16:9 Hero Box banner with inner content preserved!');
+        }
+      }
     } catch (err) {
       notify(err.message || 'Could not process image', 'error');
+    } finally {
+      setFittingMap((prev) => ({ ...prev, [id]: false }));
     }
   };
 
@@ -1038,6 +1148,30 @@ export default function AdminHeroSliderManager({ token, showToast }) {
                         />
                       </>
                     ) : null}
+                    {fittingMap[slide.id] && (
+                      <div
+                        style={{
+                          position: 'absolute',
+                          inset: 0,
+                          zIndex: 4,
+                          backgroundColor: 'rgba(8, 17, 31, 0.72)',
+                          backdropFilter: 'blur(4px)',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          gap: '8px',
+                          color: '#ffffff',
+                          fontSize: '0.84rem',
+                          fontWeight: '700',
+                          textAlign: 'center',
+                          padding: '12px'
+                        }}
+                      >
+                        <RefreshCw size={22} className="animate-spin" style={{ color: '#5eead4' }} />
+                        <span>Generating seamless 16:9 Hero Box...</span>
+                      </div>
+                    )}
                     {(slide.badge || slide.title || slide.subtitle || slide.ctaText) && (
                       <div
                         style={{

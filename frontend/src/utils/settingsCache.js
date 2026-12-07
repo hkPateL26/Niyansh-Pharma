@@ -10,24 +10,24 @@ export const DEFAULT_ABOUT_HERO_BG =
 export const DEFAULT_HERO_SLIDES = [
   {
     id: 'default-slide-1',
-    image: '/banners/hero-banner-2.jpg',
+    image: '/banners/hero-banner-2-wide.jpg',
     badge: 'WHO-GMP CERTIFIED SUPPLY',
     title: 'Genuine Formulations & Critical Care',
     subtitle: 'Direct wholesale distribution across Rajkot & Gujarat with verified batch compliance.',
     ctaText: 'Browse Catalog',
     ctaLink: '/products',
-    fitMode: 'fit',
+    fitMode: 'cover',
     enabled: true
   },
   {
     id: 'default-slide-2',
-    image: '/banners/hero-banner-3.jpg',
+    image: '/banners/hero-banner-3-wide.jpg',
     badge: 'HIGH-MARGIN B2B SCHEMES',
     title: '10+1 & 15+2 Chemist Bonus Deals',
     subtitle: 'Order fast at direct PTR rates with same-day cold-chain dispatch.',
     ctaText: 'Open Quick Order',
     ctaLink: '/quick-order',
-    fitMode: 'fit',
+    fitMode: 'cover',
     enabled: true
   }
 ];
