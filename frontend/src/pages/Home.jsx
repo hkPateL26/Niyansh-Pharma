@@ -43,6 +43,22 @@ function Home({ addToCart }) {
 
     mm.add('(min-width: 1024px) and (prefers-reduced-motion: no-preference)', () => {
       const ctx = gsap.context(() => {
+        const heroEl = homeRootRef.current.querySelector('.home-hero-section');
+        const crestEl = homeRootRef.current.querySelector('.np-hero-logo-crest');
+        if (heroEl && crestEl) {
+          gsap.to(crestEl, {
+            yPercent: 18,
+            rotation: 12,
+            ease: 'none',
+            scrollTrigger: {
+              trigger: heroEl,
+              start: 'top top',
+              end: 'bottom top',
+              scrub: true,
+            },
+          });
+        }
+
         const stepsGrid = homeRootRef.current.querySelector('.pharma-steps-grid');
         const stepsLine = homeRootRef.current.querySelector('.np-steps-progress-line');
         const stepCards = Array.from(homeRootRef.current.querySelectorAll('.pharma-step-card'));
@@ -521,6 +537,13 @@ function Home({ addToCart }) {
         color: '#ffffff',
         padding: 'clamp(22px, 3vw, 34px) 0 clamp(22px, 2.8vw, 32px) 0'
       }}>
+        {/* Subtle Niyansh Pharma Circular Emblem Watermark Behind Hero */}
+        <div className="np-hero-logo-crest" aria-hidden="true">
+          <div className="np-hero-logo-ring">
+            <img src="/np-hero-logo.png" alt="" loading="eager" />
+          </div>
+        </div>
+
         <div className="container" style={{ position: 'relative', zIndex: 2 }}>
           <div className="hero-container-grid">
             <div style={{ minWidth: 0, position: 'relative' }}>

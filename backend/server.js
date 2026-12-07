@@ -85,11 +85,38 @@ const frontendDist = path.join(__dirname, '../frontend/dist');
 const isPassengerMounted = Boolean(process.env.IN_PASSENGER || process.env.PASSENGER_BASE_URI);
 
 if (fs.existsSync(frontendDist) && !isPassengerMounted) {
-  app.use(express.static(frontendDist));
+  const applyNoCacheHeaders = (res) => {
+    res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+    res.setHeader('Pragma', 'no-cache');
+    res.setHeader('Expires', '0');
+  };
+
+  app.use(
+    express.static(frontendDist, {
+      setHeaders: (res, filePath) => {
+        const base = path.basename(filePath);
+        if (
+          base === 'index.html' ||
+          base === 'sw.js' ||
+          base === 'manifest.json' ||
+          base === 'manifest.webmanifest' ||
+          /^workbox-.*\.js$/i.test(base)
+        ) {
+          applyNoCacheHeaders(res);
+          return;
+        }
+        if (filePath.includes(`${path.sep}assets${path.sep}`)) {
+          res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+        }
+      },
+    })
+  );
+
   app.get('*', (req, res, next) => {
     if (req.path.startsWith('/api') || req.path.startsWith('/uploads')) {
       return next();
     }
+    applyNoCacheHeaders(res);
     res.sendFile(path.join(frontendDist, 'index.html'));
   });
 } else {

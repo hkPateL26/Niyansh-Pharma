@@ -60,3 +60,32 @@ ReactDOM.createRoot(document.getElementById('root')).render(
     <App />
   </React.StrictMode>
 );
+
+// Keep PWA Service Worker fresh across deployments and auto-reload once when a new worker activates
+if (typeof window !== 'undefined' && 'serviceWorker' in navigator && import.meta.env.PROD) {
+  let swReloaded = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (swReloaded) return;
+    swReloaded = true;
+    try {
+      const lastReload = Number(sessionStorage.getItem('np_sw_reload_at') || 0);
+      if (Date.now() - lastReload < 10000) return;
+      sessionStorage.setItem('np_sw_reload_at', String(Date.now()));
+    } catch (_) {}
+    window.location.reload();
+  });
+
+  window.addEventListener('load', () => {
+    navigator.serviceWorker
+      .register('/sw.js', { updateViaCache: 'none' })
+      .then((reg) => {
+        reg.update().catch(() => {});
+        document.addEventListener('visibilitychange', () => {
+          if (document.visibilityState === 'visible') {
+            reg.update().catch(() => {});
+          }
+        });
+      })
+      .catch(() => {});
+  });
+}
