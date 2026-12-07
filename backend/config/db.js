@@ -20,6 +20,10 @@ const getPool = () => {
       connectionLimit: 10,
       queueLimit: 0,
       charset: 'utf8mb4',
+      allowPublicKeyRetrieval: true,
+      ...(process.env.DB_SSL === 'true' || process.env.MYSQL_SSL === 'true'
+        ? { ssl: { rejectUnauthorized: false } }
+        : {}),
     });
   }
   return pool;
