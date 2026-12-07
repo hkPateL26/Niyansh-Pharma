@@ -1,9 +1,17 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Send, CheckCircle2, ShieldAlert, CheckSquare, Layers, AlertCircle, Mail, Phone, Clock } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
+import {
+  EnterpriseReveal,
+  EnterpriseStaggerItem,
+  SplitWordReveal,
+  ScrollProgressBar,
+} from '../components/EnterpriseMotion';
+import { gsap, ensureScrollTrigger, isReducedMotion } from '../utils/scrollEngine';
 
 function Manufacturing() {
   const { t, language } = useLanguage();
+  const mfgRootRef = useRef(null);
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
@@ -91,41 +99,99 @@ function Manufacturing() {
     { title: t('manufacturing.adv4Title', 'Optimized Turnaround Time'), desc: t('manufacturing.adv4Desc', 'Efficient production planning and logistical coordination guarantee timely dispatch of final formulations.') }
   ];
 
+  useEffect(() => {
+    if (typeof window === 'undefined' || isReducedMotion() || !mfgRootRef.current) return undefined;
+    ensureScrollTrigger();
+    const mm = gsap.matchMedia();
+
+    mm.add('(min-width: 1024px) and (prefers-reduced-motion: no-preference)', () => {
+      const ctx = gsap.context(() => {
+        const trackEl = mfgRootRef.current.querySelector('.np-timeline-track');
+        const spineFillEl = mfgRootRef.current.querySelector('.np-timeline-spine-fill');
+        if (trackEl && spineFillEl) {
+          gsap.fromTo(
+            spineFillEl,
+            { scaleY: 0 },
+            {
+              scaleY: 1,
+              ease: 'none',
+              scrollTrigger: {
+                trigger: trackEl,
+                start: 'top 78%',
+                end: 'bottom 68%',
+                scrub: 0.6,
+                once: true,
+              },
+            }
+          );
+        }
+      }, mfgRootRef);
+
+      return () => ctx.revert();
+    });
+
+    return () => mm.revert();
+  }, []);
+
   return (
-    <div className="section animate-fade-in" style={{ backgroundColor: 'var(--bg-main)', paddingTop: '18px', paddingBottom: '44px' }}>
+    <div ref={mfgRootRef} className="section animate-fade-in" style={{ backgroundColor: 'var(--bg-main)', paddingTop: '18px', paddingBottom: '44px' }}>
+      <ScrollProgressBar />
       <div className="container responsive-split-layout">
         
         {/* Info Column */}
         <div>
-          <span style={{
-            backgroundColor: 'var(--bg-surface-alt)', color: 'var(--primary-blue)',
-            border: '1px solid var(--border-light)',
-            padding: '5px 12px', borderRadius: '6px', fontSize: '0.8rem', fontWeight: '700',
-            textTransform: 'uppercase', letterSpacing: '0.05em', display: 'inline-block', marginBottom: '10px'
-          }}>
-            {t('manufacturing.badge', 'Third-Party & Contract Manufacturing')}
-          </span>
-          <h1 style={{ fontSize: '2.3rem', marginBottom: '14px' }}>
-            {t('manufacturing.title', 'Pharmaceutical Manufacturing Services')}
-          </h1>
-          <p style={{ color: 'var(--text-medium)', fontSize: '1.02rem', lineHeight: '1.6', marginBottom: '20px' }}>
-            {t('manufacturing.subtitle', 'Niyansh Pharma facilitates high-quality contract manufacturing and third-party production services for domestic pharmaceutical companies. Leverage our partner network of WHO-GMP certified production units to manufacture your formulations with guaranteed quality standards.')}
-          </p>
+          <EnterpriseReveal>
+            <span style={{
+              backgroundColor: 'var(--bg-surface-alt)', color: 'var(--primary-blue)',
+              border: '1px solid var(--border-light)',
+              padding: '5px 12px', borderRadius: '6px', fontSize: '0.8rem', fontWeight: '700',
+              textTransform: 'uppercase', letterSpacing: '0.05em', display: 'inline-block', marginBottom: '10px'
+            }}>
+              {t('manufacturing.badge', 'Third-Party & Contract Manufacturing')}
+            </span>
+            <SplitWordReveal
+              as="h1"
+              text={t('manufacturing.title', 'Pharmaceutical Manufacturing Services')}
+              style={{ fontSize: '2.3rem', marginBottom: '14px' }}
+            />
+            <p style={{ color: 'var(--text-medium)', fontSize: '1.02rem', lineHeight: '1.6', marginBottom: '20px' }}>
+              {t('manufacturing.subtitle', 'Niyansh Pharma facilitates high-quality contract manufacturing and third-party production services for domestic pharmaceutical companies. Leverage our partner network of WHO-GMP certified production units to manufacture your formulations with guaranteed quality standards.')}
+            </p>
+          </EnterpriseReveal>
 
           <h2 style={{ fontSize: '1.4rem', marginBottom: '25px' }}>
             {t('manufacturing.advTitle', 'Manufacturing Advantages')}
           </h2>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+          <div className="np-timeline-track" style={{ display: 'flex', flexDirection: 'column', gap: '20px', paddingLeft: '36px' }}>
+            <div className="np-timeline-spine" aria-hidden="true">
+              <div className="np-timeline-spine-fill" />
+            </div>
             {highlights.map((item, idx) => (
-              <div key={idx} className="card card-hover-pharma" style={{ padding: '20px', display: 'flex', gap: '15px', alignItems: 'flex-start' }}>
-                <div style={{ backgroundColor: 'rgba(56, 142, 60, 0.08)', padding: '10px', borderRadius: '8px', color: 'var(--secondary-green)', display: 'flex' }}>
-                  <CheckSquare size={18} />
+              <EnterpriseStaggerItem key={idx} index={idx}>
+                <div className="card card-hover-pharma" style={{ padding: '20px', display: 'flex', gap: '15px', alignItems: 'flex-start', position: 'relative' }}>
+                  <span
+                    aria-hidden="true"
+                    style={{
+                      position: 'absolute',
+                      left: '-29px',
+                      top: '24px',
+                      width: '12px',
+                      height: '12px',
+                      borderRadius: '999px',
+                      backgroundColor: '#0f766e',
+                      border: '2px solid var(--bg-main, #ffffff)',
+                      boxShadow: '0 0 0 3px rgba(15, 118, 110, 0.18)'
+                    }}
+                  />
+                  <div style={{ backgroundColor: 'rgba(56, 142, 60, 0.08)', padding: '10px', borderRadius: '8px', color: 'var(--secondary-green)', display: 'flex' }}>
+                    <CheckSquare size={18} />
+                  </div>
+                  <div>
+                    <h3 style={{ fontSize: '1.1rem', marginBottom: '4px' }}>{item.title}</h3>
+                    <p style={{ color: 'var(--text-medium)', fontSize: '0.9rem', lineHeight: '1.5' }}>{item.desc}</p>
+                  </div>
                 </div>
-                <div>
-                  <h3 style={{ fontSize: '1.1rem', marginBottom: '4px' }}>{item.title}</h3>
-                  <p style={{ color: 'var(--text-medium)', fontSize: '0.9rem', lineHeight: '1.5' }}>{item.desc}</p>
-                </div>
-              </div>
+              </EnterpriseStaggerItem>
             ))}
           </div>
 

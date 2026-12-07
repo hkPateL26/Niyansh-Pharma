@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { m, AnimatePresence } from 'framer-motion';
 import {
@@ -10,7 +10,14 @@ import AnimatedCounter from '../components/AnimatedCounter';
 import HeroSlider from '../components/HeroSlider';
 import { HeroAnimatedHeadline, TypewriterSpan, HERO_EASE_OUT } from '../components/HeroKineticText';
 import ErrorBoundary from '../components/ErrorBoundary';
-import { EnterpriseReveal, EnterpriseStaggerItem } from '../components/EnterpriseMotion';
+import {
+  EnterpriseReveal,
+  EnterpriseStaggerItem,
+  SplitWordReveal,
+  ScrollScrubParallax,
+  ScrollProgressBar,
+} from '../components/EnterpriseMotion';
+import { gsap, ensureScrollTrigger, isReducedMotion } from '../utils/scrollEngine';
 import useScrollReveal from '../hooks/useScrollReveal';
 import { useLiveSync, SYNC_EVENTS } from '../utils/liveSync';
 import {
@@ -25,7 +32,78 @@ import {
 function Home({ addToCart }) {
   const { t, language } = useLanguage();
   const navigate = useNavigate();
+  const homeRootRef = useRef(null);
   useScrollReveal();
+
+  // Phase 1: Desktop-only GSAP ScrollTrigger choreography (hero crest depth, step connector, action band)
+  useEffect(() => {
+    if (typeof window === 'undefined' || isReducedMotion() || !homeRootRef.current) return undefined;
+    ensureScrollTrigger();
+    const mm = gsap.matchMedia();
+
+    mm.add('(min-width: 1024px) and (prefers-reduced-motion: no-preference)', () => {
+      const ctx = gsap.context(() => {
+        const heroEl = homeRootRef.current.querySelector('.home-hero-section');
+        const crestEl = homeRootRef.current.querySelector('.np-hero-logo-crest');
+        if (heroEl && crestEl) {
+          gsap.to(crestEl, {
+            yPercent: 18,
+            rotation: 12,
+            ease: 'none',
+            scrollTrigger: {
+              trigger: heroEl,
+              start: 'top top',
+              end: 'bottom top',
+              scrub: true,
+            },
+          });
+        }
+
+        const stepsGrid = homeRootRef.current.querySelector('.pharma-steps-grid');
+        const stepsLine = homeRootRef.current.querySelector('.np-steps-progress-line');
+        if (stepsGrid && stepsLine) {
+          gsap.fromTo(
+            stepsLine,
+            { scaleX: 0 },
+            {
+              scaleX: 1,
+              ease: 'none',
+              scrollTrigger: {
+                trigger: stepsGrid,
+                start: 'top 82%',
+                end: 'top 42%',
+                scrub: 0.7,
+                once: true,
+              },
+            }
+          );
+        }
+
+        const actionBand = homeRootRef.current.querySelector('.np-action-band-inner');
+        if (actionBand) {
+          gsap.fromTo(
+            actionBand,
+            { y: 20, opacity: 0.78 },
+            {
+              y: 0,
+              opacity: 1,
+              duration: 0.55,
+              ease: 'power3.out',
+              scrollTrigger: {
+                trigger: actionBand,
+                start: 'top 86%',
+                once: true,
+              },
+            }
+          );
+        }
+      }, homeRootRef);
+
+      return () => ctx.revert();
+    });
+
+    return () => mm.revert();
+  }, []);
   const initialBanners = useMemo(() => getCachedBanners(), []);
   const initialHome = useMemo(() => getCachedHomeContent(), []);
 
@@ -384,7 +462,8 @@ function Home({ addToCart }) {
   const isExternalCta = /^https?:\/\//i.test(activeCtaLink);
 
   return (
-    <div style={{ width: '100%' }}>
+    <div ref={homeRootRef} style={{ width: '100%' }}>
+      <ScrollProgressBar />
       
       {/* Clinical Enterprise Hero Section */}
       <section className="home-hero-section np-hero-clinical" style={heroBgImage ? {
@@ -752,7 +831,7 @@ function Home({ addToCart }) {
       <section className="section" style={{ backgroundColor: 'var(--bg-surface)' }}>
         <div className="container">
           <EnterpriseReveal>
-            <h2 className="section-title">{t('categories.title', 'Shop By Category')}</h2>
+            <SplitWordReveal text={t('categories.title', 'Shop By Category')} className="section-title" />
             <p className="section-subtitle">{t('categories.subtitle', 'We distribute a comprehensive portfolio of pharmaceutical and clinical supplies.')}</p>
           </EnterpriseReveal>
           
@@ -766,7 +845,14 @@ function Home({ addToCart }) {
                     height: '100%', border: '1px solid var(--border-light)'
                   }}
                 >
-                  <div style={{ height: '160px', overflow: 'hidden', backgroundColor: 'var(--bg-surface-alt)' }}>
+                  <ScrollScrubParallax
+                    scaleFrom={1.1}
+                    scaleTo={1}
+                    yFrom={0}
+                    yTo={0}
+                    once={true}
+                    style={{ height: '160px', backgroundColor: 'var(--bg-surface-alt)' }}
+                  >
                     <img 
                       src={cat.image} 
                       alt={cat.title} 
@@ -775,11 +861,11 @@ function Home({ addToCart }) {
                         e.target.onerror = null;
                         e.target.src = '/pharma-products.jpg';
                       }}
-                      style={{ width: '100%', height: '100%', objectFit: 'cover', transition: 'transform 0.25s ease' }}
+                      style={{ width: '100%', height: '160px', objectFit: 'cover', transition: 'transform 0.25s ease', display: 'block' }}
                       onMouseOver={(e) => e.currentTarget.style.transform = 'scale(1.03)'}
                       onMouseOut={(e) => e.currentTarget.style.transform = 'scale(1)'}
                     />
-                  </div>
+                  </ScrollScrubParallax>
                   <div style={{ padding: '20px', flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
                     <div>
                       <h3 style={{ fontSize: '1.1rem', fontWeight: '700', marginBottom: '8px', minHeight: '2.6rem', lineHeight: '1.35', color: 'var(--text-dark)' }}>{cat.title}</h3>
@@ -801,7 +887,7 @@ function Home({ addToCart }) {
       <section className="section" style={{ backgroundColor: 'var(--bg-main)' }}>
         <div className="container">
           <EnterpriseReveal>
-            <h2 className="section-title">{t('features.title', 'Why Choose Niyansh Pharma?')}</h2>
+            <SplitWordReveal text={t('features.title', 'Why Choose Niyansh Pharma?')} className="section-title" />
             <p className="section-subtitle">{t('features.subtitle', 'We prioritize quality, affordability, and professional distribution logistics.')}</p>
           </EnterpriseReveal>
 
@@ -839,11 +925,14 @@ function Home({ addToCart }) {
       <section className="section" style={{ backgroundColor: 'var(--bg-surface)' }}>
         <div className="container">
           <EnterpriseReveal>
-            <h2 className="section-title">{t('orderingProcess.title', 'Easy Ordering Process')}</h2>
+            <SplitWordReveal text={t('orderingProcess.title', 'Easy Ordering Process')} className="section-title" />
             <p className="section-subtitle">{t('orderingProcess.subtitle', 'How medical stores and healthcare institutions order from us in 4 simple steps.')}</p>
           </EnterpriseReveal>
 
-          <div className="grid-4 pharma-steps-grid" style={{ paddingTop: '8px' }}>
+          <div className="grid-4 pharma-steps-grid" style={{ paddingTop: '8px', position: 'relative' }}>
+            <div className="np-steps-progress-track" aria-hidden="true">
+              <div className="np-steps-progress-line" />
+            </div>
             {[
               { step: '01', title: t('orderingProcess.step1Title', 'Search Medicines'), desc: t('orderingProcess.step1Desc', 'Browse our product catalog by brand name, salt composition, or company.') },
               { step: '02', title: t('orderingProcess.step2Title', 'Add to Inquiry Cart'), desc: t('orderingProcess.step2Desc', 'Select required pack sizes and quantities into your inquiry cart.') },
@@ -872,7 +961,7 @@ function Home({ addToCart }) {
         color: '#ffffff',
         padding: 'clamp(28px, 4vw, 40px) 0'
       }}>
-        <div className="container" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '20px' }}>
+        <div className="container np-action-band-inner" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '20px' }}>
           <div style={{ flex: '1 1 320px', minWidth: 0 }}>
             <div style={{ fontSize: '0.76rem', fontFamily: 'var(--font-family-mono)', color: '#5eead4', fontWeight: '600', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: '6px' }}>
               Rajkot Distribution Workstation
@@ -928,7 +1017,7 @@ function Home({ addToCart }) {
               <Building2 size={14} color="var(--pharma-teal, #0f766e)" />
               <span>{t('about.brandNetworkBadge', 'Direct Manufacturer Network')} • <span className="tabular-nums">{liveCompaniesCount || 50}+</span> {t('about.brandsCountLabel', 'Partners')}</span>
             </div>
-            <h2 className="section-title">{t('about.brandNetworkTitle', 'Our Brand Network')}</h2>
+            <SplitWordReveal text={t('about.brandNetworkTitle', 'Our Brand Network')} className="section-title" />
             <p className="section-subtitle">{t('about.brandNetworkSubtitle', 'Authorised distribution partner for India’s most trusted pharmaceutical manufacturers.')}</p>
           </EnterpriseReveal>
 

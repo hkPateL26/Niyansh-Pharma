@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import { useLiveSync, SYNC_EVENTS } from '../utils/liveSync';
 import { useLanguage } from '../context/LanguageContext';
+import { EnterpriseReveal, SplitWordReveal, ScrollProgressBar } from '../components/EnterpriseMotion';
 
 export default function OurProducts({ addToCart, searchTerm, setSearchTerm }) {
   const { t, language } = useLanguage();
@@ -141,18 +142,22 @@ export default function OurProducts({ addToCart, searchTerm, setSearchTerm }) {
 
   return (
     <div className="page-wrapper our-products-page" style={{ minHeight: '85vh', backgroundColor: 'var(--bg-main)', paddingBottom: '60px' }}>
+      <ScrollProgressBar />
       
       {/* CLEAN COMPACT PAGE HEADER - Fast, sleek, fluid full-width */}
       <div className="container" style={{ margin: '0 auto', paddingTop: '14px', paddingBottom: '10px' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '14px', borderBottom: '1px solid var(--border-light)', paddingBottom: '16px' }}>
-          <div>
-            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '0.78rem', fontWeight: '800', color: '#0f766e', textTransform: 'uppercase', marginBottom: '4px' }}>
-              <ShieldCheck size={14} />
-              <span>{language === 'gu' ? 'વિશેષ ફોર્મ્યુલેશન્સ' : language === 'hi' ? 'विशेष फॉर्मूलेशन' : 'Exclusive Formulations'}</span>
-            </div>
-            <h1 style={{ fontSize: 'clamp(1.5rem, 3vw, 2.1rem)', fontWeight: '800', color: 'var(--text-dark)', margin: '0 0 4px 0', letterSpacing: '-0.02em' }}>
-              {language === 'gu' ? 'અમારી પ્રોડક્ટ્સ' : language === 'hi' ? 'हमारे उत्पाद' : 'Our Products'}
-            </h1>
+        <EnterpriseReveal>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '14px', borderBottom: '1px solid var(--border-light)', paddingBottom: '16px' }}>
+            <div>
+              <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '0.78rem', fontWeight: '800', color: '#0f766e', textTransform: 'uppercase', marginBottom: '4px' }}>
+                <ShieldCheck size={14} />
+                <span>{language === 'gu' ? 'વિશેષ ફોર્મ્યુલેશન્સ' : language === 'hi' ? 'विशेष फॉर्मूलेशन' : 'Exclusive Formulations'}</span>
+              </div>
+              <SplitWordReveal
+                as="h1"
+                text={language === 'gu' ? 'અમારી પ્રોડક્ટ્સ' : language === 'hi' ? 'हमारे उत्पाद' : 'Our Products'}
+                style={{ fontSize: 'clamp(1.5rem, 3vw, 2.1rem)', fontWeight: '800', color: 'var(--text-dark)', margin: '0 0 4px 0', letterSpacing: '-0.02em' }}
+              />
             <p style={{ fontSize: '0.88rem', color: 'var(--text-medium)', margin: 0, maxWidth: '640px' }}>
               {language === 'gu'
                 ? 'નિયાંશ ફાર્મા દ્વારા ઉત્પાદિત (મેન્યુફેક્ચરિંગ) વિશેષ અને ગુણવત્તાયુક્ત ફાર્માસ્યુટિકલ પ્રોડક્ટ્સ.'
@@ -171,6 +176,7 @@ export default function OurProducts({ addToCart, searchTerm, setSearchTerm }) {
             <ArrowRight size={14} />
           </Link>
         </div>
+        </EnterpriseReveal>
       </div>
 
       {/* SEARCH & FILTER CONTROLS TOOLBAR */}

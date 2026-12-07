@@ -12,6 +12,7 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { cleanPharmaText, getEffectiveMrp, getEffectivePtr } from '../utils/pricing';
+import { EnterpriseReveal, ScrollProgressBar } from '../components/EnterpriseMotion';
 
 function CompanyDetail({ addToCart }) {
   const { id } = useParams();
@@ -127,6 +128,7 @@ function CompanyDetail({ addToCart }) {
 
   return (
     <div style={{ backgroundColor: 'var(--bg-light)', minHeight: '85vh', padding: '16px 0 44px' }}>
+      <ScrollProgressBar />
       <div className="container">
         
         {/* Breadcrumb Navigation */}
@@ -139,7 +141,8 @@ function CompanyDetail({ addToCart }) {
         </div>
 
         {/* Company Profile Hero Banner */}
-        <div className="card" style={{ padding: 'clamp(16px, 3vw, 24px)', marginBottom: '18px', overflow: 'hidden' }}>
+        <EnterpriseReveal>
+          <div className="card" style={{ padding: 'clamp(16px, 3vw, 24px)', marginBottom: '18px', overflow: 'hidden' }}>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '20px', alignItems: 'flex-start' }}>
             
             {/* Company Logo Box */}
@@ -231,6 +234,7 @@ function CompanyDetail({ addToCart }) {
 
           </div>
         </div>
+        </EnterpriseReveal>
 
         {/* Company Catalog Toolbar */}
         <div className="card" style={{ padding: 'clamp(12px, 3vw, 20px)', marginBottom: '20px' }}>

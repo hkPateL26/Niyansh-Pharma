@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Send, CheckCircle2, Factory, ShieldCheck, TrendingUp, AlertCircle, Upload, FileSpreadsheet, FileText, X, Check, Mail, Clock } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
+import { EnterpriseReveal, EnterpriseStaggerItem, SplitWordReveal, ScrollProgressBar } from '../components/EnterpriseMotion';
 
 function Supplier() {
   const { t, language } = useLanguage();
@@ -170,27 +171,33 @@ function Supplier() {
 
   return (
     <div className="section animate-fade-in" style={{ backgroundColor: 'var(--bg-main)', paddingTop: '18px', paddingBottom: '44px' }}>
+      <ScrollProgressBar />
       <div className="container responsive-split-layout" style={{ alignItems: 'start' }}>
         
         {/* Info Column */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: '24px', minWidth: 0 }}>
-          <div>
-            <span style={{
-              backgroundColor: 'var(--bg-surface-alt)', color: 'var(--primary-blue)',
-              border: '1px solid var(--border-light)',
-              padding: '5px 12px', borderRadius: '6px', fontSize: '0.8rem', fontWeight: '700',
-              textTransform: 'uppercase', letterSpacing: '0.05em', display: 'inline-block', marginBottom: '10px'
-            }}>
-              {t('supplier.badge', 'Pharmaceutical Manufacturer Onboarding')}
-            </span>
-            <h1 style={{ fontSize: 'clamp(1.6rem, 4.5vw, 2.3rem)', marginBottom: '14px', lineHeight: '1.2' }}>
-              {t('supplier.title', 'Supply Your Formulations to Niyansh Pharma')}
-            </h1>
-            <p style={{ color: 'var(--text-medium)', fontSize: '1.05rem', lineHeight: '1.6' }}>
-              {t('supplier.subtitle', 'Expand your pharmaceutical reach across 1,200+ licensed chemists, clinics, and hospitals in Saurashtra and Gujarat. We invite certified manufacturers to supply quality medicines through our established distribution network.')}
-            </p>
-          </div>
+          <EnterpriseReveal>
+            <div>
+              <span style={{
+                backgroundColor: 'var(--bg-surface-alt)', color: 'var(--primary-blue)',
+                border: '1px solid var(--border-light)',
+                padding: '5px 12px', borderRadius: '6px', fontSize: '0.8rem', fontWeight: '700',
+                textTransform: 'uppercase', letterSpacing: '0.05em', display: 'inline-block', marginBottom: '10px'
+              }}>
+                {t('supplier.badge', 'Pharmaceutical Manufacturer Onboarding')}
+              </span>
+              <SplitWordReveal
+                as="h1"
+                text={t('supplier.title', 'Supply Your Formulations to Niyansh Pharma')}
+                style={{ fontSize: 'clamp(1.6rem, 4.5vw, 2.3rem)', marginBottom: '14px', lineHeight: '1.2' }}
+              />
+              <p style={{ color: 'var(--text-medium)', fontSize: '1.05rem', lineHeight: '1.6' }}>
+                {t('supplier.subtitle', 'Expand your pharmaceutical reach across 1,200+ licensed chemists, clinics, and hospitals in Saurashtra and Gujarat. We invite certified manufacturers to supply quality medicines through our established distribution network.')}
+              </p>
+            </div>
+          </EnterpriseReveal>
 
+          <EnterpriseStaggerItem index={0}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
             <div style={{ display: 'flex', gap: '15px', alignItems: 'flex-start' }}>
               <div style={{ backgroundColor: 'var(--bg-surface)', border: '1px solid var(--border-light)', padding: '10px', borderRadius: '8px', color: 'var(--primary-blue)', display: 'flex' }}>
@@ -234,6 +241,7 @@ function Supplier() {
               </div>
             </div>
           </div>
+          </EnterpriseStaggerItem>
 
           {/* Direct Supplier Sales Desk */}
           <div className="card card-hover-pharma" style={{ marginTop: '25px', padding: '22px', display: 'flex', alignItems: 'center', gap: '16px', backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-light)' }}>

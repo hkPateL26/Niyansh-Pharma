@@ -5,6 +5,8 @@ import SkeletonLoader from '../components/SkeletonLoader';
 import { useLiveSync, SYNC_EVENTS } from '../utils/liveSync';
 import { useLanguage } from '../context/LanguageContext';
 import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
+import useScrollReveal from '../hooks/useScrollReveal';
+import { EnterpriseReveal, SplitWordReveal, ScrollProgressBar } from '../components/EnterpriseMotion';
 import { 
   Flame, 
   TrendingDown, 
@@ -55,6 +57,7 @@ function NewsFeed() {
   const [activeModalNews, setActiveModalNews] = useState(null);
   const [copiedId, setCopiedId] = useState(null);
   useBodyScrollLock(Boolean(activeModalNews));
+  useScrollReveal(filteredNews.length);
 
   // Fetch all news updates
   const fetchNews = useCallback(async (isSilent = false) => {
@@ -282,11 +285,13 @@ function NewsFeed() {
 
   return (
     <div style={{ width: '100%', minHeight: '100vh', backgroundColor: 'var(--bg-main)', paddingBottom: '80px' }}>
+      <ScrollProgressBar />
       
       {/* Header Banner */}
       <section className="np-page-hero" style={{ padding: '32px 0 28px 0', borderBottom: '2px solid #0f766e' }}>
         <div className="container" style={{ position: 'relative', zIndex: 2 }}>
-          <div style={{ maxWidth: '800px', margin: '0 auto', textAlign: 'center' }}>
+          <EnterpriseReveal>
+            <div style={{ maxWidth: '800px', margin: '0 auto', textAlign: 'center' }}>
             <span 
               style={{
                 borderLeft: '2px solid #2dd4bf',
@@ -461,6 +466,7 @@ function NewsFeed() {
               </div>
             </div>
           </div>
+          </EnterpriseReveal>
         </div>
       </section>
 
@@ -677,7 +683,7 @@ function NewsFeed() {
               return (
                 <div
                   key={item._id}
-                  className="card news-card card-hover-pharma"
+                  className="card news-card card-hover-pharma pharma-reveal"
                   style={{
                     backgroundColor: '#ffffff',
                     borderRadius: '16px',

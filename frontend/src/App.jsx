@@ -3,6 +3,7 @@ import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from 'r
 import { Toaster, toast } from 'sonner';
 import { LazyMotion, MotionConfig, m } from 'framer-motion';
 import Lenis from 'lenis';
+import { attachLenisScrollSync, refreshScrollEngine } from './utils/scrollEngine';
 
 const loadMotionFeatures = () => import('./utils/motionFeatures').then((mod) => mod.default);
 import { QueryClientProvider } from '@tanstack/react-query';
@@ -277,13 +278,17 @@ function AppContent() {
     return () => clearTimeout(timer);
   }, [user]);
 
-  // Lenis buttery-smooth wheel scroll (automatically disabled under prefers-reduced-motion)
+  const isAdminRoute = location.pathname.startsWith('/admin');
+
+  // Lenis buttery-smooth wheel scroll + GSAP ScrollTrigger sync
+  // Disabled on Tier B B2B portals, Admin routes, and under prefers-reduced-motion
   useEffect(() => {
-    if (typeof window === 'undefined') return;
-    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    if (typeof window === 'undefined') return undefined;
+    if (isB2BPortal || isAdminRoute) return undefined;
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return undefined;
 
     const lenis = new Lenis({
-      autoRaf: true,
+      autoRaf: false,
       lerp: 0.1,
       smoothWheel: true,
       anchors: true,
@@ -297,14 +302,26 @@ function AppContent() {
     lenisRef.current = lenis;
     window.__npLenis = lenis;
 
+    const detachSync = attachLenisScrollSync(lenis);
+
     return () => {
+      detachSync();
       lenis.destroy();
       lenisRef.current = null;
       if (window.__npLenis === lenis) {
         delete window.__npLenis;
       }
     };
-  }, []);
+  }, [isB2BPortal, isAdminRoute]);
+
+  // Recalculate ScrollTrigger geometry cleanly after route transitions settle
+  useEffect(() => {
+    if (isB2BPortal || isAdminRoute) return undefined;
+    const id = window.setTimeout(() => {
+      refreshScrollEngine();
+    }, 120);
+    return () => window.clearTimeout(id);
+  }, [location.pathname, isB2BPortal, isAdminRoute]);
 
   // Global modal & drawer observer: keeps Lenis paused & background locked whenever ANY dialog/overlay is mounted
   useEffect(() => {

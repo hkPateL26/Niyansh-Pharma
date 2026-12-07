@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Briefcase, Upload, Send, CheckCircle2, Clock, AlertCircle, Mail } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
+import { EnterpriseReveal, EnterpriseStaggerItem, SplitWordReveal, ScrollProgressBar } from '../components/EnterpriseMotion';
 
 function Career() {
   const { t, language } = useLanguage();
@@ -161,23 +162,29 @@ function Career() {
 
   return (
     <div className="section animate-fade-in" style={{ backgroundColor: 'var(--bg-main)', paddingTop: '18px', paddingBottom: '44px' }}>
+      <ScrollProgressBar />
       <div className="container responsive-split-layout">
         
         {/* Left: Job Listings */}
         <div>
-          <h1 style={{ fontSize: '2.1rem', marginBottom: '10px' }}>
-            {t('career.title', 'Careers at Niyansh Pharma')}
-          </h1>
-          <p style={{ color: 'var(--text-medium)', marginBottom: '20px', fontSize: '1.02rem', lineHeight: '1.6' }}>
-            {t('career.subtitle', 'Join our growing team and build a rewarding career in pharmaceutical distribution. We offer competitive salaries, performance incentives, and a collaborative work environment.')}
-          </p>
+          <EnterpriseReveal>
+            <SplitWordReveal
+              as="h1"
+              text={t('career.title', 'Careers at Niyansh Pharma')}
+              style={{ fontSize: '2.1rem', marginBottom: '10px' }}
+            />
+            <p style={{ color: 'var(--text-medium)', marginBottom: '20px', fontSize: '1.02rem', lineHeight: '1.6' }}>
+              {t('career.subtitle', 'Join our growing team and build a rewarding career in pharmaceutical distribution. We offer competitive salaries, performance incentives, and a collaborative work environment.')}
+            </p>
+          </EnterpriseReveal>
 
           <h2 style={{ fontSize: '1.4rem', marginBottom: '20px' }}>
             {t('career.openingsTitle', 'Current Job Openings')}
           </h2>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
             {positions.map((pos, i) => (
-              <div key={i} className="card card-hover-pharma" style={{ padding: '25px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
+              <EnterpriseStaggerItem key={i} index={i}>
+                <div className="card card-hover-pharma" style={{ padding: '25px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
                   <h3 style={{ fontSize: '1.15rem', color: 'var(--primary-blue)' }}>{pos.title}</h3>
                   <span style={{ fontSize: '0.75rem', padding: '3px 10px', backgroundColor: 'rgba(15, 118, 110, 0.1)', border: '1px solid rgba(15, 118, 110, 0.2)', color: 'var(--pharma-teal, #0f766e)', borderRadius: '6px', fontWeight: '700' }}>
@@ -198,6 +205,7 @@ function Career() {
                   {language === 'gu' ? 'અરજી કરો →' : language === 'hi' ? 'आवेदन करें →' : 'Apply Now →'}
                 </button>
               </div>
+              </EnterpriseStaggerItem>
             ))}
           </div>
 

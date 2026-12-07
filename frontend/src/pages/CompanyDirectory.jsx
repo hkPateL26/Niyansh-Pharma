@@ -1,7 +1,9 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import SkeletonLoader from '../components/SkeletonLoader';
 import { useLiveSync, SYNC_EVENTS } from '../utils/liveSync';
+import { EnterpriseReveal, SplitWordReveal, ScrollProgressBar } from '../components/EnterpriseMotion';
+import { gsap, ensureScrollTrigger, isReducedMotion } from '../utils/scrollEngine';
 import { 
   Building2, Search, ExternalLink, ShieldCheck, MapPin, 
   Layers, Package, ChevronLeft, ChevronRight, X, ArrowUpDown,
@@ -12,6 +14,7 @@ import { queryClient } from '../utils/queryClient';
 
 function CompanyDirectory() {
   const { t } = useLanguage();
+  const dirRootRef = useRef(null);
   const [companies, setCompanies] = useState([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
@@ -122,22 +125,58 @@ function CompanyDirectory() {
     }
   }, [fetchCompanies]);
 
+  useEffect(() => {
+    if (loading || companies.length === 0 || isReducedMotion() || !dirRootRef.current) return undefined;
+    ensureScrollTrigger();
+    const mm = gsap.matchMedia();
+
+    mm.add('(min-width: 768px) and (prefers-reduced-motion: no-preference)', () => {
+      const ctx = gsap.context(() => {
+        const cards = dirRootRef.current.querySelectorAll('.np-batch-company');
+        if (!cards.length) return;
+        gsap.set(cards, { opacity: 0, y: 14 });
+        ScrollTrigger.batch(cards, {
+          start: 'top 90%',
+          once: true,
+          onEnter: (batch) =>
+            gsap.to(batch, {
+              opacity: 1,
+              y: 0,
+              duration: 0.34,
+              stagger: 0.045,
+              ease: 'power2.out',
+              overwrite: true,
+            }),
+        });
+      }, dirRootRef);
+
+      return () => ctx.revert();
+    });
+
+    return () => mm.revert();
+  }, [loading, companies]);
+
   return (
-    <div style={{ backgroundColor: 'var(--bg-light)', minHeight: '80vh', padding: '16px 0 44px' }}>
+    <div ref={dirRootRef} style={{ backgroundColor: 'var(--bg-light)', minHeight: '80vh', padding: '16px 0 44px' }}>
+      <ScrollProgressBar />
       <div className="container">
         
         {/* Header Hero Section */}
-        <div style={{ textAlign: 'center', marginBottom: '16px' }}>
-          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', backgroundColor: 'var(--bg-surface-alt)', border: '1px solid var(--border-light)', color: 'var(--primary-blue)', padding: '5px 12px', borderRadius: '6px', fontSize: 'clamp(0.74rem, 2.4vw, 0.82rem)', fontWeight: '700', marginBottom: '10px', maxWidth: '100%' }}>
-            <Building2 size={16} style={{ flexShrink: 0 }} /> <span>{t('companies.title', 'Authorized Manufacturers & Partners Directory')}</span>
+        <EnterpriseReveal>
+          <div style={{ textAlign: 'center', marginBottom: '16px' }}>
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', backgroundColor: 'var(--bg-surface-alt)', border: '1px solid var(--border-light)', color: 'var(--primary-blue)', padding: '5px 12px', borderRadius: '6px', fontSize: 'clamp(0.74rem, 2.4vw, 0.82rem)', fontWeight: '700', marginBottom: '10px', maxWidth: '100%' }}>
+              <Building2 size={16} style={{ flexShrink: 0 }} /> <span>{t('companies.title', 'Authorized Manufacturers & Partners Directory')}</span>
+            </div>
+            <SplitWordReveal
+              as="h1"
+              text={t('companies.title', 'Browse Pharmaceutical Companies & Brands')}
+              style={{ fontSize: 'clamp(1.55rem, 4.5vw, 2.4rem)', color: 'var(--text-dark)', margin: '0 0 8px', fontWeight: '800', lineHeight: 1.2 }}
+            />
+            <p style={{ color: 'var(--text-medium)', fontSize: 'clamp(0.9rem, 2.5vw, 1.05rem)', maxWidth: '720px', margin: '0 auto', lineHeight: 1.6 }}>
+              {t('companies.subtitle', 'Discover authorized formulation manufacturers, critical care laboratories, and certified medical surgical suppliers distributed wholesale across Gujarat by Niyansh Pharma.')}
+            </p>
           </div>
-          <h1 style={{ fontSize: 'clamp(1.55rem, 4.5vw, 2.4rem)', color: 'var(--text-dark)', margin: '0 0 8px', fontWeight: '800', lineHeight: 1.2 }}>
-            {t('companies.title', 'Browse Pharmaceutical Companies & Brands')}
-          </h1>
-          <p style={{ color: 'var(--text-medium)', fontSize: 'clamp(0.9rem, 2.5vw, 1.05rem)', maxWidth: '720px', margin: '0 auto', lineHeight: 1.6 }}>
-            {t('companies.subtitle', 'Discover authorized formulation manufacturers, critical care laboratories, and certified medical surgical suppliers distributed wholesale across Gujarat by Niyansh Pharma.')}
-          </p>
-        </div>
+        </EnterpriseReveal>
 
         {/* Search & Filter Toolbar */}
         <div className="card" style={{ padding: '16px 20px', marginBottom: '18px' }}>
@@ -274,7 +313,7 @@ function CompanyDirectory() {
               return (
                 <div 
                   key={company._id} 
-                  className="card card-hover-pharma"
+                  className="card card-hover-pharma np-batch-company"
                   style={{
                     padding: '0',
                     overflow: 'hidden',

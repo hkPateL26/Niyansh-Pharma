@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { 
   ShieldCheck, 
@@ -21,11 +21,50 @@ import {
 import { useLanguage } from '../context/LanguageContext';
 import AnimatedCounter from '../components/AnimatedCounter';
 import useScrollReveal from '../hooks/useScrollReveal';
+import {
+  EnterpriseReveal,
+  EnterpriseStaggerItem,
+  SplitWordReveal,
+  ScrollScrubParallax,
+  ScrollProgressBar,
+} from '../components/EnterpriseMotion';
+import { gsap, ensureScrollTrigger, isReducedMotion } from '../utils/scrollEngine';
 import { getCachedBanners, setCachedBanners, DEFAULT_ABOUT_HERO_BG } from '../utils/settingsCache';
 
 function About() {
   const { t, language } = useLanguage();
+  const aboutRootRef = useRef(null);
   useScrollReveal();
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || isReducedMotion() || !aboutRootRef.current) return undefined;
+    ensureScrollTrigger();
+    const mm = gsap.matchMedia();
+
+    mm.add('(min-width: 1024px) and (prefers-reduced-motion: no-preference)', () => {
+      const ctx = gsap.context(() => {
+        const heroEl = aboutRootRef.current.querySelector('.np-page-hero');
+        const crestEl = aboutRootRef.current.querySelector('.np-hero-logo-crest');
+        if (heroEl && crestEl) {
+          gsap.to(crestEl, {
+            yPercent: 16,
+            rotation: 10,
+            ease: 'none',
+            scrollTrigger: {
+              trigger: heroEl,
+              start: 'top top',
+              end: 'bottom top',
+              scrub: true,
+            },
+          });
+        }
+      }, aboutRootRef);
+
+      return () => ctx.revert();
+    });
+
+    return () => mm.revert();
+  }, []);
   const [heroImage, setHeroImage] = useState(() => getCachedBanners()?.aboutHeroImage || '');
   const [liveProductsCount, setLiveProductsCount] = useState(500);
   const [liveCompaniesCount, setLiveCompaniesCount] = useState(15);
@@ -180,7 +219,8 @@ function About() {
   };
 
   return (
-    <div style={{ width: '100%' }} className="animate-fade-in">
+    <div ref={aboutRootRef} style={{ width: '100%' }} className="animate-fade-in">
+      <ScrollProgressBar />
       
       {/* Hero Section */}
       <section className="np-page-hero" style={heroImage ? {
@@ -311,15 +351,22 @@ function About() {
           {/* Quick Facility Spotlight Card */}
           <div style={{ display: 'flex', flexDirection: 'column' }}>
             <div className="card pharma-reveal" style={{ padding: '30px', backgroundColor: 'var(--bg-card)', borderRadius: '16px' }}>
-              <div style={{ height: '220px', borderRadius: '12px', overflow: 'hidden', marginBottom: '20px' }}>
+              <ScrollScrubParallax
+                scaleFrom={1.12}
+                scaleTo={1}
+                yFrom={0}
+                yTo={0}
+                once={true}
+                style={{ height: '220px', borderRadius: '12px', marginBottom: '20px' }}
+              >
                 <img 
                   src="/pharma-products.jpg" 
                   alt={t('about.warehouseTitle', 'Central Warehouse & Operations')}
                   loading="lazy"
-                  style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                  style={{ width: '100%', height: '220px', objectFit: 'cover', display: 'block' }}
                   onError={(e) => { e.target.onerror = null; e.target.src = '/pharma-products.jpg'; }}
                 />
-              </div>
+              </ScrollScrubParallax>
 
               <h3 style={{ fontSize: '1.25rem', marginBottom: '10px', color: 'var(--primary-blue)' }}>
                 {t('about.warehouseTitle', 'Central Warehouse & Operations')}
@@ -350,24 +397,26 @@ function About() {
       {/* Core Values Section */}
       <section className="section" style={{ backgroundColor: 'var(--bg-surface)' }}>
         <div className="container">
-          <div className="pharma-reveal" style={{ textAlign: 'center', maxWidth: '700px', margin: '0 auto 40px auto' }}>
-            <h2 className="section-title">{t('about.whyChooseTitle', 'Why Healthcare Providers Choose Us')}</h2>
+          <EnterpriseReveal style={{ textAlign: 'center', maxWidth: '700px', margin: '0 auto 40px auto' }}>
+            <SplitWordReveal text={t('about.whyChooseTitle', 'Why Healthcare Providers Choose Us')} className="section-title" />
             <p className="section-subtitle">
               {t('about.whyChooseSubtitle', 'We uphold the highest benchmarks in pharmaceutical distribution, trade terms, and client care.')}
             </p>
-          </div>
+          </EnterpriseReveal>
 
           <div className="grid-2">
             {values.map((v, i) => (
-              <div key={i} className="card card-hover-pharma pharma-reveal" style={{ padding: '28px', display: 'flex', gap: '20px', alignItems: 'flex-start' }}>
-                <div style={{ backgroundColor: 'rgba(12, 61, 108, 0.06)', padding: '14px', borderRadius: '12px', display: 'flex', flexShrink: 0 }}>
-                  {v.icon}
+              <EnterpriseStaggerItem key={i} index={i}>
+                <div className="card card-hover-pharma" style={{ padding: '28px', display: 'flex', gap: '20px', alignItems: 'flex-start', height: '100%' }}>
+                  <div style={{ backgroundColor: 'rgba(12, 61, 108, 0.06)', padding: '14px', borderRadius: '12px', display: 'flex', flexShrink: 0 }}>
+                    {v.icon}
+                  </div>
+                  <div>
+                    <h3 style={{ fontSize: '1.2rem', marginBottom: '8px', color: 'var(--text-dark)' }}>{v.title}</h3>
+                    <p style={{ fontSize: '0.92rem', color: 'var(--text-medium)', lineHeight: '1.6' }}>{v.desc}</p>
+                  </div>
                 </div>
-                <div>
-                  <h3 style={{ fontSize: '1.2rem', marginBottom: '8px', color: 'var(--text-dark)' }}>{v.title}</h3>
-                  <p style={{ fontSize: '0.92rem', color: 'var(--text-medium)', lineHeight: '1.6' }}>{v.desc}</p>
-                </div>
-              </div>
+              </EnterpriseStaggerItem>
             ))}
           </div>
         </div>
@@ -376,22 +425,24 @@ function About() {
       {/* Infrastructure & Capabilities */}
       <section className="section" style={{ backgroundColor: 'var(--bg-main)' }}>
         <div className="container">
-          <div className="pharma-reveal" style={{ textAlign: 'center', maxWidth: '700px', margin: '0 auto 40px auto' }}>
-            <h2 className="section-title">{t('about.infraTitle', 'Infrastructure & Trade Capabilities')}</h2>
+          <EnterpriseReveal style={{ textAlign: 'center', maxWidth: '700px', margin: '0 auto 40px auto' }}>
+            <SplitWordReveal text={t('about.infraTitle', 'Infrastructure & Trade Capabilities')} className="section-title" />
             <p className="section-subtitle">
               {t('about.infraSubtitle', 'End-to-end supply solutions designed to support modern healthcare logistics.')}
             </p>
-          </div>
+          </EnterpriseReveal>
 
           <div className="grid-4">
             {infrastructureHighlights.map((inf, idx) => (
-              <div key={idx} className="card pharma-reveal" style={{ padding: '24px', display: 'flex', flexDirection: 'column' }}>
-                <div style={{ backgroundColor: 'rgba(56, 142, 60, 0.08)', width: '42px', height: '42px', borderRadius: '10px', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: '16px', color: 'var(--secondary-green)', fontWeight: '800' }}>
-                  {idx + 1}
+              <EnterpriseStaggerItem key={idx} index={idx}>
+                <div className="card" style={{ padding: '24px', display: 'flex', flexDirection: 'column', height: '100%' }}>
+                  <div style={{ backgroundColor: 'rgba(56, 142, 60, 0.08)', width: '42px', height: '42px', borderRadius: '10px', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: '16px', color: 'var(--secondary-green)', fontWeight: '800' }}>
+                    {idx + 1}
+                  </div>
+                  <h3 style={{ fontSize: '1.1rem', marginBottom: '10px', color: 'var(--primary-blue)' }}>{inf.title}</h3>
+                  <p style={{ fontSize: '0.88rem', color: 'var(--text-medium)', lineHeight: '1.5', flex: 1 }}>{inf.desc}</p>
                 </div>
-                <h3 style={{ fontSize: '1.1rem', marginBottom: '10px', color: 'var(--primary-blue)' }}>{inf.title}</h3>
-                <p style={{ fontSize: '0.88rem', color: 'var(--text-medium)', lineHeight: '1.5', flex: 1 }}>{inf.desc}</p>
-              </div>
+              </EnterpriseStaggerItem>
             ))}
           </div>
         </div>
@@ -400,7 +451,7 @@ function About() {
       {/* Brands Collaboration Banner */}
       <section className="section" style={{ backgroundColor: 'var(--bg-surface)' }}>
         <div className="container" style={{ textAlign: 'center' }}>
-          <h2 className="section-title">{t('about.brandNetworkTitle', 'Our Brand Network')}</h2>
+          <SplitWordReveal text={t('about.brandNetworkTitle', 'Our Brand Network')} className="section-title" />
           <p className="section-subtitle">
             {t('about.brandNetworkSubtitle', 'Authorised distribution partner for India’s most trusted pharmaceutical manufacturers.')}
           </p>

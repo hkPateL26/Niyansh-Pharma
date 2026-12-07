@@ -6813,3 +6813,183 @@ html, body {
 
 
 
+
+/* ==========================================================================
+   9. ENTERPRISE PHARMA SCROLL ARCHITECTURE PRIMITIVES (Phase 0 - Phase 5)
+   ========================================================================== */
+.np-word-mask {
+  display: inline-block;
+  overflow: hidden;
+  vertical-align: bottom;
+}
+
+.np-word-inner {
+  display: inline-block;
+  will-change: transform, opacity;
+}
+
+.np-parallax-frame {
+  overflow: hidden;
+  position: relative;
+}
+
+.np-parallax-inner {
+  will-change: transform;
+}
+
+.np-scroll-progress-track {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  z-index: 990;
+  pointer-events: none;
+  background: transparent;
+}
+
+.np-scroll-progress-fill {
+  height: 100%;
+  width: 100%;
+  transform-origin: left center;
+  transform: scaleX(var(--np-scroll-progress, 0));
+  background: linear-gradient(90deg, #0f766e 0%, #14b8a6 55%, #38bdf8 100%);
+  will-change: transform;
+}
+
+.np-sticky-rail {
+  position: relative;
+}
+
+@media (min-width: 1024px) {
+  .np-sticky-rail {
+    position: sticky;
+    top: 96px;
+    align-self: start;
+  }
+}
+
+/* BioNTech-inspired scroll timeline dot with native CSS view() + GSAP fallback */
+.np-timeline-track {
+  position: relative;
+}
+
+.np-timeline-spine {
+  position: absolute;
+  left: 15px;
+  top: 8px;
+  bottom: 8px;
+  width: 2px;
+  background: var(--border-light, rgba(148, 163, 184, 0.35));
+  overflow: hidden;
+}
+
+.np-timeline-spine-fill {
+  width: 100%;
+  height: 100%;
+  transform-origin: top center;
+  transform: scaleY(1);
+  background: linear-gradient(180deg, #0f766e 0%, #14b8a6 100%);
+  will-change: transform;
+}
+
+/* Dual-track brand marquee driven by CSS + scroll velocity modulation */
+.np-marquee-viewport {
+  overflow: hidden;
+  position: relative;
+  mask-image: linear-gradient(90deg, transparent 0%, #000 6%, #000 94%, transparent 100%);
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 6%, #000 94%, transparent 100%);
+}
+
+.np-marquee-track {
+  display: flex;
+  gap: 14px;
+  width: max-content;
+  animation: npBrandMarquee 36s linear infinite;
+  will-change: transform;
+}
+
+.np-marquee-track--reverse {
+  animation-direction: reverse;
+  animation-duration: 42s;
+}
+
+.np-marquee-viewport:hover .np-marquee-track,
+.np-marquee-viewport:focus-within .np-marquee-track {
+  animation-play-state: paused;
+}
+
+@keyframes npBrandMarquee {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+/* ProductDetail floating sticky quick-add bar */
+.np-sticky-buybar {
+  position: fixed;
+  left: 16px;
+  right: 16px;
+  bottom: 16px;
+  z-index: 880;
+  max-width: 780px;
+  margin: 0 auto;
+  padding: 12px 18px;
+  border-radius: 14px;
+  background: var(--bg-card, #ffffff);
+  border: 1px solid var(--border-light, rgba(15, 118, 110, 0.25));
+  box-shadow: 0 18px 42px rgba(15, 23, 42, 0.16);
+  transform: translate3d(0, 120%, 0);
+  opacity: 0;
+  pointer-events: none;
+  transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.22s ease;
+}
+
+.np-sticky-buybar.is-visible {
+  transform: translate3d(0, 0, 0);
+  opacity: 1;
+  pointer-events: auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .np-marquee-track {
+    animation: none !important;
+    flex-wrap: wrap;
+    width: auto;
+  }
+  .np-timeline-spine-fill {
+    transform: scaleY(1) !important;
+  }
+  .np-sticky-buybar {
+    transition: none !important;
+  }
+}
+
+.np-steps-progress-track {
+  display: none;
+}
+
+@media (min-width: 1024px) {
+  .np-steps-progress-track {
+    display: block;
+    position: absolute;
+    left: 6%;
+    right: 6%;
+    top: 4px;
+    height: 3px;
+    border-radius: 999px;
+    background: rgba(15, 118, 110, 0.14);
+    overflow: hidden;
+    pointer-events: none;
+  }
+  .np-steps-progress-line {
+    width: 100%;
+    height: 100%;
+    transform-origin: left center;
+    background: linear-gradient(90deg, #0f766e 0%, #14b8a6 60%, #38bdf8 100%);
+    will-change: transform;
+  }
+}

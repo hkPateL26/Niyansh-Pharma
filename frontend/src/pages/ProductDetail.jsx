@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import ProductCard from '../components/ProductCard';
 import SkeletonLoader from '../components/SkeletonLoader';
@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 import { cleanPharmaText, getEffectiveMrp, getEffectivePtr, getMarginPercent } from '../utils/pricing';
+import { EnterpriseReveal, ScrollStickyRail, ScrollProgressBar } from '../components/EnterpriseMotion';
 
 function ProductDetail({ addToCart }) {
   const { t, translateCategory, translateDosageForm, formatCurrency } = useLanguage();
@@ -26,6 +27,8 @@ function ProductDetail({ addToCart }) {
   const [activeImageIndex, setActiveImageIndex] = useState(0);
   const [isAdded, setIsAdded] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [showStickyBuyBar, setShowStickyBuyBar] = useState(false);
+  const primaryCtaRef = useRef(null);
 
   const fetchProduct = useCallback(async (isSilent = false) => {
     if (!isSilent) setLoading(true);
@@ -52,7 +55,24 @@ function ProductDetail({ addToCart }) {
     setQuantity(1);
     setActiveImageIndex(0);
     setIsAdded(false);
+    setShowStickyBuyBar(false);
   }, [fetchProduct]);
+
+  // Show floating sticky quick-add bar once primary CTA scrolls past the top viewport edge
+  useEffect(() => {
+    if (typeof window === 'undefined' || !('IntersectionObserver' in window)) return undefined;
+    const el = primaryCtaRef.current;
+    if (!el) return undefined;
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        setShowStickyBuyBar(!entry.isIntersecting && entry.boundingClientRect.top < 0);
+      },
+      { threshold: 0 }
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [product?._id, loading]);
 
   // Live sync for single product view
   useLiveSync((event) => {
@@ -157,6 +177,7 @@ function ProductDetail({ addToCart }) {
 
   return (
     <div className="section animate-fade-in product-detail-section" style={{ backgroundColor: 'var(--bg-main)', paddingTop: '20px', paddingBottom: '100px' }}>
+      <ScrollProgressBar />
       <div className="container">
         
         {/* Breadcrumb & Navigation Bar */}
@@ -204,7 +225,7 @@ function ProductDetail({ addToCart }) {
           {/* ========================================================
               LEFT COLUMN: Product Photo Gallery & Visual Highlights
               ======================================================== */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+          <ScrollStickyRail style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
             
             {/* Primary Main Photo Box - Fixed 1:1 Square Ratio */}
             <div style={{
@@ -394,7 +415,7 @@ function ProductDetail({ addToCart }) {
               </div>
             </div>
 
-          </div>
+          </ScrollStickyRail>
 
           {/* ========================================================
               RIGHT COLUMN: Product Title, Commercial Order Box, Specs
@@ -685,7 +706,7 @@ function ProductDetail({ addToCart }) {
                   </div>
 
                   {/* Primary Call-to-Action Buttons */}
-                  <div className="product-detail-actions">
+                  <div ref={primaryCtaRef} className="product-detail-actions">
                     <button 
                       onClick={handleAddToCart}
                       className={`btn product-cta-btn ${isAdded ? 'btn-secondary' : 'btn-primary'}`}
@@ -796,6 +817,7 @@ function ProductDetail({ addToCart }) {
 
         {/* Related Formulations Section */}
         {related.length > 0 && (
+          <EnterpriseReveal>
           <div style={{ marginTop: '24px' }}>
             <div className="related-section-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px', marginBottom: '18px' }}>
               <div style={{ flex: '1 1 220px', minWidth: 0 }}>
@@ -821,9 +843,56 @@ function ProductDetail({ addToCart }) {
               ))}
             </div>
           </div>
+          </EnterpriseReveal>
         )}
 
       </div>
+
+      {/* Scroll-Triggered Sticky Bottom Quick-Add Bar */}
+      {product.inStock && (
+        <div
+          className={`np-sticky-buybar ${showStickyBuyBar ? 'is-visible' : ''}`}
+          aria-hidden={!showStickyBuyBar}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap' }}>
+            <div style={{ minWidth: 0, flex: '1 1 200px' }}>
+              <div style={{ fontSize: '0.92rem', fontWeight: '800', color: 'var(--text-dark)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                {product.name}
+              </div>
+              <div style={{ fontSize: '0.78rem', color: 'var(--text-medium)', display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap' }}>
+                {isLoggedIn ? (
+                  <span style={{ color: '#0f766e', fontWeight: '700' }}>PTR: ₹{unitPrice.toFixed(2)}</span>
+                ) : (
+                  <span>MRP: ₹{unitMrp.toFixed(2)}</span>
+                )}
+                <span>• Qty: <strong>{quantity}</strong></span>
+              </div>
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
+              <button
+                type="button"
+                onClick={handleAddToCart}
+                tabIndex={showStickyBuyBar ? 0 : -1}
+                className={`btn btn-sm ${isAdded ? 'btn-secondary' : 'btn-primary'}`}
+                style={{ padding: '8px 14px', borderRadius: '8px', fontWeight: '700', gap: '6px' }}
+              >
+                {isAdded ? <Check size={15} /> : <ShoppingBag size={15} />}
+                <span>{isAdded ? t('products.addedToCart', 'Added') : t('products.addToCart', 'Add to Cart')}</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleWhatsAppOrder}
+                tabIndex={showStickyBuyBar ? 0 : -1}
+                className="btn btn-sm btn-outline"
+                style={{ padding: '8px 12px', borderRadius: '8px', fontWeight: '700', gap: '6px' }}
+              >
+                <MessageSquare size={15} />
+                <span>WhatsApp</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

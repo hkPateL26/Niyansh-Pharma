@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Send, CheckCircle2, ShieldCheck, Award, Handshake, AlertCircle, Building, User, Briefcase, Mail } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
+import { EnterpriseReveal, EnterpriseStaggerItem, SplitWordReveal, ScrollProgressBar } from '../components/EnterpriseMotion';
 
 function Partner() {
   const { t, language } = useLanguage();
@@ -90,27 +91,33 @@ function Partner() {
 
   return (
     <div className="section animate-fade-in" style={{ backgroundColor: 'var(--bg-main)', paddingTop: '18px', paddingBottom: '44px' }}>
+      <ScrollProgressBar />
       <div className="container responsive-split-layout">
         
         {/* Info Column */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
-          <div>
-            <span style={{
-              backgroundColor: 'rgba(15, 118, 110, 0.1)', color: 'var(--pharma-teal, #0f766e)',
-              border: '1px solid rgba(15, 118, 110, 0.25)',
-              padding: '5px 12px', borderRadius: '6px', fontSize: '0.8rem', fontWeight: '700',
-              textTransform: 'uppercase', letterSpacing: '0.05em', display: 'inline-block', marginBottom: '10px'
-            }}>
-              {t('partner.badge', 'Retailer & Healthcare Business Partnership')}
-            </span>
-            <h1 style={{ fontSize: '2.3rem', marginBottom: '14px', lineHeight: '1.2' }}>
-              {t('partner.title', 'Business With Niyansh Pharma')}
-            </h1>
-            <p style={{ color: 'var(--text-medium)', fontSize: '1.02rem', lineHeight: '1.6' }}>
-              {t('partner.subtitle', 'Are you a distributor, medical store owner, hospital procurement manager, or healthcare provider? Do business with Niyansh Pharma to secure reliable, bulk supplies of genuine WHO-GMP certified medicines and surgical formulations at highly competitive wholesale trade rates.')}
-            </p>
-          </div>
+          <EnterpriseReveal>
+            <div>
+              <span style={{
+                backgroundColor: 'rgba(15, 118, 110, 0.1)', color: 'var(--pharma-teal, #0f766e)',
+                border: '1px solid rgba(15, 118, 110, 0.25)',
+                padding: '5px 12px', borderRadius: '6px', fontSize: '0.8rem', fontWeight: '700',
+                textTransform: 'uppercase', letterSpacing: '0.05em', display: 'inline-block', marginBottom: '10px'
+              }}>
+                {t('partner.badge', 'Retailer & Healthcare Business Partnership')}
+              </span>
+              <SplitWordReveal
+                as="h1"
+                text={t('partner.title', 'Business With Niyansh Pharma')}
+                style={{ fontSize: '2.3rem', marginBottom: '14px', lineHeight: '1.2' }}
+              />
+              <p style={{ color: 'var(--text-medium)', fontSize: '1.02rem', lineHeight: '1.6' }}>
+                {t('partner.subtitle', 'Are you a distributor, medical store owner, hospital procurement manager, or healthcare provider? Do business with Niyansh Pharma to secure reliable, bulk supplies of genuine WHO-GMP certified medicines and surgical formulations at highly competitive wholesale trade rates.')}
+              </p>
+            </div>
+          </EnterpriseReveal>
 
+          <EnterpriseStaggerItem index={0}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
             <div style={{ display: 'flex', gap: '15px', alignItems: 'flex-start' }}>
               <div style={{ backgroundColor: 'var(--bg-surface)', border: '1px solid var(--border-light)', padding: '10px', borderRadius: '8px', color: 'var(--pharma-teal, #0f766e)', display: 'flex' }}>
@@ -154,6 +161,7 @@ function Partner() {
               </div>
             </div>
           </div>
+          </EnterpriseStaggerItem>
 
           {/* Direct Business Partnership Desk */}
           <div className="card card-hover-pharma" style={{ marginTop: '25px', padding: '22px', display: 'flex', alignItems: 'center', gap: '16px', backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-light)' }}>

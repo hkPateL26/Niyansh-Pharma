@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { Phone, Mail, MapPin, Send, CheckCircle2, Clock, AlertCircle } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 import { useLiveSync, SYNC_EVENTS } from '../utils/liveSync';
+import { EnterpriseReveal, SplitWordReveal, ScrollProgressBar } from '../components/EnterpriseMotion';
 
 function Contact() {
   const { t, language } = useLanguage();
@@ -115,9 +116,17 @@ function Contact() {
 
   return (
     <div className="section animate-fade-in" style={{ backgroundColor: 'var(--bg-main)', paddingTop: '18px', paddingBottom: '44px' }}>
+      <ScrollProgressBar />
       <div className="container">
-        <h1 className="section-title" style={{ marginBottom: '8px' }}>{t('contact.title', 'Contact & Dispatch Desk')}</h1>
-        <p className="section-subtitle" style={{ marginBottom: '22px' }}>{t('contact.subtitle', 'Reach out to Niyansh Pharma for wholesale distributorship queries, orders, or urgent dispatch assistance.')}</p>
+        <EnterpriseReveal>
+          <SplitWordReveal
+            as="h1"
+            text={t('contact.title', 'Contact & Dispatch Desk')}
+            className="section-title"
+            style={{ marginBottom: '8px' }}
+          />
+          <p className="section-subtitle" style={{ marginBottom: '22px' }}>{t('contact.subtitle', 'Reach out to Niyansh Pharma for wholesale distributorship queries, orders, or urgent dispatch assistance.')}</p>
+        </EnterpriseReveal>
 
         <div className="contact-layout">
           

@@ -8,6 +8,7 @@ import { Filter, SlidersHorizontal, ArrowUpDown, RefreshCcw, X, ChevronLeft, Che
 import { useLiveSync, SYNC_EVENTS } from '../utils/liveSync';
 import { useLanguage } from '../context/LanguageContext';
 import { queryClient } from '../utils/queryClient';
+import { ScrollProgressBar } from '../components/EnterpriseMotion';
 
 function Products({ addToCart, searchTerm, setSearchTerm }) {
   const { t, translateCategory, translateDosageForm } = useLanguage();
@@ -600,6 +601,7 @@ function Products({ addToCart, searchTerm, setSearchTerm }) {
 
   return (
     <div className="section animate-fade-in products-page-container" style={{ backgroundColor: 'var(--bg-main)', minHeight: '80vh', paddingTop: '14px', paddingBottom: '48px' }}>
+      <ScrollProgressBar />
       <div className="container products-layout">
         
         {/* Native Swipeable Mobile Bottom-Sheet Filter Drawer (<= 992px) */}
