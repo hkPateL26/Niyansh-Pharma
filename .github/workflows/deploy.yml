@@ -64,7 +64,7 @@ jobs:
           APP_INFO=$(gddy hosting app get --app-id "$APP_ID" --json)
           HOSTING_PRODUCT=$(echo "$APP_INFO" | jq -r '.data.hostingProduct // .hostingProduct // "unknown"')
           APP_SOURCE=$(echo "$APP_INFO" | jq -r '.data.source // .source // "unknown"')
-          LINKED_REPO=$(echo "$APP_INFO" | jq -r '.data.sourceDetails.repo // .data.sourceDetails.repository // .data.sourceDetails.fullName // empty')
+          LINKED_REPO=$(echo "$APP_INFO" | jq -r '.data.sourceDetails.repositoryFullName // .data.sourceDetails.repo // .data.sourceDetails.repository // .data.sourceDetails.fullName // empty')
           LINKED_BRANCH=$(echo "$APP_INFO" | jq -r '.data.sourceDetails.branch // empty')
 
           TARGET_REPO="${LINKED_REPO:-$GITHUB_REPO}"
