@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { m, AnimatePresence } from 'framer-motion';
 import useEmblaCarousel from 'embla-carousel-react';
 import Autoplay from 'embla-carousel-autoplay';
-import { ChevronLeft, ChevronRight, ArrowRight, ShieldCheck, Pause, Play } from 'lucide-react';
+import { ArrowRight, ShieldCheck } from 'lucide-react';
 import { HERO_EASE_OUT } from './HeroKineticText';
 
 const SLIDE_DELAY_MS = 4800;
@@ -53,7 +53,6 @@ export default function HeroSlider({
   );
 
   const [selectedIndex, setSelectedIndex] = useState(0);
-  const [isPaused, setIsPaused] = useState(Boolean(prefersReducedMotion));
 
   const onSelect = useCallback(() => {
     if (!emblaApi) return;
@@ -82,29 +81,14 @@ export default function HeroSlider({
     try {
       const autoplay = emblaApi.plugins()?.autoplay;
       if (autoplay) {
-        if (activeSlides.length > 1 && !isPaused && !prefersReducedMotion) {
+        if (activeSlides.length > 1 && !prefersReducedMotion) {
           autoplay.play();
         } else {
           autoplay.stop();
         }
       }
     } catch (_) {}
-  }, [emblaApi, activeSlides.length, isPaused, prefersReducedMotion]);
-
-  const togglePlayPause = () => {
-    if (!emblaApi) return;
-    try {
-      const autoplay = emblaApi.plugins()?.autoplay;
-      if (!autoplay) return;
-      if (isPaused) {
-        setIsPaused(false);
-        autoplay.play();
-      } else {
-        setIsPaused(true);
-        autoplay.stop();
-      }
-    } catch (_) {}
-  };
+  }, [emblaApi, activeSlides.length, prefersReducedMotion]);
 
   if (loading && activeSlides.length === 0) {
     const loaderShell = (
@@ -122,27 +106,18 @@ export default function HeroSlider({
 
   if (activeSlides.length === 0) return null;
 
-  const scrollPrev = () => emblaApi && emblaApi.scrollPrev();
-  const scrollNext = () => emblaApi && emblaApi.scrollNext();
-  const scrollTo = (idx) => emblaApi && emblaApi.scrollTo(idx);
-
-  const currentSlide = activeSlides[selectedIndex] || activeSlides[0];
-  const slideLabel =
-    (currentSlide?.productName || currentSlide?.badge || currentSlide?.title || `Featured Formulation ${selectedIndex + 1}`).trim();
-  const formattedCounter = `${String(selectedIndex + 1).padStart(2, '0')} / ${String(activeSlides.length).padStart(2, '0')}`;
-
   const sliderShell = (
     <div
       className={`np-hero-slider-shell ${embedded ? 'np-hero-slider-embedded' : ''}`}
       aria-label="Featured Promotional Banners"
       onMouseEnter={() => {
         try {
-          if (!isPaused) emblaApi?.plugins()?.autoplay?.stop();
+          emblaApi?.plugins()?.autoplay?.stop();
         } catch (_) {}
       }}
       onMouseLeave={() => {
         try {
-          if (!isPaused && !prefersReducedMotion && activeSlides.length > 1) {
+          if (!prefersReducedMotion && activeSlides.length > 1) {
             emblaApi?.plugins()?.autoplay?.play();
           }
         } catch (_) {}
@@ -190,7 +165,7 @@ export default function HeroSlider({
                 {/* Optional Overlay Text & CTA (Standalone Non-Embedded Mode) */}
                 {hasOverlayContent && (
                   <div className="np-slide-overlay">
-                    <AnimatePresence mode="popLayout">
+                    <AnimatePresence mode="wait">
                       {selectedIndex === idx && (
                         <m.div
                           key={`overlay-${slide.id || idx}`}
@@ -237,105 +212,15 @@ export default function HeroSlider({
       </div>
 
       {activeSlides.length > 1 && (
-        <>
-          {/* Hover Side Arrows (Unobtrusive until hovered) */}
-          <button
-            type="button"
-            className="np-slider-arrow prev"
-            onClick={scrollPrev}
-            aria-label="Previous slide"
-          >
-            <ChevronLeft size={19} />
-          </button>
-          <button
-            type="button"
-            className="np-slider-arrow next"
-            onClick={scrollNext}
-            aria-label="Next slide"
-          >
-            <ChevronRight size={19} />
-          </button>
-
-          {/* Sleek Enterprise Bottom Telemetry & Scrub Dock (Zero Crowded 15-Dot Corner!) */}
-          <div className="np-slider-stage-footer">
-            <div className="np-slider-footer-meta">
-              <span className="np-slider-counter-pill">{formattedCounter}</span>
-              <span className="np-slider-slide-label" title={slideLabel}>
-                {slideLabel}
-              </span>
-            </div>
-
-            {/* Segmented Scrub Track: crisp capsule pills for <=6 slides, proportional bar segments for >6 */}
-            <div className="np-slider-segments" role="tablist" aria-label="Slide selector">
-              {activeSlides.map((s, idx) => {
-                const isActive = selectedIndex === idx;
-                return (
-                  <button
-                    key={s.id || idx}
-                    type="button"
-                    role="tab"
-                    aria-selected={isActive}
-                    aria-label={`Slide ${idx + 1}: ${s.productName || s.title || ''}`}
-                    title={s.productName || s.title || `Slide ${idx + 1}`}
-                    onClick={() => scrollTo(idx)}
-                    className={`np-slider-seg-btn ${activeSlides.length > 6 ? 'is-compact' : ''} ${isActive ? 'active' : ''}`}
-                  >
-                    {isActive && (
-                      <m.span
-                        layoutId={embedded ? 'npHeroActiveSegEmbedded' : 'npHeroActiveSeg'}
-                        className="np-slider-seg-fill"
-                        transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                      />
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-
-            <div className="np-slider-footer-controls">
-              <button
-                type="button"
-                className="np-slider-mini-btn"
-                onClick={togglePlayPause}
-                aria-label={isPaused ? 'Play slideshow' : 'Pause slideshow'}
-                title={isPaused ? 'Resume slideshow' : 'Pause slideshow'}
-              >
-                {isPaused ? <Play size={12} /> : <Pause size={12} />}
-              </button>
-              <button
-                type="button"
-                className="np-slider-mini-btn"
-                onClick={scrollPrev}
-                aria-label="Previous slide"
-              >
-                <ChevronLeft size={14} />
-              </button>
-              <button
-                type="button"
-                className="np-slider-mini-btn"
-                onClick={scrollNext}
-                aria-label="Next slide"
-              >
-                <ChevronRight size={14} />
-              </button>
-            </div>
-          </div>
-
-          {/* Continuous Live Autoplay Progress Hairline */}
-          <div className="np-slider-progress-track" aria-hidden="true">
-            <m.div
-              key={`progress-${selectedIndex}-${isPaused ? 'paused' : 'live'}`}
-              className="np-slider-progress-bar"
-              initial={{ scaleX: 0 }}
-              animate={{ scaleX: isPaused || prefersReducedMotion ? 0 : 1 }}
-              transition={
-                isPaused || prefersReducedMotion
-                  ? { duration: 0.15 }
-                  : { duration: SLIDE_DELAY_MS / 1000, ease: 'linear' }
-              }
-            />
-          </div>
-        </>
+        <div className="np-slider-progress-track" aria-hidden="true">
+          <m.div
+            key={`progress-${selectedIndex}`}
+            className="np-slider-progress-bar"
+            initial={{ scaleX: 0 }}
+            animate={{ scaleX: prefersReducedMotion ? 1 : 1 }}
+            transition={prefersReducedMotion ? { duration: 0 } : { duration: SLIDE_DELAY_MS / 1000, ease: 'linear' }}
+          />
+        </div>
       )}
     </div>
   );

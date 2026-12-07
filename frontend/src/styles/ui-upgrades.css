@@ -360,15 +360,8 @@
   height: clamp(210px, 34vw, 420px);
   overflow: hidden;
   background-color: #08111f;
-  opacity: 0.48;
-  transform: scale(0.955);
-  transition: opacity 0.52s cubic-bezier(0.23, 1, 0.32, 1), transform 0.58s cubic-bezier(0.23, 1, 0.32, 1);
-  will-change: opacity, transform;
-}
-
-.np-embla-slide[data-active="true"] {
-  opacity: 1;
-  transform: scale(1);
+  transition: opacity 0.55s cubic-bezier(0.23, 1, 0.32, 1);
+  will-change: opacity;
 }
 
 .np-slide-fg-fit,
@@ -1451,7 +1444,7 @@ body.dark-theme.standalone-pwa .np-ios-statusbar-cap {
 }
 
 .np-sla-strip {
-  margin-top: 20px;
+  margin-top: 28px;
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   border-top: 1px solid rgba(255, 255, 255, 0.14);

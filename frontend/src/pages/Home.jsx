@@ -528,14 +528,14 @@ function Home({ addToCart }) {
       
       {/* Clinical Enterprise Hero Section */}
       <section className="home-hero-section np-hero-clinical" style={heroBgImage ? {
-        backgroundImage: `linear-gradient(145deg, rgba(7, 34, 59, 0.95), rgba(10, 48, 82, 0.92)), url("${heroBgImage}")`,
+        backgroundImage: `linear-gradient(145deg, rgba(7, 34, 59, 0.94), rgba(10, 48, 82, 0.92)), url("${heroBgImage}")`,
         backgroundSize: 'cover',
         backgroundPosition: 'center',
         color: '#ffffff',
-        padding: 'clamp(22px, 3vw, 34px) 0 clamp(22px, 2.8vw, 32px) 0'
+        padding: 'clamp(28px, 4.2vw, 46px) 0 clamp(26px, 4vw, 42px) 0'
       } : {
         color: '#ffffff',
-        padding: 'clamp(22px, 3vw, 34px) 0 clamp(22px, 2.8vw, 32px) 0'
+        padding: 'clamp(28px, 4.2vw, 46px) 0 clamp(26px, 4vw, 42px) 0'
       }}>
         {/* Subtle Niyansh Pharma Circular Emblem Watermark Behind Hero */}
         <div className="np-hero-logo-crest" aria-hidden="true">
@@ -546,15 +546,15 @@ function Home({ addToCart }) {
 
         <div className="container" style={{ position: 'relative', zIndex: 2 }}>
           <div className="hero-container-grid">
-            <div style={{ minWidth: 0, position: 'relative' }}>
-              <AnimatePresence mode="popLayout" initial={false}>
+            <div style={{ minWidth: 0 }}>
+              <AnimatePresence mode="wait" initial={false}>
                 <m.div
                   key={activeSlide?.id || `hero-slide-${safeSlideIndex}`}
                   className="hero-dynamic-copy"
-                  initial={{ opacity: 0, y: 12 }}
+                  initial={{ opacity: 0, y: 10 }}
                   animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -10 }}
-                  transition={{ duration: 0.3, ease: HERO_EASE_OUT }}
+                  exit={{ opacity: 0, y: -8 }}
+                  transition={{ duration: 0.24, ease: HERO_EASE_OUT }}
                 >
                   {/* Clean Clinical Kicker + Optional MRP/Scheme Tag */}
                   <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '8px', marginBottom: '12px' }}>
@@ -597,9 +597,9 @@ function Home({ addToCart }) {
                       lead={dynamicHeadline.lead}
                       highlight={dynamicHeadline.highlight}
                       style={{
-                        fontSize: 'clamp(1.85rem, 3.6vw, 2.75rem)',
+                        fontSize: 'clamp(1.75rem, 3.9vw, 2.85rem)',
                         color: '#ffffff',
-                        lineHeight: '1.12',
+                        lineHeight: '1.14',
                         fontWeight: '800',
                         letterSpacing: '-0.028em',
                         marginBottom: '12px',
@@ -612,9 +612,9 @@ function Home({ addToCart }) {
                       highlight={t('hero.titleHighlight', 'Pharma, OTC & Surgical')}
                       tail={t('hero.titleEnd', 'Supplies')}
                       style={{
-                        fontSize: 'clamp(1.85rem, 3.6vw, 2.75rem)',
+                        fontSize: 'clamp(1.75rem, 3.9vw, 2.85rem)',
                         color: '#ffffff',
-                        lineHeight: '1.12',
+                        lineHeight: '1.14',
                         fontWeight: '800',
                         letterSpacing: '-0.028em',
                         marginBottom: '12px',
