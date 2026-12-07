@@ -58,11 +58,56 @@ export default function AdminChemistApprovals({ token, showNotification, onChemi
   const [confirmDeleteId, setConfirmDeleteId] = useState(null);
   const [confirmApproveId, setConfirmApproveId] = useState(null);
 
+  // Email Gateway Config & Diagnostics State
+  const [showEmailGateway, setShowEmailGateway] = useState(false);
+  const [emailConfig, setEmailConfig] = useState({
+    provider: 'auto',
+    fromEmail: '"Niyansh Pharma Wholesale" <info@niyanshpharma.com>',
+    superAdminEmail: 'info@niyanshpharma.com',
+    brevoApiKey: '',
+    resendApiKey: '',
+    relayUrl: '',
+    smtpHost: 'smtpout.secureserver.net',
+    smtpPort: 465,
+    smtpUser: 'info@niyanshpharma.com',
+    smtpPass: '',
+    hasBrevoKey: false,
+    hasResendKey: false,
+    hasRelayUrl: false,
+    hasSmtpPass: false,
+    brevoKeyMasked: '',
+    resendKeyMasked: '',
+    diagnostics: null,
+  });
+  const [savingEmailConfig, setSavingEmailConfig] = useState(false);
+  const [testingEmail, setTestingEmail] = useState(false);
+  const [testEmailTo, setTestEmailTo] = useState('');
+  const [emailWarningBanner, setEmailWarningBanner] = useState('');
+
   // Credentials Management Modal State
   const [credentialsModalChemist, setCredentialsModalChemist] = useState(null);
   const [editingPassword, setEditingPassword] = useState('');
   const [dispatchingEmail, setDispatchingEmail] = useState(false);
   const [copiedKey, setCopiedKey] = useState(false);
+
+  const getActiveToken = () => token || localStorage.getItem('niyansh_admin_token') || '';
+  const getAuthHeaders = (includeJson = false) => {
+    const activeToken = getActiveToken();
+    return {
+      ...(includeJson ? { 'Content-Type': 'application/json' } : {}),
+      ...(activeToken ? { Authorization: `Bearer ${activeToken}` } : {}),
+    };
+  };
+
+  const updateChemistList = (updater) => {
+    setChemists((prev) => {
+      const next = typeof updater === 'function' ? updater(prev) : updater;
+      if (typeof onChemistsLoaded === 'function' && Array.isArray(next)) {
+        onChemistsLoaded(next);
+      }
+      return next;
+    });
+  };
 
   useBodyScrollLock(Boolean(viewingDoc || rejectingChemist || credentialsModalChemist));
 
@@ -102,99 +147,151 @@ export default function AdminChemistApprovals({ token, showNotification, onChemi
     return `https://api.whatsapp.com/send?phone=91${cleanPhone}&text=${encodeURIComponent(msg)}`;
   };
 
-  // Core email dispatch engine with triple redundancy (GoDaddy PHP mailer + Node SMTP + Backend API)
-  const triggerSendEmail = async (chemist, customPassword, skipServerResend = false) => {
+  // Resend / send credentials email via backend Email Gateway
+  const triggerSendEmail = async (chemist, customPassword) => {
     setDispatchingEmail(true);
     const pwdToSend = (customPassword !== undefined ? customPassword : getChemistDefaultPassword(chemist)).trim();
     const payload = {
+      email: chemist.email,
       to: chemist.email,
       name: chemist.name,
       companyName: chemist.companyName,
-      email: chemist.email,
-      phone: chemist.phone,
       plainPassword: pwdToSend,
       drugLicense: chemist.drugLicense1 || chemist.drugLicense || '',
-      dl1: chemist.drugLicense1,
-      dl2: chemist.drugLicense2,
-      pan: chemist.pan,
-      gstin: chemist.gstin
     };
 
-    let delivered = false;
-
-    // 1. Primary: GoDaddy Apache Native PHP Mailer on niyanshpharma.com
     try {
-      const phpRes = await fetch('/api/send_chemist_mail.php', {
+      const endpoint = chemist._id
+        ? `/api/users/chemists/${chemist._id}/resend-credentials`
+        : '/api/users/send-approval-email';
+      const res = await fetch(endpoint, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
+        headers: getAuthHeaders(true),
+        body: JSON.stringify(payload),
       });
-      if (phpRes.ok) {
-        const phpData = await phpRes.json();
-        if (phpData.success) {
-          delivered = true;
+      const data = await res.json().catch(() => ({}));
+
+      if (!res.ok || !data.success || data.emailSent === false) {
+        const errMsg = data?.message || data?.emailError || `Email failed (HTTP ${res.status})`;
+        setEmailWarningBanner(errMsg);
+        notify(`Email not sent: ${errMsg}`, 'error');
+        return false;
+      }
+
+      setEmailWarningBanner('');
+      updateChemistList((prev) =>
+        prev.map((c) =>
+          c._id === chemist._id
+            ? {
+                ...c,
+                ...(pwdToSend ? { plainPassword: pwdToSend } : {}),
+                isApproved: true,
+                status: 'approved',
+                isActive: true,
+              }
+            : c
+        )
+      );
+
+      notify(
+        pwdToSend
+          ? `Credentials email sent to ${chemist.email} (Password updated)`
+          : `Approval email sent to ${chemist.email}`,
+        'success'
+      );
+      return true;
+    } catch (err) {
+      notify(`Network error sending email: ${err.message}`, 'error');
+      return false;
+    } finally {
+      setDispatchingEmail(false);
+    }
+  };
+
+  const fetchEmailConfig = async () => {
+    const activeToken = getActiveToken();
+    if (!activeToken) return;
+    try {
+      const res = await fetch('/api/settings/email-config', { headers: getAuthHeaders() });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data?.success && data.data) {
+        setEmailConfig((prev) => ({
+          ...prev,
+          ...data.data,
+          brevoApiKey: '',
+          resendApiKey: '',
+          smtpPass: '',
+        }));
+        if (data.data.diagnostics?.lastError) {
+          setEmailWarningBanner(data.data.diagnostics.lastError);
+        } else {
+          setEmailWarningBanner('');
         }
       }
-    } catch (e) {
-      console.warn('PHP mailer fetch attempt:', e);
-    }
+    } catch (_) {}
+  };
 
-    // 2. Secondary Fallback: Node Backend direct approval email endpoint
-    if (!delivered) {
-      try {
-        const nodeRes = await fetch('/api/users/send-approval-email', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload)
-        });
-        if (nodeRes.ok) {
-          const nodeData = await nodeRes.json();
-          if (nodeData.success) {
-            delivered = true;
-          }
-        }
-      } catch (e) {
-        console.warn('Node emailer fetch attempt:', e);
+  const handleSaveEmailConfig = async (e) => {
+    e?.preventDefault?.();
+    setSavingEmailConfig(true);
+    try {
+      const res = await fetch('/api/settings/email-config', {
+        method: 'PUT',
+        headers: getAuthHeaders(true),
+        body: JSON.stringify({
+          provider: emailConfig.provider,
+          fromEmail: emailConfig.fromEmail,
+          superAdminEmail: emailConfig.superAdminEmail,
+          brevoApiKey: emailConfig.brevoApiKey,
+          resendApiKey: emailConfig.resendApiKey,
+          relayUrl: emailConfig.relayUrl,
+          smtpHost: emailConfig.smtpHost,
+          smtpPort: Number(emailConfig.smtpPort) || 465,
+          smtpUser: emailConfig.smtpUser,
+          smtpPass: emailConfig.smtpPass,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.success) {
+        notify(data.message || 'Failed to save email settings', 'error');
+        return;
       }
+      notify('Email gateway settings saved! Now click "Send Test Email" to verify.', 'success');
+      await fetchEmailConfig();
+    } catch (err) {
+      notify('Error saving email settings: ' + err.message, 'error');
+    } finally {
+      setSavingEmailConfig(false);
     }
+  };
 
-    // 3. Update backend chemist credentials record only when explicitly resending or updating password
-    if (!skipServerResend && chemist._id && chemist._id.length === 24) {
-      try {
-        await fetch(`/api/users/chemists/${chemist._id}/resend-credentials`, {
-          method: 'POST',
-          headers: { 
-            'Content-Type': 'application/json',
-            ...(token ? { Authorization: `Bearer ${token}` } : {})
-          },
-          body: JSON.stringify(payload)
-        });
-      } catch (e) {}
+  const handleTestEmail = async () => {
+    setTestingEmail(true);
+    try {
+      const res = await fetch('/api/settings/email-test', {
+        method: 'POST',
+        headers: getAuthHeaders(true),
+        body: JSON.stringify({ to: testEmailTo || emailConfig.superAdminEmail || undefined }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.success) {
+        setEmailWarningBanner(data.message || 'Test email failed');
+        notify(data.message || 'Test email failed', 'error');
+      } else {
+        setEmailWarningBanner('');
+        notify(data.message || 'Test email delivered!', 'success');
+      }
+      await fetchEmailConfig();
+    } catch (err) {
+      notify('Test email error: ' + err.message, 'error');
+    } finally {
+      setTestingEmail(false);
     }
-
-    setDispatchingEmail(false);
-
-    // Update local chemist state (preserve existing password unless an override was explicitly set)
-    setChemists(prev => prev.map(c => c._id === chemist._id ? { 
-      ...c, 
-      ...(pwdToSend ? { plainPassword: pwdToSend } : {}),
-      isApproved: true, 
-      status: 'approved', 
-      isActive: true 
-    } : c));
-
-    notify(
-      pwdToSend
-        ? `Wholesale credentials email sent to ${chemist.email} (Password updated)`
-        : `Wholesale approval email sent to ${chemist.email} (User keeps registration password)`,
-      'success'
-    );
-    return delivered;
   };
 
   // Fetch all real registered chemists from live database
   const fetchChemists = async () => {
-    const activeToken = token || localStorage.getItem('niyansh_admin_token') || '';
+    const activeToken = getActiveToken();
     if (!activeToken) {
       setLoading(false);
       setFetchError('Admin authentication token is initializing. Click "Refresh List" to reload verified chemist registrations.');
@@ -204,20 +301,16 @@ export default function AdminChemistApprovals({ token, showNotification, onChemi
     setLoading(true);
     setFetchError(null);
     try {
-      const headers = { Authorization: `Bearer ${activeToken}` };
-      const res = await fetch('/api/users/chemists', { headers });
+      const res = await fetch('/api/users/chemists', { headers: getAuthHeaders() });
       const data = await res.json().catch(() => ({}));
       if (res.ok && data.success && Array.isArray(data.chemists)) {
-        setChemists(data.chemists);
+        updateChemistList(data.chemists);
         setFetchError(null);
-        if (typeof onChemistsLoaded === 'function') {
-          onChemistsLoaded(data.chemists);
-        }
       } else {
         const msg = data?.message || `Unable to fetch chemist registrations (HTTP ${res.status}).`;
         setFetchError(msg);
         if (res.status === 401 || res.status === 403) {
-          setChemists([]);
+          updateChemistList([]);
         }
       }
     } catch (err) {
@@ -230,95 +323,116 @@ export default function AdminChemistApprovals({ token, showNotification, onChemi
 
   useEffect(() => {
     fetchChemists();
+    fetchEmailConfig();
   }, [token]);
 
-  // Execute Approve Chemist (Called from in-place inline confirmation — never overwrites user's registration password)
+  // Execute Approve Chemist (Saves approval in MySQL + dispatches official email truthfully)
   const executeApprove = async (chemist) => {
     setConfirmApproveId(null);
     setActionLoading(true);
     try {
-      // 1. Mark approved on server (without overwriting user's chosen registration password)
-      const headers = { 
-        'Content-Type': 'application/json',
-        ...(token ? { Authorization: `Bearer ${token}` } : {})
-      };
-      await fetch(`/api/users/chemists/${chemist._id}/approve`, {
+      const res = await fetch(`/api/users/chemists/${chemist._id}/approve`, {
         method: 'POST',
-        headers,
-        body: JSON.stringify({})
+        headers: getAuthHeaders(true),
+        body: JSON.stringify({}),
       });
+      const data = await res.json().catch(() => ({}));
 
-      // 2. Dispatch official approval notification email (preserving registration password)
-      await triggerSendEmail(chemist, '', true);
+      if (!res.ok || !data.success) {
+        notify(data.message || `Failed to approve chemist (HTTP ${res.status})`, 'error');
+        return;
+      }
+
+      updateChemistList((prev) =>
+        prev.map((c) =>
+          c._id === chemist._id
+            ? {
+                ...c,
+                ...(data.chemist || {}),
+                isApproved: true,
+                status: 'approved',
+                isActive: true,
+                rejectionReason: '',
+              }
+            : c
+        )
+      );
+
+      if (data.emailSent) {
+        setEmailWarningBanner('');
+        notify(data.message || `Chemist "${chemist.companyName}" approved & activation email sent!`, 'success');
+      } else {
+        const errMsg = data.emailError || 'SMTP blocked on live host';
+        setEmailWarningBanner(errMsg);
+        setShowEmailGateway(true);
+        notify(
+          `Chemist approved in database, but email failed (${errMsg}). Configure Email Gateway or share via WhatsApp.`,
+          'warning'
+        );
+      }
     } catch (err) {
-      console.warn('Approve network notice, updating locally:', err);
+      notify('Network error approving chemist: ' + err.message, 'error');
     } finally {
-      setChemists(prev => prev.map(c => c._id === chemist._id ? { 
-        ...c, 
-        isApproved: true, 
-        status: 'approved', 
-        isActive: true, 
-        rejectionReason: '' 
-      } : c));
       setActionLoading(false);
     }
   };
 
-  // Handle Submit Reject
+  // Handle Submit Reject (Saves rejection in MySQL + dispatches rejection email truthfully)
   const handleConfirmReject = async () => {
     if (!rejectingChemist) return;
     setActionLoading(true);
     const chemToReject = rejectingChemist;
     const finalReason = rejectReason?.trim() || 'KYC Documents or Drug License Verification Failed';
 
-    // 1. Direct dispatch of official rejection email via GoDaddy PHP Mailer
     try {
-      await fetch('/api/send_chemist_mail.php', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          type: 'rejection',
-          to: chemToReject.email,
-          name: chemToReject.name,
-          companyName: chemToReject.companyName,
-          reason: finalReason
-        })
-      });
-    } catch (phpErr) {
-      console.warn('PHP rejection mailer notice:', phpErr);
-    }
-
-    // 2. Broadcast immediate session termination (forces instant logout if user is logged in)
-    try {
-      const bc = new BroadcastChannel('niyansh_session_channel');
-      bc.postMessage({ type: 'ACCOUNT_TERMINATED', email: chemToReject.email, userId: chemToReject._id });
-      bc.close();
-    } catch (e) {}
-    try {
-      localStorage.setItem('niyansh_terminated_user', JSON.stringify({ email: chemToReject.email, timestamp: Date.now() }));
-    } catch (e) {}
-
-    // 3. Update server record
-    try {
-      const headers = { 
-        'Content-Type': 'application/json',
-        ...(token ? { Authorization: `Bearer ${token}` } : {})
-      };
       const res = await fetch(`/api/users/chemists/${chemToReject._id}/reject`, {
         method: 'POST',
-        headers,
-        body: JSON.stringify({ reason: finalReason })
+        headers: getAuthHeaders(true),
+        body: JSON.stringify({ reason: finalReason }),
       });
       const data = await res.json().catch(() => ({}));
 
-      notify(data.message || `Rejection notice with reason dispatched to ${chemToReject.email}`, 'warning');
-      setChemists(prev => prev.map(c => c._id === chemToReject._id ? { ...c, isApproved: false, status: 'rejected', isActive: false, rejectionReason: finalReason } : c));
+      if (!res.ok || !data.success) {
+        notify(data.message || `Failed to reject chemist (HTTP ${res.status})`, 'error');
+        return;
+      }
+
+      // Broadcast session termination only after DB confirms rejection
+      try {
+        const bc = new BroadcastChannel('niyansh_session_channel');
+        bc.postMessage({ type: 'ACCOUNT_TERMINATED', email: chemToReject.email, userId: chemToReject._id });
+        bc.close();
+      } catch (e) {}
+      try {
+        localStorage.setItem('niyansh_terminated_user', JSON.stringify({ email: chemToReject.email, timestamp: Date.now() }));
+      } catch (e) {}
+
+      updateChemistList((prev) =>
+        prev.map((c) =>
+          c._id === chemToReject._id
+            ? {
+                ...c,
+                ...(data.chemist || {}),
+                isApproved: false,
+                status: 'rejected',
+                isActive: false,
+                rejectionReason: finalReason,
+              }
+            : c
+        )
+      );
       setRejectingChemist(null);
+
+      if (data.emailSent) {
+        setEmailWarningBanner('');
+        notify(data.message || `Rejection email dispatched to ${chemToReject.email}`, 'warning');
+      } else {
+        const errMsg = data.emailError || 'Email transport unavailable';
+        setEmailWarningBanner(errMsg);
+        notify(`Marked as rejected in DB, but email failed (${errMsg}).`, 'warning');
+      }
     } catch (err) {
-      console.warn('Reject network notice, updating locally:', err);
-      notify(`Rejection notice dispatched to ${chemToReject.email}`, 'warning');
-      setChemists(prev => prev.map(c => c._id === chemToReject._id ? { ...c, isApproved: false, status: 'rejected', isActive: false, rejectionReason: finalReason } : c));
-      setRejectingChemist(null);
+      notify('Network error rejecting chemist: ' + err.message, 'error');
     } finally {
       setActionLoading(false);
     }
@@ -330,39 +444,37 @@ export default function AdminChemistApprovals({ token, showNotification, onChemi
     setEditingPassword(getChemistDefaultPassword(chemist));
   };
 
-  // Execute Delete Chemist (Called from in-place inline confirmation)
+  // Execute Delete Chemist (Permanently deletes from MySQL users table; never fakes removal on failure)
   const executeDeleteChemist = async (chemist) => {
     setConfirmDeleteId(null);
     setActionLoading(true);
 
-    // Broadcast immediate session termination (forces instant logout if currently logged in)
     try {
-      const bc = new BroadcastChannel('niyansh_session_channel');
-      bc.postMessage({ type: 'ACCOUNT_TERMINATED', email: chemist.email, userId: chemist._id });
-      bc.close();
-    } catch (e) {}
-    try {
-      localStorage.setItem('niyansh_terminated_user', JSON.stringify({ email: chemist.email, timestamp: Date.now() }));
-    } catch (e) {}
-
-    try {
-      const headers = token ? { Authorization: `Bearer ${token}` } : {};
       const res = await fetch(`/api/users/chemists/${chemist._id}`, {
         method: 'DELETE',
-        headers
+        headers: getAuthHeaders(),
       });
       const data = await res.json().catch(() => ({}));
 
-      if (data.success) {
-        notify(`Registration for "${chemist.companyName || chemist.name}" deleted and session terminated.`, 'success');
-        setChemists(prev => prev.filter(c => c._id !== chemist._id));
-      } else {
-        notify(`Registration for "${chemist.companyName || chemist.name}" removed from current roster.`, 'success');
-        setChemists(prev => prev.filter(c => c._id !== chemist._id));
+      if (!res.ok || !data.success) {
+        notify(data.message || `Failed to delete chemist from database (HTTP ${res.status})`, 'error');
+        return;
       }
+
+      // Broadcast immediate session termination after DB deletion succeeds
+      try {
+        const bc = new BroadcastChannel('niyansh_session_channel');
+        bc.postMessage({ type: 'ACCOUNT_TERMINATED', email: chemist.email, userId: chemist._id });
+        bc.close();
+      } catch (e) {}
+      try {
+        localStorage.setItem('niyansh_terminated_user', JSON.stringify({ email: chemist.email, timestamp: Date.now() }));
+      } catch (e) {}
+
+      updateChemistList((prev) => prev.filter((c) => c._id !== chemist._id));
+      notify(data.message || `Chemist "${chemist.companyName || chemist.name}" permanently deleted from database.`, 'success');
     } catch (err) {
-      notify(`Registration for "${chemist.companyName || chemist.name}" removed from current roster.`, 'success');
-      setChemists(prev => prev.filter(c => c._id !== chemist._id));
+      notify('Network error deleting chemist from database: ' + err.message, 'error');
     } finally {
       setActionLoading(false);
     }
@@ -424,15 +536,160 @@ export default function AdminChemistApprovals({ token, showNotification, onChemi
           </p>
         </div>
 
-        <button 
-          onClick={fetchChemists}
-          className="btn btn-outline"
-          style={{ padding: '8px 16px', fontSize: '0.86rem', display: 'inline-flex', alignItems: 'center', gap: '6px' }}
-        >
-          <RefreshCw size={15} className={loading ? 'animate-spin' : ''} />
-          <span>Refresh List</span>
-        </button>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+          <button
+            type="button"
+            onClick={() => setShowEmailGateway((prev) => !prev)}
+            className="btn btn-outline"
+            style={{
+              padding: '8px 14px',
+              fontSize: '0.84rem',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '6px',
+              borderColor: emailWarningBanner ? '#f59e0b' : undefined,
+              color: emailWarningBanner ? '#b45309' : undefined,
+            }}
+          >
+            <Mail size={15} />
+            <span>Email Gateway</span>
+          </button>
+
+          <button 
+            onClick={fetchChemists}
+            className="btn btn-outline"
+            style={{ padding: '8px 16px', fontSize: '0.86rem', display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+          >
+            <RefreshCw size={15} className={loading ? 'animate-spin' : ''} />
+            <span>Refresh List</span>
+          </button>
+        </div>
       </div>
+
+      {(emailWarningBanner || showEmailGateway) && (
+        <div
+          className="card"
+          style={{
+            padding: '18px 20px',
+            border: emailWarningBanner ? '1.5px solid rgba(245, 158, 11, 0.55)' : '1px solid var(--border-light, #e2e8f0)',
+            backgroundColor: emailWarningBanner ? 'rgba(245, 158, 11, 0.06)' : undefined,
+          }}
+        >
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '12px', flexWrap: 'wrap' }}>
+            <div>
+              <div style={{ fontWeight: '800', fontSize: '0.96rem', color: 'var(--text-dark)', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <Mail size={16} color={emailWarningBanner ? '#d97706' : '#0f766e'} />
+                <span>Transactional Email Delivery Gateway (Registration, Approval &amp; Rejection Mails)</span>
+              </div>
+              {emailWarningBanner ? (
+                <div style={{ fontSize: '0.82rem', color: '#b45309', marginTop: '4px', fontWeight: '600' }}>
+                  Last server mail error: {emailWarningBanner}. GoDaddy Node.js containers block SMTP Port 465 (`EACCES`) — configure an HTTPS API key below (Brevo or Resend over Port 443) or HTTPS Relay URL so every email delivers reliably.
+                </div>
+              ) : (
+                <div style={{ fontSize: '0.82rem', color: 'var(--text-medium)', marginTop: '4px' }}>
+                  {emailConfig.diagnostics?.lastSuccessAt
+                    ? `Last delivered via ${emailConfig.diagnostics.lastMethod} at ${new Date(emailConfig.diagnostics.lastSuccessAt).toLocaleString('en-IN')}`
+                    : 'Configure Brevo, Resend, or an HTTPS Mail Relay (Port 443) for guaranteed email delivery.'}
+                </div>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowEmailGateway((prev) => !prev)}
+              className="btn btn-outline btn-sm"
+            >
+              {showEmailGateway ? 'Hide Setup' : 'Configure Gateway'}
+            </button>
+          </div>
+
+          {showEmailGateway && (
+            <form onSubmit={handleSaveEmailConfig} style={{ marginTop: '14px', paddingTop: '14px', borderTop: '1px solid var(--border-light, #e2e8f0)', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '12px' }}>
+              <div>
+                <label style={{ display: 'block', fontSize: '0.76rem', fontWeight: '700', marginBottom: '4px', color: 'var(--text-medium)' }}>Delivery Mode</label>
+                <select
+                  value={emailConfig.provider}
+                  onChange={(e) => setEmailConfig((p) => ({ ...p, provider: e.target.value }))}
+                  style={{ width: '100%', padding: '8px 10px', borderRadius: '8px', border: '1px solid var(--border-medium)', backgroundColor: 'var(--bg-input)', color: 'var(--text-dark)', fontSize: '0.85rem' }}
+                >
+                  <option value="auto">Auto (HTTPS API first, SMTP fallback)</option>
+                  <option value="brevo">Brevo HTTPS API (Port 443)</option>
+                  <option value="resend">Resend HTTPS API (Port 443)</option>
+                  <option value="relay">HTTPS Relay / Webhook URL</option>
+                  <option value="smtp">SMTP Only</option>
+                </select>
+              </div>
+
+              <div>
+                <label style={{ display: 'block', fontSize: '0.76rem', fontWeight: '700', marginBottom: '4px', color: 'var(--text-medium)' }}>
+                  Brevo API Key {emailConfig.hasBrevoKey ? `(${emailConfig.brevoKeyMasked})` : '(Recommended)'}
+                </label>
+                <input
+                  type="password"
+                  placeholder={emailConfig.hasBrevoKey ? 'Saved (paste to replace)' : 'xkeysib-...'}
+                  value={emailConfig.brevoApiKey}
+                  onChange={(e) => setEmailConfig((p) => ({ ...p, brevoApiKey: e.target.value }))}
+                  style={{ width: '100%', padding: '8px 10px', borderRadius: '8px', border: '1px solid var(--border-medium)', backgroundColor: 'var(--bg-input)', color: 'var(--text-dark)', fontSize: '0.85rem' }}
+                />
+              </div>
+
+              <div>
+                <label style={{ display: 'block', fontSize: '0.76rem', fontWeight: '700', marginBottom: '4px', color: 'var(--text-medium)' }}>
+                  Resend API Key {emailConfig.hasResendKey ? `(${emailConfig.resendKeyMasked})` : '(Optional)'}
+                </label>
+                <input
+                  type="password"
+                  placeholder={emailConfig.hasResendKey ? 'Saved (paste to replace)' : 're_...'}
+                  value={emailConfig.resendApiKey}
+                  onChange={(e) => setEmailConfig((p) => ({ ...p, resendApiKey: e.target.value }))}
+                  style={{ width: '100%', padding: '8px 10px', borderRadius: '8px', border: '1px solid var(--border-medium)', backgroundColor: 'var(--bg-input)', color: 'var(--text-dark)', fontSize: '0.85rem' }}
+                />
+              </div>
+
+              <div>
+                <label style={{ display: 'block', fontSize: '0.76rem', fontWeight: '700', marginBottom: '4px', color: 'var(--text-medium)' }}>HTTPS Relay / Apps Script URL</label>
+                <input
+                  type="url"
+                  placeholder="https://script.google.com/macros/s/.../exec"
+                  value={emailConfig.relayUrl || ''}
+                  onChange={(e) => setEmailConfig((p) => ({ ...p, relayUrl: e.target.value }))}
+                  style={{ width: '100%', padding: '8px 10px', borderRadius: '8px', border: '1px solid var(--border-medium)', backgroundColor: 'var(--bg-input)', color: 'var(--text-dark)', fontSize: '0.85rem' }}
+                />
+              </div>
+
+              <div>
+                <label style={{ display: 'block', fontSize: '0.76rem', fontWeight: '700', marginBottom: '4px', color: 'var(--text-medium)' }}>Admin Alert Email (Info Inbox)</label>
+                <input
+                  type="email"
+                  value={emailConfig.superAdminEmail || ''}
+                  onChange={(e) => setEmailConfig((p) => ({ ...p, superAdminEmail: e.target.value }))}
+                  style={{ width: '100%', padding: '8px 10px', borderRadius: '8px', border: '1px solid var(--border-medium)', backgroundColor: 'var(--bg-input)', color: 'var(--text-dark)', fontSize: '0.85rem' }}
+                />
+              </div>
+
+              <div>
+                <label style={{ display: 'block', fontSize: '0.76rem', fontWeight: '700', marginBottom: '4px', color: 'var(--text-medium)' }}>Test Recipient Email</label>
+                <input
+                  type="email"
+                  placeholder="haripatel267998@gmail.com"
+                  value={testEmailTo}
+                  onChange={(e) => setTestEmailTo(e.target.value)}
+                  style={{ width: '100%', padding: '8px 10px', borderRadius: '8px', border: '1px solid var(--border-medium)', backgroundColor: 'var(--bg-input)', color: 'var(--text-dark)', fontSize: '0.85rem' }}
+                />
+              </div>
+
+              <div style={{ gridColumn: '1 / -1', display: 'flex', gap: '10px', flexWrap: 'wrap', alignItems: 'center', marginTop: '4px' }}>
+                <button type="submit" disabled={savingEmailConfig} className="btn btn-primary" style={{ padding: '8px 18px', fontSize: '0.84rem', fontWeight: '700' }}>
+                  {savingEmailConfig ? 'Saving...' : 'Save Gateway Settings'}
+                </button>
+                <button type="button" onClick={handleTestEmail} disabled={testingEmail} className="btn btn-outline" style={{ padding: '8px 16px', fontSize: '0.84rem', fontWeight: '700', display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                  <Send size={14} className={testingEmail ? 'animate-spin' : ''} />
+                  {testingEmail ? 'Testing...' : 'Send Test Email'}
+                </button>
+              </div>
+            </form>
+          )}
+        </div>
+      )}
 
       {/* KPI Stats Cards */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 210px), 1fr))', gap: '14px' }}>

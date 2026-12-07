@@ -4,6 +4,12 @@ const fs = require('fs');
 const path = require('path');
 const SiteSetting = require('../models/SiteSetting');
 const { protect, adminOnly } = require('../middleware/authMiddleware');
+const {
+  getResolvedEmailConfig,
+  invalidateEmailConfigCache,
+  getEmailDiagnostics,
+  dispatchEmail,
+} = require('../utils/emailService');
 
 const SETTINGS_FILE = path.join(__dirname, '../data/siteSettings.json');
 
@@ -488,6 +494,105 @@ router.put('/new-launch', protect, adminOnly, async (req, res) => {
   } catch (err) {
     console.error('Error updating new launch settings:', err);
     return res.status(500).json({ success: false, message: 'Failed to update new launch settings' });
+  }
+});
+
+// ==========================================
+// 6. EMAIL GATEWAY & NOTIFICATION SETTINGS
+// ==========================================
+router.get('/email-config', protect, adminOnly, async (req, res) => {
+  try {
+    const cfg = await getResolvedEmailConfig();
+    const mask = (v) => (v && v.length > 8 ? `${v.slice(0, 4)}...${v.slice(-4)}` : v ? 'Configured' : '');
+    return res.json({
+      success: true,
+      data: {
+        provider: cfg.provider,
+        fromEmail: cfg.fromEmail,
+        superAdminEmail: cfg.superAdminEmail,
+        smtpHost: cfg.smtpHost,
+        smtpPort: cfg.smtpPort,
+        smtpUser: cfg.smtpUser,
+        relayUrl: cfg.relayUrl,
+        hasResendKey: Boolean(cfg.resendApiKey),
+        resendKeyMasked: mask(cfg.resendApiKey),
+        hasBrevoKey: Boolean(cfg.brevoApiKey),
+        brevoKeyMasked: mask(cfg.brevoApiKey),
+        hasRelayUrl: Boolean(cfg.relayUrl),
+        hasSmtpPass: Boolean(cfg.smtpPass),
+        diagnostics: getEmailDiagnostics(),
+      },
+    });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+router.put('/email-config', protect, adminOnly, async (req, res) => {
+  try {
+    const body = req.body || {};
+    const existing = await SiteSetting.findOne({ key: 'email_credentials' });
+    const prev = existing && existing.value && typeof existing.value === 'object' ? existing.value : {};
+
+    const updated = {
+      provider: typeof body.provider === 'string' && body.provider.trim() ? body.provider.trim().toLowerCase() : (prev.provider || 'auto'),
+      fromEmail: typeof body.fromEmail === 'string' && body.fromEmail.trim() ? body.fromEmail.trim() : (prev.fromEmail || '"Niyansh Pharma Wholesale" <info@niyanshpharma.com>'),
+      superAdminEmail: typeof body.superAdminEmail === 'string' && body.superAdminEmail.trim() ? body.superAdminEmail.trim() : (prev.superAdminEmail || 'info@niyanshpharma.com'),
+      smtpHost: typeof body.smtpHost === 'string' && body.smtpHost.trim() ? body.smtpHost.trim() : (prev.smtpHost || 'smtpout.secureserver.net'),
+      smtpPort: Number(body.smtpPort) || prev.smtpPort || 465,
+      smtpUser: typeof body.smtpUser === 'string' && body.smtpUser.trim() ? body.smtpUser.trim() : (prev.smtpUser || 'info@niyanshpharma.com'),
+      smtpPass: typeof body.smtpPass === 'string' && body.smtpPass.trim() ? body.smtpPass.trim() : (prev.smtpPass || ''),
+      resendApiKey: typeof body.resendApiKey === 'string' && body.resendApiKey.trim() ? body.resendApiKey.trim() : (body.clearResendKey ? '' : (prev.resendApiKey || '')),
+      brevoApiKey: typeof body.brevoApiKey === 'string' && body.brevoApiKey.trim() ? body.brevoApiKey.trim() : (body.clearBrevoKey ? '' : (prev.brevoApiKey || '')),
+      relayUrl: typeof body.relayUrl === 'string' ? body.relayUrl.trim() : (prev.relayUrl || ''),
+      relaySecret: typeof body.relaySecret === 'string' && body.relaySecret.trim() ? body.relaySecret.trim() : (prev.relaySecret || ''),
+    };
+
+    await SiteSetting.findOneAndUpdate(
+      { key: 'email_credentials' },
+      { value: updated },
+      { upsert: true, new: true, setDefaultsOnInsert: true }
+    );
+    invalidateEmailConfigCache();
+
+    return res.json({ success: true, message: 'Email gateway settings saved to MySQL database.' });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: 'Failed to save email settings: ' + err.message });
+  }
+});
+
+router.post('/email-test', protect, adminOnly, async (req, res) => {
+  try {
+    const cfg = await getResolvedEmailConfig();
+    const target = String(req.body?.to || req.user?.email || cfg.superAdminEmail || 'info@niyanshpharma.com').trim();
+    const result = await dispatchEmail({
+      to: target,
+      subject: 'Niyansh Pharma — Live Email Gateway Test',
+      html: `<div style="font-family:sans-serif;padding:20px;border:1px solid #cbd5e1;border-radius:10px;max-width:520px;">
+        <h2 style="color:#0c3d6c;margin-top:0;">Niyansh Pharma Email Gateway Active</h2>
+        <p>This confirms transactional KYC registration, approval, and rejection emails are working cleanly from your live server.</p>
+        <p style="font-size:12px;color:#64748b;">Sent at: ${new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })} IST</p>
+      </div>`,
+      text: 'Niyansh Pharma Email Gateway test succeeded.',
+      relayPayload: { type: 'test' },
+    });
+
+    if (!result.success) {
+      return res.status(502).json({
+        success: false,
+        message: result.error || 'Email delivery failed on live server.',
+        diagnostics: getEmailDiagnostics(),
+      });
+    }
+
+    return res.json({
+      success: true,
+      message: `Test email sent to ${target} via ${result.method}.`,
+      method: result.method,
+      messageId: result.messageId || null,
+    });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
   }
 });
 

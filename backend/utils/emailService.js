@@ -1,18 +1,87 @@
 const nodemailer = require('nodemailer');
+const SiteSetting = require('../models/SiteSetting');
+
+let cachedEmailConfig = null;
+let cachedEmailConfigAt = 0;
+const EMAIL_CONFIG_TTL_MS = 30 * 1000;
+
+const lastDiagnostics = {
+  lastAttemptAt: null,
+  lastSuccessAt: null,
+  lastMethod: null,
+  lastError: null,
+};
+
+function invalidateEmailConfigCache() {
+  cachedEmailConfig = null;
+  cachedEmailConfigAt = 0;
+}
+
+function getEmailDiagnostics() {
+  return { ...lastDiagnostics };
+}
 
 /**
- * Creates and returns configured Nodemailer transporter
- * Outgoing SMTP: Enterprise SSL Gateway (Port 465 SSL)
+ * Resolves live email gateway configuration from MySQL SiteSetting ('email_credentials')
+ * with process.env fallbacks. Supports HTTPS APIs (Resend, Brevo, Relay) + SMTP fallback.
  */
-function getTransporter() {
-  const host = process.env.SMTP_HOST || 'smtpout.secureserver.net';
-  const port = Number(process.env.SMTP_PORT) || 465;
-  const isSecure = process.env.SMTP_SECURE !== 'false' && (port === 465 || port === 993);
-  const user = process.env.SMTP_USER || process.env.EMAIL_USER || 'info@niyanshpharma.com';
-  const pass = process.env.SMTP_PASS || process.env.EMAIL_PASS || process.env.EMAIL_PASSWORD || '@Neeya232026';
+async function getResolvedEmailConfig() {
+  let dbCfg = {};
+  const now = Date.now();
+  if (cachedEmailConfig && now - cachedEmailConfigAt < EMAIL_CONFIG_TTL_MS) {
+    dbCfg = cachedEmailConfig;
+  } else {
+    try {
+      const setting = await SiteSetting.findOne({ key: 'email_credentials' });
+      dbCfg = setting && setting.value && typeof setting.value === 'object' ? setting.value : {};
+      cachedEmailConfig = dbCfg;
+      cachedEmailConfigAt = now;
+    } catch (_) {
+      dbCfg = cachedEmailConfig || {};
+    }
+  }
+
+  return {
+    provider: (dbCfg.provider || process.env.EMAIL_PROVIDER || 'auto').toLowerCase().trim(),
+    resendApiKey: String(dbCfg.resendApiKey || process.env.RESEND_API_KEY || '').trim(),
+    brevoApiKey: String(dbCfg.brevoApiKey || process.env.BREVO_API_KEY || '').trim(),
+    relayUrl: String(dbCfg.relayUrl || process.env.EMAIL_RELAY_URL || '').trim(),
+    relaySecret: String(dbCfg.relaySecret || process.env.EMAIL_RELAY_SECRET || '').trim(),
+    fromEmail: String(dbCfg.fromEmail || process.env.EMAIL_FROM || '"Niyansh Pharma Wholesale" <info@niyanshpharma.com>').trim(),
+    superAdminEmail: String(dbCfg.superAdminEmail || process.env.SUPERADMIN_EMAIL || 'info@niyanshpharma.com').trim(),
+    smtpHost: String(dbCfg.smtpHost || process.env.SMTP_HOST || 'smtpout.secureserver.net').trim(),
+    smtpPort: Number(dbCfg.smtpPort || process.env.SMTP_PORT || 465),
+    smtpUser: String(dbCfg.smtpUser || process.env.SMTP_USER || process.env.EMAIL_USER || 'info@niyanshpharma.com').trim(),
+    smtpPass: String(dbCfg.smtpPass || process.env.SMTP_PASS || process.env.EMAIL_PASS || process.env.EMAIL_PASSWORD || '@Neeya232026').trim(),
+  };
+}
+
+function parseSenderAddress(fromHeader) {
+  const raw = String(fromHeader || 'info@niyanshpharma.com').trim();
+  const match = raw.match(/^(?:"?([^"<]+)"?\s*)?<([^>]+)>$/);
+  if (match) {
+    return {
+      name: (match[1] || 'Niyansh Pharma').trim(),
+      email: match[2].trim(),
+    };
+  }
+  return { name: 'Niyansh Pharma', email: raw };
+}
+
+/**
+ * Creates a Nodemailer transporter for a specific host/port/TLS mode.
+ */
+function getTransporter(overrides = {}) {
+  const host = overrides.host || process.env.SMTP_HOST || 'smtpout.secureserver.net';
+  const port = Number(overrides.port || process.env.SMTP_PORT || 465);
+  const isSecure = overrides.secure !== undefined
+    ? Boolean(overrides.secure)
+    : (process.env.SMTP_SECURE !== 'false' && (port === 465 || port === 993));
+  const user = overrides.user || process.env.SMTP_USER || process.env.EMAIL_USER || 'info@niyanshpharma.com';
+  const pass = overrides.pass || process.env.SMTP_PASS || process.env.EMAIL_PASS || process.env.EMAIL_PASSWORD || '@Neeya232026';
 
   if (!pass) {
-    console.warn('[EmailService] SMTP_PASS not set. Email will not be dispatched to external SMTP.');
+    console.warn('[EmailService] SMTP_PASS not set. Email will not be dispatched via SMTP.');
     return null;
   }
 
@@ -24,10 +93,188 @@ function getTransporter() {
     tls: {
       rejectUnauthorized: false
     },
-    connectionTimeout: 15000,
-    greetingTimeout: 15000,
-    socketTimeout: 20000
+    connectionTimeout: 8000,
+    greetingTimeout: 8000,
+    socketTimeout: 12000
   });
+}
+
+async function sendViaResend({ apiKey, from, to, subject, html, text }) {
+  const res = await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${apiKey}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      from,
+      to: Array.isArray(to) ? to : [to],
+      subject,
+      html,
+      ...(text ? { text } : {}),
+    }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(data.message || data.error || `Resend HTTP ${res.status}`);
+  }
+  return { success: true, method: 'HTTPS_RESEND', messageId: data.id || null };
+}
+
+async function sendViaBrevo({ apiKey, from, to, subject, html, text }) {
+  const sender = parseSenderAddress(from);
+  const recipients = (Array.isArray(to) ? to : [to]).map((addr) => ({ email: String(addr).trim() }));
+  const res = await fetch('https://api.brevo.com/v3/smtp/email', {
+    method: 'POST',
+    headers: {
+      'api-key': apiKey,
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+    },
+    body: JSON.stringify({
+      sender,
+      to: recipients,
+      subject,
+      htmlContent: html,
+      ...(text ? { textContent: text } : {}),
+    }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(data.message || data.code || `Brevo HTTP ${res.status}`);
+  }
+  return { success: true, method: 'HTTPS_BREVO', messageId: data.messageId || null };
+}
+
+async function sendViaRelay({ relayUrl, relaySecret, from, to, subject, html, text, relayPayload = {} }) {
+  const res = await fetch(relayUrl, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(relaySecret ? { 'X-Relay-Secret': relaySecret } : {}),
+    },
+    body: JSON.stringify({
+      ...relayPayload,
+      to,
+      from,
+      subject,
+      html,
+      text,
+      secret: relaySecret || undefined,
+    }),
+  });
+  const rawText = await res.text().catch(() => '');
+  let data = {};
+  try { data = JSON.parse(rawText); } catch (_) {}
+  if (!res.ok || data.success === false) {
+    throw new Error(data.message || data.error || `Mail relay HTTP ${res.status}`);
+  }
+  return { success: true, method: 'HTTPS_RELAY', messageId: data.messageId || null };
+}
+
+/**
+ * Unified transactional email dispatcher:
+ * 1. Tries HTTPS Email APIs on Port 443 (Resend, Brevo, Relay) — bypasses PaaS SMTP firewall blocks.
+ * 2. Falls back to SMTP across candidate ports (configured port -> 587 STARTTLS -> 2525).
+ */
+async function dispatchEmail({ to, subject, html, text, from, relayPayload = {} }) {
+  lastDiagnostics.lastAttemptAt = new Date().toISOString();
+  const cfg = await getResolvedEmailConfig();
+  const fromAddress = from || cfg.fromEmail;
+  const errors = [];
+
+  const tryHttpsProviders = async () => {
+    const order = [];
+    if (cfg.provider === 'resend' && cfg.resendApiKey) order.push('resend');
+    else if (cfg.provider === 'brevo' && cfg.brevoApiKey) order.push('brevo');
+    else if (cfg.provider === 'relay' && cfg.relayUrl) order.push('relay');
+    else {
+      if (cfg.brevoApiKey) order.push('brevo');
+      if (cfg.resendApiKey) order.push('resend');
+      if (cfg.relayUrl) order.push('relay');
+    }
+
+    for (const p of order) {
+      try {
+        let result;
+        if (p === 'resend') {
+          result = await sendViaResend({ apiKey: cfg.resendApiKey, from: fromAddress, to, subject, html, text });
+        } else if (p === 'brevo') {
+          result = await sendViaBrevo({ apiKey: cfg.brevoApiKey, from: fromAddress, to, subject, html, text });
+        } else {
+          result = await sendViaRelay({
+            relayUrl: cfg.relayUrl,
+            relaySecret: cfg.relaySecret,
+            from: fromAddress,
+            to,
+            subject,
+            html,
+            text,
+            relayPayload,
+          });
+        }
+        lastDiagnostics.lastSuccessAt = new Date().toISOString();
+        lastDiagnostics.lastMethod = result.method;
+        lastDiagnostics.lastError = null;
+        return result;
+      } catch (err) {
+        errors.push(`${p.toUpperCase()}: ${err.message}`);
+      }
+    }
+    return null;
+  };
+
+  if (cfg.provider !== 'smtp') {
+    const httpsResult = await tryHttpsProviders();
+    if (httpsResult) return httpsResult;
+  }
+
+  // SMTP cascade (tries configured port, then 587 STARTTLS, then 2525 if blocked/refused)
+  const portCandidates = [];
+  const primaryPort = cfg.smtpPort || 465;
+  portCandidates.push({ port: primaryPort, secure: primaryPort === 465 || primaryPort === 993 });
+  if (primaryPort !== 587) portCandidates.push({ port: 587, secure: false });
+  if (primaryPort !== 2525) portCandidates.push({ port: 2525, secure: false });
+
+  for (const candidate of portCandidates) {
+    const transporter = getTransporter({
+      host: cfg.smtpHost,
+      port: candidate.port,
+      secure: candidate.secure,
+      user: cfg.smtpUser,
+      pass: cfg.smtpPass,
+    });
+    if (!transporter) {
+      errors.push('SMTP: password not configured');
+      break;
+    }
+
+    try {
+      const info = await transporter.sendMail({
+        from: fromAddress,
+        to,
+        subject,
+        ...(text ? { text } : {}),
+        html,
+      });
+      lastDiagnostics.lastSuccessAt = new Date().toISOString();
+      lastDiagnostics.lastMethod = `SMTP_${candidate.port}`;
+      lastDiagnostics.lastError = null;
+      return {
+        success: true,
+        method: `SMTP_${candidate.port}`,
+        messageId: info.messageId,
+      };
+    } catch (smtpErr) {
+      errors.push(`SMTP:${candidate.port}: ${smtpErr.message}`);
+      const isSocketBlock = /EACCES|ECONNREFUSED|ETIMEDOUT|ENETUNREACH/i.test(smtpErr.message || '');
+      if (!isSocketBlock) break;
+    }
+  }
+
+  const combinedError = errors.join(' | ') || 'No working email transport configured';
+  lastDiagnostics.lastError = combinedError;
+  return { success: false, error: combinedError };
 }
 
 /**
@@ -72,8 +319,6 @@ async function sendAdminWelcomeEmail({
   isUpdate = false
 }) {
   try {
-    const transporter = getTransporter();
-    const fromAddress = process.env.EMAIL_FROM || '"Niyansh Pharma" <info@niyanshpharma.com>';
     const loginUrl = 'https://niyanshpharma.com/admin';
     const gifUrl = 'https://niyanshpharma.com/niyansh.gif';
     const darkLogoUrl = 'https://niyanshpharma.com/logo-dark.png';
@@ -551,27 +796,18 @@ async function sendAdminWelcomeEmail({
 </html>
     `;
 
-    if (!transporter) {
-      console.log(`[EmailService - MOCK/PENDING] Welcome email prepared for ${to} (${name}) but SMTP_PASS is pending. Password: ${password}`);
-      return {
-        success: false,
-        pendingConfig: true,
-        message: 'SMTP credentials pending. Email queued/preview generated.'
-      };
-    }
-
-    const info = await transporter.sendMail({
-      from: fromAddress,
+    const result = await dispatchEmail({
       to,
       subject: emailSubject,
-      html: htmlContent
+      html: htmlContent,
     });
 
-    console.log(`[EmailService] Admin welcome email successfully dispatched to ${to}. MessageId: ${info.messageId}`);
-    return {
-      success: true,
-      messageId: info.messageId
-    };
+    if (result.success) {
+      console.log(`[EmailService] Admin welcome email dispatched to ${to} via ${result.method}.`);
+    } else {
+      console.error(`[EmailService] Error dispatching welcome email to ${to}:`, result.error);
+    }
+    return result;
   } catch (err) {
     console.error(`[EmailService] Error dispatching welcome email to ${to}:`, err.message);
     return {
@@ -588,8 +824,6 @@ async function sendAdminWelcomeEmail({
  */
 async function sendChemistRegistrationPendingEmail({ to, name, companyName, drugLicense, dl1, dl2, pan, gstin, phone }) {
   try {
-    const transporter = getTransporter();
-    const fromAddress = process.env.EMAIL_FROM || '"Niyansh Pharma Wholesale" <info@niyanshpharma.com>';
     const gifUrl = 'https://niyanshpharma.com/niyansh.gif';
     const emailSubject = `📋 Niyansh Pharma — Chemist Registration Received & Under Verification (${companyName || 'Retail Pharmacy'})`;
     const form20 = dl1 || (drugLicense ? drugLicense.split('/')[0]?.trim() : '') || 'Submitted';
@@ -730,7 +964,7 @@ async function sendChemistRegistrationPendingEmail({ to, name, companyName, drug
                 <h3 style="margin: 0 0 8px 0; font-size: 14px; color: #1e40af; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px;">Next Steps:</h3>
                 <ul style="margin: 0; padding-left: 18px; font-size: 13px; color: #1e3a8a; line-height: 1.6;">
                   <li>Our regulatory compliance desk is currently validating your Form 20, Form 21, and PAN records.</li>
-                  <li>Within <strong>24 hours</strong>, upon SuperAdmin approval, you will receive an official activation email containing your <strong>Wholesale B2B Username &amp; Password</strong>.</li>
+                  <li>Within <strong>24 hours</strong>, our admin team will review your application, contact you if needed, and send your activation email containing your <strong>Wholesale B2B Username &amp; Password</strong>.</li>
                   <li>Once activated, you can immediately log in to access confidential PTR trade rates, manufacturer 10+1 schemes, and same-day dispatch.</li>
                 </ul>
               </div>
@@ -758,41 +992,19 @@ async function sendChemistRegistrationPendingEmail({ to, name, companyName, drug
 </html>
     `;
 
-    if (!transporter) {
-      if (typeof fetch === 'function') {
-        const phpRes = await fetch('https://niyanshpharma.com/api/send_chemist_mail.php', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ type: 'pending', to, name, companyName, dl1, dl2, pan, gstin, phone })
-        }).catch(() => null);
-        if (phpRes && phpRes.ok) return { success: true, method: 'PHP_MAIL' };
-      }
-      console.log(`[EmailService - PENDING] Chemist registration pending email prepared for ${to}`);
-      return { success: false, pendingConfig: true };
-    }
+    const result = await dispatchEmail({
+      to,
+      subject: emailSubject,
+      html: htmlContent,
+      relayPayload: { type: 'pending', name, companyName, dl1, dl2, pan, gstin, phone },
+    });
 
-    try {
-      const info = await transporter.sendMail({
-        from: fromAddress,
-        to,
-        subject: emailSubject,
-        html: htmlContent
-      });
-
-      console.log(`[EmailService] Chemist pending email sent to ${to}. MessageId: ${info.messageId}`);
-      return { success: true, messageId: info.messageId };
-    } catch (smtpErr) {
-      console.warn(`[EmailService] SMTP error, triggering GoDaddy PHP mailer fallback:`, smtpErr.message);
-      if (typeof fetch === 'function') {
-        const phpRes = await fetch('https://niyanshpharma.com/api/send_chemist_mail.php', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ type: 'pending', to, name, companyName, dl1, dl2, pan, gstin, phone })
-        }).catch(() => null);
-        if (phpRes && phpRes.ok) return { success: true, method: 'PHP_MAIL_FALLBACK' };
-      }
-      throw smtpErr;
+    if (result.success) {
+      console.log(`[EmailService] Chemist pending email sent to ${to} via ${result.method}.`);
+    } else {
+      console.error(`[EmailService] Error sending chemist pending email to ${to}:`, result.error);
     }
+    return result;
   } catch (err) {
     console.error(`[EmailService] Error sending chemist pending email to ${to}:`, err.message);
     return { success: false, error: err.message };
@@ -805,8 +1017,6 @@ async function sendChemistRegistrationPendingEmail({ to, name, companyName, drug
  */
 async function sendChemistApprovalEmail({ to, name, companyName, email, plainPassword, drugLicense }) {
   try {
-    const transporter = getTransporter();
-    const fromAddress = process.env.EMAIL_FROM || '"Niyansh Pharma Wholesale" <info@niyanshpharma.com>';
     const gifUrl = 'https://niyanshpharma.com/niyansh.gif';
     const emailSubject = `🎉 Congratulations! Your Niyansh Pharma Wholesale Account is Approved & Active (${companyName || 'Retail Pharmacy'})`;
     const passwordDisplay = plainPassword ? plainPassword : 'Your chosen password at registration';
@@ -952,41 +1162,19 @@ async function sendChemistApprovalEmail({ to, name, companyName, email, plainPas
 </html>
     `;
 
-    if (!transporter) {
-      if (typeof fetch === 'function') {
-        const phpRes = await fetch('https://niyanshpharma.com/api/send_chemist_mail.php', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ type: 'approval', to, name, companyName, plainPassword, drugLicense })
-        }).catch(() => null);
-        if (phpRes && phpRes.ok) return { success: true, method: 'PHP_MAIL' };
-      }
-      console.log(`[EmailService - PENDING] Chemist approval email prepared for ${to}. Password: ${passwordDisplay}`);
-      return { success: false, pendingConfig: true };
-    }
+    const result = await dispatchEmail({
+      to,
+      subject: emailSubject,
+      html: htmlContent,
+      relayPayload: { type: 'approval', name, companyName, plainPassword, drugLicense },
+    });
 
-    try {
-      const info = await transporter.sendMail({
-        from: fromAddress,
-        to,
-        subject: emailSubject,
-        html: htmlContent
-      });
-
-      console.log(`[EmailService] Chemist approval email successfully sent to ${to}. MessageId: ${info.messageId}`);
-      return { success: true, messageId: info.messageId };
-    } catch (smtpErr) {
-      console.warn(`[EmailService] SMTP error, triggering GoDaddy PHP mailer fallback:`, smtpErr.message);
-      if (typeof fetch === 'function') {
-        const phpRes = await fetch('https://niyanshpharma.com/api/send_chemist_mail.php', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ type: 'approval', to, name, companyName, plainPassword, drugLicense })
-        }).catch(() => null);
-        if (phpRes && phpRes.ok) return { success: true, method: 'PHP_MAIL_FALLBACK' };
-      }
-      throw smtpErr;
+    if (result.success) {
+      console.log(`[EmailService] Chemist approval email sent to ${to} via ${result.method}.`);
+    } else {
+      console.error(`[EmailService] Error sending chemist approval email to ${to}:`, result.error);
     }
+    return result;
   } catch (err) {
     console.error(`[EmailService] Error sending chemist approval email to ${to}:`, err.message);
     return { success: false, error: err.message };
@@ -999,8 +1187,6 @@ async function sendChemistApprovalEmail({ to, name, companyName, email, plainPas
  */
 async function sendChemistRejectionEmail({ to, name, companyName, reason }) {
   try {
-    const transporter = getTransporter();
-    const fromAddress = process.env.EMAIL_FROM || '"Niyansh Pharma Wholesale" <info@niyanshpharma.com>';
     const gifUrl = 'https://niyanshpharma.com/niyansh.gif';
     const emailSubject = `⚠️ Niyansh Pharma — Chemist Account Verification Notice (${companyName || 'Retail Pharmacy'})`;
 
@@ -1111,38 +1297,17 @@ async function sendChemistRejectionEmail({ to, name, companyName, reason }) {
 </html>
     `;
 
-    if (!transporter) {
-      if (typeof fetch === 'function') {
-        const phpRes = await fetch('https://niyanshpharma.com/api/send_chemist_mail.php', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ type: 'rejection', to, name, companyName, reason })
-        }).catch(() => null);
-        if (phpRes && phpRes.ok) return { success: true, method: 'PHP_MAIL' };
-      }
-      return { success: false, pendingConfig: true };
-    }
+    const result = await dispatchEmail({
+      to,
+      subject: emailSubject,
+      html: htmlContent,
+      relayPayload: { type: 'rejection', name, companyName, reason },
+    });
 
-    try {
-      const info = await transporter.sendMail({
-        from: fromAddress,
-        to,
-        subject: emailSubject,
-        html: htmlContent
-      });
-      return { success: true, messageId: info.messageId };
-    } catch (smtpErr) {
-      console.warn(`[EmailService] Rejection SMTP error, triggering GoDaddy PHP mailer fallback:`, smtpErr.message);
-      if (typeof fetch === 'function') {
-        const phpRes = await fetch('https://niyanshpharma.com/api/send_chemist_mail.php', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ type: 'rejection', to, name, companyName, reason })
-        }).catch(() => null);
-        if (phpRes && phpRes.ok) return { success: true, method: 'PHP_MAIL_FALLBACK' };
-      }
-      throw smtpErr;
+    if (!result.success) {
+      console.error(`[EmailService] Error sending chemist rejection email to ${to}:`, result.error);
     }
+    return result;
   } catch (err) {
     return { success: false, error: err.message };
   }
@@ -1155,9 +1320,8 @@ async function sendChemistRejectionEmail({ to, name, companyName, reason }) {
  */
 async function sendSuperAdminNewChemistAlertEmail({ storeName, contactPerson, email, phone, dl1, dl2, pan, gstin, registeredAt }) {
   try {
-    const transporter = getTransporter();
-    const fromAddress = process.env.EMAIL_FROM || '"Niyansh Pharma System" <info@niyanshpharma.com>';
-    const superAdminRecipient = process.env.SUPERADMIN_EMAIL || 'info@niyanshpharma.com';
+    const cfg = await getResolvedEmailConfig();
+    const superAdminRecipient = cfg.superAdminEmail || 'info@niyanshpharma.com';
     const gifUrl = 'https://niyanshpharma.com/niyansh.gif';
     const emailSubject = `🚨 [Action Required] New Chemist KYC Application: "${storeName}" — Review Documents`;
 
@@ -1294,14 +1458,16 @@ async function sendSuperAdminNewChemistAlertEmail({ storeName, contactPerson, em
 </html>
     `;
 
-    if (!transporter) return { success: false, pendingConfig: true };
-    const info = await transporter.sendMail({
-      from: fromAddress,
+    const result = await dispatchEmail({
       to: superAdminRecipient,
       subject: emailSubject,
-      html: htmlContent
+      html: htmlContent,
+      relayPayload: { type: 'admin_alert', storeName, contactPerson, applicantEmail: email, phone, dl1, dl2, pan, gstin },
     });
-    return { success: true, messageId: info.messageId };
+    if (!result.success) {
+      console.warn('[Admin Alert Email] notice:', result.error);
+    }
+    return result;
   } catch (err) {
     console.warn('[Admin Alert Email] notice:', err.message);
     return { success: false, error: err.message };
@@ -1325,8 +1491,6 @@ async function sendPasswordRecoveryEmail({
   denyUrl
 }) {
   try {
-    const transporter = getTransporter();
-    const fromAddress = process.env.EMAIL_FROM || '"Niyansh Pharma" <info@niyanshpharma.com>';
     const emailSubject = 'niyanshpharma.com: Password recovery';
     const recipientName = name || 'Valued Partner';
     const safeEmail = email || to;
@@ -1460,19 +1624,14 @@ ${safeDenyUrl}
 </body>
 </html>`;
 
-    if (!transporter) {
-      return { success: false, pendingConfig: true, html: htmlContent, text: textContent };
-    }
-
-    const info = await transporter.sendMail({
-      from: fromAddress,
+    const result = await dispatchEmail({
       to,
       subject: emailSubject,
       text: textContent,
-      html: htmlContent
+      html: htmlContent,
     });
 
-    return { success: true, messageId: info.messageId, html: htmlContent, text: textContent };
+    return { ...result, html: htmlContent, text: textContent };
   } catch (err) {
     console.error('[EmailService] Password recovery email error:', err.message);
     return { success: false, error: err.message };
@@ -1481,6 +1640,10 @@ ${safeDenyUrl}
 
 module.exports = {
   getTransporter,
+  getResolvedEmailConfig,
+  invalidateEmailConfigCache,
+  getEmailDiagnostics,
+  dispatchEmail,
   sendAdminWelcomeEmail,
   sendChemistRegistrationPendingEmail,
   sendSuperAdminNewChemistAlertEmail,

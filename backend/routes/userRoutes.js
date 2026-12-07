@@ -251,41 +251,65 @@ router.post('/register', async (req, res) => {
       email: normalizedEmail,
       role: { $nin: ['admin', 'superadmin'] }
     });
-    if (userExists) {
+    if (userExists && userExists.status !== 'rejected') {
       return res.status(400).json({ message: 'A chemist account already exists with this email address.' });
     }
 
-    // 3. Resolve all uploaded documents to persistent Base64 Data URLs so they are stored directly in MongoDB Atlas Cloud
+    // 3. Resolve all uploaded documents to persistent Base64 Data URLs
     const cloudGstinDoc = resolveCloudDoc(gstinDoc);
     const cloudPanDoc = resolveCloudDoc(panDoc);
     const cloudDl1Doc = resolveCloudDoc(drugLicense1Doc);
     const cloudDl2Doc = resolveCloudDoc(drugLicense2Doc);
 
-    const user = await User.create({
-      name: name.trim(),
-      email: normalizedEmail,
-      password,
-      companyName: companyName.trim(),
-      gstin: normalizedGstin,
-      pan: normalizedPan,
-      drugLicense: dl1,
-      drugLicense1: dl1,
-      drugLicense2: dl2,
-      gstinDoc: cloudGstinDoc,
-      panDoc: cloudPanDoc,
-      drugLicense1Doc: cloudDl1Doc,
-      drugLicense2Doc: cloudDl2Doc,
-      phone: sanitizedPhone,
-      role: 'retailer',
-      isActive: false, // Inactive until Superadmin verifies documents and grants approval
-      isApproved: false,
-      status: 'pending'
-    });
+    let user;
+    if (userExists && userExists.status === 'rejected') {
+      userExists.name = name.trim();
+      userExists.password = password;
+      userExists.companyName = companyName.trim();
+      userExists.gstin = normalizedGstin;
+      userExists.pan = normalizedPan;
+      userExists.drugLicense = dl1;
+      userExists.drugLicense1 = dl1;
+      userExists.drugLicense2 = dl2;
+      userExists.gstinDoc = cloudGstinDoc;
+      userExists.panDoc = cloudPanDoc;
+      userExists.drugLicense1Doc = cloudDl1Doc;
+      userExists.drugLicense2Doc = cloudDl2Doc;
+      userExists.phone = sanitizedPhone;
+      userExists.isActive = false;
+      userExists.isApproved = false;
+      userExists.status = 'pending';
+      userExists.rejectionReason = '';
+      user = await userExists.save();
+    } else {
+      user = await User.create({
+        name: name.trim(),
+        email: normalizedEmail,
+        password,
+        companyName: companyName.trim(),
+        gstin: normalizedGstin,
+        pan: normalizedPan,
+        drugLicense: dl1,
+        drugLicense1: dl1,
+        drugLicense2: dl2,
+        gstinDoc: cloudGstinDoc,
+        panDoc: cloudPanDoc,
+        drugLicense1Doc: cloudDl1Doc,
+        drugLicense2Doc: cloudDl2Doc,
+        phone: sanitizedPhone,
+        role: 'retailer',
+        isActive: false, // Inactive until Superadmin verifies documents and grants approval
+        isApproved: false,
+        status: 'pending'
+      });
+    }
 
     if (user) {
-      // 1. Dispatch background acknowledgment email to chemist with Document Security Guarantee & SuperAdmin Alert (Awaited with 4s timeout)
+      // 1. Dispatch acknowledgment email to chemist + alert email to info@niyanshpharma.com
+      let chemistMailResult = null;
+      let adminMailResult = null;
       try {
-        await Promise.race([
+        const settled = await Promise.race([
           Promise.allSettled([
             sendChemistRegistrationPendingEmail({
               to: user.email,
@@ -310,11 +334,22 @@ router.post('/register', async (req, res) => {
               registeredAt: user.createdAt
             })
           ]),
-          new Promise((resolve) => setTimeout(resolve, 4000))
+          new Promise((resolve) => setTimeout(() => resolve(null), 8000))
         ]);
+        if (Array.isArray(settled)) {
+          chemistMailResult = settled[0]?.status === 'fulfilled' ? settled[0].value : { success: false, error: settled[0]?.reason?.message };
+          adminMailResult = settled[1]?.status === 'fulfilled' ? settled[1].value : { success: false, error: settled[1]?.reason?.message };
+        }
       } catch (mailErr) {
         console.warn('[Register] Email dispatch notice:', mailErr.message);
       }
+
+      const emailStatus = {
+        chemistSent: Boolean(chemistMailResult?.success),
+        adminAlertSent: Boolean(adminMailResult?.success),
+        method: chemistMailResult?.method || adminMailResult?.method || null,
+        error: (!chemistMailResult?.success ? chemistMailResult?.error : null) || (!adminMailResult?.success ? adminMailResult?.error : null) || null,
+      };
 
       logAuditEvent({
         req,
@@ -323,13 +358,14 @@ router.post('/register', async (req, res) => {
         category: 'AUTH',
         targetId: String(user._id),
         targetName: user.companyName,
-        details: `Chemist registered: ${user.companyName} (${user.email}). Status: Pending verification.`
+        details: `Chemist registered: ${user.companyName} (${user.email}). Status: Pending verification. Email dispatched: ${emailStatus.chemistSent} / Admin alert: ${emailStatus.adminAlertSent}`
       });
 
       return res.status(201).json({
         success: true,
         isApproved: false,
         status: 'pending',
+        emailStatus,
         message: 'Registration submitted successfully! Your Drug Licenses (Form 20 & 21) and KYC documents are under review. Approval will be granted within 24 hours and credentials sent to your registered email.',
         _id: user._id,
         name: user.name,
@@ -1445,6 +1481,9 @@ router.post('/chemists/:id/approve', protect, adminOnly, async (req, res) => {
     if (!chemist) {
       return res.status(404).json({ success: false, message: 'Chemist not found' });
     }
+    if (chemist.role === 'admin' || chemist.role === 'superadmin') {
+      return res.status(403).json({ success: false, message: 'Cannot approve/modify admin account via chemist endpoint' });
+    }
 
     chemist.isApproved = true;
     chemist.status = 'approved';
@@ -1458,17 +1497,22 @@ router.post('/chemists/:id/approve', protect, adminOnly, async (req, res) => {
     await chemist.save();
 
     // Send Activation Email without overwriting the user's chosen registration password
+    let mailResult = { success: false, error: 'Email dispatch not attempted' };
     try {
-      await sendChemistApprovalEmail({
-        to: chemist.email,
-        name: chemist.name,
-        companyName: chemist.companyName,
-        email: chemist.email,
-        plainPassword: explicitPassword,
-        drugLicense: chemist.drugLicense1 || chemist.drugLicense || ''
-      });
+      mailResult = await Promise.race([
+        sendChemistApprovalEmail({
+          to: chemist.email,
+          name: chemist.name,
+          companyName: chemist.companyName,
+          email: chemist.email,
+          plainPassword: explicitPassword,
+          drugLicense: chemist.drugLicense1 || chemist.drugLicense || ''
+        }),
+        new Promise((resolve) => setTimeout(() => resolve({ success: false, error: 'Email dispatch timed out' }), 8000))
+      ]);
     } catch (mailErr) {
       console.warn('[Chemist Approval] Email notification notice:', mailErr.message);
+      mailResult = { success: false, error: mailErr.message };
     }
 
     logAuditEvent({
@@ -1478,12 +1522,17 @@ router.post('/chemists/:id/approve', protect, adminOnly, async (req, res) => {
       category: 'AUTH',
       targetId: String(chemist._id),
       targetName: chemist.companyName,
-      details: `Approved chemist ${chemist.companyName} (${chemist.email}). Login activated.`
+      details: `Approved chemist ${chemist.companyName} (${chemist.email}). Login activated. Email sent: ${Boolean(mailResult?.success)}`
     });
 
     return res.json({
       success: true,
-      message: `Chemist "${chemist.companyName}" successfully approved! Login activated and email dispatched.`,
+      emailSent: Boolean(mailResult?.success),
+      emailMethod: mailResult?.method || null,
+      emailError: mailResult?.success ? null : (mailResult?.error || 'Email gateway blocked or unconfigured'),
+      message: mailResult?.success
+        ? `Chemist "${chemist.companyName}" approved & activation email sent to ${chemist.email}!`
+        : `Chemist "${chemist.companyName}" approved in database, but email failed (${mailResult?.error || 'transport unavailable'}).`,
       chemist
     });
   } catch (err) {
@@ -1504,6 +1553,9 @@ router.post('/chemists/:id/reject', protect, adminOnly, async (req, res) => {
     if (!chemist) {
       return res.status(404).json({ success: false, message: 'Chemist not found' });
     }
+    if (chemist.role === 'admin' || chemist.role === 'superadmin') {
+      return res.status(403).json({ success: false, message: 'Cannot reject admin account via chemist endpoint' });
+    }
 
     chemist.isApproved = false;
     chemist.status = 'rejected';
@@ -1511,18 +1563,20 @@ router.post('/chemists/:id/reject', protect, adminOnly, async (req, res) => {
     chemist.rejectionReason = reason?.trim() || 'KYC Documents or Drug License Verification Failed';
     await chemist.save();
 
+    let mailResult = { success: false, error: 'Email dispatch not attempted' };
     try {
-      await Promise.race([
+      mailResult = await Promise.race([
         sendChemistRejectionEmail({
           to: chemist.email,
           name: chemist.name,
           companyName: chemist.companyName,
           reason: chemist.rejectionReason
         }),
-        new Promise((resolve) => setTimeout(resolve, 3500))
+        new Promise((resolve) => setTimeout(() => resolve({ success: false, error: 'Email dispatch timed out' }), 8000))
       ]);
     } catch (e) {
       console.warn('[Chemist Rejection] Email notification notice:', e.message);
+      mailResult = { success: false, error: e.message };
     }
 
     logAuditEvent({
@@ -1532,12 +1586,17 @@ router.post('/chemists/:id/reject', protect, adminOnly, async (req, res) => {
       category: 'AUTH',
       targetId: String(chemist._id),
       targetName: chemist.companyName,
-      details: `Rejected chemist ${chemist.companyName} (${chemist.email}). Reason: ${chemist.rejectionReason}`
+      details: `Rejected chemist ${chemist.companyName} (${chemist.email}). Reason: ${chemist.rejectionReason}. Email sent: ${Boolean(mailResult?.success)}`
     });
 
     return res.json({
       success: true,
-      message: `Chemist application marked as rejected: ${chemist.rejectionReason}`,
+      emailSent: Boolean(mailResult?.success),
+      emailMethod: mailResult?.method || null,
+      emailError: mailResult?.success ? null : (mailResult?.error || 'Email gateway blocked or unconfigured'),
+      message: mailResult?.success
+        ? `Chemist application rejected and notification email sent to ${chemist.email}.`
+        : `Chemist application marked as rejected in database, but rejection email failed (${mailResult?.error || 'transport unavailable'}).`,
       chemist
     });
   } catch (err) {
@@ -1582,9 +1641,19 @@ router.post('/chemists/:id/resend-credentials', protect, adminOnly, async (req, 
       drugLicense: chemist?.drugLicense1 || chemist?.drugLicense || req.body.drugLicense || 'Submitted & Verified'
     });
 
+    if (!mailResult?.success) {
+      return res.status(502).json({
+        success: false,
+        emailSent: false,
+        message: mailResult?.error || 'Email delivery failed on live server. Configure HTTPS Email Gateway (Brevo/Resend/Relay).'
+      });
+    }
+
     return res.json({
       success: true,
-      message: `Credentials email resent to ${recipient}`,
+      emailSent: true,
+      emailMethod: mailResult?.method || null,
+      message: `Credentials email sent to ${recipient} via ${mailResult?.method || 'Email Gateway'}`,
       messageId: mailResult?.messageId
     });
   } catch (err) {
@@ -1616,8 +1685,18 @@ router.post('/send-approval-email', protect, adminOnly, async (req, res) => {
       drugLicense: drugLicense || 'Submitted & Verified'
     });
 
+    if (!mailResult?.success) {
+      return res.status(502).json({
+        success: false,
+        emailSent: false,
+        message: mailResult?.error || 'Email delivery failed on live server.'
+      });
+    }
+
     return res.json({
       success: true,
+      emailSent: true,
+      emailMethod: mailResult?.method || null,
       message: `Approval & credentials email dispatched to ${recipient}`,
       messageId: mailResult?.messageId,
       credentials: {
@@ -1652,25 +1731,63 @@ router.get('/validate-session', protect, async (req, res) => {
   });
 });
 
-// @desc    Delete Chemist registration entry
+// @desc    Delete Chemist registration entry permanently from MySQL database
 // @route   DELETE /api/users/chemists/:id
 // @access  SuperAdmin & Admin
 router.delete('/chemists/:id', protect, adminOnly, async (req, res) => {
   try {
     const { id } = req.params;
     const chemist = await User.findById(id);
-    const email = chemist?.email;
-    await User.findByIdAndDelete(id);
+
+    if (!chemist) {
+      return res.status(404).json({
+        success: false,
+        message: 'Chemist record not found in database'
+      });
+    }
+
+    if (chemist.role === 'admin' || chemist.role === 'superadmin') {
+      return res.status(403).json({
+        success: false,
+        message: 'Cannot delete admin accounts via chemist endpoint'
+      });
+    }
+
+    const email = chemist.email;
+    const companyName = chemist.companyName || chemist.name;
+    const deleted = await User.findByIdAndDelete(id);
+    if (!deleted) {
+      return res.status(500).json({
+        success: false,
+        message: 'Failed to delete chemist record from database'
+      });
+    }
+
+    // Double-check DB deletion
+    const remaining = await User.findById(id);
+    if (remaining) {
+      await User.deleteOne({ _id: String(id) });
+    }
+
+    logAuditEvent({
+      req,
+      user: req.user,
+      action: 'CHEMIST_DELETED',
+      category: 'AUTH',
+      targetId: String(id),
+      targetName: companyName,
+      details: `Permanently deleted chemist "${companyName}" (${email}) from database.`
+    });
 
     return res.json({
       success: true,
-      message: 'Chemist record deleted successfully',
+      message: `Chemist "${companyName}" permanently deleted from database.`,
       deletedId: id,
       deletedEmail: email
     });
   } catch (err) {
     console.error('Error deleting chemist:', err);
-    return res.status(500).json({ success: false, message: 'Failed to delete chemist' });
+    return res.status(500).json({ success: false, message: 'Failed to delete chemist: ' + err.message });
   }
 });
 
