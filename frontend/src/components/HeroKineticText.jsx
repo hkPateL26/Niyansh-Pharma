@@ -70,8 +70,8 @@ export function TypewriterSpan({
 }
 
 /**
- * Zero-CLS kinetic hero headline: renders a hidden static clone to lock multi-line height
- * while lead text glides in and highlight text types smoothly on slide transitions.
+ * Zero-CLS kinetic hero headline: renders a hidden static clone to lock exact multi-line footprint
+ * while lead text and teal highlight phrase reveal via clean upward masked glide (no jittery cursor).
  */
 export function HeroAnimatedHeadline({
   lead = '',
@@ -96,7 +96,7 @@ export function HeroAnimatedHeadline({
 
   return (
     <div style={{ position: 'relative' }}>
-      {/* Invisible footprint locks exact line-height before typing starts (0.000 CLS) */}
+      {/* Invisible footprint locks exact line-height before animation starts (0.000 CLS) */}
       <h1
         style={{
           ...style,
@@ -122,28 +122,30 @@ export function HeroAnimatedHeadline({
       >
         {cleanLead && (
           <m.span
-            initial={{ opacity: 0, y: 10 }}
+            initial={{ opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.28, ease: HERO_EASE_OUT }}
-            style={{ display: 'inline' }}
+            transition={{ duration: 0.34, ease: HERO_EASE_OUT }}
+            style={{ display: 'inline-block' }}
           >
             {cleanLead}{' '}
           </m.span>
         )}
         {cleanHighlight && (
-          <TypewriterSpan
-            text={cleanHighlight}
-            delayMs={cleanLead ? 95 : 35}
-            speedMs={24}
-            style={{ color: '#5eead4' }}
-          />
+          <m.span
+            initial={{ opacity: 0, y: 14 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.38, delay: cleanLead ? 0.06 : 0, ease: HERO_EASE_OUT }}
+            style={{ color: '#5eead4', display: 'inline-block' }}
+          >
+            {cleanHighlight}
+          </m.span>
         )}
         {cleanTail && (
           <m.span
-            initial={{ opacity: 0, y: 6 }}
+            initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.28, delay: 0.26, ease: HERO_EASE_OUT }}
-            style={{ display: 'inline' }}
+            transition={{ duration: 0.34, delay: 0.12, ease: HERO_EASE_OUT }}
+            style={{ display: 'inline-block' }}
           >
             {' '}{cleanTail}
           </m.span>

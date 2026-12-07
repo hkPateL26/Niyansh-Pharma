@@ -8,7 +8,7 @@ import {
 import { useLanguage } from '../context/LanguageContext';
 import AnimatedCounter from '../components/AnimatedCounter';
 import HeroSlider from '../components/HeroSlider';
-import { HeroAnimatedHeadline, TypewriterSpan, HERO_EASE_OUT } from '../components/HeroKineticText';
+import { HeroAnimatedHeadline, HERO_EASE_OUT } from '../components/HeroKineticText';
 import ErrorBoundary from '../components/ErrorBoundary';
 import {
   EnterpriseReveal,
@@ -43,22 +43,6 @@ function Home({ addToCart }) {
 
     mm.add('(min-width: 1024px) and (prefers-reduced-motion: no-preference)', () => {
       const ctx = gsap.context(() => {
-        const heroEl = homeRootRef.current.querySelector('.home-hero-section');
-        const crestEl = homeRootRef.current.querySelector('.np-hero-logo-crest');
-        if (heroEl && crestEl) {
-          gsap.to(crestEl, {
-            yPercent: 18,
-            rotation: 12,
-            ease: 'none',
-            scrollTrigger: {
-              trigger: heroEl,
-              start: 'top top',
-              end: 'bottom top',
-              scrub: true,
-            },
-          });
-        }
-
         const stepsGrid = homeRootRef.current.querySelector('.pharma-steps-grid');
         const stepsLine = homeRootRef.current.querySelector('.np-steps-progress-line');
         const stepCards = Array.from(homeRootRef.current.querySelectorAll('.pharma-step-card'));
@@ -528,41 +512,29 @@ function Home({ addToCart }) {
       
       {/* Clinical Enterprise Hero Section */}
       <section className="home-hero-section np-hero-clinical" style={heroBgImage ? {
-        backgroundImage: `linear-gradient(145deg, rgba(7, 34, 59, 0.94), rgba(10, 48, 82, 0.92)), url("${heroBgImage}")`,
+        backgroundImage: `linear-gradient(145deg, rgba(7, 34, 59, 0.95), rgba(10, 48, 82, 0.92)), url("${heroBgImage}")`,
         backgroundSize: 'cover',
         backgroundPosition: 'center',
         color: '#ffffff',
-        padding: 'clamp(28px, 4.2vw, 46px) 0 clamp(26px, 4vw, 42px) 0'
+        padding: 'clamp(22px, 3vw, 34px) 0 clamp(22px, 2.8vw, 32px) 0'
       } : {
         color: '#ffffff',
-        padding: 'clamp(28px, 4.2vw, 46px) 0 clamp(26px, 4vw, 42px) 0'
+        padding: 'clamp(22px, 3vw, 34px) 0 clamp(22px, 2.8vw, 32px) 0'
       }}>
-        {/* Subtle Niyansh Pharma Circular Emblem Watermark Behind Hero */}
-        <div className="np-hero-logo-crest" aria-hidden="true">
-          <div className="np-hero-logo-ring">
-            <img src="/np-hero-logo.png" alt="" loading="eager" />
-          </div>
-        </div>
-
         <div className="container" style={{ position: 'relative', zIndex: 2 }}>
           <div className="hero-container-grid">
-            <div style={{ minWidth: 0 }}>
-              <AnimatePresence mode="wait" initial={false}>
+            <div style={{ minWidth: 0, position: 'relative' }}>
+              <AnimatePresence mode="popLayout" initial={false}>
                 <m.div
                   key={activeSlide?.id || `hero-slide-${safeSlideIndex}`}
                   className="hero-dynamic-copy"
-                  initial={{ opacity: 0, y: 10 }}
+                  initial={{ opacity: 0, y: 12 }}
                   animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -8 }}
-                  transition={{ duration: 0.24, ease: HERO_EASE_OUT }}
+                  exit={{ opacity: 0, y: -10 }}
+                  transition={{ duration: 0.3, ease: HERO_EASE_OUT }}
                 >
-                  {/* Clinical Accreditation Kicker + Optional MRP/Scheme Pill */}
-                  <m.div
-                    initial={{ opacity: 0, y: -4 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.22, ease: HERO_EASE_OUT }}
-                    style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '8px', marginBottom: '12px' }}
-                  >
+                  {/* Clean Clinical Kicker + Optional MRP/Scheme Tag */}
+                  <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '8px', marginBottom: '12px' }}>
                     <div className="np-hero-kicker" style={{ marginBottom: 0 }}>
                       <span>{activeBadgeText}</span>
                     </div>
@@ -573,7 +545,7 @@ function Home({ addToCart }) {
                         padding: '3px 9px',
                         borderRadius: '999px',
                         backgroundColor: 'rgba(245, 158, 11, 0.18)',
-                        border: '1px solid rgba(251, 191, 36, 0.45)',
+                        border: '1px solid rgba(251, 191, 36, 0.4)',
                         color: '#fde68a',
                         letterSpacing: '0.04em',
                         textTransform: 'uppercase'
@@ -589,25 +561,25 @@ function Home({ addToCart }) {
                         padding: '3px 10px',
                         borderRadius: '999px',
                         backgroundColor: 'rgba(20, 184, 166, 0.2)',
-                        border: '1px solid rgba(94, 234, 212, 0.45)',
+                        border: '1px solid rgba(94, 234, 212, 0.4)',
                         color: '#5eead4'
                       }}>
                         {activeMrpLabel}
                       </span>
                     )}
-                  </m.div>
+                  </div>
 
                   {dynamicHeadline ? (
                     <HeroAnimatedHeadline
                       lead={dynamicHeadline.lead}
                       highlight={dynamicHeadline.highlight}
                       style={{
-                        fontSize: 'clamp(1.75rem, 3.9vw, 2.85rem)',
+                        fontSize: 'clamp(1.85rem, 3.6vw, 2.75rem)',
                         color: '#ffffff',
-                        lineHeight: '1.14',
+                        lineHeight: '1.12',
                         fontWeight: '800',
-                        letterSpacing: '-0.025em',
-                        marginBottom: '14px',
+                        letterSpacing: '-0.028em',
+                        marginBottom: '12px',
                         fontFamily: 'var(--font-family-headings)'
                       }}
                     />
@@ -617,71 +589,52 @@ function Home({ addToCart }) {
                       highlight={t('hero.titleHighlight', 'Pharma, OTC & Surgical')}
                       tail={t('hero.titleEnd', 'Supplies')}
                       style={{
-                        fontSize: 'clamp(1.75rem, 3.9vw, 2.85rem)',
+                        fontSize: 'clamp(1.85rem, 3.6vw, 2.75rem)',
                         color: '#ffffff',
-                        lineHeight: '1.14',
+                        lineHeight: '1.12',
                         fontWeight: '800',
-                        letterSpacing: '-0.025em',
-                        marginBottom: '14px',
+                        letterSpacing: '-0.028em',
+                        marginBottom: '12px',
                         fontFamily: 'var(--font-family-headings)'
                       }}
                     />
                   )}
 
                   {activeComposition && !activeSubtitleText.toLowerCase().includes(activeComposition.toLowerCase().split(' ')[0]) && (
-                    <m.div
-                      initial={{ opacity: 0, x: -6 }}
-                      animate={{ opacity: 1, x: 0 }}
-                      transition={{ duration: 0.26, delay: 0.08, ease: HERO_EASE_OUT }}
+                    <div
                       style={{
-                        fontSize: '0.86rem',
+                        fontSize: '0.84rem',
                         fontWeight: '700',
                         color: '#99f6e4',
                         marginBottom: '6px',
                         letterSpacing: '0.01em'
                       }}
                     >
-                      <TypewriterSpan text={activeComposition} delayMs={150} speedMs={16} showCursor={false} />
-                    </m.div>
+                      {activeComposition}
+                    </div>
                   )}
 
-                  <m.p
-                    initial={{ opacity: 0, y: 8 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.28, delay: 0.12, ease: HERO_EASE_OUT }}
-                    style={{ fontSize: 'clamp(0.92rem, 2.2vw, 1.02rem)', color: '#cbd5e1', marginBottom: activeHighlights.length > 0 ? '14px' : '20px', maxWidth: '580px', fontWeight: '400', lineHeight: '1.6' }}
-                  >
+                  <p style={{ fontSize: 'clamp(0.92rem, 1.9vw, 1rem)', color: '#cbd5e1', marginBottom: activeHighlights.length > 0 ? '14px' : '18px', maxWidth: '52ch', fontWeight: '400', lineHeight: '1.58' }}>
                     {activeSubtitleText}
-                  </m.p>
+                  </p>
 
                   {activeHighlights.length > 0 && (
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '7px', marginBottom: '18px' }}>
-                      {activeHighlights.map((item, hIdx) => (
-                        <m.span
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px 16px', marginBottom: '18px' }}>
+                      {activeHighlights.slice(0, 3).map((item, hIdx) => (
+                        <span
                           key={`${safeSlideIndex}-${item}-${hIdx}`}
-                          initial={{ opacity: 0, y: 6 }}
-                          animate={{ opacity: 1, y: 0 }}
-                          transition={{
-                            duration: 0.22,
-                            delay: 0.15 + Math.max(0, hIdx * 0.045 - hIdx * hIdx * 0.004),
-                            ease: HERO_EASE_OUT
-                          }}
                           style={{
                             display: 'inline-flex',
                             alignItems: 'center',
-                            gap: '5px',
-                            padding: '4px 10px',
-                            borderRadius: '8px',
-                            backgroundColor: 'rgba(255, 255, 255, 0.08)',
-                            border: '1px solid rgba(94, 234, 212, 0.28)',
+                            gap: '6px',
                             color: '#e2e8f0',
-                            fontSize: '0.76rem',
+                            fontSize: '0.8rem',
                             fontWeight: '600'
                           }}
                         >
-                          <CheckCircle2 size={12} color="#5eead4" style={{ flexShrink: 0 }} />
+                          <CheckCircle2 size={13} color="#5eead4" style={{ flexShrink: 0 }} />
                           <span>{item}</span>
-                        </m.span>
+                        </span>
                       ))}
                     </div>
                   )}
