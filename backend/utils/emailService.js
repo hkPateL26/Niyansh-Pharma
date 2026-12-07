@@ -1,6 +1,8 @@
 const nodemailer = require('nodemailer');
 const SiteSetting = require('../models/SiteSetting');
 
+const DEFAULT_CPANEL_RELAY_URL = 'https://sv7.d6a.mytemp.website/api/send_chemist_mail.php';
+
 let cachedEmailConfig = null;
 let cachedEmailConfigAt = 0;
 const EMAIL_CONFIG_TTL_MS = 30 * 1000;
@@ -45,7 +47,7 @@ async function getResolvedEmailConfig() {
     provider: (dbCfg.provider || process.env.EMAIL_PROVIDER || 'auto').toLowerCase().trim(),
     resendApiKey: String(dbCfg.resendApiKey || process.env.RESEND_API_KEY || '').trim(),
     brevoApiKey: String(dbCfg.brevoApiKey || process.env.BREVO_API_KEY || '').trim(),
-    relayUrl: String(dbCfg.relayUrl || process.env.EMAIL_RELAY_URL || '').trim(),
+    relayUrl: String(dbCfg.relayUrl !== undefined ? (dbCfg.relayUrl || DEFAULT_CPANEL_RELAY_URL) : (process.env.EMAIL_RELAY_URL || DEFAULT_CPANEL_RELAY_URL)).trim(),
     relaySecret: String(dbCfg.relaySecret || process.env.EMAIL_RELAY_SECRET || '').trim(),
     fromEmail: String(dbCfg.fromEmail || process.env.EMAIL_FROM || '"Niyansh Pharma Wholesale" <info@niyanshpharma.com>').trim(),
     superAdminEmail: String(dbCfg.superAdminEmail || process.env.SUPERADMIN_EMAIL || 'info@niyanshpharma.com').trim(),

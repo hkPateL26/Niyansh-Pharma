@@ -54,7 +54,7 @@ if (empty($cleanPhoneLast4)) $cleanPhoneLast4 = '2026';
 
 $plainPassword = !empty($data['plainPassword']) 
     ? htmlspecialchars($data['plainPassword'], ENT_QUOTES, 'UTF-8') 
-    : 'Niyansh@' . $cleanPhoneLast4;
+    : 'Your chosen password at registration';
 
 $drugLicense = !empty($data['drugLicense']) 
     ? htmlspecialchars($data['drugLicense'], ENT_QUOTES, 'UTF-8') 
@@ -68,7 +68,14 @@ $reason = !empty($data['reason']) ? htmlspecialchars($data['reason'], ENT_QUOTES
 
 $gifUrl = "https://niyanshpharma.com/niyansh.gif";
 
-if ($type === 'rejection') {
+$subject = '';
+$htmlContent = '';
+$hasCustomHtml = !empty($data['subject']) && !empty($data['html']) && is_string($data['html']);
+
+if ($hasCustomHtml) {
+    $subject = preg_replace('/[\r\n]+/', ' ', trim((string)$data['subject']));
+    $htmlContent = (string)$data['html'];
+} elseif ($type === 'rejection') {
     // ==========================================
     // REJECTION NOTICE TEMPLATE
     // ==========================================
@@ -383,7 +390,7 @@ function sendViaSmtp($to, $subject, $htmlContent) {
         ]
     ]);
 
-    $socket = @stream_socket_client("ssl://{$host}:{$port}", $errno, $errstr, 12, STREAM_CLIENT_CONNECT, $context);
+    $socket = @stream_socket_client("ssl://{$host}:{$port}", $errno, $errstr, 4, STREAM_CLIENT_CONNECT, $context);
     if (!$socket) {
         return false;
     }
@@ -442,49 +449,44 @@ function sendViaSmtp($to, $subject, $htmlContent) {
     return strpos($dataResp, '250') !== false;
 }
 
-// First try SMTP, then fallback to PHP mail()
+$safeTo = str_replace(["\r", "\n"], '', $to);
+$encodedSubject = '=?UTF-8?B?' . base64_encode($subject) . '?=';
+
+// 1. Primary: Local cPanel PHP mail() MTA (fast, port-465-free on GoDaddy Deluxe cPanel)
+$headers = [
+    'MIME-Version: 1.0',
+    'Content-Type: text/html; charset=UTF-8',
+    'From: Niyansh Pharma Wholesale <info@niyanshpharma.com>',
+    'Reply-To: info@niyanshpharma.com',
+    'X-Mailer: NiyanshPharma-PHP/' . phpversion()
+];
+$mailSuccess = @mail($safeTo, $encodedSubject, $htmlContent, implode("\r\n", $headers), "-finfo@niyanshpharma.com");
+
+// 2. Fallback: SMTP SSL (4s timeout) if local mail() returns false
 $smtpSuccess = false;
-try {
-    $smtpSuccess = sendViaSmtp($to, $subject, $htmlContent);
-} catch (Exception $e) {
-    $smtpSuccess = false;
+if (!$mailSuccess) {
+    try {
+        $smtpSuccess = sendViaSmtp($safeTo, $encodedSubject, $htmlContent);
+    } catch (Exception $e) {
+        $smtpSuccess = false;
+    }
 }
 
-$mailSuccess = false;
-if (!$smtpSuccess) {
-    $headers = [
-        'MIME-Version: 1.0',
-        'Content-Type: text/html; charset=UTF-8',
-        'From: Niyansh Pharma Wholesale <info@niyanshpharma.com>',
-        'Reply-To: info@niyanshpharma.com',
-        'X-Mailer: NiyanshPharma-PHP/' . phpversion()
-    ];
-    $mailSuccess = @mail($to, $subject, $htmlContent, implode("\r\n", $headers), "-finfo@niyanshpharma.com");
-}
-
-$sent = $smtpSuccess || $mailSuccess;
+$sent = $mailSuccess || $smtpSuccess;
 
 if ($sent) {
     echo json_encode([
         'success' => true,
         'type' => $type,
-        'method' => $smtpSuccess ? 'SMTP_SSL' : 'PHP_MAIL',
-        'message' => "Email ({$type}) successfully delivered to {$to}",
-        'credentials' => [
-            'username' => $to,
-            'password' => $plainPassword
-        ]
+        'method' => $mailSuccess ? 'PHP_MAIL' : 'SMTP_SSL',
+        'message' => "Email ({$type}) successfully delivered to {$safeTo}"
     ]);
 } else {
-    // Return acknowledgment for client flow
+    http_response_code(502);
     echo json_encode([
-        'success' => true,
+        'success' => false,
         'type' => $type,
-        'method' => 'FALLBACK_ACK',
-        'message' => "Email queued for {$to}.",
-        'credentials' => [
-            'username' => $to,
-            'password' => $plainPassword
-        ]
+        'method' => 'NONE',
+        'message' => "Both local PHP mail() and SMTP delivery failed for {$safeTo}."
     ]);
 }
