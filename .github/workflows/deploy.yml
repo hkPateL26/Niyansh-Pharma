@@ -1,33 +1,199 @@
-name: Auto Deploy to GoDaddy cPanel
+name: Auto Deploy to GoDaddy (Node.js Live + cPanel)
 
 on:
   push:
     branches:
       - main
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-production-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
-  deploy:
-    name: Deploy to Live Server via Native SSH/SCP
+  deploy-godaddy-nodejs:
+    name: Auto-Sync & Publish Live (GoDaddy Node.js Hosting)
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Code
         uses: actions/checkout@v4
 
-      - name: Setup SSH and Deploy Frontend & Backend to GoDaddy
+      - name: Install GoDaddy CLI (gddy)
+        uses: godaddy/cli/action@action-v1
+
+      - name: Verify GoDaddy PAT Secret
+        env:
+          GDDY_PAT: ${{ secrets.GDDY_PAT }}
+        run: |
+          if [ -z "$GDDY_PAT" ]; then
+            echo "::error::Missing GitHub Secret 'GDDY_PAT'. Create a Personal Access Token in GoDaddy Developer Portal (https://developer.godaddy.com) and add it under Repo Settings -> Secrets and variables -> Actions -> GDDY_PAT so pushes to main automatically Update Preview and Publish to Live."
+            exit 1
+          fi
+
+      - name: Sync GitHub Source (Update Preview) & Publish to Live
+        env:
+          GDDY_PAT: ${{ secrets.GDDY_PAT }}
+          GDDY_APP_ID: ${{ secrets.GDDY_APP_ID }}
+          GITHUB_REPO: ${{ github.repository }}
+          GITHUB_BRANCH: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+
+          # 1. Resolve App ID (explicit secret or auto-discover niyansh-pharma Node.js app)
+          APP_ID="${GDDY_APP_ID:-}"
+          if [ -z "$APP_ID" ]; then
+            echo "Discovering GoDaddy Node.js app..."
+            APPS_JSON=$(gddy hosting app list --app-type NODEJS --json)
+            APP_ID=$(echo "$APPS_JSON" | jq -r '
+              (.data // .) as $list |
+              (
+                ($list | map(select(.name == "niyansh-pharma")) | .[0].id) //
+                ($list | map(select((.name // "") | ascii_downcase | contains("niyansh"))) | .[0].id) //
+                (if ($list | length) == 1 then $list[0].id else empty end)
+              ) // empty
+            ')
+          fi
+
+          if [ -z "$APP_ID" ]; then
+            echo "::error::Could not automatically find GoDaddy NODEJS app ID. Set GitHub Secret GDDY_APP_ID."
+            gddy hosting app list --app-type NODEJS --json || true
+            exit 1
+          fi
+
+          echo "Target GoDaddy App ID: $APP_ID"
+          APP_INFO=$(gddy hosting app get --app-id "$APP_ID" --json)
+          HOSTING_PRODUCT=$(echo "$APP_INFO" | jq -r '.data.hostingProduct // .hostingProduct // "unknown"')
+          APP_SOURCE=$(echo "$APP_INFO" | jq -r '.data.source // .source // "unknown"')
+          LINKED_REPO=$(echo "$APP_INFO" | jq -r '.data.sourceDetails.repo // .data.sourceDetails.repository // .data.sourceDetails.fullName // empty')
+          LINKED_BRANCH=$(echo "$APP_INFO" | jq -r '.data.sourceDetails.branch // empty')
+
+          TARGET_REPO="${LINKED_REPO:-$GITHUB_REPO}"
+          TARGET_BRANCH="${LINKED_BRANCH:-$GITHUB_BRANCH}"
+          echo "Hosting Product: $HOSTING_PRODUCT | Source: $APP_SOURCE | Repo: $TARGET_REPO | Branch: $TARGET_BRANCH"
+
+          # 2. Update Preview (pull latest commit from GitHub, fallback to zip upload if needed)
+          echo "Triggering GoDaddy Update Preview from GitHub ($TARGET_REPO @ $TARGET_BRANCH)..."
+          IMPORT_JSON=""
+          if ! IMPORT_JSON=$(gddy hosting source github --app-id "$APP_ID" --repo "$TARGET_REPO" --branch "$TARGET_BRANCH" --json 2>/tmp/gddy_import_err.log); then
+            cat /tmp/gddy_import_err.log >&2 || true
+            if [ "$TARGET_REPO" != "$GITHUB_REPO" ]; then
+              echo "Retrying with GitHub repository name '$GITHUB_REPO'..."
+              IMPORT_JSON=$(gddy hosting source github --app-id "$APP_ID" --repo "$GITHUB_REPO" --branch "$TARGET_BRANCH" --json 2>>/tmp/gddy_import_err.log) || IMPORT_JSON=""
+            fi
+          fi
+
+          if [ -z "$IMPORT_JSON" ]; then
+            echo "GitHub sync command did not succeed directly; falling back to zip source upload..."
+            zip -rq /tmp/app-source.zip . \
+              -x ".git/*" "node_modules/*" "frontend/node_modules/*" "backend/node_modules/*" ".planning/*"
+            IMPORT_JSON=$(gddy hosting source upload --app-id "$APP_ID" --file /tmp/app-source.zip --json)
+            rm -f /tmp/app-source.zip
+          fi
+
+          IMPORT_ID=$(echo "$IMPORT_JSON" | jq -r '.data.importId // .data.id // .importId // .id // empty')
+          if [ -z "$IMPORT_ID" ]; then
+            echo "::error::Failed to extract importId from GoDaddy source import response:"
+            echo "$IMPORT_JSON"
+            exit 1
+          fi
+
+          echo "Polling source import '$IMPORT_ID' until COMPLETED..."
+          for i in $(seq 1 60); do
+            STATUS_JSON=$(gddy hosting source status --app-id "$APP_ID" --import-id "$IMPORT_ID" --json 2>/dev/null || echo '{}')
+            IMPORT_STATUS=$(echo "$STATUS_JSON" | jq -r '.data.status // .status // "PENDING"')
+            echo "[$i/60] Source import status: $IMPORT_STATUS"
+            if [ "$IMPORT_STATUS" = "COMPLETED" ]; then
+              break
+            elif [ "$IMPORT_STATUS" = "FAILED" ] || [ "$IMPORT_STATUS" = "CANCELLED" ]; then
+              echo "::error::GoDaddy Update Preview import failed:"
+              echo "$STATUS_JSON"
+              exit 1
+            fi
+            sleep 5
+          done
+
+          if [ "${IMPORT_STATUS:-}" != "COMPLETED" ]; then
+            echo "::error::Timed out waiting for GoDaddy Update Preview import ($IMPORT_ID)."
+            exit 1
+          fi
+
+          # 3. Publish to Live (promote preview -> production)
+          echo "Triggering GoDaddy Publish to Live..."
+          PUBLISH_JSON=""
+          for attempt in 1 2 3; do
+            if PUBLISH_JSON=$(gddy hosting deployment publish --app-id "$APP_ID" --json 2>/tmp/gddy_pub_err.log); then
+              break
+            fi
+            cat /tmp/gddy_pub_err.log >&2 || true
+            if [ "$attempt" -lt 3 ]; then
+              echo "Publish attempt $attempt returned temporary error, retrying in 15s..."
+              sleep 15
+            else
+              echo "::error::GoDaddy Publish to Live failed after 3 attempts."
+              exit 1
+            fi
+          done
+
+          DEPLOYMENT_ID=$(echo "$PUBLISH_JSON" | jq -r '.data.deploymentId // .data.id // .deploymentId // .id // empty')
+          if [ -z "$DEPLOYMENT_ID" ]; then
+            echo "::error::Failed to extract deploymentId from GoDaddy publish response:"
+            echo "$PUBLISH_JSON"
+            exit 1
+          fi
+
+          echo "Polling live deployment '$DEPLOYMENT_ID' until COMPLETED..."
+          for i in $(seq 1 60); do
+            DEP_JSON=$(gddy hosting deployment get --app-id="$APP_ID" --deployment-id="$DEPLOYMENT_ID" --json 2>/dev/null || echo '{}')
+            DEP_STATUS=$(echo "$DEP_JSON" | jq -r '.data.status // .status // "PENDING"')
+            echo "[$i/60] Deployment status: $DEP_STATUS"
+            if [ "$DEP_STATUS" = "COMPLETED" ]; then
+              echo "Live publish COMPLETED!"
+              break
+            elif [ "$DEP_STATUS" = "FAILED" ] || [ "$DEP_STATUS" = "CANCELLED" ]; then
+              echo "::error::GoDaddy Live Deployment failed:"
+              echo "$DEP_JSON"
+              exit 1
+            fi
+            sleep 5
+          done
+
+          if [ "${DEP_STATUS:-}" != "COMPLETED" ]; then
+            echo "::error::Timed out waiting for GoDaddy Live Deployment ($DEPLOYMENT_ID)."
+            exit 1
+          fi
+
+          # 4. Verify live bundle hash
+          echo "Verifying live HTML on https://niyanshpharma.com/..."
+          sleep 3
+          LIVE_BUNDLE=$(curl -fsSL "https://niyanshpharma.com/" | grep -oE 'index-[A-Za-z0-9_-]+\.(js|css)' | tr '\n' ' ' || true)
+          echo "Live bundles served now: ${LIVE_BUNDLE:-unknown}"
+
+  deploy:
+    name: Sync to cPanel Backup Host (SSH/SCP)
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Setup SSH and Deploy Frontend & Backend to GoDaddy cPanel
         env:
           SSH_HOST: ${{ secrets.SSH_HOST }}
           SSH_USER: ${{ secrets.SSH_USER }}
           SSH_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
           SSH_PASSPHRASE: ${{ secrets.SSH_PASSPHRASE }}
         run: |
+          if [ -z "$SSH_HOST" ] || [ -z "$SSH_USER" ] || [ -z "$SSH_KEY" ]; then
+            echo "cPanel SSH secrets not set; skipping cPanel sync."
+            exit 0
+          fi
+
           mkdir -p ~/.ssh
           chmod 700 ~/.ssh
-          
-          # Write raw key to temp file
+
           echo "$SSH_KEY" > /tmp/id_rsa
           chmod 600 /tmp/id_rsa
 
-          # Decrypt key with passphrase if protected
           if ! openssl pkey -in /tmp/id_rsa -out /tmp/id_rsa_decrypted -passin "pass:$SSH_PASSPHRASE" 2>/dev/null; then
             echo "Key unencrypted or fallback, using directly"
             cp /tmp/id_rsa /tmp/id_rsa_decrypted
@@ -64,17 +230,10 @@ jobs:
               echo "Using system npm..."
               cd ~/backend && npm install --omit=dev
             else
-              echo "WARNING: cPanel Node.js virtualenv not found at ~/nodevenv/backend/*/bin/activate. Create the Node.js App in cPanel first."
+              echo "WARNING: cPanel Node.js virtualenv not found at ~/nodevenv/backend/*/bin/activate."
             fi
 
             touch ~/backend/tmp/restart.txt
-            if [ ! -f ~/public_html/api/.htaccess ]; then
-              echo "NOTE: ~/public_html/api/.htaccess not found yet. Make sure Setup Node.js App in cPanel has Application URL set to api."
-            fi
           '
 
-          echo "Verifying deployment on live server..."
-          ssh -o StrictHostKeyChecking=no -i /tmp/id_rsa_decrypted "$SSH_USER@$SSH_HOST" "cd ~/public_html && echo 'Live index.html JS bundle:' && grep 'index-' index.html"
-          echo "Inspecting GoDaddy Node & system capabilities..."
-          ssh -o StrictHostKeyChecking=no -i /tmp/id_rsa_decrypted "$SSH_USER@$SSH_HOST" "echo 'HOME:' \$HOME && echo 'Node path:' && which node 2>&1 || true; echo 'Node ver:' && node -v 2>&1 || true; echo 'NPM:' && npm -v 2>&1 || true" || true
-          echo "Deployment to niyanshpharma.com finished successfully!"
+          echo "Deployment to cPanel finished successfully!"
