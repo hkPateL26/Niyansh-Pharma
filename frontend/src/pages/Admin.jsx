@@ -3762,33 +3762,35 @@ function Admin() {
 
   const handleDownloadExcelTemplate = () => {
     try {
-      // 1. Column Headers for Sheet 1
+      const reqMark = (key) => (productFieldRequirements?.[key] ? ' *' : '');
+
+      // 1. Column Headers for Sheet 1 (100% Aligned with Add/Edit Product Form & Backend Schema)
       const baseHeaders = [
-        'Product Name / Brand Name *',
-        'SKU / ID',
-        'Manufacturer / Company *',
-        'Category *',
-        'Contain *',
-        'Formulation Form *',
-        'Wholesale Price (₹) *',
-        'MRP (₹) *',
-        'Stock Units *',
-        'Packing Specifications *',
-        'Subcategory / Variant *',
-        'Batch Number',
-        'Rack ID / Location *',
-        'HSN Code *',
-        'Expiry Date *',
-        'Purchase GST (%) *',
-        'Sales GST (%) *',
+        `Product Name / Brand Name${reqMark('name')}`,
+        `SKU / ID${reqMark('sku')}`,
+        `Manufacturer / Company${reqMark('company')}`,
+        `Category${reqMark('category')}`,
+        `Contain${reqMark('composition')}`,
+        `Formulation Form${reqMark('form')}`,
+        `Wholesale Price (₹)${reqMark('price')}`,
+        `MRP (₹)${reqMark('mrp')}`,
+        `Stock Units${reqMark('stockQuantity')}`,
+        `Packing Specifications${reqMark('packing')}`,
+        `Subcategory / Variant${reqMark('subCategory')}`,
+        `Manufacturer Details${reqMark('manufacturer')}`,
+        `Batch Number${reqMark('batchNumber')}`,
+        `Rack ID / Location${reqMark('rackId')}`,
+        `HSN Code${reqMark('hsnCode')}`,
+        `Expiry Date (YYYY-MM)${reqMark('expiryDate')}`,
+        `Purchase GST (%)${reqMark('purchaseGst')}`,
+        `Sales GST (%)${reqMark('salesGst')}`,
         'Trade Scheme (e.g. 10+1)',
         'Quality Specs / Certifications',
         'Units Per Box / Shipper',
         'Min Reorder Quantity',
         'Product Image URL',
         'Additional Image URLs (Comma-separated)',
-        'Manufacturer Details *',
-        'Product Description & Indications *',
+        'Product Description & Indications',
         'In Stock (YES/NO)',
         'Featured Showcase (YES/NO)',
         'Our Product Exclusive (YES/NO)',
@@ -3796,12 +3798,12 @@ function Admin() {
       ];
 
       // Add dynamic custom parameters to headers if defined
-      const extraCustomHeaders = (customFieldDefs || []).map(def => def.fieldName);
+      const extraCustomHeaders = (customFieldDefs || []).map(def => `${def.fieldName}${def.isRequired ? ' *' : ''}`);
       const headers = [...baseHeaders, ...extraCustomHeaders];
 
-      // 2. Sample Data Rows
+      // 2. Clean Sample Data Rows (Following current Product Field Formats)
       const sampleCompany1 = companies[0]?.name || 'Daxia Healthcare';
-      const sampleCompany2 = companies[1]?.name || companies[0]?.name || 'BIOCHEM';
+      const sampleCompany2 = companies[1]?.name || companies[0]?.name || 'Niyansh Pharma';
 
       const sampleRows = [
         [
@@ -3816,25 +3818,25 @@ function Admin() {
           100,
           '10 x 10 Tablets',
           'Pain Relief & Antipyretic',
+          `${sampleCompany1} Pvt. Ltd., Plot 12, GIDC, Rajkot, Gujarat`,
           'BATCH-2026-A1',
           'R-04, Shelf-B',
           '3004',
-          '2027-12-31',
+          '2027-12',
           12,
           12,
           '10+1 Free',
           'WHO-GMP Certified',
           10,
           5,
-          'https://images.unsplash.com/photo-1584308666744-24d5c474f2ae?w=500',
-          'https://images.unsplash.com/photo-1471864190281-a93a3070b6de?w=500',
-          `${sampleCompany1} Pvt. Ltd., Plot 12, GIDC, Rajkot, Gujarat`,
+          '',
+          '',
           'Effective relief of fever, mild to moderate body pain and headache.',
           'YES',
           'NO',
           /niyansh/i.test(sampleCompany1) ? 'YES' : 'NO',
           'YES',
-          ...(customFieldDefs || []).map(() => '')
+          ...(customFieldDefs || []).map(def => def.placeholder || '')
         ],
         [
           'Pantoprazole Gastro-Resistant Tabs IP 40mg',
@@ -3848,78 +3850,116 @@ function Admin() {
           150,
           '10 x 10 Strips',
           'Gastro Care',
+          `${sampleCompany2} Labs, Ahmedabad, Gujarat`,
           'BATCH-2026-B4',
           'R-02, Shelf-A',
           '3004',
-          '2027-08-31',
+          '2028-04',
           12,
           12,
           '20+2 Free',
           'WHO-GMP Certified, ISO 9001',
           20,
           10,
-          'https://images.unsplash.com/photo-1587854692152-cbe660dbde88?w=500',
           '',
-          `${sampleCompany2} Pharma Labs, Ahmedabad, Gujarat`,
+          '',
           'Provides fast and sustained relief from acidity, heartburn, and GERD symptoms.',
           'YES',
           'YES',
-          'NO',
+          /niyansh/i.test(sampleCompany2) ? 'YES' : 'NO',
           'YES',
-          ...(customFieldDefs || []).map(() => '')
+          ...(customFieldDefs || []).map(def => def.placeholder || '')
         ]
       ];
 
       // 3. Create Worksheet for Products Template
       const wsTemplate = XLSX.utils.aoa_to_sheet([headers, ...sampleRows]);
       wsTemplate['!cols'] = [
-        { wch: 34 }, // Product Name
+        { wch: 36 }, // Product Name
         { wch: 16 }, // SKU
         { wch: 26 }, // Company
-        { wch: 22 }, // Category
+        { wch: 24 }, // Category
         { wch: 32 }, // Contain
-        { wch: 16 }, // Form
-        { wch: 18 }, // Wholesale Price
+        { wch: 18 }, // Form
+        { wch: 20 }, // Wholesale Price
         { wch: 14 }, // MRP
         { wch: 14 }, // Stock
         { wch: 22 }, // Packing
         { wch: 26 }, // Subcategory
+        { wch: 38 }, // Manufacturer Details
         { wch: 18 }, // Batch Number
         { wch: 18 }, // Rack ID
         { wch: 14 }, // HSN Code
-        { wch: 16 }, // Expiry Date
+        { wch: 22 }, // Expiry Date (YYYY-MM)
         { wch: 18 }, // Purchase GST
         { wch: 18 }, // Sales GST
-        { wch: 20 }, // Scheme
-        { wch: 24 }, // Quality Specs
-        { wch: 20 }, // Units Per Box
-        { wch: 18 }, // Min Reorder Qty
-        { wch: 34 }, // Product Image URL
-        { wch: 38 }, // Additional Images
-        { wch: 38 }, // Manufacturer Details
+        { wch: 22 }, // Scheme
+        { wch: 26 }, // Quality Specs
+        { wch: 22 }, // Units Per Box
+        { wch: 20 }, // Min Reorder Qty
+        { wch: 32 }, // Product Image URL
+        { wch: 36 }, // Additional Images
         { wch: 42 }, // Description
         { wch: 18 }, // In Stock
         { wch: 22 }, // Featured
         { wch: 24 }, // Our Product
-        { wch: 20 }, // Live
-        ...(customFieldDefs || []).map(() => ({ wch: 20 }))
+        { wch: 22 }, // Live
+        ...(customFieldDefs || []).map(() => ({ wch: 22 }))
       ];
 
       // 4. Create Worksheet for Companies List
       const companyHeaders = ['Registered Company / Manufacturer Name', 'Live Status'];
-      const compList = companies.length > 0 ? companies : [{ name: 'Daxia Healthcare' }, { name: 'BIOCHEM' }];
+      const compList = companies.length > 0 ? companies : [{ name: 'Daxia Healthcare' }, { name: 'Niyansh Pharma' }];
       const companyData = compList.map(c => [c.name, 'Active Live Partner']);
       const wsCompanies = XLSX.utils.aoa_to_sheet([companyHeaders, ...companyData]);
-      wsCompanies['!cols'] = [{ wch: 36 }, { wch: 20 }];
+      wsCompanies['!cols'] = [{ wch: 38 }, { wch: 22 }];
 
-      // 5. Build Workbook
+      // 5. Create Worksheet 3: Field-by-Field Reference Guide
+      const guideHeaders = ['Column Name', 'Status', 'Expected Format / Allowed Values', 'Example'];
+      const guideRows = [
+        ['Product Name / Brand Name', productFieldRequirements?.name ? 'Required' : 'Optional', 'Text (Uppercase recommended)', 'Paracetamol Tablet IP 500mg'],
+        ['SKU / ID', productFieldRequirements?.sku ? 'Required' : 'Optional', 'Unique SKU or leave blank to auto-generate', 'SKU-000001'],
+        ['Manufacturer / Company', productFieldRequirements?.company ? 'Required' : 'Optional', 'Match a company from Companies_List sheet or type new', sampleCompany1],
+        ['Category', productFieldRequirements?.category ? 'Required' : 'Optional', availableCategoryOptions.join(', '), 'Pharma Products'],
+        ['Contain', productFieldRequirements?.composition ? 'Required' : 'Optional', 'Active Salt / Chemical Composition', 'Paracetamol IP 500mg'],
+        ['Formulation Form', productFieldRequirements?.form ? 'Required' : 'Optional', availableFormOptions.join(', '), 'Tablet'],
+        ['Wholesale Price (₹)', productFieldRequirements?.price ? 'Required' : 'Optional', 'Numeric decimal PTR rate', '28.50'],
+        ['MRP (₹)', productFieldRequirements?.mrp ? 'Required' : 'Optional', 'Numeric decimal Maximum Retail Price', '45.00'],
+        ['Stock Units', productFieldRequirements?.stockQuantity ? 'Required' : 'Optional', 'Whole number quantity in stock', '100'],
+        ['Packing Specifications', productFieldRequirements?.packing ? 'Required' : 'Optional', 'Strip / Box / Bottle packing size', '10 x 10 Tablets'],
+        ['Subcategory / Variant', productFieldRequirements?.subCategory ? 'Required' : 'Optional', 'Therapeutic subgroup or variant', 'Pain Relief & Antipyretic'],
+        ['Manufacturer Details', productFieldRequirements?.manufacturer ? 'Required' : 'Optional', 'Full firm name / factory address (Contains "Niyansh" -> Our Product)', `${sampleCompany1} Pvt. Ltd.`],
+        ['Batch Number', productFieldRequirements?.batchNumber ? 'Required' : 'Optional', 'Alphanumeric batch code', 'BATCH-2026-A1'],
+        ['Rack ID / Location', productFieldRequirements?.rackId ? 'Required' : 'Optional', 'Warehouse shelf/rack location', 'R-04, Shelf-B'],
+        ['HSN Code', productFieldRequirements?.hsnCode ? 'Required' : 'Optional', '4 to 8 digit HSN code (Medicines default 3004)', '3004'],
+        ['Expiry Date (YYYY-MM)', productFieldRequirements?.expiryDate ? 'Required' : 'Optional', 'YYYY-MM format (current/future month)', '2027-12'],
+        ['Purchase GST (%)', productFieldRequirements?.purchaseGst ? 'Required' : 'Optional', 'Number: 0, 5, 12, 18, 28 or custom %', '12'],
+        ['Sales GST (%)', productFieldRequirements?.salesGst ? 'Required' : 'Optional', 'Number: 0, 5, 12, 18, 28 or custom %', '12'],
+        ['Trade Scheme (e.g. 10+1)', 'Optional', 'Free quantity / bonus offer text', '10+1 Free'],
+        ['Quality Specs / Certifications', 'Optional', 'Certification text', 'WHO-GMP Certified'],
+        ['Units Per Box / Shipper', 'Optional', 'Whole number units per shipper box', '10'],
+        ['Min Reorder Quantity', 'Optional', 'Whole number minimum wholesale order qty', '5'],
+        ['Product Image URL', 'Optional', 'Direct https:// URL to main photo', 'https://...'],
+        ['Additional Image URLs (Comma-separated)', 'Optional', 'Comma-separated gallery image URLs (max 5)', 'https://..., https://...'],
+        ['Product Description & Indications', 'Optional', 'Therapeutic dosage / indications summary', 'Effective relief of fever...'],
+        ['In Stock (YES/NO)', 'Optional', 'YES or NO (defaults to YES)', 'YES'],
+        ['Featured Showcase (YES/NO)', 'Optional', 'YES or NO (defaults to NO)', 'NO'],
+        ['Our Product Exclusive (YES/NO)', 'Optional', 'YES (for Niyansh Pharma mfg) or NO', 'NO'],
+        ['Live on Website (YES/NO)', 'Optional', 'YES or NO (defaults to YES)', 'YES'],
+        ...(customFieldDefs || []).map(def => [def.fieldName, def.isRequired ? 'Required (Custom)' : 'Optional (Custom)', `Type: ${def.fieldType || 'text'}`, def.placeholder || ''])
+      ];
+      const wsGuide = XLSX.utils.aoa_to_sheet([guideHeaders, ...guideRows]);
+      wsGuide['!cols'] = [{ wch: 36 }, { wch: 18 }, { wch: 56 }, { wch: 32 }];
+
+      // 6. Build Workbook
       const wb = XLSX.utils.book_new();
       XLSX.utils.book_append_sheet(wb, wsTemplate, 'Products_Template');
       XLSX.utils.book_append_sheet(wb, wsCompanies, 'Companies_List');
+      XLSX.utils.book_append_sheet(wb, wsGuide, 'Field_Guide');
 
-      // 6. Download file
+      // 7. Download file
       XLSX.writeFile(wb, 'Niyansh_Pharma_Product_Import_Template.xlsx');
-      showToast('Excel Template downloaded successfully!');
+      showToast('Updated Excel Product Template downloaded!');
     } catch (err) {
       console.error('Download template error:', err);
       showToast('Failed to download Excel template: ' + err.message, 'error');
@@ -3972,24 +4012,40 @@ function Admin() {
             return '';
           };
 
-          const name = getVal('Product Name / Brand Name *', 'Product Name', 'Name', 'Product', 'Brand Name');
-          const rawSku = getVal('SKU / ID', 'SKU', 'Product ID', 'Item Code');
+          const name = getVal('Product Name / Brand Name *', 'Product Name / Brand Name', 'Product Name', 'Name', 'Product', 'Brand Name');
+          const rawSku = getVal('SKU / ID *', 'SKU / ID', 'SKU', 'Product ID', 'Item Code');
           const sku = rawSku || getNextSequentialSku(products, idx);
           const company = getVal('Manufacturer / Company *', 'Manufacturer / Company', 'Company', 'Manufacturer') || 'Daxia Healthcare';
           const category = getVal('Category *', 'Category') || 'Pharma Products';
           const composition = getVal('Contain *', 'Contain', 'Containt *', 'Containt', 'Content *', 'Content', 'Chemical / Active Composition *', 'Chemical / Active Composition', 'Composition', 'Chemical');
           const form = getVal('Formulation Form *', 'Formulation Form', 'Form') || 'Tablet';
-          const price = parseFloat(getVal('Wholesale Price (₹) *', 'Wholesale Price', 'Wholesale', 'Price', 'PTR')) || 0;
-          const mrp = parseFloat(getVal('MRP (₹) *', 'MRP', 'Retail MRP')) || (price > 0 ? Math.round(price * 1.35) : 0);
+          const price = parseFloat(getVal('Wholesale Price (₹) *', 'Wholesale Price (₹)', 'Wholesale Price / PTR (₹) *', 'Wholesale Price', 'Wholesale', 'Price', 'PTR')) || 0;
+          const mrp = parseFloat(getVal('MRP (₹) *', 'MRP (₹)', 'MRP', 'Retail MRP')) || (price > 0 ? Math.round(price * 1.35) : 0);
           const stockQuantity = parseInt(getVal('Stock Units *', 'Stock Units', 'Stock', 'Quantity', 'Qty') || '100', 10);
           const packing = getVal('Packing Specifications *', 'Packing Specifications', 'Packing', 'Pack') || '10 x 10 Tablets';
           const subCategory = getVal('Subcategory / Variant *', 'Subcategory / Variant', 'Subcategory', 'Variant') || 'General Formulations';
-          const batchNumber = getVal('Batch Number', 'Batch No', 'Batch', 'Batch Number *', 'Batch #') || '';
+          const batchNumber = getVal('Batch Number *', 'Batch Number', 'Batch No', 'Batch', 'Batch #') || '';
           const rackId = getVal('Rack ID / Location *', 'Rack ID / Location', 'Rack ID', 'Rack', 'Location') || 'R-01';
           const hsnCode = getVal('HSN Code *', 'HSN Code', 'HSN') || '3004';
-          const expiryDate = getVal('Expiry Date *', 'Expiry Date', 'Expiry', 'Exp', 'Exp Date') || '2027-12-31';
-          const purchaseGst = parseFloat(getVal('Purchase GST (%) *', 'Purchase GST', 'Purchase GST Rate (%)', 'Purchase GST Rate')) || 12;
-          const salesGst = parseFloat(getVal('Sales GST (%) *', 'Sales GST', 'Sales GST Rate (%)', 'Sales GST Rate', 'GST Rate')) || 12;
+          const rawExpiry = getVal('Expiry Date (YYYY-MM) *', 'Expiry Date (YYYY-MM)', 'Expiry Date *', 'Expiry Date', 'Expiry', 'Exp', 'Exp Date');
+          let expiryDate = rawExpiry || '2027-12';
+          if (/^\d{4,6}(\.\d+)?$/.test(expiryDate)) {
+            const serialNum = parseFloat(expiryDate);
+            if (serialNum > 20000 && serialNum < 90000) {
+              const utcDays = Math.floor(serialNum - 25569);
+              const parsedDate = new Date(utcDays * 86400 * 1000);
+              if (!isNaN(parsedDate.getTime())) {
+                expiryDate = parsedDate.toISOString().slice(0, 7);
+              }
+            }
+          } else if (/^\d{4}-\d{2}-\d{2}$/.test(expiryDate)) {
+            expiryDate = expiryDate.slice(0, 7);
+          } else if (/^(\d{1,2})[\/\-](\d{4})$/.test(expiryDate)) {
+            const mMatch = expiryDate.match(/^(\d{1,2})[\/\-](\d{4})$/);
+            if (mMatch) expiryDate = `${mMatch[2]}-${mMatch[1].padStart(2, '0')}`;
+          }
+          const purchaseGst = parseFloat(getVal('Purchase GST (%) *', 'Purchase GST (%)', 'Purchase GST', 'Purchase GST Rate (%)', 'Purchase GST Rate')) || 12;
+          const salesGst = parseFloat(getVal('Sales GST (%) *', 'Sales GST (%)', 'Sales GST', 'Sales GST Rate (%)', 'Sales GST Rate', 'GST Rate')) || 12;
           const scheme = getVal('Trade Scheme (e.g. 10+1)', 'Trade Scheme', 'Scheme', 'Bonus Scheme') || '';
           const qualitySpecs = getVal('Quality Specs / Certifications', 'Quality Specs', 'Quality Certifications', 'Quality') || 'WHO-GMP Certified';
           const unitsPerBox = parseInt(getVal('Units Per Box / Shipper', 'Units Per Box', 'Units/Box') || '10', 10);
@@ -4001,11 +4057,11 @@ function Admin() {
             parsedImages.unshift(imageUrl);
           }
           const manufacturer = getVal('Manufacturer Details *', 'Manufacturer Details') || `${company} Pvt. Ltd.`;
-          const description = getVal('Product Description & Indications *', 'Product Description', 'Description') || `${name} formulation by ${company}.`;
+          const description = getVal('Product Description & Indications *', 'Product Description & Indications', 'Product Description', 'Description') || `${name} formulation by ${company}.`;
 
           // Dynamic custom field values from Excel columns
           const rowCustomFields = (customFieldDefs || []).map(def => {
-            const val = getVal(def.fieldName, def.fieldKey);
+            const val = getVal(`${def.fieldName} *`, def.fieldName, def.fieldKey);
             return {
               fieldKey: def.fieldKey,
               fieldName: def.fieldName,
@@ -13625,7 +13681,7 @@ function Admin() {
             <div style={{
               position: 'relative',
               padding: '12px 18px',
-              overflowY: 'hidden',
+              overflowY: bulkParsedRows.length > 0 ? 'hidden' : 'auto',
               flex: 1,
               minHeight: 0,
               display: 'flex',
@@ -13634,7 +13690,7 @@ function Admin() {
               boxSizing: 'border-box'
             }}>
               
-              {/* TOP ACTION BAR: UPLOAD BUTTON & CURRENT FILE CHIP */}
+              {/* TOP ACTION BAR: UPLOAD BUTTON, TEMPLATE DOWNLOAD & CURRENT FILE CHIP */}
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px', padding: '10px 16px', backgroundColor: '#f1f5f9', borderRadius: '12px', border: '1px solid #e2e8f0', flexShrink: 0 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
                   <input 
@@ -13652,6 +13708,29 @@ function Admin() {
                     style={{ gap: '6px', padding: '9px 18px', fontWeight: '700', borderRadius: '8px' }}
                   >
                     <Upload size={16} /> {uploadedFileName ? 'Change Excel File' : 'Select Excel File (.xlsx)'}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={handleDownloadExcelTemplate}
+                    disabled={isDetectingRows || isImportingBulk}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '6px',
+                      padding: '8px 15px',
+                      borderRadius: '8px',
+                      border: '1.5px solid #10b981',
+                      backgroundColor: '#ecfdf5',
+                      color: '#047857',
+                      fontSize: '0.84rem',
+                      fontWeight: '700',
+                      cursor: 'pointer',
+                      transition: 'background-color 0.22s ease, border-color 0.22s ease'
+                    }}
+                    title="Download updated Excel template with all product fields, companies list, and formatting guide"
+                  >
+                    <Download size={15} /> Download Excel Template (.xlsx)
                   </button>
 
                   {uploadedFileName && (
@@ -13726,27 +13805,42 @@ function Admin() {
                     </p>
                   </div>
 
-                  <div style={{ backgroundColor: '#f8fafc', padding: '16px 20px', borderRadius: '12px', border: '1px solid #e2e8f0', fontSize: '0.85rem' }}>
-                    <div style={{ fontWeight: '700', color: 'var(--text-dark)', marginBottom: '8px' }}>
-                      Supported Spreadsheet Columns (All auto-mapped):
+                  <div style={{ backgroundColor: '#f8fafc', padding: '14px 18px', borderRadius: '12px', border: '1px solid #e2e8f0', fontSize: '0.84rem' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px', marginBottom: '8px' }}>
+                      <span style={{ fontWeight: '700', color: 'var(--text-dark)' }}>
+                        Supported Spreadsheet Columns (Synced with Template & Product Fields):
+                      </span>
+                      <span style={{ fontSize: '0.74rem', fontWeight: '700', color: '#047857', backgroundColor: '#ecfdf5', padding: '2px 8px', borderRadius: '6px', border: '1px solid #a7f3d0' }}>
+                        Includes Field Guide & Live Companies Sheet
+                      </span>
                     </div>
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '8px', color: 'var(--text-medium)', fontSize: '0.82rem' }}>
-                      <div>• <strong>Product Name / Brand Name *</strong></div>
-                      <div>• <strong>SKU / ID</strong> (Auto-generated if blank)</div>
-                      <div>• <strong>Manufacturer / Company *</strong></div>
-                      <div>• <strong>Category *</strong></div>
-                      <div>• <strong>Contain *</strong> (Active Composition)</div>
-                      <div>• <strong>Formulation Form *</strong></div>
-                      <div>• <strong>Wholesale Price (₹) *</strong></div>
-                      <div>• <strong>MRP (₹) *</strong></div>
-                      <div>• <strong>Stock Units *</strong></div>
-                      <div>• <strong>Packing Specifications *</strong></div>
-                      <div>• <strong>Subcategory / Variant *</strong></div>
-                      <div>• <strong>Batch Number</strong></div>
-                      <div>• <strong>Rack ID / Location *</strong></div>
-                      <div>• <strong>HSN Code *</strong></div>
-                      <div>• <strong>Expiry Date *</strong></div>
-                      <div>• <strong>Purchase & Sales GST (%) *</strong></div>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '6px 10px', color: 'var(--text-medium)', fontSize: '0.80rem' }}>
+                      <div>• <strong>Product Name / Brand Name{productFieldRequirements?.name ? ' *' : ''}</strong></div>
+                      <div>• <strong>SKU / ID{productFieldRequirements?.sku ? ' *' : ''}</strong> (Auto if blank)</div>
+                      <div>• <strong>Manufacturer / Company{productFieldRequirements?.company ? ' *' : ''}</strong></div>
+                      <div>• <strong>Category{productFieldRequirements?.category ? ' *' : ''}</strong></div>
+                      <div>• <strong>Contain{productFieldRequirements?.composition ? ' *' : ''}</strong> (Composition)</div>
+                      <div>• <strong>Formulation Form{productFieldRequirements?.form ? ' *' : ''}</strong></div>
+                      <div>• <strong>Wholesale Price (₹){productFieldRequirements?.price ? ' *' : ''}</strong></div>
+                      <div>• <strong>MRP (₹){productFieldRequirements?.mrp ? ' *' : ''}</strong></div>
+                      <div>• <strong>Stock Units{productFieldRequirements?.stockQuantity ? ' *' : ''}</strong></div>
+                      <div>• <strong>Packing Specifications{productFieldRequirements?.packing ? ' *' : ''}</strong></div>
+                      <div>• <strong>Subcategory / Variant{productFieldRequirements?.subCategory ? ' *' : ''}</strong></div>
+                      <div>• <strong>Manufacturer Details{productFieldRequirements?.manufacturer ? ' *' : ''}</strong></div>
+                      <div>• <strong>Batch Number{productFieldRequirements?.batchNumber ? ' *' : ''}</strong></div>
+                      <div>• <strong>Rack ID / Location{productFieldRequirements?.rackId ? ' *' : ''}</strong></div>
+                      <div>• <strong>HSN Code{productFieldRequirements?.hsnCode ? ' *' : ''}</strong></div>
+                      <div>• <strong>Expiry Date (YYYY-MM){productFieldRequirements?.expiryDate ? ' *' : ''}</strong></div>
+                      <div>• <strong>Purchase & Sales GST (%){productFieldRequirements?.salesGst ? ' *' : ''}</strong></div>
+                      <div>• <strong>Trade Scheme</strong> (e.g. 10+1)</div>
+                      <div>• <strong>Quality Specs / Certifications</strong></div>
+                      <div>• <strong>Units Per Box & Min Reorder Qty</strong></div>
+                      <div>• <strong>Image URL & Gallery URLs</strong></div>
+                      <div>• <strong>Description & Indications</strong></div>
+                      <div>• <strong>In Stock / Featured / Live / Our Product</strong></div>
+                      {customFieldDefs?.length > 0 && (
+                        <div>• <strong>+{customFieldDefs.length} Custom Field(s)</strong> included automatically</div>
+                      )}
                     </div>
                   </div>
                 </div>
