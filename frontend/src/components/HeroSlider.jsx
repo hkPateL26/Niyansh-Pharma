@@ -3,10 +3,11 @@ import { Link } from 'react-router-dom';
 import { m, AnimatePresence } from 'framer-motion';
 import useEmblaCarousel from 'embla-carousel-react';
 import Autoplay from 'embla-carousel-autoplay';
+import Fade from 'embla-carousel-fade';
 import { ArrowRight, ShieldCheck } from 'lucide-react';
 import { HERO_EASE_OUT } from './HeroKineticText';
 
-const SLIDE_DELAY_MS = 4800;
+const SLIDE_DELAY_MS = 4600;
 
 export default function HeroSlider({
   slides = [],
@@ -33,21 +34,20 @@ export default function HeroSlider({
       Autoplay({
         delay: SLIDE_DELAY_MS,
         stopOnInteraction: false,
-        stopOnMouseEnter: true,
-        playOnInit: !prefersReducedMotion,
+        stopOnMouseEnter: false,
+        playOnInit: true,
       }),
-    [prefersReducedMotion]
+    []
   );
 
-  const plugins = useMemo(() => [autoplayPlugin], [autoplayPlugin]);
+  const fadePlugin = useMemo(() => Fade(), []);
+  const plugins = useMemo(() => [fadePlugin, autoplayPlugin], [fadePlugin, autoplayPlugin]);
 
   const [emblaRef, emblaApi] = useEmblaCarousel(
     {
       loop: activeSlides.length > 1,
-      align: 'center',
       containScroll: false,
-      skipSnaps: false,
-      duration: 28,
+      duration: prefersReducedMotion ? 16 : 36,
     },
     plugins
   );
@@ -74,21 +74,33 @@ export default function HeroSlider({
     };
   }, [emblaApi, onSelect]);
 
-  // Re-initialize Embla safely whenever admin updates slides dynamically
+  // Keep continuous rotation running reliably across slide updates & tab switches
   useEffect(() => {
     if (!emblaApi) return;
     emblaApi.reInit();
-    try {
-      const autoplay = emblaApi.plugins()?.autoplay;
-      if (autoplay) {
-        if (activeSlides.length > 1 && !prefersReducedMotion) {
+
+    const ensurePlaying = () => {
+      try {
+        const autoplay = emblaApi.plugins()?.autoplay;
+        if (!autoplay) return;
+        if (activeSlides.length > 1) {
           autoplay.play();
         } else {
           autoplay.stop();
         }
+      } catch (_) {}
+    };
+
+    ensurePlaying();
+
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        ensurePlaying();
       }
-    } catch (_) {}
-  }, [emblaApi, activeSlides.length, prefersReducedMotion]);
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+    return () => document.removeEventListener('visibilitychange', handleVisibility);
+  }, [emblaApi, activeSlides.length]);
 
   if (loading && activeSlides.length === 0) {
     const loaderShell = (
@@ -110,18 +122,6 @@ export default function HeroSlider({
     <div
       className={`np-hero-slider-shell ${embedded ? 'np-hero-slider-embedded' : ''}`}
       aria-label="Featured Promotional Banners"
-      onMouseEnter={() => {
-        try {
-          emblaApi?.plugins()?.autoplay?.stop();
-        } catch (_) {}
-      }}
-      onMouseLeave={() => {
-        try {
-          if (!prefersReducedMotion && activeSlides.length > 1) {
-            emblaApi?.plugins()?.autoplay?.play();
-          }
-        } catch (_) {}
-      }}
     >
       <div className="np-embla-viewport" ref={emblaRef}>
         <div className="np-embla-container">
@@ -143,7 +143,8 @@ export default function HeroSlider({
                     alt=""
                     aria-hidden="true"
                     className="np-slide-bg-blur"
-                    loading={idx === 0 ? 'eager' : 'lazy'}
+                    loading="eager"
+                    decoding="async"
                     onError={(e) => {
                       e.currentTarget.style.display = 'none';
                     }}
@@ -155,7 +156,8 @@ export default function HeroSlider({
                   src={slide.image}
                   alt={slide.title || `Niyansh Pharma Banner ${idx + 1}`}
                   className={isCover ? 'np-slide-fg-cover' : 'np-slide-fg-fit'}
-                  loading={idx === 0 ? 'eager' : 'lazy'}
+                  loading="eager"
+                  decoding="async"
                   onError={(e) => {
                     e.currentTarget.onerror = null;
                     e.currentTarget.src = '/banners/hero-banner-2.jpg';
@@ -217,8 +219,8 @@ export default function HeroSlider({
             key={`progress-${selectedIndex}`}
             className="np-slider-progress-bar"
             initial={{ scaleX: 0 }}
-            animate={{ scaleX: prefersReducedMotion ? 1 : 1 }}
-            transition={prefersReducedMotion ? { duration: 0 } : { duration: SLIDE_DELAY_MS / 1000, ease: 'linear' }}
+            animate={{ scaleX: 1 }}
+            transition={{ duration: SLIDE_DELAY_MS / 1000, ease: 'linear' }}
           />
         </div>
       )}
