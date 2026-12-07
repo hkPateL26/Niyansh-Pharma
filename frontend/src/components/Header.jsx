@@ -13,6 +13,7 @@ import { useLanguage, LanguageSelector } from '../context/LanguageContext';
 import { useTheme } from '../context/ThemeContext';
 import { usePwaInstall } from '../hooks/usePwaInstall';
 import { cleanPharmaText, getEffectiveMrp, getEffectivePtr } from '../utils/pricing';
+import { CHEMIST_PORTAL_TAB_NAME, openOrFocusChemistPortalTab } from '../utils/portalTab';
 
 function Header({ 
   cartCount, 
@@ -145,19 +146,33 @@ function Header({
 
   const chemistName = user?.companyName || user?.company || user?.name || 'Haritas Pharma';
   const chemistInitial = chemistName.split(' ')[0];
+  const chemistBadgeInitials = chemistName
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0].toUpperCase())
+    .join('') || 'NP';
 
-  const openChemistPortal = () => {
+  // Ensure the active B2B Portal tab identifies itself with the single portal window name
+  useEffect(() => {
+    if (isB2B && typeof window !== 'undefined' && window.innerWidth > 768 && !isStandalone) {
+      window.name = CHEMIST_PORTAL_TAB_NAME;
+    }
+  }, [isB2B, isStandalone]);
+
+  const openChemistPortal = (targetPath = '/dashboard', navigateIfAlreadyOpen = false) => {
     setIsMobileMenuOpen(false);
+    setIsUserMenuOpen(false);
     if (!user) {
       onOpenAuth();
       return;
     }
-    const isMobileViewport = typeof window !== 'undefined' && window.innerWidth <= 768;
-    if (isStandalone || isMobileViewport) {
-      navigate('/dashboard');
-    } else {
-      window.open('/dashboard', '_blank');
-    }
+    openOrFocusChemistPortalTab({
+      navigate,
+      targetPath,
+      isStandalone,
+      navigateIfAlreadyOpen,
+    });
   };
 
   // Handle escape key to close menus
@@ -1430,16 +1445,234 @@ function Header({
               <span style={{ lineHeight: 1 }}>Admin</span>
             </Link>
 
-            {/* PUBLIC WEBSITE ACCESS: Strictly Clean Chemist Login / Register Button (Desktop Only) */}
-            <button 
-              type="button"
-              onClick={openChemistPortal}
-              className="chemist-header-btn hide-mobile"
-              aria-label="Open Chemist Login or Portal"
-              style={{ height: '36px', boxSizing: 'border-box' }}
-            >
-              <LogIn size={15} aria-hidden="true" /> <span>{t('nav.login', 'Chemist Login / Register')}</span>
-            </button>
+            {/* PUBLIC WEBSITE ACCESS: Logged-In Chemist Profile (Focuses existing portal tab) OR Login / Register Button */}
+            {user ? (
+              <div
+                ref={userMenuRef}
+                className="hide-mobile"
+                style={{ position: 'relative', display: 'inline-flex', alignItems: 'center', flexShrink: 0 }}
+                onMouseEnter={() => setIsUserMenuOpen(true)}
+                onMouseLeave={() => setIsUserMenuOpen(false)}
+              >
+                <div
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    height: '36px',
+                    boxSizing: 'border-box',
+                    borderRadius: '8px',
+                    border: isDark ? '1.5px solid rgba(56, 189, 248, 0.45)' : '1.5px solid var(--primary-blue, #0A365C)',
+                    backgroundColor: isDark ? 'rgba(14, 165, 233, 0.12)' : 'rgba(10, 54, 92, 0.05)',
+                    overflow: 'hidden',
+                  }}
+                >
+                  <button
+                    type="button"
+                    onClick={() => openChemistPortal('/dashboard', false)}
+                    title={`Switch to ${chemistName} B2B Portal tab`}
+                    aria-label={`Open ${chemistName} Chemist Portal`}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '7px',
+                      height: '100%',
+                      padding: '0 10px 0 6px',
+                      background: 'transparent',
+                      border: 'none',
+                      color: isDark ? '#e0f2fe' : 'var(--primary-blue, #0A365C)',
+                      fontSize: '0.80rem',
+                      fontWeight: '700',
+                      cursor: 'pointer',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    <span
+                      style={{
+                        width: '24px',
+                        height: '24px',
+                        borderRadius: '6px',
+                        backgroundColor: isDark ? '#0284c7' : 'var(--primary-blue, #0A365C)',
+                        color: '#ffffff',
+                        fontSize: '0.68rem',
+                        fontWeight: '800',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        flexShrink: 0,
+                      }}
+                    >
+                      {chemistBadgeInitials}
+                    </span>
+                    <span style={{ maxWidth: '115px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      {chemistInitial}
+                    </span>
+                    <ExternalLink size={12} style={{ opacity: 0.78, flexShrink: 0 }} aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setIsUserMenuOpen((prev) => !prev)}
+                    aria-label="Toggle chemist account menu"
+                    aria-expanded={isUserMenuOpen}
+                    aria-haspopup="true"
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      height: '100%',
+                      padding: '0 7px',
+                      borderLeft: isDark ? '1px solid rgba(56, 189, 248, 0.28)' : '1px solid rgba(10, 54, 92, 0.16)',
+                      background: 'transparent',
+                      color: isDark ? '#e0f2fe' : 'var(--primary-blue, #0A365C)',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    <ChevronDown size={13} style={{ transform: isUserMenuOpen ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s ease' }} />
+                  </button>
+                </div>
+
+                {isUserMenuOpen && (
+                  <div
+                    style={{
+                      position: 'absolute',
+                      top: '100%',
+                      right: 0,
+                      paddingTop: '6px',
+                      zIndex: 1080,
+                    }}
+                  >
+                    <div
+                      style={{
+                        width: '258px',
+                        backgroundColor: 'var(--bg-card, #ffffff)',
+                        border: '1px solid var(--border-light, #e2e8f0)',
+                        borderRadius: '12px',
+                        boxShadow: '0 14px 36px rgba(7, 34, 59, 0.16)',
+                        overflow: 'hidden',
+                      }}
+                    >
+                      <div style={{ padding: '12px 14px', backgroundColor: 'var(--bg-surface-alt, #f8fafc)', borderBottom: '1px solid var(--border-light, #e2e8f0)' }}>
+                        <div style={{ fontSize: '0.68rem', color: '#059669', fontWeight: '800', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+                          ● {t('retailerDashboard.verifiedPartner', 'Verified B2B Chemist')}
+                        </div>
+                        <div style={{ fontSize: '0.9rem', fontWeight: '800', color: 'var(--text-dark)', marginTop: '2px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                          {chemistName}
+                        </div>
+                        <div style={{ fontSize: '0.75rem', color: 'var(--text-medium)', marginTop: '2px', display: 'flex', alignItems: 'center', gap: '5px' }}>
+                          <User size={12} /> <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{user?.name || user?.email || 'Registered Store'}</span>
+                        </div>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => openChemistPortal('/dashboard', false)}
+                        style={{
+                          width: '100%',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          padding: '10px 14px',
+                          fontSize: '0.83rem',
+                          color: 'var(--primary-blue, #0A365C)',
+                          backgroundColor: isDark ? 'rgba(56, 189, 248, 0.08)' : 'rgba(10, 54, 92, 0.04)',
+                          border: 'none',
+                          borderBottom: '1px solid var(--border-light, #f1f5f9)',
+                          cursor: 'pointer',
+                          fontWeight: '700',
+                          textAlign: 'left',
+                        }}
+                      >
+                        <span style={{ display: 'flex', alignItems: 'center', gap: '9px' }}>
+                          <ShieldCheck size={15} color="#059669" />
+                          <span>{t('nav.openPortalTab', 'Open Chemist Portal')}</span>
+                        </span>
+                        <ExternalLink size={13} />
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => openChemistPortal('/quick-order', true)}
+                        style={{
+                          width: '100%',
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '9px',
+                          padding: '9px 14px',
+                          fontSize: '0.82rem',
+                          color: 'var(--text-dark)',
+                          background: 'transparent',
+                          border: 'none',
+                          borderBottom: '1px solid var(--border-light, #f1f5f9)',
+                          cursor: 'pointer',
+                          fontWeight: '600',
+                          textAlign: 'left',
+                        }}
+                      >
+                        <Zap size={15} color="#ea580c" />
+                        <span>{t('nav.quickOrder', 'Quick Order Pad')}</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => openChemistPortal('/outstanding', true)}
+                        style={{
+                          width: '100%',
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '9px',
+                          padding: '9px 14px',
+                          fontSize: '0.82rem',
+                          color: 'var(--text-dark)',
+                          background: 'transparent',
+                          border: 'none',
+                          borderBottom: '1px solid var(--border-light, #f1f5f9)',
+                          cursor: 'pointer',
+                          fontWeight: '600',
+                          textAlign: 'left',
+                        }}
+                      >
+                        <FileText size={15} color="#3b82f6" />
+                        <span>{t('nav.ledger', 'Ledger & GST Bills')}</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsUserMenuOpen(false);
+                          onLogout?.();
+                        }}
+                        style={{
+                          width: '100%',
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '9px',
+                          padding: '10px 14px',
+                          fontSize: '0.82rem',
+                          color: '#dc2626',
+                          background: 'transparent',
+                          border: 'none',
+                          cursor: 'pointer',
+                          fontWeight: '700',
+                          textAlign: 'left',
+                        }}
+                      >
+                        <LogOut size={15} />
+                        <span>{t('nav.logout', 'Sign Out')}</span>
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <button 
+                type="button"
+                onClick={() => openChemistPortal('/dashboard', false)}
+                className="chemist-header-btn hide-mobile"
+                aria-label="Open Chemist Login or Portal"
+                style={{ height: '36px', boxSizing: 'border-box' }}
+              >
+                <LogIn size={15} aria-hidden="true" /> <span>{t('nav.login', 'Chemist Login / Register')}</span>
+              </button>
+            )}
 
             <button 
               className="mobile-menu-btn" 
@@ -1577,30 +1810,114 @@ function Header({
               </button>
             </div>
 
-            {/* Chemist / B2B Wholesale Portal Access Button */}
-            <button 
-              type="button"
-              onClick={openChemistPortal}
-              className="btn btn-primary"
-              style={{
-                width: '100%',
-                padding: '12px 14px',
+            {/* Chemist Profile / B2B Wholesale Portal Access */}
+            {user ? (
+              <div style={{
+                padding: '12px',
                 borderRadius: '12px',
+                backgroundColor: 'var(--bg-surface-alt, #f8fafc)',
+                border: '1px solid var(--border-light, #e2e8f0)',
                 display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: '8px',
-                fontWeight: '700',
-                fontSize: '0.90rem',
-                backgroundColor: 'var(--primary-blue)',
-                color: '#ffffff',
-                border: 'none',
-                cursor: 'pointer'
-              }}
-            >
-              <LogIn size={17} />
-              <span>{user ? t('nav.dashboard', 'Open B2B Portal') : t('nav.login', 'Chemist Login / Register')}</span>
-            </button>
+                flexDirection: 'column',
+                gap: '10px'
+              }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '9px', minWidth: 0 }}>
+                    <span style={{
+                      width: '34px',
+                      height: '34px',
+                      borderRadius: '8px',
+                      backgroundColor: 'var(--primary-blue, #0A365C)',
+                      color: '#ffffff',
+                      fontSize: '0.78rem',
+                      fontWeight: '800',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      flexShrink: 0
+                    }}>
+                      {chemistBadgeInitials}
+                    </span>
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ fontSize: '0.66rem', color: '#059669', fontWeight: '800', textTransform: 'uppercase' }}>
+                        ● Verified B2B Chemist
+                      </div>
+                      <div style={{ fontSize: '0.88rem', fontWeight: '800', color: 'var(--text-dark)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                        {chemistName}
+                      </div>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsMobileMenuOpen(false);
+                      onLogout?.();
+                    }}
+                    title={t('nav.logout', 'Sign Out')}
+                    aria-label="Sign Out"
+                    style={{
+                      width: '32px',
+                      height: '32px',
+                      borderRadius: '8px',
+                      border: '1px solid rgba(220, 38, 38, 0.25)',
+                      backgroundColor: 'rgba(220, 38, 38, 0.08)',
+                      color: '#dc2626',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      flexShrink: 0,
+                      cursor: 'pointer'
+                    }}
+                  >
+                    <LogOut size={15} />
+                  </button>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => openChemistPortal('/dashboard', false)}
+                  className="btn btn-primary"
+                  style={{
+                    width: '100%',
+                    padding: '10px 12px',
+                    borderRadius: '9px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: '7px',
+                    fontWeight: '700',
+                    fontSize: '0.86rem'
+                  }}
+                >
+                  <ShieldCheck size={16} />
+                  <span>{t('nav.dashboard', 'Open Chemist Portal')}</span>
+                </button>
+              </div>
+            ) : (
+              <button 
+                type="button"
+                onClick={() => openChemistPortal('/dashboard', false)}
+                className="btn btn-primary"
+                style={{
+                  width: '100%',
+                  padding: '12px 14px',
+                  borderRadius: '12px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: '8px',
+                  fontWeight: '700',
+                  fontSize: '0.90rem',
+                  backgroundColor: 'var(--primary-blue)',
+                  color: '#ffffff',
+                  border: 'none',
+                  cursor: 'pointer'
+                }}
+              >
+                <LogIn size={17} />
+                <span>{t('nav.login', 'Chemist Login / Register')}</span>
+              </button>
+            )}
 
             {/* Quick Cart & Quick Search Row */}
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>

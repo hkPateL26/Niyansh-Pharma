@@ -283,7 +283,7 @@ function Supplier() {
         </div>
 
         {/* Form Column */}
-        <div className="card" style={{ padding: '30px' }}>
+        <div className="card sticky-form-desktop" style={{ padding: '30px' }}>
           <h2 style={{ fontSize: '1.4rem', borderBottom: '1px solid var(--border-light)', paddingBottom: '10px', marginBottom: '20px', display: 'flex', alignItems: 'center', gap: '10px' }}>
             <Factory size={22} color="var(--primary-blue)" /> {t('supplier.formTitle', 'Manufacturer Onboarding Form')}
           </h2>

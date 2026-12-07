@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import { m, useReducedMotion } from 'framer-motion';
+import { m, useInView, useReducedMotion } from 'framer-motion';
 import clsx from 'clsx';
 import { gsap, ensureScrollTrigger, isReducedMotion } from '../utils/scrollEngine';
 
@@ -80,6 +80,8 @@ export function SplitWordReveal({
   wordDelay = 0.035,
 }) {
   const prefersReduced = useReducedMotion();
+  const headingRef = useRef(null);
+  const isInView = useInView(headingRef, { once: true, amount: 0.05 });
   const safeText = String(text || '').trim();
   const words = safeText ? safeText.split(/\s+/) : [];
 
@@ -92,17 +94,16 @@ export function SplitWordReveal({
   }
 
   return (
-    <Tag className={clsx('np-split-headline', className)} style={style}>
+    <Tag ref={headingRef} className={clsx('np-split-headline', className)} style={style}>
       {words.map((word, idx) => (
         <span key={`${word}-${idx}`} className="np-word-mask">
           <m.span
             className="np-word-inner"
-            initial={{ y: '105%', opacity: 0 }}
-            whileInView={{ y: '0%', opacity: 1 }}
-            viewport={{ once: true, amount: 0.35 }}
+            initial={{ y: '100%', opacity: 0 }}
+            animate={isInView ? { y: '0%', opacity: 1 } : { y: '100%', opacity: 0 }}
             transition={{
-              duration: 0.38,
-              delay: Math.min(idx * wordDelay, 0.32),
+              duration: 0.36,
+              delay: Math.min(idx * wordDelay, 0.28),
               ease: ENTERPRISE_EASE,
             }}
           >

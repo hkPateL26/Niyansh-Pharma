@@ -235,8 +235,8 @@ function Manufacturing() {
         </div>
 
         {/* Form Column */}
-        <div style={{ display: 'flex', flexDirection: 'column' }}>
-          <div className="card sticky-form-desktop" style={{ padding: '30px', position: 'sticky', top: '100px' }}>
+        <div className="sticky-form-desktop" style={{ display: 'flex', flexDirection: 'column' }}>
+          <div className="card" style={{ padding: '30px' }}>
             <h2 style={{ fontSize: '1.4rem', borderBottom: '1px solid var(--border-light)', paddingBottom: '10px', marginBottom: '20px', display: 'flex', alignItems: 'center', gap: '10px' }}>
               <Layers size={22} color="var(--primary-blue)" /> {t('manufacturing.formTitle', 'Request Manufacturing Quotation')}
             </h2>
@@ -331,7 +331,7 @@ function Manufacturing() {
                       required
                       value={formulations}
                       onChange={(e) => setFormulations(e.target.value)}
-                      style={{ padding: '10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.9rem', backgroundColor: '#fff' }}
+                      style={{ padding: '10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.9rem', backgroundColor: 'var(--bg-input, #FFFFFF)', color: 'var(--text-dark, #0F172A)' }}
                     >
                       <option value="">{language === 'gu' ? 'કેટેગરી પસંદ કરો' : language === 'hi' ? 'श्रेणी चुनें' : 'Select Category'}</option>
                       <option value="Tablets">{language === 'gu' ? 'ટેબ્લેટ્સ (Tablets)' : language === 'hi' ? 'गोलियां (Tablets)' : 'Tablets'}</option>

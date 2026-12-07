@@ -247,8 +247,8 @@ function Career() {
         </div>
 
         {/* Right: Application Form */}
-        <div id="career-form-container" style={{ display: 'flex', flexDirection: 'column' }}>
-          <div className="card sticky-form-desktop" style={{ padding: '30px', position: 'sticky', top: '100px' }}>
+        <div id="career-form-container" className="sticky-form-desktop" style={{ display: 'flex', flexDirection: 'column' }}>
+          <div className="card" style={{ padding: '30px' }}>
             <h2 style={{ fontSize: '1.4rem', borderBottom: '1px solid var(--border-light)', paddingBottom: '10px', marginBottom: '20px', display: 'flex', alignItems: 'center', gap: '10px' }}>
               <Briefcase size={22} color="var(--primary-blue)" /> {t('career.applyTitle', 'Apply for a Position')}
             </h2>
@@ -327,7 +327,7 @@ function Career() {
                       required
                       value={position}
                       onChange={(e) => setPosition(e.target.value)}
-                      style={{ padding: '10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.9rem', backgroundColor: '#fff' }}
+                      style={{ padding: '10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.9rem', backgroundColor: 'var(--bg-input, #FFFFFF)', color: 'var(--text-dark, #0F172A)' }}
                     >
                       <option value="">{language === 'gu' ? 'જગ્યા પસંદ કરો' : language === 'hi' ? 'पद चुनें' : 'Select Position'}</option>
                       {positions.map((p, idx) => (
@@ -344,7 +344,7 @@ function Career() {
                       required
                       value={experience}
                       onChange={(e) => setExperience(e.target.value)}
-                      style={{ padding: '10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.9rem', backgroundColor: '#fff' }}
+                      style={{ padding: '10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.9rem', backgroundColor: 'var(--bg-input, #FFFFFF)', color: 'var(--text-dark, #0F172A)' }}
                     >
                       <option value="">{language === 'gu' ? 'અનુભવ પસંદ કરો' : language === 'hi' ? 'अनुभव चुनें' : 'Select Exp'}</option>
                       <option value="Freshers">{language === 'gu' ? 'ફ્રેશર (નવા)' : language === 'hi' ? 'फ्रेशर (नए)' : 'Fresher'}</option>

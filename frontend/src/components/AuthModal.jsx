@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
+import { openOrFocusChemistPortalTab } from '../utils/portalTab';
 
 const MAX_DOC_SIZE_MB = 5; // Maximum document upload size in MB
 const MAX_DOC_SIZE_BYTES = MAX_DOC_SIZE_MB * 1024 * 1024;
@@ -472,13 +473,12 @@ function AuthModal({ isOpen, onClose, onSuccess }) {
       onSuccess(data);
       handleModalClose();
 
-      // Open Chemist B2B Wholesale Portal in a new separate tab
-      try {
-        const portalUrl = window.location.origin + '/dashboard';
-        window.open(portalUrl, '_blank');
-      } catch (tabErr) {
-        console.warn('Could not open portal tab automatically:', tabErr);
-      }
+      // Open (or focus) the single Chemist B2B Wholesale Portal tab
+      openOrFocusChemistPortalTab({
+        navigate,
+        targetPath: '/dashboard',
+        navigateIfAlreadyOpen: true,
+      });
     } catch (err) {
       setError(err.message);
     } finally {
@@ -577,6 +577,11 @@ function AuthModal({ isOpen, onClose, onSuccess }) {
       setTimeout(() => {
         if (data.token) {
           onSuccess(data);
+          openOrFocusChemistPortalTab({
+            navigate,
+            targetPath: '/dashboard',
+            navigateIfAlreadyOpen: true,
+          });
         }
         handleModalClose();
       }, 2200);

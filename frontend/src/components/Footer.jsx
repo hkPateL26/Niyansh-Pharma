@@ -18,8 +18,8 @@ import TopBar from './TopBar';
 
 function Footer({ compact = false }) {
   const { t } = useLanguage();
-  const { isDark } = useTheme();
-  const brandLogo = isDark ? '/logo-dark.png' : '/logo.jpg';
+  useTheme();
+  const brandLogo = '/logo-header-dark.png';
   const [newsletterEmail, setNewsletterEmail] = useState('');
   const [subscribed, setSubscribed] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
@@ -130,7 +130,7 @@ function Footer({ compact = false }) {
                 fontSize: '0.82rem',
                 color: '#38bdf8',
                 textDecoration: 'none',
-                marginTop: '14px',
+                marginTop: '10px',
                 fontWeight: '600'
               }}
               title="Official WhatsApp Wholesale Helpdesk"

@@ -187,7 +187,7 @@ function Partner() {
         </div>
 
         {/* Form Column */}
-        <div className="card sticky-form-desktop" style={{ padding: '30px', position: 'sticky', top: '100px' }}>
+        <div className="card sticky-form-desktop" style={{ padding: '30px' }}>
           <h2 style={{ fontSize: '1.4rem', borderBottom: '1px solid var(--border-light)', paddingBottom: '10px', marginBottom: '20px', display: 'flex', alignItems: 'center', gap: '10px' }}>
             <Handshake size={22} color="var(--primary-blue)" /> {t('partner.formTitle', 'Chemist & Institutional Registration')}
           </h2>

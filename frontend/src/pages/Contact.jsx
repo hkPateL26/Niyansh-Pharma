@@ -119,13 +119,104 @@ function Contact() {
       <ScrollProgressBar />
       <div className="container">
         <EnterpriseReveal>
-          <SplitWordReveal
-            as="h1"
-            text={t('contact.title', 'Contact & Dispatch Desk')}
-            className="section-title"
-            style={{ marginBottom: '8px' }}
-          />
-          <p className="section-subtitle" style={{ marginBottom: '22px' }}>{t('contact.subtitle', 'Reach out to Niyansh Pharma for wholesale distributorship queries, orders, or urgent dispatch assistance.')}</p>
+          <div style={{
+            backgroundColor: 'var(--bg-card, #ffffff)',
+            border: '1px solid var(--border-light, #dce3ec)',
+            borderRadius: '14px',
+            padding: '20px 24px',
+            marginBottom: '24px',
+            boxShadow: 'var(--card-shadow)',
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '16px'
+          }}>
+            <div style={{ maxWidth: '640px' }}>
+              <div style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '6px',
+                fontSize: '0.72rem',
+                fontWeight: '800',
+                letterSpacing: '0.06em',
+                textTransform: 'uppercase',
+                color: 'var(--pharma-teal, #0f766e)',
+                backgroundColor: 'rgba(15, 118, 110, 0.09)',
+                border: '1px solid rgba(15, 118, 110, 0.22)',
+                padding: '4px 10px',
+                borderRadius: '6px',
+                marginBottom: '8px'
+              }}>
+                <MapPin size={13} />
+                <span>{language === 'gu' ? 'રાજકોટ હોલસેલ ડિસ્પેચ હબ • ગુજરાત' : language === 'hi' ? 'राजकोट होलसेल डिस्पैच हब • गुजरात' : 'Rajkot Wholesale Dispatch Hub • Gujarat'}</span>
+              </div>
+              <SplitWordReveal
+                as="h1"
+                text={t('contact.title', 'Contact & Dispatch Desk')}
+                style={{ fontSize: 'clamp(1.55rem, 3.2vw, 2.05rem)', fontWeight: '800', margin: '0 0 6px 0', color: 'var(--text-dark, #0f172a)', lineHeight: 1.2 }}
+              />
+              <p style={{ color: 'var(--text-medium)', fontSize: '0.94rem', lineHeight: '1.5', margin: 0 }}>
+                {t('contact.subtitle', 'Reach out to Niyansh Pharma for wholesale distributorship queries, orders, or urgent dispatch assistance.')}
+              </p>
+            </div>
+
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px', alignItems: 'center' }}>
+              <a
+                href={`tel:${(contactInfo.primaryPhone || '+919909923130').replace(/\s+/g, '')}`}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '8px',
+                  padding: '9px 14px',
+                  borderRadius: '9px',
+                  backgroundColor: 'var(--bg-main, #f6f8fa)',
+                  border: '1px solid var(--border-light, #dce3ec)',
+                  color: 'var(--primary-blue)',
+                  fontWeight: '700',
+                  fontSize: '0.84rem',
+                  textDecoration: 'none'
+                }}
+              >
+                <Phone size={15} />
+                <span>{contactInfo.primaryPhone || '+91 99099 23130'}</span>
+              </a>
+              <a
+                href={`mailto:${contactInfo.email || 'info@niyanshpharma.com'}`}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '8px',
+                  padding: '9px 14px',
+                  borderRadius: '9px',
+                  backgroundColor: 'var(--bg-main, #f6f8fa)',
+                  border: '1px solid var(--border-light, #dce3ec)',
+                  color: 'var(--primary-blue)',
+                  fontWeight: '700',
+                  fontSize: '0.84rem',
+                  textDecoration: 'none'
+                }}
+              >
+                <Mail size={15} />
+                <span>{contactInfo.email || 'info@niyanshpharma.com'}</span>
+              </a>
+              <div style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '7px',
+                padding: '9px 13px',
+                borderRadius: '9px',
+                backgroundColor: 'rgba(15, 118, 110, 0.07)',
+                border: '1px solid rgba(15, 118, 110, 0.2)',
+                color: 'var(--pharma-teal, #0f766e)',
+                fontWeight: '700',
+                fontSize: '0.82rem'
+              }}>
+                <Clock size={14} />
+                <span>{contactInfo.workingHours}</span>
+              </div>
+            </div>
+          </div>
         </EnterpriseReveal>
 
         <div className="contact-layout">
