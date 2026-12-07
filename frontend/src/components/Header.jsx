@@ -30,6 +30,7 @@ function Header({
   const { isDark } = useTheme();
   const { isStandalone, canInstall, triggerInstall } = usePwaInstall();
   const brandLogo = isDark ? '/logo-dark.png' : '/logo.jpg';
+  const headerLogo = isDark ? '/logo-header-dark.png' : '/logo-header.png';
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const [isMoreOpen, setIsMoreOpen] = useState(false);
   const [localIsMobileMenuOpen, setLocalIsMobileMenuOpen] = useState(false);
@@ -234,15 +235,15 @@ function Header({
         borderBottom: '1px solid var(--border-light, #e2e8f0)' 
       }}>
         <div className="np-ios-statusbar-cap" aria-hidden="true" />
-        <div className="container" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 16px', gap: '16px' }}>
+        <div className="container" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '6px 16px', minHeight: '58px', gap: '16px' }}>
           {/* Brand Logo & Compliance Badges */}
           <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
-            <Link to="/admin" aria-label="Niyansh Pharma Admin Console" style={{ display: 'flex', alignItems: 'center', textDecoration: 'none', overflow: 'hidden' }}>
+            <Link to="/admin" aria-label="Niyansh Pharma Admin Console" style={{ display: 'flex', alignItems: 'center', textDecoration: 'none' }}>
               <img 
-                src={brandLogo} 
+                src={headerLogo} 
                 alt="Niyansh Pharma" 
                 className="header-brand-logo"
-                style={{ height: '76px', width: 'auto', maxWidth: '260px', display: 'block', objectFit: 'contain', transform: 'scale(1.1)' }} 
+                style={{ height: '56px', width: 'auto', maxWidth: '180px', display: 'block', objectFit: 'contain' }} 
               />
             </Link>
             <div className="admin-header-licenses" style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.72rem', color: 'var(--text-medium)' }}>
@@ -480,17 +481,17 @@ function Header({
         <div className="np-ios-statusbar-cap" aria-hidden="true" />
         
         {/* Main Workstation Header Bar - STRICT SINGLE LINE ENTERPRISE B2B BAR */}
-        <div style={{ backgroundColor: 'var(--bg-surface)', borderBottom: '1px solid var(--border-light)', padding: '10px 16px' }}>
-          <div className="container np-b2b-header-row" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', flexWrap: 'nowrap', minHeight: '62px' }}>
+        <div style={{ backgroundColor: 'var(--bg-surface)', borderBottom: '1px solid var(--border-light)', padding: '6px 16px' }}>
+          <div className="container np-b2b-header-row" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', flexWrap: 'nowrap', minHeight: '56px' }}>
             
             {/* Top Row on Mobile: Logo (Left) + Cart, Theme, Hamburger (Right) */}
             <div className="hide-desktop" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%', gap: '8px' }}>
-              <Link to="/dashboard" aria-label="Niyansh Pharma B2B Dashboard" style={{ display: 'flex', alignItems: 'center', textDecoration: 'none', overflow: 'hidden' }}>
+              <Link to="/dashboard" aria-label="Niyansh Pharma B2B Dashboard" style={{ display: 'flex', alignItems: 'center', textDecoration: 'none' }}>
                 <img 
-                  src={brandLogo} 
+                  src={headerLogo} 
                   alt="Niyansh Pharma" 
                   className="header-brand-logo"
-                  style={{ height: '60px', width: 'auto', maxWidth: '210px', display: 'block', objectFit: 'contain', transform: 'scale(1.1)' }} 
+                  style={{ height: '42px', width: 'auto', maxWidth: '150px', display: 'block', objectFit: 'contain' }} 
                 />
               </Link>
 
@@ -548,13 +549,13 @@ function Header({
             </div>
 
             {/* Left: Brand Logo on Desktop */}
-            <div className="hide-mobile" style={{ display: 'flex', alignItems: 'center', flexShrink: 0, overflow: 'hidden' }}>
+            <div className="hide-mobile" style={{ display: 'flex', alignItems: 'center', flexShrink: 0 }}>
               <Link to="/dashboard" aria-label="Niyansh Pharma B2B Dashboard" style={{ display: 'flex', alignItems: 'center', textDecoration: 'none' }}>
                 <img 
-                  src={brandLogo} 
+                  src={headerLogo} 
                   alt="Niyansh Pharma" 
                   className="header-brand-logo"
-                  style={{ height: '78px', width: 'auto', maxWidth: '260px', display: 'block', objectFit: 'contain', transform: 'scale(1.1)' }} 
+                  style={{ height: '56px', width: 'auto', maxWidth: '180px', display: 'block', objectFit: 'contain' }} 
                 />
               </Link>
             </div>
@@ -1208,14 +1209,14 @@ function Header({
   // Clean marketing presentation with single, non-redundant B2B Chemist Login button
   // =========================================================================
   return (
-    <header className="public-header-shell" style={{ width: '100%', position: 'sticky', top: 0, zIndex: 1000, boxShadow: '0 4px 20px rgba(0,0,0,0.06)', backgroundColor: 'var(--bg-surface)' }}>
+    <header className="public-header-shell" style={{ width: '100%', position: 'sticky', top: 0, zIndex: 1000, boxShadow: '0 2px 12px rgba(15, 23, 42, 0.05)', backgroundColor: 'var(--bg-surface)' }}>
       <div className="np-ios-statusbar-cap" aria-hidden="true" />
       {/* Main Branding Header */}
       <div className="main-header">
         <div className="container main-header-content">
           <Link to="/" className="logo-container" aria-label="Niyansh Pharma Home">
             <img 
-              src={brandLogo} 
+              src={headerLogo} 
               alt="Niyansh Pharma Wholesale Distribution Logo" 
               className="header-brand-logo"
             />
@@ -1410,12 +1411,12 @@ function Header({
                 display: 'inline-flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                height: '38px',
+                height: '36px',
                 boxSizing: 'border-box',
                 gap: '6px',
-                padding: '0 14px',
+                padding: '0 12px',
                 borderRadius: '8px',
-                fontSize: '0.78rem',
+                fontSize: '0.8rem',
                 fontWeight: '700',
                 color: 'var(--text-medium, #64748b)',
                 border: '1.5px solid var(--border-light, #cbd5e1)',
@@ -1435,7 +1436,7 @@ function Header({
               onClick={openChemistPortal}
               className="chemist-header-btn hide-mobile"
               aria-label="Open Chemist Login or Portal"
-              style={{ height: '38px', boxSizing: 'border-box' }}
+              style={{ height: '36px', boxSizing: 'border-box' }}
             >
               <LogIn size={15} aria-hidden="true" /> <span>{t('nav.login', 'Chemist Login / Register')}</span>
             </button>
@@ -1560,7 +1561,7 @@ function Header({
 
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingBottom: '14px', borderBottom: '1px solid var(--border-light)' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                <img src={brandLogo} alt="Niyansh Pharma" className="header-brand-logo" style={{ height: '66px', width: 'auto', maxWidth: '210px', borderRadius: '4px', objectFit: 'contain' }} />
+                <img src={headerLogo} alt="Niyansh Pharma" className="header-brand-logo" style={{ height: '44px', width: 'auto', maxWidth: '150px', borderRadius: '4px', objectFit: 'contain' }} />
                 <div style={{ display: 'flex', flexDirection: 'column' }}>
                   <span style={{ fontWeight: '800', color: 'var(--text-dark)', fontSize: '1.02rem', lineHeight: '1.2' }}>Niyansh Pharma</span>
                   <span style={{ fontSize: '0.74rem', color: 'var(--secondary-green)', fontWeight: '700' }}>Care • Quality • Trust</span>

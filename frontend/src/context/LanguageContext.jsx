@@ -316,21 +316,21 @@ export function LanguageSelector({ variant = 'default' }) {
         aria-label="Change website language"
         aria-expanded={isOpen}
         style={{
-          height: '38px',
+          height: '36px',
           boxSizing: 'border-box',
           display: 'inline-flex',
           alignItems: 'center',
           gap: '6px',
-          padding: '0 12px',
+          padding: '0 11px',
           borderRadius: '8px',
           border: '1.5px solid var(--border-light, #e2e8f0)',
           backgroundColor: 'var(--bg-card, #ffffff)',
           color: 'var(--text-dark, #0f172a)',
-          fontSize: '0.82rem',
+          fontSize: '0.8rem',
           fontWeight: '700',
           cursor: 'pointer',
           transition: 'border-color 0.16s ease, background-color 0.16s ease',
-          boxShadow: '0 1px 3px rgba(0,0,0,0.06)',
+          boxShadow: '0 1px 2px rgba(0,0,0,0.04)',
           whiteSpace: 'nowrap'
         }}
         onMouseEnter={(e) => {
