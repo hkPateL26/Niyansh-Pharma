@@ -415,7 +415,7 @@ function AuthModal({ isOpen, onClose, onSuccess }) {
     const url = isLogin ? '/api/users/login' : '/api/users/register';
     const cleanEmail = formData.email.toLowerCase().trim();
     const body = isLogin 
-      ? { email: cleanEmail, password: formData.password }
+      ? { email: cleanEmail, password: formData.password, portal: 'chemist' }
       : { 
           ...formData, 
           email: cleanEmail,

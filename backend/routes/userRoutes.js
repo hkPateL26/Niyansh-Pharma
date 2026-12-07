@@ -247,7 +247,10 @@ router.post('/register', async (req, res) => {
       return res.status(400).json({ message: 'Drug License 2 (Form 21) document file is required (PDF/JPG/PNG, Max 5 MB).' });
     }
 
-    const userExists = await User.findOne({ email: normalizedEmail });
+    const userExists = await User.findOne({
+      email: normalizedEmail,
+      role: { $nin: ['admin', 'superadmin'] }
+    });
     if (userExists) {
       return res.status(400).json({ message: 'A chemist account already exists with this email address.' });
     }
@@ -348,7 +351,7 @@ router.post('/register', async (req, res) => {
 // @access  Public
 router.post('/login', async (req, res) => {
   try {
-    const { email, password } = req.body;
+    const { email, password, portal } = req.body;
 
     if (!email || !password) {
       return res.status(400).json({ message: 'Please provide email and password' });
@@ -359,8 +362,8 @@ router.post('/login', async (req, res) => {
     const escapedInput = input.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     const cleanPhone = input.replace(/\D/g, '').slice(-10);
 
-    // 1. Look up user by email, phone, or standard admin identifiers
-    let user = await User.findOne({
+    // 1. Look up all matching accounts by email, phone, or standard admin identifiers
+    const matches = await User.find({
       $or: [
         { email: input },
         { email: new RegExp(`^${escapedInput}$`, 'i') },
@@ -370,6 +373,19 @@ router.post('/login', async (req, res) => {
         ...(input === 'hari' || input === 'haripatel' ? [{ email: 'haripatel267998@gmail.com' }] : [])
       ]
     });
+
+    const isRoleAdmin = (u) => u && (u.role === 'admin' || u.role === 'superadmin');
+    let candidates = Array.isArray(matches) ? [...matches] : (matches ? [matches] : []);
+    if (portal === 'admin') {
+      candidates = candidates.filter(isRoleAdmin);
+    } else if (portal === 'chemist') {
+      const chemistMatches = candidates.filter((u) => !isRoleAdmin(u));
+      if (chemistMatches.length > 0) {
+        candidates = chemistMatches;
+      }
+    }
+
+    let user = candidates[0] || null;
 
     // 2. Auto-heal default admin accounts if missing from DB
     if (!user) {
@@ -421,7 +437,17 @@ router.post('/login', async (req, res) => {
     }
 
     let isPasswordValid = false;
-    if (user) {
+    if (candidates.length > 1) {
+      for (const cand of candidates) {
+        try {
+          if (await cand.comparePassword(password)) {
+            user = cand;
+            isPasswordValid = true;
+            break;
+          }
+        } catch (_) {}
+      }
+    } else if (user) {
       try {
         isPasswordValid = await user.comparePassword(password);
       } catch (_) {
@@ -990,7 +1016,10 @@ router.post('/admins', protect, superAdminOnly, async (req, res) => {
     }
 
     const normalizedEmail = email.toLowerCase().trim();
-    const existing = await User.findOne({ email: normalizedEmail });
+    const existing = await User.findOne({
+      email: normalizedEmail,
+      role: { $in: ['admin', 'superadmin'] }
+    });
     if (existing) {
       if (existing.role === 'superadmin') {
         return res.status(400).json({ message: `Cannot overwrite Root SuperAdmin account with email "${normalizedEmail}"` });
@@ -998,10 +1027,6 @@ router.post('/admins', protect, superAdminOnly, async (req, res) => {
       if (existing.role === 'admin') {
         return res.status(400).json({ message: `An admin staff account with email "${normalizedEmail}" already exists` });
       }
-      // If the email belongs to a chemist / retail customer / unprivileged user account:
-      // Remove the old non-admin user record so SuperAdmin can freely register this email as admin staff!
-      await User.deleteOne({ _id: existing._id });
-      console.log(`[Admin Management] Cleaned up conflicting non-admin (${existing.role}) account for ${normalizedEmail} to allow admin creation`);
     }
 
     const cleanPhone = phone ? phone.toString().replace(/\D/g, '').replace(/^91/, '').slice(-10) : '';

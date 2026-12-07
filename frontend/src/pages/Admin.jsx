@@ -1268,7 +1268,7 @@ function Admin() {
       const res = await fetch('/api/users/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: email.trim(), password: password.trim() })
+        body: JSON.stringify({ email: email.trim(), password: password.trim(), portal: 'admin' })
       });
 
       const data = await res.json();
