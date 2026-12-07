@@ -6,7 +6,7 @@ import {
   Plus, Edit2, Truck, Trash2, CheckCircle2, XCircle, ChevronDown, ChevronUp, Download, AlertCircle,
   Package, FileText, Flame, Phone, Search, RefreshCw, Filter, ExternalLink,
   Calendar, CreditCard, Check, X, Eye, Send, ArrowUpDown, User, Building2,
-  Tag, ShieldCheck, Clock, AlertTriangle, Printer, Share2, Receipt,
+  Tag, ShieldCheck, Sparkles, Clock, AlertTriangle, Printer, Share2, Receipt,
   TrendingUp, Percent, Upload, Image as ImageIcon, Star, Grid, List,
   FileSpreadsheet, ArrowLeft, ArrowRight, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Layers,
   Copy, CheckCheck, MapPin, Mail, Save, EyeOff, Shield, Users, Key, Crown, UserCheck, UserX, Camera, UserPlus,
@@ -20,6 +20,7 @@ import AdminChemistApprovals from '../components/AdminChemistApprovals';
 import AdminHeroSliderManager from '../components/AdminHeroSliderManager';
 import AdminPaymentVerificationQueue from '../components/AdminPaymentVerificationQueue';
 import AdminDispatchModal from '../components/AdminDispatchModal';
+import AdminAISettings from '../components/AdminAISettings';
 import { OrderTrackingModal } from '../components/AnimatedOrderTracker';
 import WhatsAppTemplateModal from '../components/WhatsAppTemplateModal';
 import {
@@ -5123,7 +5124,8 @@ function Admin() {
       icon: Activity,
       items: [
         { id: 'overview', label: 'Overview', icon: LayoutDashboard },
-        { id: 'traffic', label: 'Live Traffic', icon: Globe, onClick: () => { setActiveTab('traffic'); fetchVisitorAnalytics(); } }
+        { id: 'traffic', label: 'Live Traffic', icon: Globe, onClick: () => { setActiveTab('traffic'); fetchVisitorAnalytics(); } },
+        { id: 'ai-studio', label: 'AI Studio', icon: Sparkles }
       ]
     },
     {
@@ -5538,6 +5540,9 @@ function Admin() {
               )}
               <button onClick={() => { setActiveTab('sync'); fetchSyncStatus(); }} className={`admin-tab-chip ${activeTab === 'sync' ? 'active' : ''}`}>
                 <Zap size={14} color="#d97706" /> ERP Sync
+              </button>
+              <button onClick={() => setActiveTab('ai-studio')} className={`admin-tab-chip ${activeTab === 'ai-studio' ? 'active' : ''}`}>
+                <Sparkles size={14} color="#0284c7" /> AI Studio
               </button>
               <button onClick={handleOpenProfileModal} className="admin-tab-chip" style={{ color: '#059669', borderColor: '#a7f3d0' }}>
                 <User size={14} /> Profile
@@ -9000,6 +9005,12 @@ function Admin() {
               {activeTab === 'hero-slider' && (
                 <ErrorBoundary title="Home Hero Slider Manager">
                   <AdminHeroSliderManager token={adminToken} showToast={showToast} />
+                </ErrorBoundary>
+              )}
+
+              {activeTab === 'ai-studio' && (
+                <ErrorBoundary title="Niyanshu AI Studio">
+                  <AdminAISettings token={adminToken} showToast={showToast} />
                 </ErrorBoundary>
               )}
 

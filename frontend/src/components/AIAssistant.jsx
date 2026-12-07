@@ -1,34 +1,95 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useLocation } from 'react-router-dom';
 import {
-  X, Send, Bot, RefreshCw, ShoppingBag,
+  Sparkles, X, Send, Bot, RefreshCw, ShoppingBag,
   Check, Info, Package, Camera, ShieldCheck, Lock, Tag,
-  Maximize2, Minimize2, Copy, RotateCcw, Plus, History, Trash2
+  Maximize2, Minimize2, Copy, RotateCcw, Plus, History, Trash2,
+  Mic, MicOff, Square, Minus, Receipt, Truck, MessageCircle,
+  Volume2, VolumeX, FileText
 } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 import { useAuth } from '../context/AuthContext';
+import { useTheme } from '../context/ThemeContext';
 
 const MAX_UPLOAD_BYTES = 4 * 1024 * 1024; // 4MB
 const STORAGE_SESSIONS_KEY = 'niyanshu_chat_sessions_v1';
 const STORAGE_ACTIVE_ID_KEY = 'niyanshu_active_session_v1';
+const WHATSAPP_SUPPORT_NUMBER = '919909923130';
 
 function createSessionId() {
   return `niyanshu_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
 }
 
-function renderInlineMarkdown(text) {
+function getThemePalette(isDark) {
+  if (isDark) {
+    return {
+      bgWindow: '#0f172a',
+      bgMessages: '#0b1120',
+      bgCard: '#1e293b',
+      bgAssistantBubble: '#1e293b',
+      bgInput: '#1e293b',
+      bgFooter: '#0f172a',
+      bgHistory: '#111827',
+      bgChip: '#1e293b',
+      bgChipHover: '#334155',
+      bgFollowChip: '#0c2d48',
+      border: '#334155',
+      borderSoft: '#1e293b',
+      textPrimary: '#f1f5f9',
+      textSecondary: '#cbd5e1',
+      textMuted: '#94a3b8',
+      accentText: '#38bdf8',
+      tableHeaderBg: '#0c3d6c',
+      tableRowAlt: '#162032',
+      authBg: '#064e3b',
+      authText: '#a7f3d0',
+      guestBg: '#1e293b',
+      guestText: '#cbd5e1',
+    };
+  }
+  return {
+    bgWindow: '#ffffff',
+    bgMessages: '#f8fafc',
+    bgCard: '#ffffff',
+    bgAssistantBubble: '#ffffff',
+    bgInput: '#f8fafc',
+    bgFooter: '#ffffff',
+    bgHistory: '#f1f5f9',
+    bgChip: '#f1f5f9',
+    bgChipHover: '#e2e8f0',
+    bgFollowChip: '#e0f2fe',
+    border: '#cbd5e1',
+    borderSoft: '#e2e8f0',
+    textPrimary: '#0f172a',
+    textSecondary: '#334155',
+    textMuted: '#64748b',
+    accentText: '#0c3d6c',
+    tableHeaderBg: '#0c3d6c',
+    tableRowAlt: '#f8fafc',
+    authBg: '#ecfdf5',
+    authText: '#065f46',
+    guestBg: '#f1f5f9',
+    guestText: '#475569',
+  };
+}
+
+function renderInlineMarkdown(text, isDark) {
   if (!text) return null;
   const segments = text.split(/(\*\*.*?\*\*|`[^`]+`|\*[^*]+\*)/g);
   return segments.map((part, idx) => {
     if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
-      return <strong key={idx} style={{ fontWeight: 700 }}>{part.slice(2, -2)}</strong>;
+      return (
+        <strong key={idx} style={{ fontWeight: 700 }}>
+          {part.slice(2, -2)}
+        </strong>
+      );
     }
     if (part.startsWith('`') && part.endsWith('`') && part.length > 2) {
       return (
         <code
           key={idx}
           style={{
-            backgroundColor: 'rgba(15, 23, 42, 0.07)',
+            backgroundColor: isDark ? 'rgba(148, 163, 184, 0.18)' : 'rgba(15, 23, 42, 0.07)',
             padding: '1px 4px',
             borderRadius: '4px',
             fontSize: '0.9em',
@@ -39,7 +100,11 @@ function renderInlineMarkdown(text) {
       );
     }
     if (part.startsWith('*') && part.endsWith('*') && part.length > 2) {
-      return <em key={idx} style={{ color: '#475569' }}>{part.slice(1, -1)}</em>;
+      return (
+        <em key={idx} style={{ color: isDark ? '#cbd5e1' : '#475569' }}>
+          {part.slice(1, -1)}
+        </em>
+      );
     }
     return part;
   });
@@ -61,8 +126,9 @@ function isTableSeparator(line) {
   return cells.length >= 2 && cells.every((c) => /^:?-{2,}:?$/.test(c));
 }
 
-function FormattedMessage({ text, isUser }) {
+function FormattedMessage({ text, isUser, isDark }) {
   if (!text) return null;
+  const palette = getThemePalette(isDark);
   const lines = text.split('\n');
   const blocks = [];
   let i = 0;
@@ -70,7 +136,6 @@ function FormattedMessage({ text, isUser }) {
   while (i < lines.length) {
     const line = lines[i];
 
-    // Detect fenced code block (```lang ... ```)
     if (line.trim().startsWith('```')) {
       const langLabel = line.trim().slice(3).trim();
       const codeLines = [];
@@ -86,12 +151,7 @@ function FormattedMessage({ text, isUser }) {
       continue;
     }
 
-    // Detect Markdown table: current line has pipes and next line is separator
-    if (
-      line.includes('|') &&
-      i + 1 < lines.length &&
-      isTableSeparator(lines[i + 1])
-    ) {
+    if (line.includes('|') && i + 1 < lines.length && isTableSeparator(lines[i + 1])) {
       const headers = parseTableRow(line);
       const rows = [];
       i += 2;
@@ -162,8 +222,8 @@ function FormattedMessage({ text, isUser }) {
                 overflowX: 'auto',
                 margin: '8px 0',
                 borderRadius: '8px',
-                border: '1px solid #cbd5e1',
-                backgroundColor: '#ffffff',
+                border: `1px solid ${palette.border}`,
+                backgroundColor: palette.bgCard,
               }}
             >
               <table
@@ -172,12 +232,12 @@ function FormattedMessage({ text, isUser }) {
                   borderCollapse: 'collapse',
                   fontSize: '11.5px',
                   lineHeight: '1.35',
-                  color: '#0f172a',
+                  color: palette.textPrimary,
                   minWidth: '320px',
                 }}
               >
                 <thead>
-                  <tr style={{ backgroundColor: '#0c3d6c', color: '#ffffff' }}>
+                  <tr style={{ backgroundColor: palette.tableHeaderBg, color: '#ffffff' }}>
                     {block.headers.map((h, hIdx) => (
                       <th
                         key={hIdx}
@@ -186,10 +246,10 @@ function FormattedMessage({ text, isUser }) {
                           textAlign: 'left',
                           fontWeight: 600,
                           whiteSpace: 'nowrap',
-                          borderBottom: '1px solid #1e293b',
+                          borderBottom: `1px solid ${palette.border}`,
                         }}
                       >
-                        {renderInlineMarkdown(h)}
+                        {renderInlineMarkdown(h, true)}
                       </th>
                     ))}
                   </tr>
@@ -199,8 +259,8 @@ function FormattedMessage({ text, isUser }) {
                     <tr
                       key={rIdx}
                       style={{
-                        backgroundColor: rIdx % 2 === 0 ? '#ffffff' : '#f8fafc',
-                        borderBottom: '1px solid #e2e8f0',
+                        backgroundColor: rIdx % 2 === 0 ? palette.bgCard : palette.tableRowAlt,
+                        borderBottom: `1px solid ${palette.borderSoft}`,
                       }}
                     >
                       {block.headers.map((_, cIdx) => (
@@ -212,7 +272,7 @@ function FormattedMessage({ text, isUser }) {
                             fontWeight: cIdx === 0 ? 600 : 400,
                           }}
                         >
-                          {renderInlineMarkdown(row[cIdx] || '-')}
+                          {renderInlineMarkdown(row[cIdx] || '-', isDark)}
                         </td>
                       ))}
                     </tr>
@@ -235,10 +295,10 @@ function FormattedMessage({ text, isUser }) {
                 fontWeight: 700,
                 fontSize: '13.5px',
                 margin: '6px 0 3px',
-                color: isUser ? '#ffffff' : '#0c3d6c',
+                color: isUser ? '#ffffff' : palette.accentText,
               }}
             >
-              {renderInlineMarkdown(headingText)}
+              {renderInlineMarkdown(headingText, isDark)}
             </div>
           );
         }
@@ -248,7 +308,7 @@ function FormattedMessage({ text, isUser }) {
           return (
             <div key={bIdx} style={{ display: 'flex', gap: '6px', margin: '3px 0', alignItems: 'flex-start' }}>
               <span style={{ color: isUser ? '#7dd3fc' : '#0284c7', fontWeight: 'bold' }}>•</span>
-              <span style={{ flex: 1 }}>{renderInlineMarkdown(content)}</span>
+              <span style={{ flex: 1 }}>{renderInlineMarkdown(content, isDark)}</span>
             </div>
           );
         }
@@ -257,8 +317,10 @@ function FormattedMessage({ text, isUser }) {
         if (numMatch) {
           return (
             <div key={bIdx} style={{ display: 'flex', gap: '6px', margin: '3px 0', alignItems: 'flex-start' }}>
-              <span style={{ color: isUser ? '#7dd3fc' : '#0c3d6c', fontWeight: 700 }}>{numMatch[1]}.</span>
-              <span style={{ flex: 1 }}>{renderInlineMarkdown(numMatch[2])}</span>
+              <span style={{ color: isUser ? '#7dd3fc' : palette.accentText, fontWeight: 700 }}>
+                {numMatch[1]}.
+              </span>
+              <span style={{ flex: 1 }}>{renderInlineMarkdown(numMatch[2], isDark)}</span>
             </div>
           );
         }
@@ -272,7 +334,7 @@ function FormattedMessage({ text, isUser }) {
               margin: '2px 0',
             }}
           >
-            {renderInlineMarkdown(line)}
+            {renderInlineMarkdown(line, isDark)}
           </span>
         );
       })}
@@ -280,11 +342,463 @@ function FormattedMessage({ text, isUser }) {
   );
 }
 
+function OrderSummaryCards({ orders, palette }) {
+  if (!Array.isArray(orders) || orders.length === 0) return null;
+  const statusColors = {
+    Delivered: { bg: '#dcfce7', text: '#15803d' },
+    Dispatched: { bg: '#dbeafe', text: '#1d4ed8' },
+    Confirmed: { bg: '#e0f2fe', text: '#0369a1' },
+    Cancelled: { bg: '#fee2e2', text: '#b91c1c' },
+    Booked: { bg: '#fef3c7', text: '#b45309' },
+  };
+
+  return (
+    <div style={{ width: '100%', marginTop: '8px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
+      <div style={{ fontSize: '11px', fontWeight: 600, color: palette.textMuted, display: 'flex', alignItems: 'center', gap: '4px' }}>
+        <Truck size={12} />
+        Live Order Status:
+      </div>
+      {orders.map((ord) => {
+        const badge = statusColors[ord.orderStatus] || statusColors.Booked;
+        return (
+          <div
+            key={ord._id || ord.orderNumber}
+            style={{
+              backgroundColor: palette.bgCard,
+              border: `1px solid ${palette.borderSoft}`,
+              borderRadius: '10px',
+              padding: '9px 11px',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '4px',
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+              <span style={{ fontWeight: 700, fontSize: '12.5px', color: palette.textPrimary }}>
+                {ord.orderNumber}
+              </span>
+              <span
+                style={{
+                  fontSize: '10px',
+                  fontWeight: 700,
+                  padding: '2px 7px',
+                  borderRadius: '99px',
+                  backgroundColor: badge.bg,
+                  color: badge.text,
+                }}
+              >
+                {ord.orderStatus}
+              </span>
+            </div>
+            <div style={{ fontSize: '11px', color: palette.textMuted, display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+              <span>Total: <strong style={{ color: palette.textPrimary }}>₹{Number(ord.grandTotal || 0).toLocaleString('en-IN')}</strong></span>
+              <span>•</span>
+              <span>Payment: {ord.paymentStatus}</span>
+              {ord.trackingId && (
+                <>
+                  <span>•</span>
+                  <span>Tracking: <code>{ord.trackingId}</code></span>
+                </>
+              )}
+            </div>
+            {ord.topItems && ord.topItems.length > 0 && (
+              <div style={{ fontSize: '10.5px', color: palette.textMuted }}>
+                {ord.topItems.join(', ')}
+                {ord.itemsCount > ord.topItems.length ? ` +${ord.itemsCount - ord.topItems.length} more` : ''}
+              </div>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function LedgerSummaryCard({ ledger, palette }) {
+  if (!ledger) return null;
+  return (
+    <div
+      style={{
+        width: '100%',
+        marginTop: '8px',
+        backgroundColor: palette.bgCard,
+        border: `1px solid ${palette.borderSoft}`,
+        borderRadius: '10px',
+        padding: '10px 12px',
+        display: 'flex',
+        flexDirection: 'column',
+        gap: '6px',
+      }}
+    >
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <span style={{ fontSize: '11px', fontWeight: 700, color: palette.textMuted, display: 'flex', alignItems: 'center', gap: '5px' }}>
+          <Receipt size={12} />
+          Ledger Summary — {ledger.shopName}
+        </span>
+        <span
+          style={{
+            fontSize: '10px',
+            fontWeight: 700,
+            padding: '2px 7px',
+            borderRadius: '99px',
+            backgroundColor: ledger.isBillingHold ? '#fee2e2' : '#dcfce7',
+            color: ledger.isBillingHold ? '#b91c1c' : '#15803d',
+          }}
+        >
+          {ledger.isBillingHold ? 'Billing Hold' : 'Active'}
+        </span>
+      </div>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '8px' }}>
+        <div>
+          <div style={{ fontSize: '10px', color: palette.textMuted }}>Outstanding</div>
+          <div style={{ fontSize: '13px', fontWeight: 700, color: ledger.outstandingBalance > 0 ? '#ef4444' : '#22c55e' }}>
+            ₹{Number(ledger.outstandingBalance || 0).toLocaleString('en-IN')}
+          </div>
+        </div>
+        <div>
+          <div style={{ fontSize: '10px', color: palette.textMuted }}>Total Paid</div>
+          <div style={{ fontSize: '12.5px', fontWeight: 700, color: palette.textPrimary }}>
+            ₹{Number(ledger.totalPaid || 0).toLocaleString('en-IN')}
+          </div>
+        </div>
+        <div>
+          <div style={{ fontSize: '10px', color: palette.textMuted }}>Credit Limit</div>
+          <div style={{ fontSize: '12.5px', fontWeight: 700, color: palette.textPrimary }}>
+            {ledger.creditLimit > 0 ? `₹${Number(ledger.creditLimit).toLocaleString('en-IN')}` : 'Standard'}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function SlipItemsCard({ slipItems, palette, addToCart, isLoggedIn, openAuth }) {
+  const [bulkAdded, setBulkAdded] = useState(false);
+  if (!Array.isArray(slipItems) || slipItems.length === 0) return null;
+
+  const availableItems = slipItems.filter((s) => s.matchedProduct && s.matchedProduct.inStock);
+
+  const handleAddAll = () => {
+    if (!isLoggedIn && openAuth) {
+      openAuth();
+      return;
+    }
+    if (typeof addToCart !== 'function') return;
+    for (const item of availableItems) {
+      addToCart(item.matchedProduct, Math.max(1, item.quantity || 1));
+    }
+    setBulkAdded(true);
+    setTimeout(() => setBulkAdded(false), 3000);
+  };
+
+  return (
+    <div
+      style={{
+        width: '100%',
+        marginTop: '8px',
+        backgroundColor: palette.bgCard,
+        border: `1px solid ${palette.borderSoft}`,
+        borderRadius: '10px',
+        padding: '10px 12px',
+        display: 'flex',
+        flexDirection: 'column',
+        gap: '7px',
+      }}
+    >
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+        <span style={{ fontSize: '11px', fontWeight: 700, color: palette.textMuted, display: 'flex', alignItems: 'center', gap: '5px' }}>
+          <FileText size={12} />
+          Detected Slip Items ({slipItems.length})
+        </span>
+        {availableItems.length > 0 && addToCart && (
+          <button
+            type="button"
+            onClick={handleAddAll}
+            style={{
+              backgroundColor: bulkAdded ? '#15803d' : '#0284c7',
+              color: '#ffffff',
+              border: 'none',
+              borderRadius: '6px',
+              padding: '4px 9px',
+              fontSize: '11px',
+              fontWeight: 700,
+              cursor: 'pointer',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '4px',
+            }}
+          >
+            {bulkAdded ? <Check size={11} /> : <ShoppingBag size={11} />}
+            {bulkAdded ? `Added ${availableItems.length} to Cart` : `Add All Available (${availableItems.length})`}
+          </button>
+        )}
+      </div>
+
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
+        {slipItems.map((item, idx) => (
+          <div
+            key={idx}
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              fontSize: '11.5px',
+              padding: '5px 8px',
+              borderRadius: '6px',
+              backgroundColor: palette.bgInput,
+              border: `1px solid ${palette.borderSoft}`,
+              gap: '8px',
+            }}
+          >
+            <div style={{ minWidth: 0, flex: 1 }}>
+              <div style={{ fontWeight: 700, color: palette.textPrimary, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                {item.matchedProduct ? item.matchedProduct.name : item.requestedName}
+              </div>
+              <div style={{ fontSize: '10.5px', color: palette.textMuted }}>
+                Requested: {item.requestedName} • Qty: <strong>{item.quantity}</strong>
+              </div>
+            </div>
+            <span
+              style={{
+                fontSize: '10px',
+                fontWeight: 700,
+                padding: '2px 6px',
+                borderRadius: '4px',
+                backgroundColor: item.matchedProduct
+                  ? item.matchedProduct.inStock
+                    ? '#dcfce7'
+                    : '#fee2e2'
+                  : '#fef3c7',
+                color: item.matchedProduct
+                  ? item.matchedProduct.inStock
+                    ? '#15803d'
+                    : '#b91c1c'
+                  : '#b45309',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              {item.matchedProduct
+                ? item.matchedProduct.inStock
+                  ? item.matchedProduct.price > 0
+                    ? `PTR ₹${item.matchedProduct.price}`
+                    : 'In Stock'
+                  : 'Out of Stock'
+                : 'Not Found'}
+            </span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function ProductSuggestionCard({ prod, palette, qty, onChangeQty, onAdd, isAdded, addToCart, t }) {
+  return (
+    <div
+      style={{
+        backgroundColor: palette.bgCard,
+        border: `1px solid ${palette.borderSoft}`,
+        borderRadius: '10px',
+        padding: '10px',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        gap: '10px',
+        boxShadow: '0 2px 5px rgba(0,0,0,0.03)',
+      }}
+    >
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+          <span style={{ fontWeight: 700, fontSize: '12.5px', color: palette.textPrimary }}>
+            {prod.name}
+          </span>
+          {prod.scheme && (
+            <span
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '3px',
+                fontSize: '10px',
+                padding: '1px 6px',
+                borderRadius: '4px',
+                backgroundColor: '#fef3c7',
+                color: '#b45309',
+                fontWeight: 700,
+              }}
+            >
+              <Tag size={10} />
+              {prod.scheme}
+            </span>
+          )}
+        </div>
+
+        {prod.composition && (
+          <div
+            style={{
+              fontSize: '11px',
+              color: palette.accentText,
+              marginTop: '2px',
+              whiteSpace: 'nowrap',
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+            }}
+            title={prod.composition}
+          >
+            {prod.composition}
+          </div>
+        )}
+
+        <div
+          style={{
+            fontSize: '11px',
+            color: palette.textMuted,
+            display: 'flex',
+            gap: '5px',
+            alignItems: 'center',
+            marginTop: '2px',
+            flexWrap: 'wrap',
+          }}
+        >
+          <span>{prod.company || prod.brand}</span>
+          <span>•</span>
+          <span>{prod.form || 'Tablet'}</span>
+          <span>•</span>
+          <span>{prod.packing || 'Std'}</span>
+        </div>
+
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '5px', flexWrap: 'wrap' }}>
+          {prod.price > 0 ? (
+            <span style={{ fontWeight: 700, fontSize: '12px', color: palette.accentText }}>
+              PTR ₹{prod.price}
+              {prod.mrp > 0 ? (
+                <span style={{ fontWeight: 500, color: palette.textMuted, marginLeft: '5px', fontSize: '11px' }}>
+                  (MRP ₹{prod.mrp})
+                </span>
+              ) : null}
+            </span>
+          ) : prod.mrp > 0 ? (
+            <span style={{ fontWeight: 700, fontSize: '12px', color: palette.accentText }}>
+              MRP ₹{prod.mrp}
+            </span>
+          ) : (
+            <span style={{ fontSize: '11px', color: palette.textMuted, fontWeight: 600 }}>
+              {t('aiAssistant.priceOnEnquiry', 'Price on enquiry')}
+            </span>
+          )}
+
+          <span
+            style={{
+              fontSize: '10px',
+              padding: '1px 6px',
+              borderRadius: '4px',
+              backgroundColor: prod.inStock ? '#dcfce7' : '#fee2e2',
+              color: prod.inStock ? '#15803d' : '#b91c1c',
+              fontWeight: 600,
+            }}
+          >
+            {prod.inStock
+              ? `${t('products.inStock', 'In Stock')}${prod.stockQuantity ? ` (${prod.stockQuantity})` : ''}`
+              : t('products.outOfStock', 'Out of Stock')}
+          </span>
+        </div>
+      </div>
+
+      {addToCart && (
+        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '5px', flexShrink: 0 }}>
+          {prod.inStock && (
+            <div
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                border: `1px solid ${palette.border}`,
+                borderRadius: '6px',
+                overflow: 'hidden',
+                backgroundColor: palette.bgInput,
+              }}
+            >
+              <button
+                type="button"
+                onClick={() => onChangeQty(Math.max(1, qty - 1))}
+                aria-label="Decrease quantity"
+                style={{
+                  background: 'none',
+                  border: 'none',
+                  color: palette.textSecondary,
+                  padding: '3px 6px',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                }}
+              >
+                <Minus size={10} />
+              </button>
+              <span style={{ fontSize: '11px', fontWeight: 700, padding: '0 6px', color: palette.textPrimary }}>
+                {qty}
+              </span>
+              <button
+                type="button"
+                onClick={() => onChangeQty(Math.min(500, qty + 1))}
+                aria-label="Increase quantity"
+                style={{
+                  background: 'none',
+                  border: 'none',
+                  color: palette.textSecondary,
+                  padding: '3px 6px',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                }}
+              >
+                <Plus size={10} />
+              </button>
+            </div>
+          )}
+
+          <button
+            onClick={() => onAdd(prod, qty)}
+            disabled={!prod.inStock}
+            style={{
+              backgroundColor: isAdded ? '#15803d' : '#0c3d6c',
+              color: '#ffffff',
+              border: 'none',
+              borderRadius: '8px',
+              padding: '6px 10px',
+              fontSize: '11px',
+              fontWeight: 600,
+              cursor: prod.inStock ? 'pointer' : 'not-allowed',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '4px',
+              opacity: prod.inStock ? 1 : 0.55,
+              transition: 'all 0.2s',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            {isAdded ? (
+              <>
+                <Check size={12} />
+                {t('aiAssistant.added', 'Added')}
+              </>
+            ) : (
+              <>
+                <ShoppingBag size={12} />
+                {t('aiAssistant.addCart', '+ Cart')}
+              </>
+            )}
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function AIAssistant({ addToCart }) {
   const { t, language } = useLanguage();
   const { isLoggedIn, token, openAuth } = useAuth();
+  const { isDark } = useTheme();
   const location = useLocation();
   const isAdmin = location.pathname.startsWith('/admin');
+  const palette = getThemePalette(isDark);
 
   const createWelcomeMessage = (isReset = false) => ({
     id: isReset ? 'welcome-reset' : 'welcome-1',
@@ -292,27 +806,26 @@ export default function AIAssistant({ addToCart }) {
     text: isReset
       ? t(
           'aiAssistant.resetMessage',
-          'Started a fresh chat with **Niyanshu**. Ask me anything in any language about Niyansh Pharma products, symptoms, stock, or enquiries!'
+          'Started a fresh chat with **Niyanshu**. Ask me in ANY language—English, Gujarati, Gujlish, Hindi, Hinglish, or any other language—and I will reply in your exact language!'
         )
       : t(
           'aiAssistant.welcome',
-          "Hello! I'm **Niyanshu**, Niyansh Pharma's intelligent AI assistant.\n\nAsk me in **English, Gujarati, Hindi, or any language** about medicines, symptoms (like fever or headache), live stock, trade schemes, supplier registration, or company details—I'll reply clearly in English!"
+          "Hello! I'm **Niyanshu**, Niyansh Pharma's intelligent AI assistant.\n\nAsk me in **any language** (English, ગુજરાતી, Gujlish, हिन्दी, Hinglish, Marathi, etc.) about medicines, live stock, schemes, your orders, ledger balance, or upload a strip/order slip photo—I'll reply right in your language!"
         ),
     timestamp: new Date().toISOString(),
     suggestedProducts: [],
     followUpSuggestions: [],
+    orderSummaries: [],
+    ledgerSummary: null,
+    cartActions: [],
+    slipItems: [],
   });
 
   const [isOpen, setIsOpen] = useState(false);
   const [isExpanded, setIsExpanded] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
-  const [sessionId, setSessionId] = useState(() => {
-    try {
-      return localStorage.getItem(STORAGE_ACTIVE_ID_KEY) || createSessionId();
-    } catch (_) {
-      return createSessionId();
-    }
-  });
+  // Always start with a fresh session; previous sessions live in History
+  const [sessionId, setSessionId] = useState(() => createSessionId());
   const [savedSessions, setSavedSessions] = useState(() => {
     try {
       const raw = localStorage.getItem(STORAGE_SESSIONS_KEY);
@@ -322,33 +835,33 @@ export default function AIAssistant({ addToCart }) {
       return [];
     }
   });
-  const [messages, setMessages] = useState(() => {
-    try {
-      const activeId = localStorage.getItem(STORAGE_ACTIVE_ID_KEY);
-      const raw = localStorage.getItem(STORAGE_SESSIONS_KEY);
-      const parsed = raw ? JSON.parse(raw) : [];
-      if (activeId && Array.isArray(parsed)) {
-        const found = parsed.find((s) => s.id === activeId);
-        if (found && Array.isArray(found.messages) && found.messages.length > 0) {
-          return found.messages;
-        }
-      }
-    } catch (_) {
-      // Ignore storage read errors
-    }
-    return [createWelcomeMessage(false)];
-  });
+  const [messages, setMessages] = useState(() => [createWelcomeMessage(false)]);
 
   const [inputMessage, setInputMessage] = useState('');
-  const [attachedImage, setAttachedImage] = useState(null); // { previewUrl, base64, mimeType, name }
+  const [attachedImage, setAttachedImage] = useState(null);
   const [uploadError, setUploadError] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [streamStatusLabel, setStreamStatusLabel] = useState('');
   const [addedItemIds, setAddedItemIds] = useState({});
+  const [productQtys, setProductQtys] = useState({});
   const [copiedMsgId, setCopiedMsgId] = useState(null);
+  const [speakingMsgId, setSpeakingMsgId] = useState(null);
+  const [isListening, setIsListening] = useState(false);
+  const [voiceLang, setVoiceLang] = useState('auto');
+  const [whatsappNumber, setWhatsappNumber] = useState(WHATSAPP_SUPPORT_NUMBER);
 
   const messagesEndRef = useRef(null);
   const inputRef = useRef(null);
   const fileInputRef = useRef(null);
+  const abortControllerRef = useRef(null);
+  const recognitionRef = useRef(null);
+
+  const speechSupported =
+    typeof window !== 'undefined' &&
+    Boolean(window.SpeechRecognition || window.webkitSpeechRecognition);
+  const ttsSupported =
+    typeof window !== 'undefined' &&
+    Boolean(window.speechSynthesis && typeof window.SpeechSynthesisUtterance !== 'undefined');
 
   const isStandalone =
     typeof window !== 'undefined' &&
@@ -356,14 +869,22 @@ export default function AIAssistant({ addToCart }) {
       window.navigator.standalone === true ||
       document.body.classList.contains('standalone-pwa'));
 
-  const quickChips = [
-    t('aiAssistant.chip1', 'What is Niyansh Pharma?'),
-    t('aiAssistant.chip2', 'What products do you offer?'),
-    t('aiAssistant.chip3', 'How can I become a supplier?'),
-    t('aiAssistant.chip4', 'How can I contact your company?'),
-    t('aiAssistant.chip5', 'Where can I find product information?'),
-    t('aiAssistant.chip6', 'How can I apply for a job?'),
-  ];
+  const quickChips = isLoggedIn
+    ? [
+        'Check my recent orders',
+        'Check my ledger balance',
+        'Show products with trade schemes',
+        t('aiAssistant.chip2', 'What products do you offer?'),
+        t('aiAssistant.chip4', 'How can I contact your company?'),
+      ]
+    : [
+        t('aiAssistant.chip1', 'What is Niyansh Pharma?'),
+        t('aiAssistant.chip2', 'What products do you offer?'),
+        'Show products with trade schemes',
+        t('aiAssistant.chip3', 'How can I become a supplier?'),
+        t('aiAssistant.chip4', 'How can I contact your company?'),
+        t('aiAssistant.chip6', 'How can I apply for a job?'),
+      ];
 
   // Persist current conversation safely to localStorage
   useEffect(() => {
@@ -374,10 +895,10 @@ export default function AIAssistant({ addToCart }) {
 
       const firstUserMsg = messages.find((m) => m.sender === 'user');
       const title = (firstUserMsg?.text || 'Conversation').slice(0, 48);
-      // Strip imagePreview base64 before storing in localStorage to avoid quota issues
       const compactMsgs = messages.slice(-30).map((m) => ({
         ...m,
         imagePreview: '',
+        isStreaming: false,
       }));
 
       setSavedSessions((prev) => {
@@ -388,16 +909,14 @@ export default function AIAssistant({ addToCart }) {
         } catch (_) {}
         return next;
       });
-    } catch (_) {
-      // Ignore storage errors
-    }
+    } catch (_) {}
   }, [messages, sessionId]);
 
   useEffect(() => {
     if (isOpen) {
       messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
     }
-  }, [messages, isOpen, isLoading]);
+  }, [messages, isOpen, isLoading, streamStatusLabel]);
 
   useEffect(() => {
     if (isOpen) {
@@ -405,13 +924,65 @@ export default function AIAssistant({ addToCart }) {
     }
   }, [isOpen]);
 
-  // Auto-resize textarea cleanly for long messages
   useEffect(() => {
     const el = inputRef.current;
     if (!el) return;
     el.style.height = 'auto';
     el.style.height = `${Math.min(el.scrollHeight, 110)}px`;
   }, [inputMessage]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    fetch('/api/ai/status')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (data?.whatsappNumber) setWhatsappNumber(data.whatsappNumber);
+      })
+      .catch(() => {});
+
+    const authToken = token || localStorage.getItem('niyansh_token');
+    if (isLoggedIn && authToken) {
+      fetch('/api/ai/history/my-sessions', {
+        headers: { Authorization: `Bearer ${authToken}` },
+      })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((data) => {
+          if (data?.success && Array.isArray(data.sessions) && data.sessions.length > 0) {
+            setSavedSessions((prev) => {
+              const map = new Map();
+              for (const s of prev) {
+                if (s?.id) map.set(s.id, s);
+              }
+              for (const s of data.sessions) {
+                if (s?.id && !map.has(s.id)) {
+                  map.set(s.id, s);
+                }
+              }
+              const merged = Array.from(map.values())
+                .sort((a, b) => new Date(b.updatedAt || 0) - new Date(a.updatedAt || 0))
+                .slice(0, 20);
+              try {
+                localStorage.setItem(STORAGE_SESSIONS_KEY, JSON.stringify(merged));
+              } catch (_) {}
+              return merged;
+            });
+          }
+        })
+        .catch(() => {});
+    }
+  }, [isOpen, isLoggedIn, token]);
+
+  useEffect(() => {
+    return () => {
+      abortControllerRef.current?.abort();
+      try {
+        recognitionRef.current?.stop();
+      } catch (_) {}
+      try {
+        window.speechSynthesis?.cancel();
+      } catch (_) {}
+    };
+  }, []);
 
   const handleImageSelect = (e) => {
     setUploadError('');
@@ -448,7 +1019,23 @@ export default function AIAssistant({ addToCart }) {
     e.target.value = '';
   };
 
-  const requestAIResponse = async ({ query, historyMessages, imageSnapshot }) => {
+  const applyCartActions = (cartActions) => {
+    if (!Array.isArray(cartActions) || cartActions.length === 0 || typeof addToCart !== 'function') return;
+    for (const action of cartActions) {
+      if (action?.product) {
+        const qty = Math.max(1, parseInt(action.quantity, 10) || 1);
+        const added = addToCart(action.product, qty);
+        if (added !== false && action.product._id) {
+          setAddedItemIds((prev) => ({ ...prev, [action.product._id]: true }));
+        }
+      }
+    }
+  };
+
+  /**
+   * Stream SSE response from /api/ai/chat-stream with graceful fallback to /api/ai/chat.
+   */
+  const requestAIStream = async ({ query, historyMessages, imageSnapshot, assistantMsgId }) => {
     const history = historyMessages
       .filter((m) => m.id !== 'welcome-1' && m.id !== 'welcome-reset')
       .slice(-16)
@@ -463,91 +1050,230 @@ export default function AIAssistant({ addToCart }) {
       headers.Authorization = `Bearer ${authToken}`;
     }
 
+    const pathMatch = (location.pathname || '').match(/^\/products\/([a-zA-Z0-9_-]{4,64})/);
     const payload = {
       message: query,
       history,
-      language,
+      language: 'auto',
       sessionId,
+      pageContext: {
+        pathname: location.pathname || '/',
+        productId: pathMatch ? pathMatch[1] : '',
+      },
     };
     if (imageSnapshot) {
       payload.imageBase64 = imageSnapshot.base64;
       payload.imageMimeType = imageSnapshot.mimeType;
     }
 
-    const res = await fetch('/api/ai/chat', {
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
+
+    const res = await fetch('/api/ai/chat-stream', {
       method: 'POST',
       headers,
       body: JSON.stringify(payload),
+      signal: controller.signal,
     });
 
-    const data = await res.json().catch(() => ({}));
     if (!res.ok) {
-      throw new Error(data.reply || data.message || `Server returned ${res.status}`);
+      const errData = await res.json().catch(() => ({}));
+      throw new Error(errData.reply || errData.message || `Server returned ${res.status}`);
     }
 
-    return data;
+    const contentType = res.headers.get('content-type') || '';
+    if (!res.body || !contentType.includes('text/event-stream')) {
+      const json = await res.json();
+      applyCartActions(json.cartActions);
+      return json;
+    }
+
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder('utf-8');
+    let buffer = '';
+    let accumulatedText = '';
+    let finalData = null;
+    let currentEvent = 'message';
+
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+
+      const lines = buffer.split('\n');
+      buffer = lines.pop() || '';
+
+      for (const rawLine of lines) {
+        const line = rawLine.trimEnd();
+        if (!line) {
+          currentEvent = 'message';
+          continue;
+        }
+        if (line.startsWith('event:')) {
+          currentEvent = line.slice(6).trim();
+          continue;
+        }
+        if (!line.startsWith('data:')) continue;
+        const jsonStr = line.slice(5).trim();
+        if (!jsonStr) continue;
+
+        try {
+          const parsed = JSON.parse(jsonStr);
+          if (currentEvent === 'status') {
+            setStreamStatusLabel(parsed.label || '');
+          } else if (currentEvent === 'delta') {
+            accumulatedText += parsed.text || '';
+            setStreamStatusLabel('');
+            setMessages((prev) =>
+              prev.map((m) =>
+                m.id === assistantMsgId ? { ...m, text: accumulatedText, isStreaming: true } : m
+              )
+            );
+          } else if (currentEvent === 'done') {
+            finalData = parsed;
+          } else if (currentEvent === 'error') {
+            throw new Error(parsed.message || 'Streaming error');
+          }
+        } catch (parseErr) {
+          if (currentEvent === 'error') throw parseErr;
+        }
+      }
+    }
+
+    if (finalData) {
+      applyCartActions(finalData.cartActions);
+      return {
+        ...finalData,
+        reply: finalData.reply || accumulatedText,
+      };
+    }
+
+    return {
+      reply: accumulatedText || 'Here is the verified information from Niyansh Pharma.',
+      suggestedProducts: [],
+      followUpSuggestions: [],
+      orderSummaries: [],
+      ledgerSummary: null,
+      cartActions: [],
+    };
+  };
+
+  const handleStopGenerating = () => {
+    abortControllerRef.current?.abort();
+    setIsLoading(false);
+    setStreamStatusLabel('');
+    setMessages((prev) =>
+      prev.map((m) => (m.isStreaming ? { ...m, isStreaming: false } : m))
+    );
   };
 
   const handleSendMessage = async (textToSend) => {
     const query = (textToSend !== undefined ? textToSend : inputMessage).trim();
     if ((!query && !attachedImage) || isLoading) return;
 
+    if (isListening) {
+      try {
+        recognitionRef.current?.stop();
+      } catch (_) {}
+      setIsListening(false);
+    }
+
     const imageSnapshot = attachedImage;
     const displayUserText = query || t('aiAssistant.photoUploaded', 'Identify this medicine photograph');
+    const nowTs = Date.now();
 
     const userMsg = {
-      id: `user-${Date.now()}`,
+      id: `user-${nowTs}`,
       sender: 'user',
       text: displayUserText,
       imagePreview: imageSnapshot?.previewUrl || '',
       timestamp: new Date().toISOString(),
     };
 
+    const assistantMsgId = `assistant-${nowTs + 1}`;
+    const placeholderAiMsg = {
+      id: assistantMsgId,
+      sender: 'assistant',
+      text: '',
+      isStreaming: true,
+      suggestedProducts: [],
+      followUpSuggestions: [],
+      orderSummaries: [],
+      ledgerSummary: null,
+      cartActions: [],
+      timestamp: new Date().toISOString(),
+    };
+
     const prevMessages = [...messages];
-    setMessages((prev) => [...prev, userMsg]);
+    setMessages((prev) => [...prev, userMsg, placeholderAiMsg]);
     if (textToSend === undefined) setInputMessage('');
     setAttachedImage(null);
     setUploadError('');
     setShowHistory(false);
     setIsLoading(true);
+    setStreamStatusLabel(t('aiAssistant.consulting', 'Niyanshu is thinking...'));
 
     try {
-      const data = await requestAIResponse({
+      const data = await requestAIStream({
         query: displayUserText,
         historyMessages: prevMessages,
         imageSnapshot,
+        assistantMsgId,
       });
 
-      const aiMsg = {
-        id: `assistant-${Date.now()}`,
-        sender: 'assistant',
-        text: data.reply || 'Here is the verified information from Niyansh Pharma.',
-        suggestedProducts: data.suggestedProducts || [],
-        followUpSuggestions: data.followUpSuggestions || [],
-        isAuthorised: Boolean(data.isAuthorised),
-        timestamp: new Date().toISOString(),
-      };
-
-      setMessages((prev) => [...prev, aiMsg]);
+      setMessages((prev) =>
+        prev.map((m) =>
+          m.id === assistantMsgId
+            ? {
+                ...m,
+                text: data.reply || m.text || 'Here is the verified information from Niyansh Pharma.',
+                isStreaming: false,
+                suggestedProducts: data.suggestedProducts || [],
+                followUpSuggestions: data.followUpSuggestions || [],
+                orderSummaries: data.orderSummaries || [],
+                ledgerSummary: data.ledgerSummary || null,
+                cartActions: data.cartActions || [],
+                slipItems: data.slipItems || [],
+                isAuthorised: Boolean(data.isAuthorised),
+              }
+            : m
+        )
+      );
     } catch (err) {
-      console.error('AI chat error:', err);
-      setMessages((prev) => [
-        ...prev,
-        {
-          id: `error-${Date.now()}`,
-          sender: 'assistant',
-          isError: true,
-          text:
-            err.message && !err.message.startsWith('Server returned')
-              ? err.message
-              : 'I am momentarily having trouble connecting to the catalog server. Please try again or search directly in the Products section.',
-          timestamp: new Date().toISOString(),
-          suggestedProducts: [],
-          followUpSuggestions: [],
-        },
-      ]);
+      if (err.name === 'AbortError') {
+        setMessages((prev) =>
+          prev.map((m) =>
+            m.id === assistantMsgId
+              ? {
+                  ...m,
+                  text: m.text || '_Generation stopped._',
+                  isStreaming: false,
+                }
+              : m
+          )
+        );
+      } else {
+        console.error('AI chat error:', err);
+        setMessages((prev) =>
+          prev.map((m) =>
+            m.id === assistantMsgId
+              ? {
+                  ...m,
+                  isStreaming: false,
+                  isError: true,
+                  text:
+                    err.message && !err.message.startsWith('Server returned')
+                      ? err.message
+                      : 'I am momentarily having trouble connecting to the catalog server. Please try again or search directly in the Products section.',
+                }
+              : m
+          )
+        );
+      }
     } finally {
       setIsLoading(false);
+      setStreamStatusLabel('');
+      abortControllerRef.current = null;
     }
   };
 
@@ -559,44 +1285,151 @@ export default function AIAssistant({ addToCart }) {
     const lastUserMsg = messages[actualUserIdx];
     const historyBeforeUser = messages.slice(0, actualUserIdx);
 
-    setMessages(messages.slice(0, actualUserIdx + 1));
+    const assistantMsgId = `assistant-${Date.now()}`;
+    const placeholderAiMsg = {
+      id: assistantMsgId,
+      sender: 'assistant',
+      text: '',
+      isStreaming: true,
+      suggestedProducts: [],
+      followUpSuggestions: [],
+      orderSummaries: [],
+      ledgerSummary: null,
+      cartActions: [],
+      timestamp: new Date().toISOString(),
+    };
+
+    setMessages([...messages.slice(0, actualUserIdx + 1), placeholderAiMsg]);
     setIsLoading(true);
+    setStreamStatusLabel('Regenerating response...');
 
     try {
-      const data = await requestAIResponse({
+      const data = await requestAIStream({
         query: lastUserMsg.text,
         historyMessages: historyBeforeUser,
         imageSnapshot: null,
+        assistantMsgId,
       });
 
-      setMessages((prev) => [
-        ...prev,
-        {
-          id: `assistant-${Date.now()}`,
-          sender: 'assistant',
-          text: data.reply || 'Here is the updated response from Niyanshu.',
-          suggestedProducts: data.suggestedProducts || [],
-          followUpSuggestions: data.followUpSuggestions || [],
-          isAuthorised: Boolean(data.isAuthorised),
-          timestamp: new Date().toISOString(),
-        },
-      ]);
+      setMessages((prev) =>
+        prev.map((m) =>
+          m.id === assistantMsgId
+            ? {
+                ...m,
+                text: data.reply || m.text || 'Here is the updated response from Niyanshu.',
+                isStreaming: false,
+                suggestedProducts: data.suggestedProducts || [],
+                followUpSuggestions: data.followUpSuggestions || [],
+                orderSummaries: data.orderSummaries || [],
+                ledgerSummary: data.ledgerSummary || null,
+                cartActions: data.cartActions || [],
+                slipItems: data.slipItems || [],
+                isAuthorised: Boolean(data.isAuthorised),
+              }
+            : m
+        )
+      );
     } catch (err) {
-      setMessages((prev) => [
-        ...prev,
-        {
-          id: `error-${Date.now()}`,
-          sender: 'assistant',
-          isError: true,
-          text: 'Could not regenerate the response right now. Please try again.',
-          timestamp: new Date().toISOString(),
-          suggestedProducts: [],
-          followUpSuggestions: [],
-        },
-      ]);
+      if (err.name !== 'AbortError') {
+        setMessages((prev) =>
+          prev.map((m) =>
+            m.id === assistantMsgId
+              ? {
+                  ...m,
+                  isStreaming: false,
+                  isError: true,
+                  text: 'Could not regenerate the response right now. Please try again.',
+                }
+              : m
+          )
+        );
+      }
     } finally {
       setIsLoading(false);
+      setStreamStatusLabel('');
+      abortControllerRef.current = null;
     }
+  };
+
+  const cycleVoiceLang = () => {
+    const order = ['auto', 'gu', 'hi', 'en'];
+    const next = order[(order.indexOf(voiceLang) + 1) % order.length];
+    setVoiceLang(next);
+  };
+
+  const toggleVoiceInput = () => {
+    if (!speechSupported || isLoading) return;
+    if (isListening) {
+      try {
+        recognitionRef.current?.stop();
+      } catch (_) {}
+      setIsListening(false);
+      return;
+    }
+
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    const recognition = new SpeechRecognition();
+    const langMap = { gu: 'gu-IN', hi: 'hi-IN', en: 'en-IN' };
+    const effectiveLang = voiceLang === 'auto' ? (langMap[language] || 'en-IN') : (langMap[voiceLang] || 'en-IN');
+    recognition.lang = effectiveLang;
+    recognition.interimResults = true;
+    recognition.continuous = false;
+
+    const baseText = inputMessage.trim();
+    recognition.onresult = (event) => {
+      let transcript = '';
+      for (let i = 0; i < event.results.length; i++) {
+        transcript += event.results[i][0].transcript;
+      }
+      const next = baseText ? `${baseText} ${transcript}`.trim() : transcript.trim();
+      setInputMessage(next);
+    };
+    recognition.onerror = () => setIsListening(false);
+    recognition.onend = () => setIsListening(false);
+
+    recognitionRef.current = recognition;
+    setIsListening(true);
+    recognition.start();
+  };
+
+  const handleSpeakMessage = (msg) => {
+    if (!ttsSupported || !msg?.text) return;
+    try {
+      if (speakingMsgId === msg.id) {
+        window.speechSynthesis.cancel();
+        setSpeakingMsgId(null);
+        return;
+      }
+      window.speechSynthesis.cancel();
+      const plain = msg.text
+        .replace(/[*_`#|>-]/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .slice(0, 1200);
+      const utter = new window.SpeechSynthesisUtterance(plain);
+      if (/[\u0A80-\u0AFF]/.test(plain)) utter.lang = 'gu-IN';
+      else if (/[\u0900-\u097F]/.test(plain)) utter.lang = 'hi-IN';
+      else utter.lang = 'en-IN';
+      utter.onend = () => setSpeakingMsgId(null);
+      utter.onerror = () => setSpeakingMsgId(null);
+      setSpeakingMsgId(msg.id);
+      window.speechSynthesis.speak(utter);
+    } catch (_) {
+      setSpeakingMsgId(null);
+    }
+  };
+
+  const handleOpenWhatsAppSupport = () => {
+    const lastUser = [...messages].reverse().find((m) => m.sender === 'user');
+    const summary = lastUser?.text
+      ? `Hello Niyansh Pharma team, I need assistance with: "${lastUser.text.slice(0, 180)}"`
+      : 'Hello Niyansh Pharma team, I need wholesale assistance.';
+    const cleanWa = String(whatsappNumber || WHATSAPP_SUPPORT_NUMBER).replace(/\D/g, '') || WHATSAPP_SUPPORT_NUMBER;
+    window.open(
+      `https://wa.me/${cleanWa}?text=${encodeURIComponent(summary)}`,
+      '_blank',
+      'noopener,noreferrer'
+    );
   };
 
   const handleCopyMessage = async (msg) => {
@@ -604,9 +1437,7 @@ export default function AIAssistant({ addToCart }) {
       await navigator.clipboard.writeText(msg.text || '');
       setCopiedMsgId(msg.id);
       setTimeout(() => setCopiedMsgId(null), 2000);
-    } catch (_) {
-      // Clipboard fallback ignored
-    }
+    } catch (_) {}
   };
 
   const handleKeyDown = (e) => {
@@ -616,13 +1447,13 @@ export default function AIAssistant({ addToCart }) {
     }
   };
 
-  const handleAddToCart = (product) => {
+  const handleAddToCart = (product, qty = 1) => {
     if (!isLoggedIn && openAuth) {
       openAuth();
       return;
     }
     if (typeof addToCart === 'function') {
-      const added = addToCart(product, 1);
+      const added = addToCart(product, Math.max(1, qty));
       if (added === false) return;
       setAddedItemIds((prev) => ({ ...prev, [product._id]: true }));
       setTimeout(() => {
@@ -637,7 +1468,44 @@ export default function AIAssistant({ addToCart }) {
     setAttachedImage(null);
     setUploadError('');
     setShowHistory(false);
+    setStreamStatusLabel('');
     setMessages([createWelcomeMessage(false)]);
+  };
+
+  // On chat close: archive current conversation into History (if it has user turns) and prepare a fresh conversation for next open
+  const handleCloseChat = () => {
+    abortControllerRef.current?.abort();
+    setIsLoading(false);
+    try {
+      recognitionRef.current?.stop();
+    } catch (_) {}
+    setIsListening(false);
+    try {
+      window.speechSynthesis?.cancel();
+    } catch (_) {}
+    setSpeakingMsgId(null);
+
+    const hasUserTurn = messages.some((m) => m.sender === 'user');
+    if (hasUserTurn) {
+      const firstUserMsg = messages.find((m) => m.sender === 'user');
+      const title = (firstUserMsg?.text || 'Conversation').slice(0, 48);
+      const compactMsgs = messages.slice(-30).map((m) => ({
+        ...m,
+        imagePreview: '',
+        isStreaming: false,
+      }));
+      setSavedSessions((prev) => {
+        const filtered = prev.filter((s) => s.id !== sessionId);
+        const next = [{ id: sessionId, title, updatedAt: new Date().toISOString(), messages: compactMsgs }, ...filtered].slice(0, 20);
+        try {
+          localStorage.setItem(STORAGE_SESSIONS_KEY, JSON.stringify(next));
+        } catch (_) {}
+        return next;
+      });
+    }
+
+    startNewChat();
+    setIsOpen(false);
   };
 
   const resetChat = () => {
@@ -659,7 +1527,16 @@ export default function AIAssistant({ addToCart }) {
   const loadSavedSession = (sess) => {
     if (!sess) return;
     setSessionId(sess.id);
-    setMessages(sess.messages && sess.messages.length > 0 ? sess.messages : [createWelcomeMessage(false)]);
+    const normalized =
+      Array.isArray(sess.messages) && sess.messages.length > 0
+        ? sess.messages.map((m, idx) => ({
+            ...m,
+            id: m.id || `${sess.id}_${idx}`,
+            sender: m.sender || (m.role === 'user' ? 'user' : 'assistant'),
+            timestamp: m.timestamp || sess.updatedAt || new Date().toISOString(),
+          }))
+        : [createWelcomeMessage(false)];
+    setMessages(normalized);
     setShowHistory(false);
   };
 
@@ -672,6 +1549,7 @@ export default function AIAssistant({ addToCart }) {
       } catch (_) {}
       return next;
     });
+    fetch(`/api/ai/history/${encodeURIComponent(sessId)}`, { method: 'DELETE' }).catch(() => {});
     if (sessId === sessionId) {
       startNewChat();
     }
@@ -835,11 +1713,18 @@ export default function AIAssistant({ addToCart }) {
           line-height: 1.3 !important;
         }
 
-        .ai-chat-window .ai-assistant-bubble,
-        .ai-chat-window .ai-assistant-bubble p,
-        .ai-chat-window .ai-assistant-bubble strong,
-        .ai-chat-window .ai-assistant-bubble b {
+        .ai-chat-window.ai-light .ai-assistant-bubble,
+        .ai-chat-window.ai-light .ai-assistant-bubble p,
+        .ai-chat-window.ai-light .ai-assistant-bubble strong,
+        .ai-chat-window.ai-light .ai-assistant-bubble b {
           color: #1e293b !important;
+        }
+
+        .ai-chat-window.ai-dark .ai-assistant-bubble,
+        .ai-chat-window.ai-dark .ai-assistant-bubble p,
+        .ai-chat-window.ai-dark .ai-assistant-bubble strong,
+        .ai-chat-window.ai-dark .ai-assistant-bubble b {
+          color: #e2e8f0 !important;
         }
 
         .ai-chat-window .ai-assistant-bubble table thead th,
@@ -891,8 +1776,8 @@ export default function AIAssistant({ addToCart }) {
             left: max(10px, env(safe-area-inset-left, 10px)) !important;
             width: auto !important;
             max-width: none !important;
-            height: min(80vh, 80dvh) !important;
-            max-height: 600px !important;
+            height: min(82vh, 82dvh) !important;
+            max-height: 640px !important;
           }
         }
       `}</style>
@@ -900,18 +1785,20 @@ export default function AIAssistant({ addToCart }) {
       {isOpen && (
         <div
           data-lenis-prevent
-          className="ai-chat-window"
+          className={`ai-chat-window ${isDark ? 'ai-dark' : 'ai-light'}`}
           style={{
             position: 'fixed',
             bottom: '24px',
             right: '24px',
-            width: isExpanded ? '680px' : '440px',
+            width: isExpanded ? '680px' : '450px',
             maxWidth: 'calc(100vw - 32px)',
-            height: isExpanded ? '720px' : '620px',
+            height: isExpanded ? '730px' : '630px',
             maxHeight: 'calc(100dvh - 72px)',
-            backgroundColor: '#ffffff',
+            backgroundColor: palette.bgWindow,
             borderRadius: '16px',
-            boxShadow: '0 20px 50px rgba(12, 61, 108, 0.24), 0 0 0 1px rgba(12, 61, 108, 0.08)',
+            boxShadow: isDark
+              ? '0 22px 55px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(148, 163, 184, 0.16)'
+              : '0 20px 50px rgba(12, 61, 108, 0.24), 0 0 0 1px rgba(12, 61, 108, 0.08)',
             display: 'flex',
             flexDirection: 'column',
             zIndex: 10000,
@@ -965,14 +1852,14 @@ export default function AIAssistant({ addToCart }) {
                       alignItems: 'center',
                       gap: '4px',
                       fontSize: '10px',
-                      backgroundColor: 'rgba(45, 212, 191, 0.16)',
-                      color: '#5eead4',
+                      backgroundColor: 'rgba(74, 222, 128, 0.2)',
+                      color: '#4ade80',
                       padding: '2px 6px',
-                      borderRadius: '6px',
+                      borderRadius: '10px',
                       fontWeight: 600,
                     }}
                   >
-                    <span style={{ width: '5px', height: '5px', borderRadius: '50%', backgroundColor: '#2dd4bf' }} />
+                    <span style={{ width: '5px', height: '5px', borderRadius: '50%', backgroundColor: '#4ade80' }} />
                     {t('aiAssistant.online', 'Online')}
                   </span>
                 </div>
@@ -986,6 +1873,29 @@ export default function AIAssistant({ addToCart }) {
             </div>
 
             <div style={{ display: 'flex', alignItems: 'center', gap: '2px', flexShrink: 0 }}>
+              <button
+                onClick={handleOpenWhatsAppSupport}
+                title="Talk to Human Support on WhatsApp"
+                aria-label="WhatsApp Support"
+                style={{
+                  background: 'rgba(34, 197, 94, 0.18)',
+                  border: '1px solid rgba(74, 222, 128, 0.35)',
+                  color: '#86efac',
+                  cursor: 'pointer',
+                  padding: '5px 7px',
+                  borderRadius: '6px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '4px',
+                  fontSize: '10.5px',
+                  fontWeight: 600,
+                  marginRight: '2px',
+                }}
+              >
+                <MessageCircle size={13} />
+                <span>Support</span>
+              </button>
+
               <button
                 onClick={startNewChat}
                 title="New Chat"
@@ -1071,8 +1981,8 @@ export default function AIAssistant({ addToCart }) {
               </button>
 
               <button
-                onClick={() => setIsOpen(false)}
-                title="Close"
+                onClick={handleCloseChat}
+                title="Close (starts fresh chat next time; saves to History)"
                 aria-label="Close"
                 style={{
                   background: 'transparent',
@@ -1097,20 +2007,20 @@ export default function AIAssistant({ addToCart }) {
           <div
             style={{
               padding: '5px 14px',
-              backgroundColor: isLoggedIn ? '#ecfdf5' : '#f1f5f9',
-              borderBottom: '1px solid #e2e8f0',
+              backgroundColor: isLoggedIn ? palette.authBg : palette.guestBg,
+              borderBottom: `1px solid ${palette.borderSoft}`,
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-between',
               fontSize: '10.5px',
-              color: isLoggedIn ? '#065f46' : '#475569',
+              color: isLoggedIn ? palette.authText : palette.guestText,
             }}
           >
             <span style={{ display: 'flex', alignItems: 'center', gap: '5px', fontWeight: 600 }}>
-              {isLoggedIn ? <ShieldCheck size={12} color="#059669" /> : <Lock size={11} color="#64748b" />}
+              {isLoggedIn ? <ShieldCheck size={12} color="#10b981" /> : <Lock size={11} color={palette.textMuted} />}
               {isLoggedIn
-                ? t('aiAssistant.wholesaleMode', 'Authorised Chemist Mode — Live PTR, Stock & Schemes Active')
-                : t('aiAssistant.publicMode', 'Catalog Mode — Login for Wholesale PTR & Batch Stock')}
+                ? t('aiAssistant.wholesaleMode', 'Authorised Chemist Mode — PTR, Orders, Ledger & Cart Active')
+                : t('aiAssistant.publicMode', 'Catalog Mode — Login for Wholesale PTR, Orders & Ledger')}
             </span>
             {!isLoggedIn && openAuth && (
               <button
@@ -1119,7 +2029,7 @@ export default function AIAssistant({ addToCart }) {
                 style={{
                   background: 'none',
                   border: 'none',
-                  color: '#0c3d6c',
+                  color: palette.accentText,
                   fontWeight: 700,
                   fontSize: '10.5px',
                   cursor: 'pointer',
@@ -1132,13 +2042,13 @@ export default function AIAssistant({ addToCart }) {
             )}
           </div>
 
-          {/* Optional Conversation History Drawer */}
+          {/* Conversation History Drawer */}
           {showHistory && (
             <div
               data-lenis-prevent
               style={{
-                backgroundColor: '#f1f5f9',
-                borderBottom: '1px solid #cbd5e1',
+                backgroundColor: palette.bgHistory,
+                borderBottom: `1px solid ${palette.border}`,
                 maxHeight: '190px',
                 overflowY: 'auto',
                 overscrollBehavior: 'contain',
@@ -1147,7 +2057,7 @@ export default function AIAssistant({ addToCart }) {
               }}
             >
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
-                <span style={{ fontSize: '11px', fontWeight: 700, color: '#0c3d6c' }}>
+                <span style={{ fontSize: '11px', fontWeight: 700, color: palette.accentText }}>
                   Recent Conversations ({savedSessions.length})
                 </span>
                 <button
@@ -1166,7 +2076,7 @@ export default function AIAssistant({ addToCart }) {
                 </button>
               </div>
               {savedSessions.length === 0 ? (
-                <div style={{ fontSize: '11.5px', color: '#64748b', padding: '4px 0' }}>
+                <div style={{ fontSize: '11.5px', color: palette.textMuted, padding: '4px 0' }}>
                   No saved conversations yet. Start chatting with Niyanshu!
                 </div>
               ) : (
@@ -1182,8 +2092,8 @@ export default function AIAssistant({ addToCart }) {
                         gap: '8px',
                         padding: '6px 8px',
                         borderRadius: '8px',
-                        backgroundColor: sess.id === sessionId ? '#e0f2fe' : '#ffffff',
-                        border: `1px solid ${sess.id === sessionId ? '#7dd3fc' : '#e2e8f0'}`,
+                        backgroundColor: sess.id === sessionId ? palette.bgFollowChip : palette.bgCard,
+                        border: `1px solid ${sess.id === sessionId ? '#38bdf8' : palette.borderSoft}`,
                         cursor: 'pointer',
                       }}
                     >
@@ -1191,7 +2101,7 @@ export default function AIAssistant({ addToCart }) {
                         style={{
                           fontSize: '11.5px',
                           fontWeight: sess.id === sessionId ? 700 : 500,
-                          color: '#0f172a',
+                          color: palette.textPrimary,
                           whiteSpace: 'nowrap',
                           overflow: 'hidden',
                           textOverflow: 'ellipsis',
@@ -1204,7 +2114,7 @@ export default function AIAssistant({ addToCart }) {
                         type="button"
                         onClick={(e) => deleteSavedSession(e, sess.id)}
                         title="Delete conversation"
-                        style={{ background: 'none', border: 'none', color: '#94a3b8', cursor: 'pointer', padding: '2px' }}
+                        style={{ background: 'none', border: 'none', color: palette.textMuted, cursor: 'pointer', padding: '2px' }}
                       >
                         <Trash2 size={12} />
                       </button>
@@ -1225,17 +2135,17 @@ export default function AIAssistant({ addToCart }) {
               WebkitOverflowScrolling: 'touch',
               overscrollBehavior: 'contain',
               padding: '14px',
-              backgroundColor: '#f8fafc',
+              backgroundColor: palette.bgMessages,
               display: 'flex',
               flexDirection: 'column',
               gap: '12px',
             }}
           >
             {messages.map((msg, msgIdx) => {
-              const isLatestAssistant =
-                msg.sender === 'assistant' && msgIdx === messages.length - 1;
+              const isLatestAssistant = msg.sender === 'assistant' && msgIdx === messages.length - 1;
               const isWelcome = msg.id === 'welcome-1' || msg.id === 'welcome-reset';
               const hasUserBefore = messages.slice(0, msgIdx).some((m) => m.sender === 'user');
+              const showStreamingPlaceholder = msg.isStreaming && !msg.text;
 
               return (
                 <div
@@ -1253,12 +2163,22 @@ export default function AIAssistant({ addToCart }) {
                       maxWidth: msg.sender === 'user' ? '85%' : '94%',
                       padding: '10px 13px',
                       borderRadius: msg.sender === 'user' ? '14px 14px 2px 14px' : '14px 14px 14px 2px',
-                      backgroundColor: msg.sender === 'user' ? '#0c3d6c' : msg.isError ? '#fef2f2' : '#ffffff',
-                      color: msg.sender === 'user' ? '#ffffff' : '#1e293b',
+                      backgroundColor:
+                        msg.sender === 'user'
+                          ? '#0c3d6c'
+                          : msg.isError
+                          ? isDark ? '#450a0a' : '#fef2f2'
+                          : palette.bgAssistantBubble,
+                      color: msg.sender === 'user' ? '#ffffff' : palette.textPrimary,
                       fontSize: '13px',
                       lineHeight: '1.5',
                       boxShadow: msg.sender === 'user' ? '0 2px 8px rgba(12, 61, 108, 0.2)' : '0 2px 6px rgba(0, 0, 0, 0.05)',
-                      border: msg.sender === 'user' ? 'none' : msg.isError ? '1px solid #fecaca' : '1px solid #e2e8f0',
+                      border:
+                        msg.sender === 'user'
+                          ? 'none'
+                          : msg.isError
+                          ? '1px solid #f87171'
+                          : `1px solid ${palette.borderSoft}`,
                       wordBreak: 'break-word',
                     }}
                   >
@@ -1276,18 +2196,57 @@ export default function AIAssistant({ addToCart }) {
                         }}
                       />
                     )}
-                    <FormattedMessage text={msg.text} isUser={msg.sender === 'user'} />
+
+                    {showStreamingPlaceholder ? (
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                        <span style={{ display: 'inline-flex', gap: '4px', alignItems: 'center' }}>
+                          <span className="niyanshu-typing-dot" style={{ animationDelay: '0s' }} />
+                          <span className="niyanshu-typing-dot" style={{ animationDelay: '0.18s' }} />
+                          <span className="niyanshu-typing-dot" style={{ animationDelay: '0.36s' }} />
+                        </span>
+                        <span style={{ fontSize: '12px', color: palette.textMuted, fontWeight: 500 }}>
+                          {streamStatusLabel || t('aiAssistant.consulting', 'Niyanshu is thinking...')}
+                        </span>
+                      </div>
+                    ) : (
+                      <FormattedMessage text={msg.text} isUser={msg.sender === 'user'} isDark={isDark} />
+                    )}
+
+                    {/* Auto-Cart Confirmation Badges */}
+                    {Array.isArray(msg.cartActions) && msg.cartActions.length > 0 && (
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginTop: '8px' }}>
+                        {msg.cartActions.map((act, idx) => (
+                          <span
+                            key={idx}
+                            style={{
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: '4px',
+                              fontSize: '11px',
+                              fontWeight: 600,
+                              padding: '3px 8px',
+                              borderRadius: '6px',
+                              backgroundColor: '#dcfce7',
+                              color: '#15803d',
+                            }}
+                          >
+                            <Check size={12} />
+                            Added {act.quantity} × {act.product?.name} to cart
+                          </span>
+                        ))}
+                      </div>
+                    )}
 
                     {/* Action row for assistant messages: Copy & Regenerate */}
-                    {msg.sender === 'assistant' && !isWelcome && (
+                    {msg.sender === 'assistant' && !isWelcome && !msg.isStreaming && msg.text && (
                       <div
                         style={{
                           display: 'flex',
                           alignItems: 'center',
-                          gap: '10px',
+                          gap: '12px',
                           marginTop: '8px',
                           paddingTop: '6px',
-                          borderTop: '1px solid #f1f5f9',
+                          borderTop: `1px solid ${palette.borderSoft}`,
                         }}
                       >
                         <button
@@ -1300,7 +2259,7 @@ export default function AIAssistant({ addToCart }) {
                             gap: '4px',
                             background: 'none',
                             border: 'none',
-                            color: copiedMsgId === msg.id ? '#15803d' : '#64748b',
+                            color: copiedMsgId === msg.id ? '#22c55e' : palette.textMuted,
                             fontSize: '10.5px',
                             fontWeight: 600,
                             cursor: 'pointer',
@@ -1310,6 +2269,29 @@ export default function AIAssistant({ addToCart }) {
                           {copiedMsgId === msg.id ? <Check size={11} /> : <Copy size={11} />}
                           {copiedMsgId === msg.id ? 'Copied' : 'Copy'}
                         </button>
+
+                        {ttsSupported && (
+                          <button
+                            type="button"
+                            onClick={() => handleSpeakMessage(msg)}
+                            title={speakingMsgId === msg.id ? 'Stop speaking' : 'Listen aloud'}
+                            style={{
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: '4px',
+                              background: 'none',
+                              border: 'none',
+                              color: speakingMsgId === msg.id ? '#0284c7' : palette.textMuted,
+                              fontSize: '10.5px',
+                              fontWeight: 600,
+                              cursor: 'pointer',
+                              padding: 0,
+                            }}
+                          >
+                            {speakingMsgId === msg.id ? <VolumeX size={11} /> : <Volume2 size={11} />}
+                            {speakingMsgId === msg.id ? 'Stop' : 'Listen'}
+                          </button>
+                        )}
 
                         {isLatestAssistant && hasUserBefore && !isLoading && (
                           <button
@@ -1322,7 +2304,7 @@ export default function AIAssistant({ addToCart }) {
                               gap: '4px',
                               background: 'none',
                               border: 'none',
-                              color: '#64748b',
+                              color: palette.textMuted,
                               fontSize: '10.5px',
                               fontWeight: 600,
                               cursor: 'pointer',
@@ -1337,6 +2319,21 @@ export default function AIAssistant({ addToCart }) {
                     )}
                   </div>
 
+                  {/* Live Order Cards */}
+                  <OrderSummaryCards orders={msg.orderSummaries} palette={palette} />
+
+                  {/* Live Ledger Card */}
+                  <LedgerSummaryCard ledger={msg.ledgerSummary} palette={palette} />
+
+                  {/* Detected Order Slip Items Card */}
+                  <SlipItemsCard
+                    slipItems={msg.slipItems}
+                    palette={palette}
+                    addToCart={addToCart}
+                    isLoggedIn={isLoggedIn}
+                    openAuth={openAuth}
+                  />
+
                   {/* Suggested Products mini-cards */}
                   {msg.suggestedProducts && msg.suggestedProducts.length > 0 && (
                     <div
@@ -1348,151 +2345,31 @@ export default function AIAssistant({ addToCart }) {
                         gap: '7px',
                       }}
                     >
-                      <div style={{ fontSize: '11px', fontWeight: 600, color: '#64748b', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                      <div style={{ fontSize: '11px', fontWeight: 600, color: palette.textMuted, display: 'flex', alignItems: 'center', gap: '4px' }}>
                         <Package size={12} />
                         {t('aiAssistant.matchingProducts', 'Matching Catalog Products:')}
                       </div>
-                      {msg.suggestedProducts.map((prod) => (
-                        <div
-                          key={prod._id || prod.name}
-                          style={{
-                            backgroundColor: '#ffffff',
-                            border: '1px solid #e2e8f0',
-                            borderRadius: '10px',
-                            padding: '10px',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'space-between',
-                            gap: '10px',
-                            boxShadow: '0 2px 5px rgba(0,0,0,0.03)',
-                          }}
-                        >
-                          <div style={{ flex: 1, minWidth: 0 }}>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
-                              <span style={{ fontWeight: 700, fontSize: '12.5px', color: '#0f172a' }}>
-                                {prod.name}
-                              </span>
-                              {prod.scheme && (
-                                <span
-                                  style={{
-                                    display: 'inline-flex',
-                                    alignItems: 'center',
-                                    gap: '3px',
-                                    fontSize: '10px',
-                                    padding: '1px 6px',
-                                    borderRadius: '4px',
-                                    backgroundColor: '#fef3c7',
-                                    color: '#b45309',
-                                    fontWeight: 700,
-                                  }}
-                                >
-                                  <Tag size={10} />
-                                  {prod.scheme}
-                                </span>
-                              )}
-                            </div>
-
-                            {prod.composition && (
-                              <div
-                                style={{
-                                  fontSize: '11px',
-                                  color: '#0369a1',
-                                  marginTop: '2px',
-                                  whiteSpace: 'nowrap',
-                                  overflow: 'hidden',
-                                  textOverflow: 'ellipsis',
-                                }}
-                                title={prod.composition}
-                              >
-                                {prod.composition}
-                              </div>
-                            )}
-
-                            <div style={{ fontSize: '11px', color: '#64748b', display: 'flex', gap: '5px', alignItems: 'center', marginTop: '2px', flexWrap: 'wrap' }}>
-                              <span>{prod.company || prod.brand}</span>
-                              <span>•</span>
-                              <span>{prod.form || 'Tablet'}</span>
-                              <span>•</span>
-                              <span>{prod.packing || 'Std'}</span>
-                            </div>
-
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '5px', flexWrap: 'wrap' }}>
-                              {prod.price > 0 ? (
-                                <span style={{ fontWeight: 700, fontSize: '12px', color: '#0c3d6c' }}>
-                                  PTR ₹{prod.price}
-                                  {prod.mrp > 0 ? (
-                                    <span style={{ fontWeight: 500, color: '#64748b', marginLeft: '5px', fontSize: '11px' }}>
-                                      (MRP ₹{prod.mrp})
-                                    </span>
-                                  ) : null}
-                                </span>
-                              ) : prod.mrp > 0 ? (
-                                <span style={{ fontWeight: 700, fontSize: '12px', color: '#0c3d6c' }}>
-                                  MRP ₹{prod.mrp}
-                                </span>
-                              ) : (
-                                <span style={{ fontSize: '11px', color: '#64748b', fontWeight: 600 }}>
-                                  {t('aiAssistant.priceOnEnquiry', 'Price on enquiry')}
-                                </span>
-                              )}
-
-                              <span
-                                style={{
-                                  fontSize: '10px',
-                                  padding: '1px 6px',
-                                  borderRadius: '4px',
-                                  backgroundColor: prod.inStock ? '#dcfce7' : '#fee2e2',
-                                  color: prod.inStock ? '#15803d' : '#b91c1c',
-                                  fontWeight: 600,
-                                }}
-                              >
-                                {prod.inStock
-                                  ? `${t('products.inStock', 'In Stock')}${prod.stockQuantity ? ` (${prod.stockQuantity})` : ''}`
-                                  : t('products.outOfStock', 'Out of Stock')}
-                              </span>
-                            </div>
-                          </div>
-
-                          {addToCart && (
-                            <button
-                              onClick={() => handleAddToCart(prod)}
-                              disabled={!prod.inStock}
-                              style={{
-                                backgroundColor: addedItemIds[prod._id] ? '#15803d' : '#0c3d6c',
-                                color: '#ffffff',
-                                border: 'none',
-                                borderRadius: '8px',
-                                padding: '6px 10px',
-                                fontSize: '11px',
-                                fontWeight: 600,
-                                cursor: prod.inStock ? 'pointer' : 'not-allowed',
-                                display: 'flex',
-                                alignItems: 'center',
-                                gap: '4px',
-                                opacity: prod.inStock ? 1 : 0.55,
-                                transition: 'all 0.2s',
-                                whiteSpace: 'nowrap',
-                              }}
-                            >
-                              {addedItemIds[prod._id] ? (
-                                <>
-                                  <Check size={12} />
-                                  {t('aiAssistant.added', 'Added')}
-                                </>
-                              ) : (
-                                <>
-                                  <ShoppingBag size={12} />
-                                  {t('aiAssistant.addCart', '+ Cart')}
-                                </>
-                              )}
-                            </button>
-                          )}
-                        </div>
-                      ))}
+                      {msg.suggestedProducts.map((prod) => {
+                        const prodKey = prod._id || prod.name;
+                        const qty = productQtys[prodKey] || 1;
+                        return (
+                          <ProductSuggestionCard
+                            key={prodKey}
+                            prod={prod}
+                            palette={palette}
+                            qty={qty}
+                            onChangeQty={(nextQty) => setProductQtys((prev) => ({ ...prev, [prodKey]: nextQty }))}
+                            onAdd={handleAddToCart}
+                            isAdded={Boolean(addedItemIds[prod._id])}
+                            addToCart={addToCart}
+                            t={t}
+                          />
+                        );
+                      })}
                     </div>
                   )}
 
-                  {/* Dynamic Follow-Up Chips on latest assistant message */}
+                  {/* Dynamic Follow-Up Chips */}
                   {isLatestAssistant &&
                     msg.followUpSuggestions &&
                     msg.followUpSuggestions.length > 0 &&
@@ -1503,13 +2380,13 @@ export default function AIAssistant({ addToCart }) {
                             key={fIdx}
                             onClick={() => handleSendMessage(fChip)}
                             style={{
-                              backgroundColor: '#e0f2fe',
-                              border: '1px solid #bae6fd',
+                              backgroundColor: palette.bgFollowChip,
+                              border: `1px solid ${isDark ? '#0284c7' : '#bae6fd'}`,
                               borderRadius: '12px',
                               padding: '4px 9px',
                               fontSize: '11px',
                               fontWeight: 600,
-                              color: '#0369a1',
+                              color: isDark ? '#7dd3fc' : '#0369a1',
                               cursor: 'pointer',
                             }}
                           >
@@ -1519,38 +2396,12 @@ export default function AIAssistant({ addToCart }) {
                       </div>
                     )}
 
-                  <span style={{ fontSize: '10px', color: '#94a3b8', marginTop: '3px', padding: '0 4px' }}>
+                  <span style={{ fontSize: '10px', color: palette.textMuted, marginTop: '3px', padding: '0 4px' }}>
                     {new Date(msg.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                   </span>
                 </div>
               );
             })}
-
-            {isLoading && (
-              <div className="niyanshu-msg-anim" style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '4px 2px' }}>
-                <div
-                  style={{
-                    backgroundColor: '#ffffff',
-                    border: '1px solid #e2e8f0',
-                    borderRadius: '14px 14px 14px 2px',
-                    padding: '10px 14px',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '8px',
-                    boxShadow: '0 2px 6px rgba(0, 0, 0, 0.05)',
-                  }}
-                >
-                  <span style={{ display: 'inline-flex', gap: '4px', alignItems: 'center' }}>
-                    <span className="niyanshu-typing-dot" style={{ animationDelay: '0s' }} />
-                    <span className="niyanshu-typing-dot" style={{ animationDelay: '0.18s' }} />
-                    <span className="niyanshu-typing-dot" style={{ animationDelay: '0.36s' }} />
-                  </span>
-                  <span style={{ fontSize: '12px', color: '#64748b', fontWeight: 500 }}>
-                    {t('aiAssistant.consulting', 'Niyanshu is thinking...')}
-                  </span>
-                </div>
-              </div>
-            )}
 
             <div ref={messagesEndRef} />
           </div>
@@ -1559,8 +2410,8 @@ export default function AIAssistant({ addToCart }) {
           <div
             style={{
               padding: '6px 12px',
-              backgroundColor: '#ffffff',
-              borderTop: '1px solid #f1f5f9',
+              backgroundColor: palette.bgFooter,
+              borderTop: `1px solid ${palette.borderSoft}`,
               display: 'flex',
               gap: '6px',
               overflowX: 'auto',
@@ -1571,25 +2422,26 @@ export default function AIAssistant({ addToCart }) {
               <button
                 key={idx}
                 onClick={() => handleSendMessage(chip)}
+                disabled={isLoading}
                 style={{
-                  backgroundColor: '#f1f5f9',
-                  border: '1px solid #e2e8f0',
+                  backgroundColor: palette.bgChip,
+                  border: `1px solid ${palette.borderSoft}`,
                   borderRadius: '14px',
                   padding: '4px 10px',
                   fontSize: '11px',
-                  color: '#334155',
-                  cursor: 'pointer',
+                  color: palette.textSecondary,
+                  cursor: isLoading ? 'not-allowed' : 'pointer',
                   whiteSpace: 'nowrap',
                   transition: 'background-color 0.2s',
                   flexShrink: 0,
                 }}
                 onMouseEnter={(e) => {
-                  e.currentTarget.style.backgroundColor = '#e2e8f0';
-                  e.currentTarget.style.color = '#0c3d6c';
+                  e.currentTarget.style.backgroundColor = palette.bgChipHover;
+                  e.currentTarget.style.color = palette.accentText;
                 }}
                 onMouseLeave={(e) => {
-                  e.currentTarget.style.backgroundColor = '#f1f5f9';
-                  e.currentTarget.style.color = '#334155';
+                  e.currentTarget.style.backgroundColor = palette.bgChip;
+                  e.currentTarget.style.color = palette.textSecondary;
                 }}
               >
                 {chip}
@@ -1601,15 +2453,15 @@ export default function AIAssistant({ addToCart }) {
           <div
             style={{
               padding: '10px 12px',
-              backgroundColor: '#ffffff',
-              borderTop: '1px solid #e2e8f0',
+              backgroundColor: palette.bgFooter,
+              borderTop: `1px solid ${palette.borderSoft}`,
               display: 'flex',
               flexDirection: 'column',
               gap: '6px',
             }}
           >
             {uploadError && (
-              <div style={{ fontSize: '11px', color: '#b91c1c', padding: '0 2px' }}>
+              <div style={{ fontSize: '11px', color: '#ef4444', padding: '0 2px' }}>
                 {uploadError}
               </div>
             )}
@@ -1620,8 +2472,8 @@ export default function AIAssistant({ addToCart }) {
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'space-between',
-                  backgroundColor: '#f1f5f9',
-                  border: '1px solid #cbd5e1',
+                  backgroundColor: palette.bgChip,
+                  border: `1px solid ${palette.border}`,
                   borderRadius: '8px',
                   padding: '4px 8px',
                 }}
@@ -1632,14 +2484,14 @@ export default function AIAssistant({ addToCart }) {
                     alt="Medicine preview"
                     style={{ width: '30px', height: '30px', borderRadius: '6px', objectFit: 'cover' }}
                   />
-                  <span style={{ fontSize: '11px', color: '#334155', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                  <span style={{ fontSize: '11px', color: palette.textSecondary, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                     {attachedImage.name}
                   </span>
                 </div>
                 <button
                   type="button"
                   onClick={() => setAttachedImage(null)}
-                  style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#64748b', padding: '2px' }}
+                  style={{ background: 'none', border: 'none', cursor: 'pointer', color: palette.textMuted, padding: '2px' }}
                   title="Remove photo"
                 >
                   <X size={14} />
@@ -1662,11 +2514,11 @@ export default function AIAssistant({ addToCart }) {
                 title={t('aiAssistant.uploadPhoto', 'Upload medicine photo')}
                 aria-label={t('aiAssistant.uploadPhoto', 'Upload medicine photo')}
                 style={{
-                  backgroundColor: '#f1f5f9',
-                  color: '#0c3d6c',
-                  border: '1px solid #cbd5e1',
+                  backgroundColor: palette.bgChip,
+                  color: palette.accentText,
+                  border: `1px solid ${palette.border}`,
                   borderRadius: '10px',
-                  width: '38px',
+                  width: '36px',
                   height: '38px',
                   display: 'flex',
                   alignItems: 'center',
@@ -1675,8 +2527,56 @@ export default function AIAssistant({ addToCart }) {
                   flexShrink: 0,
                 }}
               >
-                <Camera size={17} />
+                <Camera size={16} />
               </button>
+
+              {speechSupported && (
+                <div style={{ display: 'flex', alignItems: 'center', gap: '3px', flexShrink: 0 }}>
+                  <button
+                    type="button"
+                    onClick={toggleVoiceInput}
+                    disabled={isLoading}
+                    title={isListening ? 'Stop voice input' : `Voice input (${voiceLang.toUpperCase()})`}
+                    aria-label={isListening ? 'Stop voice input' : 'Voice input'}
+                    style={{
+                      backgroundColor: isListening ? '#ef4444' : palette.bgChip,
+                      color: isListening ? '#ffffff' : palette.accentText,
+                      border: `1px solid ${isListening ? '#ef4444' : palette.border}`,
+                      borderRadius: '10px',
+                      width: '36px',
+                      height: '38px',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      cursor: isLoading ? 'not-allowed' : 'pointer',
+                      flexShrink: 0,
+                      transition: 'all 0.2s',
+                    }}
+                  >
+                    {isListening ? <MicOff size={16} /> : <Mic size={16} />}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={cycleVoiceLang}
+                    disabled={isLoading || isListening}
+                    title="Switch voice recognition language (Auto / Gujarati / Hindi / English)"
+                    style={{
+                      backgroundColor: palette.bgChip,
+                      color: palette.textSecondary,
+                      border: `1px solid ${palette.border}`,
+                      borderRadius: '8px',
+                      height: '38px',
+                      padding: '0 6px',
+                      fontSize: '10px',
+                      fontWeight: 700,
+                      cursor: isLoading || isListening ? 'not-allowed' : 'pointer',
+                      flexShrink: 0,
+                    }}
+                  >
+                    {voiceLang === 'auto' ? 'AUTO' : voiceLang === 'gu' ? 'ગુજ' : voiceLang === 'hi' ? 'हिं' : 'EN'}
+                  </button>
+                </div>
+              )}
 
               <textarea
                 ref={inputRef}
@@ -1686,7 +2586,11 @@ export default function AIAssistant({ addToCart }) {
                 value={inputMessage}
                 onChange={(e) => setInputMessage(e.target.value)}
                 onKeyDown={handleKeyDown}
-                placeholder={t('aiAssistant.inputPlaceholder', 'Ask Niyanshu in any language (e.g. tav, headache, supplier, stock)...')}
+                placeholder={
+                  isListening
+                    ? 'Listening... speak now'
+                    : t('aiAssistant.inputPlaceholder', 'Ask in any language (medicines, orders, ledger, cart)...')
+                }
                 disabled={isLoading}
                 style={{
                   flex: 1,
@@ -1694,47 +2598,72 @@ export default function AIAssistant({ addToCart }) {
                   fontSize: '13px',
                   lineHeight: '1.4',
                   textTransform: 'none',
-                  border: '1px solid #cbd5e1',
+                  border: `1px solid ${palette.border}`,
                   borderRadius: '10px',
                   outline: 'none',
-                  backgroundColor: '#f8fafc',
-                  color: '#0f172a',
+                  backgroundColor: palette.bgInput,
+                  color: palette.textPrimary,
                   resize: 'none',
                   overflowY: 'auto',
                   maxHeight: '110px',
                   fontFamily: 'inherit',
                   transition: 'border-color 0.2s',
                 }}
-                onFocus={(e) => (e.target.style.borderColor = '#0c3d6c')}
-                onBlur={(e) => (e.target.style.borderColor = '#cbd5e1')}
+                onFocus={(e) => (e.target.style.borderColor = '#0284c7')}
+                onBlur={(e) => (e.target.style.borderColor = palette.border)}
               />
 
-              <button
-                onClick={() => handleSendMessage()}
-                disabled={(!inputMessage.trim() && !attachedImage) || isLoading}
-                aria-label="Send Message"
-                style={{
-                  backgroundColor: (inputMessage.trim() || attachedImage) && !isLoading ? '#0c3d6c' : '#cbd5e1',
-                  color: '#ffffff',
-                  border: 'none',
-                  borderRadius: '10px',
-                  width: '38px',
-                  height: '38px',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  cursor: (inputMessage.trim() || attachedImage) && !isLoading ? 'pointer' : 'not-allowed',
-                  transition: 'all 0.2s',
-                  flexShrink: 0,
-                }}
-              >
-                <Send size={16} />
-              </button>
+              {isLoading ? (
+                <button
+                  type="button"
+                  onClick={handleStopGenerating}
+                  title="Stop generating"
+                  aria-label="Stop generating"
+                  style={{
+                    backgroundColor: '#ef4444',
+                    color: '#ffffff',
+                    border: 'none',
+                    borderRadius: '10px',
+                    width: '38px',
+                    height: '38px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    cursor: 'pointer',
+                    flexShrink: 0,
+                  }}
+                >
+                  <Square size={14} fill="#ffffff" />
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => handleSendMessage()}
+                  disabled={!inputMessage.trim() && !attachedImage}
+                  aria-label="Send Message"
+                  style={{
+                    backgroundColor: inputMessage.trim() || attachedImage ? '#0c3d6c' : palette.border,
+                    color: '#ffffff',
+                    border: 'none',
+                    borderRadius: '10px',
+                    width: '38px',
+                    height: '38px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    cursor: inputMessage.trim() || attachedImage ? 'pointer' : 'not-allowed',
+                    transition: 'all 0.2s',
+                    flexShrink: 0,
+                  }}
+                >
+                  <Send size={16} />
+                </button>
+              )}
             </div>
 
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px' }}>
-              <Info size={10} style={{ color: '#94a3b8' }} />
-              <span style={{ fontSize: '10px', color: '#94a3b8' }}>
+              <Info size={10} style={{ color: palette.textMuted }} />
+              <span style={{ fontSize: '10px', color: palette.textMuted }}>
                 {t('aiAssistant.disclaimer', 'For licensed B2B wholesale enquiries. Not direct consumer medical advice.')}
               </span>
             </div>

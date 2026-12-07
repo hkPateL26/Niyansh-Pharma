@@ -291,6 +291,20 @@ const TABLE_DDLS = [
     \`_id\` VARCHAR(64) NOT NULL,
     \`data\` LONGTEXT NULL,
     PRIMARY KEY (\`_id\`)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+
+  `CREATE TABLE IF NOT EXISTS \`aiquerylogs\` (
+    \`_id\` VARCHAR(64) NOT NULL,
+    \`query\` VARCHAR(512) NULL,
+    \`detectedLanguage\` VARCHAR(32) NULL,
+    \`isPharma\` TINYINT(1) NULL,
+    \`matchedCount\` BIGINT NULL,
+    \`usedFallback\` TINYINT(1) NULL,
+    \`userId\` VARCHAR(64) NULL,
+    \`createdAt\` VARCHAR(64) NULL,
+    \`updatedAt\` VARCHAR(64) NULL,
+    PRIMARY KEY (\`_id\`),
+    KEY \`idx_aiquerylogs_created\` (\`createdAt\`)
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`
 ];
 

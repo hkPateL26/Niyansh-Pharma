@@ -586,17 +586,40 @@ function matchIllnessContext(query) {
 /**
  * Retrieve relevant verified Niyansh Pharma company knowledge documents (RAG).
  */
-function retrieveKnowledgeDocs(query, intent = {}) {
+function retrieveKnowledgeDocs(query, intent = {}, extraDocs = []) {
   const normalized = normalizeText(query);
   const scored = [];
 
-  for (const doc of COMPANY_KNOWLEDGE_DOCS) {
+  const allDocs = [
+    ...COMPANY_KNOWLEDGE_DOCS,
+    ...(Array.isArray(extraDocs)
+      ? extraDocs.filter((d) => d && d.enabled !== false && d.title && d.content)
+      : []),
+  ];
+
+  for (const doc of allDocs) {
     let score = 0;
-    for (const kw of doc.keywords) {
+    const keywords = Array.isArray(doc.keywords)
+      ? doc.keywords
+      : String(doc.keywords || '')
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean);
+
+    for (const kw of keywords) {
       const cleanKw = normalizeText(kw);
       if (!cleanKw) continue;
       if (normalized.includes(cleanKw)) {
         score += cleanKw.includes(' ') ? 4 : 2;
+      }
+    }
+
+    // Match title words for custom admin docs
+    if (doc.isCustom && doc.title) {
+      for (const tw of normalizeText(doc.title).split(/\s+/)) {
+        if (tw.length >= 3 && normalized.includes(tw)) {
+          score += 2;
+        }
       }
     }
 
@@ -615,7 +638,7 @@ function retrieveKnowledgeDocs(query, intent = {}) {
   }
 
   scored.sort((a, b) => b.score - a.score);
-  return scored.slice(0, 3);
+  return scored.slice(0, 4);
 }
 
 /**
