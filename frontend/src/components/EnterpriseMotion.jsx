@@ -96,21 +96,23 @@ export function SplitWordReveal({
   return (
     <Tag ref={headingRef} className={clsx('np-split-headline', className)} style={style}>
       {words.map((word, idx) => (
-        <span key={`${word}-${idx}`} className="np-word-mask">
-          <m.span
-            className="np-word-inner"
-            initial={{ y: '100%', opacity: 0 }}
-            animate={isInView ? { y: '0%', opacity: 1 } : { y: '100%', opacity: 0 }}
-            transition={{
-              duration: 0.36,
-              delay: Math.min(idx * wordDelay, 0.28),
-              ease: ENTERPRISE_EASE,
-            }}
-          >
-            {word}
-          </m.span>
-          {idx < words.length - 1 ? ' ' : ''}
-        </span>
+        <React.Fragment key={`${word}-${idx}`}>
+          <span className="np-word-mask">
+            <m.span
+              className="np-word-inner"
+              initial={{ y: '100%', opacity: 0 }}
+              animate={isInView ? { y: '0%', opacity: 1 } : { y: '100%', opacity: 0 }}
+              transition={{
+                duration: 0.36,
+                delay: Math.min(idx * wordDelay, 0.28),
+                ease: ENTERPRISE_EASE,
+              }}
+            >
+              {word}
+            </m.span>
+          </span>
+          {idx < words.length - 1 ? ' ' : null}
+        </React.Fragment>
       ))}
     </Tag>
   );

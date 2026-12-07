@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { Phone, Mail, MapPin, Send, CheckCircle2, Clock, AlertCircle } from 'lucide-react';
+import { Phone, Mail, MapPin, Send, CheckCircle2, Clock, AlertCircle, ShieldCheck, Truck, MessageCircle } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 import { useLiveSync, SYNC_EVENTS } from '../utils/liveSync';
 import { EnterpriseReveal, SplitWordReveal, ScrollProgressBar } from '../components/EnterpriseMotion';
@@ -148,13 +148,13 @@ function Contact() {
                 borderRadius: '6px',
                 marginBottom: '8px'
               }}>
-                <MapPin size={13} />
-                <span>{language === 'gu' ? 'રાજકોટ હોલસેલ ડિસ્પેચ હબ • ગુજરાત' : language === 'hi' ? 'राजकोट होलसेल डिस्पैच हब • गुजरात' : 'Rajkot Wholesale Dispatch Hub • Gujarat'}</span>
+                <ShieldCheck size={13} />
+                <span>{language === 'gu' ? 'B2B ફાર્મા સપોર્ટ • ૨૪ કલાકમાં પ્રતિસાદ' : language === 'hi' ? 'B2B फार्मा सपोर्ट • 24 घंटे में जवाब' : 'WHO-GDP Wholesale Support • Quick Turnaround'}</span>
               </div>
               <SplitWordReveal
                 as="h1"
-                text={t('contact.title', 'Contact & Dispatch Desk')}
-                style={{ fontSize: 'clamp(1.55rem, 3.2vw, 2.05rem)', fontWeight: '800', margin: '0 0 6px 0', color: 'var(--text-dark, #0f172a)', lineHeight: 1.2 }}
+                text={language === 'gu' ? 'હોલસેલ પૂછપરછ અને ઓર્ડર સપોર્ટ' : language === 'hi' ? 'होलसेल पूछताछ और ऑर्डर सहायता' : 'Wholesale Inquiry & Order Support'}
+                style={{ fontSize: 'clamp(1.5rem, 3vw, 1.98rem)', fontWeight: '800', margin: '0 0 6px 0', color: 'var(--text-dark, #0f172a)', lineHeight: 1.2 }}
               />
               <p style={{ color: 'var(--text-medium)', fontSize: '0.94rem', lineHeight: '1.5', margin: 0 }}>
                 {t('contact.subtitle', 'Reach out to Niyansh Pharma for wholesale distributorship queries, orders, or urgent dispatch assistance.')}
@@ -162,59 +162,57 @@ function Contact() {
             </div>
 
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px', alignItems: 'center' }}>
-              <a
-                href={`tel:${(contactInfo.primaryPhone || '+919909923130').replace(/\s+/g, '')}`}
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '8px',
-                  padding: '9px 14px',
-                  borderRadius: '9px',
-                  backgroundColor: 'var(--bg-main, #f6f8fa)',
-                  border: '1px solid var(--border-light, #dce3ec)',
-                  color: 'var(--primary-blue)',
-                  fontWeight: '700',
-                  fontSize: '0.84rem',
-                  textDecoration: 'none'
-                }}
-              >
-                <Phone size={15} />
-                <span>{contactInfo.primaryPhone || '+91 99099 23130'}</span>
-              </a>
-              <a
-                href={`mailto:${contactInfo.email || 'info@niyanshpharma.com'}`}
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '8px',
-                  padding: '9px 14px',
-                  borderRadius: '9px',
-                  backgroundColor: 'var(--bg-main, #f6f8fa)',
-                  border: '1px solid var(--border-light, #dce3ec)',
-                  color: 'var(--primary-blue)',
-                  fontWeight: '700',
-                  fontSize: '0.84rem',
-                  textDecoration: 'none'
-                }}
-              >
-                <Mail size={15} />
-                <span>{contactInfo.email || 'info@niyanshpharma.com'}</span>
-              </a>
+              <div style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '8px',
+                padding: '9px 14px',
+                borderRadius: '9px',
+                backgroundColor: 'var(--bg-main, #f6f8fa)',
+                border: '1px solid var(--border-light, #dce3ec)',
+                color: 'var(--text-dark)',
+                fontWeight: '700',
+                fontSize: '0.82rem'
+              }}>
+                <Truck size={15} color="var(--primary-blue)" />
+                <span>{language === 'gu' ? 'સૌરાષ્ટ્ર & ગુજરાતમાં ઝડપી ડિસ્પેચ' : language === 'hi' ? 'सौराष्ट्र व गुजरात में त्वरित डिस्पैच' : 'Same-Day Saurashtra Dispatch'}</span>
+              </div>
               <div style={{
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: '7px',
-                padding: '9px 13px',
+                padding: '9px 14px',
                 borderRadius: '9px',
-                backgroundColor: 'rgba(15, 118, 110, 0.07)',
-                border: '1px solid rgba(15, 118, 110, 0.2)',
-                color: 'var(--pharma-teal, #0f766e)',
+                backgroundColor: 'var(--bg-main, #f6f8fa)',
+                border: '1px solid var(--border-light, #dce3ec)',
+                color: 'var(--text-dark)',
                 fontWeight: '700',
                 fontSize: '0.82rem'
               }}>
-                <Clock size={14} />
-                <span>{contactInfo.workingHours}</span>
+                <ShieldCheck size={15} color="var(--pharma-teal, #0f766e)" />
+                <span>{language === 'gu' ? '૧૦૦% અસલી & કોલ્ડ-ચેઇન સપ્લાય' : language === 'hi' ? '100% असली और कोल्ड-चेन सप्लाई' : '100% Genuine • Cold-Chain Assured'}</span>
               </div>
+              <a
+                href={`https://wa.me/91${(contactInfo.primaryPhone || '9909923130').replace(/\D/g, '').slice(-10)}?text=${encodeURIComponent('Hello Niyansh Pharma, I have a wholesale medicine inquiry.')}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '7px',
+                  padding: '9px 15px',
+                  borderRadius: '9px',
+                  backgroundColor: 'rgba(16, 185, 129, 0.12)',
+                  border: '1px solid rgba(16, 185, 129, 0.35)',
+                  color: '#047857',
+                  fontWeight: '800',
+                  fontSize: '0.83rem',
+                  textDecoration: 'none'
+                }}
+              >
+                <MessageCircle size={15} />
+                <span>{language === 'gu' ? 'WhatsApp ઓર્ડર ડેસ્ક' : language === 'hi' ? 'WhatsApp ऑर्डर डेस्क' : 'WhatsApp Order Desk'}</span>
+              </a>
             </div>
           </div>
         </EnterpriseReveal>
