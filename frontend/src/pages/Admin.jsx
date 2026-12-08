@@ -6581,26 +6581,7 @@ function Admin() {
                                   </select>
                                 </td>
                                 <td style={{ padding: '10px 8px', textAlign: 'center', verticalAlign: 'middle' }}>
-                                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '5px', alignItems: 'center', justifyContent: 'center', maxWidth: '215px', margin: '0 auto' }}>
-                                    {ord.orderStatus !== 'Cancelled' && (
-                                      <button
-                                        onClick={() => setDispatchModalOrder(ord)}
-                                        className="btn btn-outline btn-sm"
-                                        style={{
-                                          padding: '4px 7px',
-                                          fontSize: '0.72rem',
-                                          gap: '3px',
-                                          display: 'inline-flex',
-                                          alignItems: 'center',
-                                          justifyContent: 'center',
-                                          borderColor: ord.dispatchDetails?.mode ? 'var(--accent-teal, #0f766e)' : '#ea580c',
-                                          color: ord.dispatchDetails?.mode ? 'var(--accent-teal, #0f766e)' : '#ea580c',
-                                        }}
-                                        title={ord.dispatchDetails?.mode ? 'Edit Dispatch Details' : 'Dispatch Order (In Person / Courier / Transport)'}
-                                      >
-                                        <Truck size={12} /> {ord.dispatchDetails?.mode ? 'Edit' : 'Dispatch'}
-                                      </button>
-                                    )}
+                                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '5px', alignItems: 'center', justifyContent: 'center', maxWidth: '215px', margin: '0 auto' }}>
                                     <button 
                                       onClick={() => setSelectedOrder(ord)} 
                                       className="btn btn-outline btn-sm"
@@ -11800,7 +11781,7 @@ function Admin() {
                   )}
                 </div>
 
-                {selectedOrder.orderStatus !== 'Cancelled' && (
+                {['Confirmed', 'Dispatched'].includes(selectedOrder.orderStatus) && (
                   <button
                     type="button"
                     onClick={() => setDispatchModalOrder(selectedOrder)}
