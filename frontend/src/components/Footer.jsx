@@ -30,9 +30,10 @@ function Footer({ compact = false }) {
     return (
       <footer style={{ backgroundColor: '#0f172a', color: '#94a3b8', padding: '16px 20px', borderTop: '1px solid #1e293b', fontSize: '0.82rem' }}>
         <div className="container" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '12px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
             <span style={{ color: '#2dd4bf' }}>●</span>
             <span>{t('footer.tagline', 'Care • Quality • Trust • Rajkot, Gujarat')}</span>
+            <span style={{ color: '#64748b' }}>• Crafted with Care by <strong style={{ color: '#2dd4bf', fontWeight: 700 }}>TwinH</strong></span>
           </div>
           <div>
             © 2026 {t('footer.chemistPortalRights', 'Niyansh Pharma Chemist Portal')} • {t('footer.directHelpline', 'Direct Helpline')}: <a href="tel:+919909923130" style={{ color: '#38bdf8', fontWeight: '700' }}>+91 99099 23130</a>
@@ -311,8 +312,12 @@ function Footer({ compact = false }) {
             <div className="footer-bottom-rights">
               <span>© 2026 Niyansh Pharma. All Rights Reserved.</span>
             </div>
-            <div className="footer-bottom-tagline" style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
-              <span>Designed with Care • Quality • Trust</span>
+            <div className="footer-bottom-tagline">
+              <span>Care • Quality • Trust</span>
+              <span className="footer-twinh-credit" title="Designed & Developed by TwinH">
+                <span className="footer-twinh-dot" aria-hidden="true"></span>
+                <span>Crafted with Care by <strong className="footer-twinh-brand">TwinH</strong></span>
+              </span>
               <Link 
                 to="/security-check" 
                 style={{ 

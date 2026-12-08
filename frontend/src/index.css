@@ -1436,8 +1436,52 @@ input[type="submit"]:disabled {
 }
 
 .footer-bottom-tagline {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 16px;
   color: #94a3b8;
   font-weight: 500;
+}
+
+.footer-twinh-credit {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 11px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.75);
+  border: 1px solid rgba(45, 212, 191, 0.28);
+  color: #cbd5e1;
+  font-size: 0.78rem;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  transition: border-color 0.25s ease, transform 0.25s ease, box-shadow 0.25s ease;
+}
+
+.footer-twinh-credit:hover {
+  border-color: rgba(56, 189, 248, 0.55);
+  transform: translateY(-1px);
+  box-shadow: 0 4px 14px rgba(45, 212, 191, 0.14);
+}
+
+.footer-twinh-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #2dd4bf, #38bdf8);
+  box-shadow: 0 0 8px rgba(45, 212, 191, 0.65);
+  flex-shrink: 0;
+}
+
+.footer-twinh-brand {
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  background: linear-gradient(90deg, #2dd4bf 0%, #38bdf8 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: #2dd4bf;
 }
 
 @media (max-width: 640px) {
@@ -1445,6 +1489,10 @@ input[type="submit"]:disabled {
     flex-direction: column;
     text-align: center;
     gap: 8px;
+  }
+
+  .footer-bottom-tagline {
+    justify-content: center;
   }
 }
 
@@ -2407,6 +2455,23 @@ body.theme-bw {
   background-color: #000000 !important;
   border-top: 1px solid #27272a !important;
   color: #a1a1aa !important;
+}
+
+[data-theme="bw"] .footer-twinh-credit {
+  background: #18181b !important;
+  border-color: #52525b !important;
+  color: #e4e4e7 !important;
+}
+
+[data-theme="bw"] .footer-twinh-dot {
+  background: #ffffff !important;
+  box-shadow: none !important;
+}
+
+[data-theme="bw"] .footer-twinh-brand {
+  background: none !important;
+  -webkit-text-fill-color: #ffffff !important;
+  color: #ffffff !important;
 }
 
 [data-theme="bw"] .card {
