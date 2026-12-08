@@ -254,6 +254,7 @@ router.post('/', optionalProtect, async (req, res) => {
       destinationWhatsApp = '9316566894',
       items,
       discountAmount = 0,
+      deliveryCharge = 0,
       paymentStatus = 'Pending',
       orderStatus = 'Booked',
     } = req.body;
@@ -315,11 +316,13 @@ router.post('/', optionalProtect, async (req, res) => {
     });
 
     const finalDiscount = parseFloat(discountAmount) || 0;
+    const isSelfPickup = /self-pickup|self pickup|in_person/i.test(String(deliveryMethod || ''));
+    const finalDeliveryCharge = isSelfPickup ? 0 : Math.max(0, Math.round((parseFloat(deliveryCharge) || 0) * 100) / 100);
     const finalSubTotal = Math.round(calculatedSubTotal * 100) / 100;
     const finalGstAmount = Math.round(calculatedGstAmount * 100) / 100;
     const finalGrandTotal = Math.max(
       0,
-      Math.round((finalSubTotal + finalGstAmount - finalDiscount) * 100) / 100
+      Math.round((finalSubTotal + finalGstAmount + finalDeliveryCharge - finalDiscount) * 100) / 100
     );
 
     const validPayStatuses = ['Pending', 'Pending Verification', 'In Clearing', 'Partially Paid', 'Paid', 'Bounced', 'Rejected'];
@@ -365,6 +368,7 @@ router.post('/', optionalProtect, async (req, res) => {
       items: processedItems,
       subTotal: finalSubTotal,
       gstAmount: finalGstAmount,
+      deliveryCharge: finalDeliveryCharge,
       discountAmount: finalDiscount,
       grandTotal: finalGrandTotal,
       paymentStatus: safePaymentStatus,

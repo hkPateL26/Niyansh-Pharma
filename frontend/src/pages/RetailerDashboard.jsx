@@ -426,18 +426,24 @@ export default function RetailerDashboard({ reorderToCart }) {
                   <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', backgroundColor: 'rgba(56, 189, 248, 0.15)', color: '#bae6fd', padding: '4px 8px', borderRadius: '8px', fontWeight: '700', fontSize: '0.74rem', border: '1px solid rgba(56, 189, 248, 0.25)', maxWidth: '100%', wordBreak: 'break-all' }}>
                     GST: {user.gstin}
                   </span>
-                ) : user?.pan ? (
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', backgroundColor: 'rgba(56, 189, 248, 0.15)', color: '#bae6fd', padding: '4px 8px', borderRadius: '8px', fontWeight: '700', fontSize: '0.74rem', border: '1px solid rgba(56, 189, 248, 0.25)', maxWidth: '100%', wordBreak: 'break-all' }}>
-                    PAN: {user.pan}
-                  </span>
                 ) : (
                   <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', backgroundColor: 'rgba(56, 189, 248, 0.15)', color: '#bae6fd', padding: '4px 8px', borderRadius: '8px', fontWeight: '700', fontSize: '0.74rem', border: '1px solid rgba(56, 189, 248, 0.25)' }}>
                     GST: Exempted
                   </span>
                 )}
+                {(user?.pan || user?.panNumber) && (
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', backgroundColor: 'rgba(245, 158, 11, 0.16)', color: '#fde68a', padding: '4px 8px', borderRadius: '8px', fontWeight: '700', fontSize: '0.74rem', border: '1px solid rgba(245, 158, 11, 0.3)', maxWidth: '100%', wordBreak: 'break-all' }}>
+                    PAN: {user.pan || user.panNumber}
+                  </span>
+                )}
                 <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', backgroundColor: 'rgba(16, 185, 129, 0.15)', color: '#a7f3d0', padding: '4px 8px', borderRadius: '8px', fontWeight: '700', fontSize: '0.74rem', border: '1px solid rgba(16, 185, 129, 0.25)', maxWidth: '100%', wordBreak: 'break-all' }}>
-                  DL: {user?.drugLicense1 || user?.drugLicense || '20B/21B Verified'}
+                  DL 20B: {user?.drugLicense1 || user?.drugLicense || 'Verified'}
                 </span>
+                {user?.drugLicense2 && (
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', backgroundColor: 'rgba(16, 185, 129, 0.15)', color: '#a7f3d0', padding: '4px 8px', borderRadius: '8px', fontWeight: '700', fontSize: '0.74rem', border: '1px solid rgba(16, 185, 129, 0.25)', maxWidth: '100%', wordBreak: 'break-all' }}>
+                    DL 21B: {user.drugLicense2}
+                  </span>
+                )}
               </div>
             </div>
 
@@ -776,11 +782,11 @@ export default function RetailerDashboard({ reorderToCart }) {
                 </div>
               </div>
 
-              <div style={{ fontSize: '1.75rem', fontWeight: '900', color: '#ea580c', marginBottom: '4px', letterSpacing: '-0.02em' }}>
-                10+1 & 15+2
+              <div style={{ fontSize: '1.75rem', fontWeight: '900', color: '#ea580c', marginBottom: '4px', letterSpacing: '-0.02em' }} className="tabular-nums">
+                {schemes.length > 0 ? `${schemes.length} Active` : 'Live PTR'}
               </div>
               <div style={{ fontSize: '0.74rem', color: '#059669', fontWeight: '800' }}>
-                Up to 40% Chemist Margin
+                {schemes.length > 0 ? 'Live Wholesale Schemes & Bonus Packs' : 'Direct Manufacturer Wholesale Rates'}
               </div>
             </div>
 
