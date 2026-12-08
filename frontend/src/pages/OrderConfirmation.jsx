@@ -223,7 +223,11 @@ export default function OrderConfirmation() {
               </div>
               <div>
                 <div style={{ fontSize: '0.76rem', fontWeight: '800', textTransform: 'uppercase', letterSpacing: '0.7px', color: '#d1fae5' }}>
-                  {isCancelled ? 'Order Cancelled' : t('orderConfirm.badge', 'Wholesale Order Confirmed')}
+                  {isCancelled
+                    ? 'Order Cancelled'
+                    : (order.paymentStatus === 'Paid' || ['Confirmed', 'Dispatched', 'Delivered'].includes(order.orderStatus))
+                      ? t('orderConfirm.badgeConfirmed', 'Wholesale Order Confirmed')
+                      : t('orderConfirm.badgeBooked', 'Wholesale Order Booked')}
                 </div>
                 <h1 style={{ margin: '2px 0', fontSize: '1.5rem', fontWeight: '900', color: '#ffffff' }}>
                   Order #{order.orderNumber}
@@ -298,45 +302,53 @@ export default function OrderConfirmation() {
         {/* Live Cold-Chain Fulfillment Stepper (GSAP + Framer Motion + Confetti) */}
         <AnimatedOrderTracker order={order} />
 
-        {/* Quick Action Toolbar */}
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px', marginBottom: '20px' }}>
+        {/* Quick Action Toolbar (Uniform Mobile-Responsive Grid) */}
+        <div
+          className="order-confirm-actions-grid"
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 190px), 1fr))',
+            gap: '10px',
+            marginBottom: '20px'
+          }}
+        >
           <button
             type="button"
             onClick={handlePrintGstBill}
             className="btn btn-primary"
-            style={{ borderRadius: '10px', padding: '10px 18px', display: 'inline-flex', alignItems: 'center', gap: '7px', fontWeight: '800', cursor: 'pointer' }}
+            style={{ minHeight: '44px', borderRadius: '10px', padding: '10px 14px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '7px', fontWeight: '800', fontSize: '0.84rem', cursor: 'pointer' }}
           >
-            <Printer size={16} /> Print / Download GST Tax Invoice
+            <Printer size={16} /> Print GST Invoice
           </button>
 
           <button
             type="button"
             onClick={handleOpenWhatsApp}
-            style={{ backgroundColor: '#16a34a', color: '#ffffff', border: 'none', borderRadius: '10px', padding: '10px 18px', display: 'inline-flex', alignItems: 'center', gap: '7px', fontWeight: '800', cursor: 'pointer' }}
+            style={{ minHeight: '44px', backgroundColor: '#16a34a', color: '#ffffff', border: 'none', borderRadius: '10px', padding: '10px 14px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '7px', fontWeight: '800', fontSize: '0.84rem', cursor: 'pointer' }}
           >
-            <MessageCircle size={16} /> Send Order on WhatsApp
+            <MessageCircle size={16} /> Send on WhatsApp
           </button>
 
           <button
             type="button"
             onClick={handleDownloadCsv}
-            style={{ backgroundColor: 'var(--bg-card)', color: 'var(--text-dark)', border: '1px solid var(--border-light)', borderRadius: '10px', padding: '10px 16px', display: 'inline-flex', alignItems: 'center', gap: '7px', fontWeight: '700', cursor: 'pointer' }}
+            style={{ minHeight: '44px', backgroundColor: 'var(--bg-card)', color: 'var(--text-dark)', border: '1px solid var(--border-medium)', borderRadius: '10px', padding: '10px 14px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '7px', fontWeight: '700', fontSize: '0.84rem', cursor: 'pointer' }}
           >
             <FileSpreadsheet size={16} /> Export CSV
           </button>
 
           <Link
             to="/dashboard?tab=orders"
-            style={{ backgroundColor: 'var(--bg-surface-alt)', color: 'var(--primary-blue)', border: '1px solid var(--border-medium)', borderRadius: '10px', padding: '10px 16px', display: 'inline-flex', alignItems: 'center', gap: '7px', fontWeight: '800', textDecoration: 'none' }}
+            style={{ minHeight: '44px', backgroundColor: 'var(--bg-surface-alt)', color: 'var(--primary-blue)', border: '1px solid var(--border-medium)', borderRadius: '10px', padding: '10px 14px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '7px', fontWeight: '800', fontSize: '0.84rem', textDecoration: 'none' }}
           >
             <Package size={16} /> Track in My Orders <ArrowRight size={15} />
           </Link>
 
           <Link
-            to="/products"
-            style={{ backgroundColor: 'var(--bg-card)', color: 'var(--text-medium)', border: '1px solid var(--border-light)', borderRadius: '10px', padding: '10px 16px', display: 'inline-flex', alignItems: 'center', gap: '7px', fontWeight: '700', textDecoration: 'none' }}
+            to="/quick-order"
+            style={{ minHeight: '44px', backgroundColor: '#fff7ed', color: '#ea580c', border: '1px solid #fed7aa', borderRadius: '10px', padding: '10px 14px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '7px', fontWeight: '800', fontSize: '0.84rem', textDecoration: 'none' }}
           >
-            <ShoppingBag size={16} /> Continue Shopping
+            <ShoppingBag size={16} /> Quick Order Pad
           </Link>
         </div>
 
@@ -421,6 +433,10 @@ export default function OrderConfirmation() {
               <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                 <span>GST (CGST + SGST):</span>
                 <strong className="tabular-nums">{formatINR(order.gstAmount)}</strong>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', color: (order.deliveryCharge || 0) === 0 ? '#059669' : 'var(--text-dark)' }}>
+                <span>Delivery / Freight Charge:</span>
+                <strong className="tabular-nums">{(order.deliveryCharge || 0) === 0 ? 'FREE (₹0)' : formatINR(order.deliveryCharge)}</strong>
               </div>
               {totalBonusUnits > 0 && (
                 <div style={{ display: 'flex', justifyContent: 'space-between', color: '#15803d', fontWeight: '700' }}>

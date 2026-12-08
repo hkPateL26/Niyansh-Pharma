@@ -13,7 +13,7 @@ import {
   FileSpreadsheet, ArrowLeft, ArrowRight, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Layers,
   Copy, CheckCheck, MapPin, Mail, Save, EyeOff, Shield, Users, Key, Crown, UserCheck, UserX, Camera, UserPlus,
   Zap, Activity, Cpu, Server, Terminal, Play, Globe, Volume2, VolumeX, Bell, Maximize2, Minimize2,
-  ArrowUpRight, ArrowDownRight, Menu, Pin, Factory, Handshake
+  ArrowUpRight, ArrowDownRight, Menu, Pin, Factory, Handshake, MoreVertical
 } from 'lucide-react';
 import { broadcastLiveEvent, SYNC_EVENTS } from '../utils/liveSync';
 import { useLanguage } from '../context/LanguageContext';
@@ -547,7 +547,22 @@ function Admin() {
   const [isSearchingWebImages, setIsSearchingWebImages] = useState(false);
   const [webImageResults, setWebImageResults] = useState([]);
 
-  const [selectedOrder, setSelectedOrder] = useState(null); // Full breakdown modal
+  const [selectedOrder, setSelectedOrder] = useState(null);
+  const [orderContextMenu, setOrderContextMenu] = useState(null);
+
+  useEffect(() => {
+    if (!orderContextMenu) return undefined;
+    const closeMenu = () => setOrderContextMenu(null);
+    const handleKey = (e) => { if (e.key === 'Escape') closeMenu(); };
+    window.addEventListener('click', closeMenu);
+    window.addEventListener('keydown', handleKey);
+    window.addEventListener('scroll', closeMenu, true);
+    return () => {
+      window.removeEventListener('click', closeMenu);
+      window.removeEventListener('keydown', handleKey);
+      window.removeEventListener('scroll', closeMenu, true);
+    };
+  }, [orderContextMenu]); // Full breakdown modal
   const [dispatchModalOrder, setDispatchModalOrder] = useState(null); // 3-option Dispatch modal
   const [trackingPreviewOrder, setTrackingPreviewOrder] = useState(null); // Live animated tracker modal
   const [waTemplateOrder, setWaTemplateOrder] = useState(null); // Formatted WhatsApp template composer modal
@@ -6446,6 +6461,9 @@ function Admin() {
 
                   {/* Orders Table & Pocket Mobile Cards */}
                   <div className="card" style={{ padding: '16px' }}>
+                    <div style={{ fontSize: '0.78rem', color: 'var(--text-medium)', marginBottom: '10px', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                      <span>💡 <strong>Tip:</strong> Right-click any order row (or click <strong>⋮</strong>) for quick actions — View, Track, Invoice &amp; WhatsApp.</span>
+                    </div>
                     <div className={`admin-table-container admin-orders-desktop-table ${orderViewMode === 'cards' ? 'mode-hidden-cards' : ''}`}>
                       <table className="admin-table" style={{ width: '100%', minWidth: '880px' }}>
                         <thead>
@@ -6468,7 +6486,18 @@ function Admin() {
                             </tr>
                           ) : (
                             filteredOrders.map((ord) => (
-                              <tr key={ord._id} style={{ borderBottom: '1px solid var(--border-light)' }}>
+                              <tr
+                                key={ord._id}
+                                onContextMenu={(e) => {
+                                  e.preventDefault();
+                                  const menuW = 210;
+                                  const menuH = 195;
+                                  const x = Math.min(e.clientX, window.innerWidth - menuW - 12);
+                                  const y = Math.min(e.clientY, window.innerHeight - menuH - 12);
+                                  setOrderContextMenu({ x: Math.max(12, x), y: Math.max(12, y), order: ord });
+                                }}
+                                style={{ borderBottom: '1px solid var(--border-light)', cursor: 'context-menu' }}
+                              >
                                 <td style={{ padding: '10px 8px', verticalAlign: 'middle' }}>
                                   <div style={{ fontWeight: '700', color: 'var(--primary-blue)', fontSize: '0.82rem' }}>{ord.orderNumber}</div>
                                   <div style={{ fontSize: '0.75rem', color: 'var(--text-light)' }}>{formatDate(ord.createdAt)}</div>
@@ -6581,40 +6610,32 @@ function Admin() {
                                   </select>
                                 </td>
                                 <td style={{ padding: '10px 8px', textAlign: 'center', verticalAlign: 'middle' }}>
-                                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '5px', alignItems: 'center', justifyContent: 'center', maxWidth: '215px', margin: '0 auto' }}>
+                                  <div style={{ display: 'inline-flex', gap: '6px', alignItems: 'center', justifyContent: 'center' }}>
                                     <button 
                                       onClick={() => setSelectedOrder(ord)} 
                                       className="btn btn-outline btn-sm"
-                                      style={{ padding: '4px 7px', fontSize: '0.72rem', gap: '3px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
-                                      title="View Breakdown"
+                                      style={{ padding: '4px 9px', fontSize: '0.74rem', gap: '4px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
+                                      title="View Order Breakdown"
                                     >
-                                      <Eye size={12} /> View
+                                      <Eye size={13} /> View
                                     </button>
                                     <button
                                       type="button"
-                                      onClick={() => setTrackingPreviewOrder(ord)}
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        const rect = e.currentTarget.getBoundingClientRect();
+                                        const menuW = 210;
+                                        const menuH = 195;
+                                        const x = Math.min(rect.right - menuW, window.innerWidth - menuW - 12);
+                                        const y = Math.min(rect.bottom + 4, window.innerHeight - menuH - 12);
+                                        setOrderContextMenu({ x: Math.max(12, x), y: Math.max(12, y), order: ord });
+                                      }}
                                       className="btn btn-outline btn-sm"
-                                      style={{ padding: '4px 7px', fontSize: '0.72rem', gap: '3px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', borderColor: 'var(--accent-teal, #0f766e)', color: 'var(--accent-teal, #0f766e)' }}
-                                      title="Preview Animated Live Order Tracking"
+                                      style={{ padding: '4px 7px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
+                                      title="Quick Actions (Right-click row or click ⋮)"
+                                      aria-label="Order Quick Actions"
                                     >
-                                      <Activity size={12} /> Track
-                                    </button>
-                                    <button 
-                                      onClick={() => handleExportSingleOrderInvoiceCSV(ord)} 
-                                      className="btn btn-outline btn-sm"
-                                      style={{ padding: '4px 7px', fontSize: '0.72rem', gap: '3px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
-                                      title="Download Invoice in Excel"
-                                    >
-                                      <FileSpreadsheet size={12} /> Inv
-                                    </button>
-                                    <button 
-                                      type="button"
-                                      onClick={() => setWaTemplateOrder(ord)}
-                                      className="btn btn-primary btn-sm"
-                                      style={{ padding: '4px 7px', fontSize: '0.72rem', gap: '3px', backgroundColor: '#25D366', borderColor: '#25D366', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
-                                      title="Preview Formatted Template & Send on WhatsApp"
-                                    >
-                                      <Phone size={12} /> WA
+                                      <MoreVertical size={14} />
                                     </button>
                                   </div>
                                 </td>
@@ -11669,6 +11690,63 @@ function Admin() {
           )}
         </main>
       </div>
+
+      {/* ==========================================
+          ORDER ROW RIGHT-CLICK / 3-DOT CONTEXT MENU
+          ========================================== */}
+      {orderContextMenu && orderContextMenu.order && typeof document !== 'undefined' && createPortal(
+        <div
+          onClick={(e) => e.stopPropagation()}
+          style={{
+            position: 'fixed',
+            top: orderContextMenu.y,
+            left: orderContextMenu.x,
+            width: '210px',
+            backgroundColor: 'var(--bg-surface, #ffffff)',
+            border: '1px solid var(--border-light, #e2e8f0)',
+            borderRadius: '10px',
+            boxShadow: '0 14px 36px rgba(15, 23, 42, 0.18)',
+            padding: '6px',
+            zIndex: 10080,
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '2px'
+          }}
+        >
+          <div style={{ padding: '5px 8px', fontSize: '0.68rem', fontWeight: '800', color: 'var(--text-light)', textTransform: 'uppercase', borderBottom: '1px solid var(--border-light)', marginBottom: '2px' }}>
+            {orderContextMenu.order.orderNumber}
+          </div>
+          <button
+            type="button"
+            onClick={() => { setSelectedOrder(orderContextMenu.order); setOrderContextMenu(null); }}
+            style={{ display: 'flex', alignItems: 'center', gap: '8px', width: '100%', padding: '8px 10px', border: 'none', borderRadius: '7px', background: 'transparent', color: 'var(--text-dark)', fontSize: '0.82rem', fontWeight: '600', cursor: 'pointer', textAlign: 'left' }}
+          >
+            <Eye size={14} color="#0c3d6c" /> View Order Details
+          </button>
+          <button
+            type="button"
+            onClick={() => { setTrackingPreviewOrder(orderContextMenu.order); setOrderContextMenu(null); }}
+            style={{ display: 'flex', alignItems: 'center', gap: '8px', width: '100%', padding: '8px 10px', border: 'none', borderRadius: '7px', background: 'transparent', color: '#0f766e', fontSize: '0.82rem', fontWeight: '600', cursor: 'pointer', textAlign: 'left' }}
+          >
+            <Activity size={14} color="#0f766e" /> Track Live Order
+          </button>
+          <button
+            type="button"
+            onClick={() => { handleExportSingleOrderInvoiceCSV(orderContextMenu.order); setOrderContextMenu(null); }}
+            style={{ display: 'flex', alignItems: 'center', gap: '8px', width: '100%', padding: '8px 10px', border: 'none', borderRadius: '7px', background: 'transparent', color: 'var(--text-dark)', fontSize: '0.82rem', fontWeight: '600', cursor: 'pointer', textAlign: 'left' }}
+          >
+            <FileSpreadsheet size={14} color="#0284c7" /> Invoice (Excel)
+          </button>
+          <button
+            type="button"
+            onClick={() => { setWaTemplateOrder(orderContextMenu.order); setOrderContextMenu(null); }}
+            style={{ display: 'flex', alignItems: 'center', gap: '8px', width: '100%', padding: '8px 10px', border: 'none', borderRadius: '7px', background: 'transparent', color: '#16a34a', fontSize: '0.82rem', fontWeight: '700', cursor: 'pointer', textAlign: 'left' }}
+          >
+            <Phone size={14} color="#16a34a" /> Send WhatsApp
+          </button>
+        </div>,
+        document.body
+      )}
 
       {/* ==========================================
           MODAL 1: ORDER FULL ITEMS BREAKDOWN MODAL

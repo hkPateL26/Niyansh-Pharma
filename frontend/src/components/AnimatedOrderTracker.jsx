@@ -322,8 +322,21 @@ export function AnimatedOrderTracker({ order, compact = false }) {
                   borderRadius: '999px',
                   background: 'linear-gradient(90deg, #0a365c 0%, #0f766e 55%, #10b981 100%)',
                   transformOrigin: 'left center',
+                  overflow: 'hidden',
                 }}
-              />
+              >
+                {status !== 'Delivered' && (
+                  <m.div
+                    animate={{ x: ['-100%', '200%'] }}
+                    transition={{ duration: 2.1, repeat: Infinity, ease: 'easeInOut' }}
+                    style={{
+                      width: '45%',
+                      height: '100%',
+                      background: 'linear-gradient(90deg, transparent, rgba(255,255,255,0.55), transparent)',
+                    }}
+                  />
+                )}
+              </div>
 
               {/* Animated Moving Delivery Beacon */}
               <div
@@ -377,9 +390,11 @@ export function AnimatedOrderTracker({ order, compact = false }) {
               const isCurrent = idx === activeIdx;
 
               return (
-                <div
+                <m.div
                   key={stage.key}
                   className="np-track-node"
+                  whileHover={{ y: -2 }}
+                  transition={{ type: 'spring', stiffness: 360, damping: 24 }}
                   style={{
                     padding: '12px 10px',
                     borderRadius: '10px',
@@ -429,10 +444,17 @@ export function AnimatedOrderTracker({ order, compact = false }) {
                   <div style={{ fontSize: '0.72rem', color: 'var(--text-light, #64748b)', lineHeight: 1.3 }}>
                     {stage.sub}
                   </div>
-                </div>
+                </m.div>
               );
             })}
           </div>
+          <style>{`
+            @media (max-width: 640px) {
+              .np-order-steps-grid {
+                grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+              }
+            }
+          `}</style>
         </>
       )}
 
