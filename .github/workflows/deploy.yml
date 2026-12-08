@@ -71,19 +71,36 @@ jobs:
           TARGET_BRANCH="${LINKED_BRANCH:-$GITHUB_BRANCH}"
           echo "Hosting Product: $HOSTING_PRODUCT | Source: $APP_SOURCE | Repo: $TARGET_REPO | Branch: $TARGET_BRANCH"
 
-          # 2. Update Preview (pull latest commit from GitHub, fallback to zip upload if needed)
+          # 2. Update Preview (wait & retry if another import/sync is already in progress; only ZIP upload if non-GitHub app)
           echo "Triggering GoDaddy Update Preview from GitHub ($TARGET_REPO @ $TARGET_BRANCH)..."
           IMPORT_JSON=""
-          if ! IMPORT_JSON=$(gddy hosting source github --app-id "$APP_ID" --repo "$TARGET_REPO" --branch "$TARGET_BRANCH" --json 2>/tmp/gddy_import_err.log); then
-            cat /tmp/gddy_import_err.log >&2 || true
-            if [ "$TARGET_REPO" != "$GITHUB_REPO" ]; then
-              echo "Retrying with GitHub repository name '$GITHUB_REPO'..."
-              IMPORT_JSON=$(gddy hosting source github --app-id "$APP_ID" --repo "$GITHUB_REPO" --branch "$TARGET_BRANCH" --json 2>>/tmp/gddy_import_err.log) || IMPORT_JSON=""
+          if [ "$APP_SOURCE" = "GITHUB" ]; then
+            for try in $(seq 1 18); do
+              if IMPORT_JSON=$(gddy hosting source github --app-id "$APP_ID" --repo "$TARGET_REPO" --branch "$TARGET_BRANCH" --json 2>&1); then
+                break
+              fi
+              echo "Attempt $try response: $IMPORT_JSON"
+              if echo "$IMPORT_JSON" | grep -qiE "409|already in progress|503|UPSTREAM_UNAVAILABLE"; then
+                echo "Import/sync currently in progress or busy; waiting 10s before retrying..."
+                IMPORT_JSON=""
+                sleep 10
+                continue
+              fi
+              if [ "$TARGET_REPO" != "$GITHUB_REPO" ]; then
+                echo "Retrying with GitHub repository name '$GITHUB_REPO'..."
+                TARGET_REPO="$GITHUB_REPO"
+                IMPORT_JSON=""
+                continue
+              fi
+              echo "::error::GoDaddy GitHub source sync failed."
+              exit 1
+            done
+            if [ -z "$IMPORT_JSON" ]; then
+              echo "::error::Timed out waiting for active GoDaddy import/sync lock to clear."
+              exit 1
             fi
-          fi
-
-          if [ -z "$IMPORT_JSON" ]; then
-            echo "GitHub sync command did not succeed directly; falling back to zip source upload..."
+          else
+            echo "App source is '$APP_SOURCE'; uploading ZIP archive..."
             zip -rq /tmp/app-source.zip . \
               -x ".git/*" "node_modules/*" "frontend/node_modules/*" "backend/node_modules/*" ".planning/*"
             IMPORT_JSON=$(gddy hosting source upload --app-id "$APP_ID" --file /tmp/app-source.zip --json)
@@ -117,19 +134,20 @@ jobs:
             exit 1
           fi
 
-          # 3. Publish to Live (promote preview -> production)
+          # 3. Publish to Live (promote preview -> production, retrying on 409/503)
           echo "Triggering GoDaddy Publish to Live..."
           PUBLISH_JSON=""
-          for attempt in 1 2 3; do
-            if PUBLISH_JSON=$(gddy hosting deployment publish --app-id "$APP_ID" --json 2>/tmp/gddy_pub_err.log); then
+          for attempt in $(seq 1 8); do
+            if PUBLISH_JSON=$(gddy hosting deployment publish --app-id "$APP_ID" --json 2>&1); then
               break
             fi
-            cat /tmp/gddy_pub_err.log >&2 || true
-            if [ "$attempt" -lt 3 ]; then
-              echo "Publish attempt $attempt returned temporary error, retrying in 15s..."
-              sleep 15
+            echo "Publish attempt $attempt response: $PUBLISH_JSON"
+            if [ "$attempt" -lt 8 ]; then
+              echo "Publish busy/temporary error, retrying in 10s..."
+              PUBLISH_JSON=""
+              sleep 10
             else
-              echo "::error::GoDaddy Publish to Live failed after 3 attempts."
+              echo "::error::GoDaddy Publish to Live failed after 8 attempts."
               exit 1
             fi
           done
