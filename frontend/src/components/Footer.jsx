@@ -19,7 +19,7 @@ import { useLanguage } from '../context/LanguageContext';
 import { useTheme } from '../context/ThemeContext';
 import TopBar from './TopBar';
 
-const TWINH_DEVELOPERS = [
+const H2SIX_DEVELOPERS = [
   {
     name: 'Hita',
     initial: 'H',
@@ -32,8 +32,6 @@ const TWINH_DEVELOPERS = [
     name: 'HariKishan Khunt',
     initial: 'H',
     variant: 'sky',
-    whatsappDigits: '919974442291',
-    whatsappDisplay: '+91 99744 42291',
     email: 'haripatel267998@gmail.com',
   },
 ];
@@ -46,26 +44,26 @@ function Footer({ compact = false }) {
   const [subscribed, setSubscribed] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const [loading, setLoading] = useState(false);
-  const [isTwinHOpen, setIsTwinHOpen] = useState(false);
+  const [isCreditOpen, setIsCreditOpen] = useState(false);
 
   useEffect(() => {
-    if (!isTwinHOpen) return undefined;
+    if (!isCreditOpen) return undefined;
     const handleKeyDown = (e) => {
-      if (e.key === 'Escape') setIsTwinHOpen(false);
+      if (e.key === 'Escape') setIsCreditOpen(false);
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isTwinHOpen]);
+  }, [isCreditOpen]);
 
-  const twinHModal = isTwinHOpen && typeof document !== 'undefined'
+  const h2sixModal = isCreditOpen && typeof document !== 'undefined'
     ? createPortal(
         <div
           className="twinh-modal-backdrop"
           role="dialog"
           aria-modal="true"
-          aria-labelledby="twinh-modal-title"
+          aria-labelledby="h2six-modal-title"
           onClick={(e) => {
-            if (e.target === e.currentTarget) setIsTwinHOpen(false);
+            if (e.target === e.currentTarget) setIsCreditOpen(false);
           }}
         >
           <div className="twinh-modal-card">
@@ -74,10 +72,10 @@ function Footer({ compact = false }) {
                 <div className="twinh-modal-pill">
                   <span className="footer-twinh-dot" aria-hidden="true"></span>
                   <Code2 size={13} aria-hidden="true" />
-                  <span>TwinH</span>
+                  <span>H2six</span>
                 </div>
-                <h3 id="twinh-modal-title" className="twinh-modal-title">
-                  Crafted with Care by TwinH
+                <h3 id="h2six-modal-title" className="twinh-modal-title">
+                  Developed by H2six
                 </h3>
                 <p className="twinh-modal-subtitle">
                   Connect directly with the creators for web platforms &amp; software projects.
@@ -86,15 +84,15 @@ function Footer({ compact = false }) {
               <button
                 type="button"
                 className="twinh-modal-close"
-                onClick={() => setIsTwinHOpen(false)}
-                aria-label="Close TwinH developer card"
+                onClick={() => setIsCreditOpen(false)}
+                aria-label="Close H2six developer card"
               >
                 <X size={18} />
               </button>
             </div>
 
             <div className="twinh-dev-grid">
-              {TWINH_DEVELOPERS.map((dev) => {
+              {H2SIX_DEVELOPERS.map((dev) => {
                 const waText = encodeURIComponent(
                   `Hello ${dev.name}, I saw your work on Niyansh Pharma and would like to connect.`
                 );
@@ -108,18 +106,20 @@ function Footer({ compact = false }) {
                     </div>
 
                     <div className="twinh-dev-links">
-                      <a
-                        href={`https://wa.me/${dev.whatsappDigits}?text=${waText}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="twinh-dev-link twinh-dev-link--wa"
-                      >
-                        <MessageCircle size={15} aria-hidden="true" />
-                        <span className="twinh-dev-link-text">
-                          <span className="twinh-dev-link-label">WhatsApp</span>
-                          <span className="twinh-dev-link-val">{dev.whatsappDisplay}</span>
-                        </span>
-                      </a>
+                      {dev.whatsappDigits && (
+                        <a
+                          href={`https://wa.me/${dev.whatsappDigits}?text=${waText}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="twinh-dev-link twinh-dev-link--wa"
+                        >
+                          <MessageCircle size={15} aria-hidden="true" />
+                          <span className="twinh-dev-link-text">
+                            <span className="twinh-dev-link-label">WhatsApp / Call</span>
+                            <span className="twinh-dev-link-val">{dev.whatsappDisplay}</span>
+                          </span>
+                        </a>
+                      )}
 
                       <a
                         href={`mailto:${dev.email}`}
@@ -151,18 +151,29 @@ function Footer({ compact = false }) {
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
               <span style={{ color: '#2dd4bf' }}>●</span>
               <span>{t('footer.tagline', 'Care • Quality • Trust • Rajkot, Gujarat')}</span>
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '10px', flexWrap: 'wrap' }}>
+              <span>
+                © 2026 {t('footer.chemistPortalRights', 'Niyansh Pharma Chemist Portal')} • {t('footer.directHelpline', 'Direct Helpline')}:{' '}
+                <a href="tel:+919909923130" style={{ color: '#38bdf8', fontWeight: '700' }}>+91 99099 23130</a>
+              </span>
               <button
                 type="button"
-                onClick={() => setIsTwinHOpen(true)}
+                onClick={() => setIsCreditOpen(true)}
                 className="footer-twinh-credit footer-twinh-credit--compact"
-                title="View TwinH Developer Contacts"
+                title="View H2six Developer Contacts"
               >
                 <span className="footer-twinh-dot" aria-hidden="true"></span>
-                <span>Crafted with Care by <strong className="footer-twinh-brand">TwinH</strong></span>
+                <span>Developed by <strong className="footer-twinh-brand">H2six</strong></span>
               </button>
-            </div>
-            <div>
-              © 2026 {t('footer.chemistPortalRights', 'Niyansh Pharma Chemist Portal')} • {t('footer.directHelpline', 'Direct Helpline')}: <a href="tel:+919909923130" style={{ color: '#38bdf8', fontWeight: '700' }}>+91 99099 23130</a>
+              <a
+                href="tel:+918668139528"
+                className="footer-h2six-phone"
+                title="Call Developer 1 (Hita)"
+              >
+                <Phone size={12} aria-hidden="true" />
+                <span>+91 86681 39528</span>
+              </a>
             </div>
             <div style={{ display: 'flex', gap: '14px' }}>
               <Link to="/" style={{ color: '#cbd5e1', textDecoration: 'none' }}>{t('nav.publicSite', 'Public Website')}</Link>
@@ -171,7 +182,7 @@ function Footer({ compact = false }) {
             </div>
           </div>
         </footer>
-        {twinHModal}
+        {h2sixModal}
       </>
     );
   }
@@ -440,19 +451,29 @@ function Footer({ compact = false }) {
             <div className="footer-bottom-rights">
               <span>© 2026 Niyansh Pharma. All Rights Reserved.</span>
             </div>
-            <div className="footer-bottom-tagline">
-              <span>Care • Quality • Trust</span>
+            <div className="footer-bottom-center">
               <button
                 type="button"
-                onClick={() => setIsTwinHOpen(true)}
+                onClick={() => setIsCreditOpen(true)}
                 className="footer-twinh-credit"
-                title="View TwinH Developer Contacts"
+                title="View H2six Developer Contacts"
                 aria-haspopup="dialog"
-                aria-expanded={isTwinHOpen}
+                aria-expanded={isCreditOpen}
               >
                 <span className="footer-twinh-dot" aria-hidden="true"></span>
-                <span>Crafted with Care by <strong className="footer-twinh-brand">TwinH</strong></span>
+                <span>Developed by <strong className="footer-twinh-brand">H2six</strong></span>
               </button>
+              <a
+                href="tel:+918668139528"
+                className="footer-h2six-phone"
+                title="Call Developer 1 (Hita)"
+              >
+                <Phone size={12} aria-hidden="true" />
+                <span>+91 86681 39528</span>
+              </a>
+            </div>
+            <div className="footer-bottom-tagline">
+              <span>Care • Quality • Trust</span>
               <Link 
                 to="/security-check" 
                 style={{ 
@@ -472,7 +493,7 @@ function Footer({ compact = false }) {
           </div>
         </div>
       </div>
-      {twinHModal}
+      {h2sixModal}
     </footer>
   );
 }
