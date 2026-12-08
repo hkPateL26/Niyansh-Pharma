@@ -1372,7 +1372,7 @@ Rajkot, Gujarat`);
                 Payment Submissions &amp; Clearing Ledger
               </h3>
               <p style={{ margin: '2px 0 0', fontSize: '0.82rem', color: '#64748b' }}>
-                Live status across UPI UTR, NEFT/RTGS, and CTS Cheque / PDC realization.
+                Live status across UPI UTR and RTGS / NEFT bank transfers.
                 {pendingClearanceTotal > 0 && (
                   <strong style={{ color: '#b45309', marginLeft: '6px' }}>
                     • {formatINR(pendingClearanceTotal)} awaiting bank clearance
@@ -1386,7 +1386,7 @@ Rajkot, Gujarat`);
               {[
                 { key: 'All', label: 'All' },
                 { key: 'UPI', label: 'UPI' },
-                { key: 'Cheque', label: 'Cheque / PDC' },
+                { key: 'NEFT', label: 'RTGS / NEFT' },
                 { key: 'NetBanking', label: 'NEFT / Bank' },
                 { key: 'Cash', label: 'Cash' }
               ].map((item) => {

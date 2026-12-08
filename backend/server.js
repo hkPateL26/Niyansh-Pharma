@@ -175,7 +175,7 @@ apiRouter.use('/products', require('./routes/productRoutes'));
 apiRouter.use('/companies', require('./routes/companyRoutes'));
 apiRouter.use('/orders', require('./routes/orderRoutes'));
 apiRouter.use('/ledger', require('./routes/ledgerRoutes'));
-apiRouter.use('/news', require('./routes/newsRoutes'));
+apiRouter.get('/news', (req, res) => res.json({ success: true, news: [], data: [] }));
 apiRouter.use('/enquiries', require('./routes/enquiryRoutes'));
 apiRouter.use('/careers', require('./routes/careerRoutes'));
 apiRouter.use('/users', require('./routes/userRoutes'));

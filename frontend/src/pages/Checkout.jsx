@@ -721,7 +721,7 @@ export default function Checkout({ cartItems = [], updateQuantity, removeFromCar
                   </div>
                 </label>
 
-                {/* Option 3: Cash / Cheque on Delivery */}
+                {/* Option 3: Pay on Delivery (Cash / UPI) */}
                 <label
                   style={{
                     display: 'flex',
@@ -744,11 +744,11 @@ export default function Checkout({ cartItems = [], updateQuantity, removeFromCar
                   <div style={{ flex: 1 }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                       <span style={{ fontWeight: '800', fontSize: '0.92rem', color: 'var(--text-dark)', display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-                        <Wallet size={15} color="#475569" /> Pay on Delivery (Cash / Cheque to Route Driver)
+                        <Wallet size={15} color="#475569" /> Pay on Delivery (Cash / UPI to Route Driver)
                       </span>
                     </div>
                     <p style={{ margin: '4px 0 0', fontSize: '0.78rem', color: 'var(--text-medium)' }}>
-                      Hand over cash or crossed cheque upon physical verification of sealed medicine boxes.
+                      Hand over cash or pay via route driver UPI QR upon physical verification of sealed medicine boxes.
                     </p>
                   </div>
                 </label>

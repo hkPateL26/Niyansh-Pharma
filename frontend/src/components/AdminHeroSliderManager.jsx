@@ -537,6 +537,36 @@ export default function AdminHeroSliderManager({ token, showToast }) {
     setHasUnsavedChanges(true);
   };
 
+  const compressBannerForExtraction = (src) =>
+    new Promise((resolve) => {
+      if (!src || (!String(src).startsWith('data:') && !String(src).startsWith('blob:'))) {
+        return resolve(src);
+      }
+      const img = new Image();
+      img.onload = () => {
+        try {
+          const maxDim = 1400;
+          let { width, height } = img;
+          if (width > maxDim || height > maxDim) {
+            const scale = Math.min(maxDim / width, maxDim / height);
+            width = Math.max(1, Math.round(width * scale));
+            height = Math.max(1, Math.round(height * scale));
+          }
+          const canvas = document.createElement('canvas');
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, width, height);
+          const compressed = canvas.toDataURL('image/jpeg', 0.86);
+          resolve(compressed && compressed.length < String(src).length ? compressed : src);
+        } catch (_) {
+          resolve(src);
+        }
+      };
+      img.onerror = () => resolve(src);
+      img.src = src;
+    });
+
   const extractSlideFromImage = async (slideId, imageSource, { silentSuccess = false } = {}) => {
     const authToken = getAuthToken();
     if (!authToken) {
@@ -550,8 +580,9 @@ export default function AdminHeroSliderManager({ token, showToast }) {
 
     setExtractingMap((prev) => ({ ...prev, [slideId]: true }));
     try {
-      const isDataUrl = String(imageSource).startsWith('data:');
-      const bodyPayload = isDataUrl ? { imageBase64: imageSource } : { imageUrl: imageSource };
+      const preparedSource = await compressBannerForExtraction(imageSource);
+      const isDataUrl = String(preparedSource).startsWith('data:');
+      const bodyPayload = isDataUrl ? { imageBase64: preparedSource } : { imageUrl: preparedSource };
 
       const res = await fetch('/api/ai/extract-hero-slide', {
         method: 'POST',

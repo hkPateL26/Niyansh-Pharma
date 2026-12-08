@@ -74,7 +74,7 @@ export default function AdminPaymentVerificationQueue({
         <div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
             <h3 style={{ margin: 0, fontSize: '1.15rem', fontWeight: '800', color: 'var(--primary-blue)', display: 'flex', alignItems: 'center', gap: '7px' }}>
-              <Clock size={18} color="#d97706" /> Cheque Clearing &amp; Payment Verification Desk
+              <Clock size={18} color="#d97706" /> UPI &amp; RTGS / NEFT Payment Verification Desk
             </h3>
             {pendingCount > 0 && (
               <span style={{ backgroundColor: '#fef3c7', color: '#92400e', border: '1px solid #fde68a', padding: '2px 10px', borderRadius: '14px', fontSize: '0.74rem', fontWeight: '800' }}>
@@ -83,7 +83,7 @@ export default function AdminPaymentVerificationQueue({
             )}
           </div>
           <p style={{ margin: '3px 0 0', fontSize: '0.82rem', color: 'var(--text-medium)' }}>
-            Verify Kotak UPI UTRs, NEFT transfers &amp; CTS Cheques/PDCs before crediting retailer ledgers.
+            Verify Kotak UPI UTRs and RTGS / NEFT bank transfers before crediting retailer ledgers.
           </p>
         </div>
 
@@ -91,7 +91,7 @@ export default function AdminPaymentVerificationQueue({
           <div style={{ display: 'inline-flex', backgroundColor: '#f1f5f9', padding: '3px', borderRadius: '8px', gap: '2px' }}>
             {[
               { key: 'pending', label: `Queue (${pendingCount})` },
-              { key: 'bounced', label: `Bounced / Rejected (${summary?.bouncedCount || 0})` },
+              { key: 'bounced', label: `Rejected (${summary?.bouncedCount || 0})` },
               { key: 'all', label: 'All History' }
             ].map((tab) => {
               const active = scopeFilter === tab.key;
@@ -129,7 +129,7 @@ export default function AdminPaymentVerificationQueue({
         <div style={{ padding: '24px 16px', textAlign: 'center', backgroundColor: '#ffffff', borderRadius: '10px', border: '1px dashed #cbd5e1', color: 'var(--text-medium)', fontSize: '0.86rem' }}>
           <CheckCircle2 size={26} color="#16a34a" style={{ marginBottom: '6px' }} />
           <div style={{ fontWeight: '700', color: '#0f172a' }}>
-            {scopeFilter === 'pending' ? 'All caught up! Zero pending UTRs or uncleared cheques.' : 'No matching verification records found.'}
+            {scopeFilter === 'pending' ? 'All caught up! Zero pending UPI UTRs or RTGS / NEFT verifications.' : 'No matching verification records found.'}
           </div>
         </div>
       ) : (
@@ -141,8 +141,8 @@ export default function AdminPaymentVerificationQueue({
                 <tr>
                   <th>Retailer &amp; Store</th>
                   <th>Mode &amp; Status</th>
-                  <th>Ref / Cheque No &amp; Bank</th>
-                  <th>Submission / Cheque Date</th>
+                  <th>UTR / Bank Reference</th>
+                  <th>Submission / Transfer Date</th>
                   <th style={{ textAlign: 'right' }}>Amount</th>
                   <th>Proof</th>
                   <th style={{ textAlign: 'center', minWidth: '240px' }}>Verification Action</th>
@@ -237,35 +237,19 @@ export default function AdminPaymentVerificationQueue({
                               <Check size={13} /> Clear
                             </button>
 
-                            {isCheque ? (
-                              <button
-                                type="button"
-                                disabled={isBusy}
-                                onClick={() => openActionDialog(item, 'bounce')}
-                                style={{
-                                  padding: '5px 10px', borderRadius: '6px', border: '1px solid #fecaca',
-                                  backgroundColor: '#fee2e2', color: '#dc2626', fontWeight: '800',
-                                  fontSize: '0.74rem', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px'
-                                }}
-                                title="Mark cheque bounced / dishonoured"
-                              >
-                                <Ban size={12} /> Bounce
-                              </button>
-                            ) : (
-                              <button
-                                type="button"
-                                disabled={isBusy}
-                                onClick={() => openActionDialog(item, 'reject')}
-                                style={{
-                                  padding: '5px 10px', borderRadius: '6px', border: '1px solid #fecaca',
-                                  backgroundColor: '#fef2f2', color: '#b91c1c', fontWeight: '800',
-                                  fontSize: '0.74rem', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px'
-                                }}
-                                title="Reject unmatched / fake UTR"
-                              >
-                                <XCircle size={12} /> Reject
-                              </button>
-                            )}
+                            <button
+                              type="button"
+                              disabled={isBusy}
+                              onClick={() => openActionDialog(item, 'reject')}
+                              style={{
+                                padding: '5px 10px', borderRadius: '6px', border: '1px solid #fecaca',
+                                backgroundColor: '#fef2f2', color: '#b91c1c', fontWeight: '800',
+                                fontSize: '0.74rem', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px'
+                              }}
+                              title="Reject unmatched / unverified UTR"
+                            >
+                              <XCircle size={12} /> Reject
+                            </button>
                           </div>
                         ) : (
                           <div style={{ display: 'inline-flex', gap: '6px', alignItems: 'center' }}>
@@ -273,10 +257,10 @@ export default function AdminPaymentVerificationQueue({
                               <a
                                 href={`https://api.whatsapp.com/send?phone=91${item.retailerMobile}&text=${encodeURIComponent(
                                   [
-                                    '⚠️ *NIYANSH PHARMA • CHEQUE RETURN NOTICE*',
+                                    '⚠️ *NIYANSH PHARMA • PAYMENT VERIFICATION NOTICE*',
                                     `> B2B Accounts & Settlement Alert for *${item.shopName}*`,
                                     '',
-                                    `📄 *Cheque / Ref:* \`${item.transactionRef || 'N/A'}\``,
+                                    `📄 *UTR / Ref:* \`${item.transactionRef || 'N/A'}\``,
                                     `💰 *Amount:* *${formatCurrency(item.amount)}*`,
                                     `❗ *Reason:* ${item.rejectionReason || 'Clearing return'}`,
                                     '',
@@ -366,10 +350,10 @@ export default function AdminPaymentVerificationQueue({
                       <button
                         type="button"
                         disabled={isBusy}
-                        onClick={() => openActionDialog(item, isCheque ? 'bounce' : 'reject')}
+                        onClick={() => openActionDialog(item, 'reject')}
                         style={{ padding: '7px 6px', borderRadius: '6px', border: '1px solid #fecaca', backgroundColor: '#fee2e2', color: '#dc2626', fontWeight: '800', fontSize: '0.75rem', cursor: 'pointer' }}
                       >
-                        {isCheque ? '✕ Bounce' : '✕ Reject'}
+                        ✕ Reject
                       </button>
                     </div>
                   )}
@@ -424,7 +408,7 @@ export default function AdminPaymentVerificationQueue({
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <h4 style={{ margin: 0, color: '#dc2626', fontWeight: '800', display: 'flex', alignItems: 'center', gap: '6px' }}>
                 <AlertTriangle size={18} />
-                {actionModal.mode === 'bounce' ? 'Mark Cheque as Bounced' : 'Reject Unverified Payment'}
+                Reject Unverified Payment
               </h4>
               <button type="button" onClick={() => setActionModal(null)} style={{ background: 'none', border: 'none', cursor: 'pointer' }}>
                 <X size={18} />
@@ -477,7 +461,7 @@ export default function AdminPaymentVerificationQueue({
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', marginTop: '6px' }}>
               <button type="button" onClick={() => setActionModal(null)} className="btn btn-outline btn-sm">Cancel</button>
               <button type="submit" style={{ padding: '8px 16px', borderRadius: '8px', border: 'none', backgroundColor: '#dc2626', color: '#ffffff', fontWeight: '800', cursor: 'pointer', fontSize: '0.82rem' }}>
-                {actionModal.mode === 'bounce' ? 'Confirm Cheque Bounce' : 'Confirm Rejection'}
+                Confirm Rejection
               </button>
             </div>
           </form>

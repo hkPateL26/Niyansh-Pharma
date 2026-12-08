@@ -269,13 +269,11 @@ function Header({
             <LanguageSelector />
             <ThemeToggle />
 
-            {/* Admin Profile Pill & Hover Dropdown */}
+            {/* Admin Profile Pill & Click Dropdown */}
             {adminUser && (
               <div 
                 ref={adminDropdownRef} 
                 style={{ position: 'relative' }}
-                onMouseEnter={() => setIsAdminProfileOpen(true)}
-                onMouseLeave={() => setIsAdminProfileOpen(false)}
               >
                 <button
                   type="button"
@@ -313,7 +311,7 @@ function Header({
                     }}
                   />
                   <div className="admin-header-profile-text" style={{ textAlign: 'left', display: 'flex', flexDirection: 'column' }}>
-                    <span style={{ fontSize: '0.82rem', fontWeight: '700', color: isDark ? '#f8fafc' : '#1e293b', lineHeight: 1.1, maxWidth: '120px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    <span style={{ fontSize: '0.82rem', fontWeight: '700', color: isDark ? '#f8fafc' : '#1e293b', lineHeight: 1.1, maxWidth: '220px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                       {adminUser?.name || ((adminUser?.role === 'superadmin' || adminUser?.email === 'info@niyanshpharma.com') ? 'Super Admin' : 'Admin')}
                     </span>
                     <span style={{
@@ -887,14 +885,6 @@ function Header({
                       <Package size={16} color="#6366f1" /> <span>{t('nav.wholesaleCatalog', 'Wholesale Catalog & PTR')}</span>
                     </Link>
 
-                    <Link 
-                      to="/news" 
-                      onClick={() => setIsUserMenuOpen(false)}
-                      style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '10px 16px', fontSize: '0.85rem', color: 'var(--text-dark)', textDecoration: 'none', fontWeight: '600', borderBottom: '1px solid var(--border-light, #f1f5f9)' }}
-                    >
-                      <Tag size={16} color="#f59e0b" /> <span>{t('nav.marginSchemes', 'Schemes & Deals (10+1 & 15+2)')}</span>
-                    </Link>
-
                     <a 
                       href="https://wa.me/919909923130?text=Hello%20Niyansh%20Pharma%20Wholesale%20Desk%2C%20I%20am%20ordering%20from%20B2B%20Portal."
                       target="_blank" 
@@ -1142,9 +1132,6 @@ function Header({
                 </Link>
                 <Link to="/companies" onClick={() => setIsMobileMenuOpen(false)} style={{ padding: '10px', borderRadius: '8px', fontWeight: '600', color: 'var(--text-medium)', textDecoration: 'none', display: 'flex', alignItems: 'center', gap: '8px' }}>
                   <Building2 size={18} /> {t('nav.companies', 'Companies & Brands')}
-                </Link>
-                <Link to="/news" onClick={() => setIsMobileMenuOpen(false)} style={{ padding: '10px', borderRadius: '8px', fontWeight: '600', color: 'var(--text-medium)', textDecoration: 'none', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <Tag size={18} color="#ea580c" /> {t('nav.marginSchemes', 'Margin Schemes')}
                 </Link>
                 {canInstall && (
                   <button
@@ -1993,9 +1980,6 @@ function Header({
                 </Link>
                 <Link to="/career" onClick={() => setIsMobileMenuOpen(false)} style={{ padding: '7px 10px', borderRadius: '8px', fontWeight: '600', color: 'var(--text-dark)', textDecoration: 'none', display: 'flex', alignItems: 'center', gap: '10px', fontSize: '0.86rem' }}>
                   <Users size={15} color="#0f766e" /> {t('nav.career', 'Career With Us')}
-                </Link>
-                <Link to="/news" onClick={() => setIsMobileMenuOpen(false)} style={{ padding: '7px 10px', borderRadius: '8px', fontWeight: '600', color: 'var(--text-dark)', textDecoration: 'none', display: 'flex', alignItems: 'center', gap: '10px', fontSize: '0.86rem' }}>
-                  <Tag size={15} color="#ea580c" /> {t('nav.marginSchemes', 'Margin Schemes & Bulletins')}
                 </Link>
               </div>
 

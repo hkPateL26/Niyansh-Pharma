@@ -906,98 +906,24 @@ router.get('/:mobile', optionalProtect, async (req, res) => {
     let ledger = await findLedgerByMobile(rawMobile);
 
     if (!ledger) {
-      // If mobile matches standard demo accounts, provide rich fixtures
-      if (cleanMobile === '9825012345') {
-        ledger = new Ledger({
-          retailerMobile: '9825012345',
-          shopName: 'Shanti Medico',
-          email: 'shanti.medico@gmail.com',
-          gstin: '24AAACS1234F1Z5',
-          totalBilled: 145200,
-          totalPaid: 98000,
-          outstandingBalance: 47200,
-          creditLimit: 150000,
-          invoices: [
-            {
-              invoiceNumber: 'INV-2026-0801',
-              date: new Date('2026-07-15'),
-              dueDate: new Date('2026-08-05'),
-              amount: 32000,
-              paidAmount: 32000,
-              balance: 0,
-              status: 'Paid',
-            },
-            {
-              invoiceNumber: 'INV-2026-0824',
-              date: new Date('2026-07-28'),
-              dueDate: new Date('2026-08-18'),
-              amount: 66000,
-              paidAmount: 66000,
-              balance: 0,
-              status: 'Paid',
-            },
-            {
-              invoiceNumber: 'INV-2026-0872',
-              date: new Date('2026-08-05'),
-              dueDate: new Date('2026-08-26'),
-              amount: 28500,
-              paidAmount: 0,
-              balance: 28500,
-              status: 'Pending',
-            },
-            {
-              invoiceNumber: 'INV-2026-0899',
-              date: new Date('2026-08-14'),
-              dueDate: new Date('2026-09-04'),
-              amount: 18700,
-              paidAmount: 0,
-              balance: 18700,
-              status: 'Pending',
-            },
-          ],
-          payments: [
-            {
-              paymentId: 'PMT-1001',
-              date: new Date('2026-07-25T14:30:00Z'),
-              amount: 32000,
-              method: 'UPI',
-              status: 'Cleared',
-              appliedToInvoices: true,
-              transactionRef: 'UPI/260725183921',
-              notes: 'Cleared against INV-2026-0801',
-            },
-            {
-              paymentId: 'PMT-1002',
-              date: new Date('2026-08-10T11:15:00Z'),
-              amount: 66000,
-              method: 'NetBanking',
-              status: 'Cleared',
-              appliedToInvoices: true,
-              transactionRef: 'NEFT/HDFC26081029',
-              notes: 'Full payment INV-2026-0824',
-            },
-          ],
-        });
-      } else {
-        // Auto-create initial ledger for this retailer
-        const shopName = req.query.shopName || `Retailer ${cleanMobile}`;
-        const email = req.query.email || '';
-        const gstin = req.query.gstin || '';
-        const creditLimit = parseFloat(req.query.creditLimit) || 100000;
+      // Auto-create initial dynamic ledger for this retailer (no static demo fixtures)
+      const shopName = req.query.shopName || `Retailer ${cleanMobile}`;
+      const email = req.query.email || '';
+      const gstin = req.query.gstin || '';
+      const creditLimit = parseFloat(req.query.creditLimit) || 100000;
 
-        ledger = new Ledger({
-          retailerMobile: cleanMobile,
-          shopName,
-          email,
-          gstin,
-          totalBilled: 0,
-          totalPaid: 0,
-          outstandingBalance: 0,
-          creditLimit,
-          invoices: [],
-          payments: [],
-        });
-      }
+      ledger = new Ledger({
+        retailerMobile: cleanMobile,
+        shopName,
+        email,
+        gstin,
+        totalBilled: 0,
+        totalPaid: 0,
+        outstandingBalance: 0,
+        creditLimit,
+        invoices: [],
+        payments: [],
+      });
 
       await ledger.save();
     }

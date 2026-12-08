@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import * as XLSX from 'xlsx';
+import { jsPDF } from 'jspdf';
+import autoTable from 'jspdf-autotable';
 import { 
   Lock, LayoutDashboard, ShoppingBag, MessageSquare, Briefcase, LogOut, 
   Plus, Edit2, Truck, Trash2, CheckCircle2, XCircle, ChevronDown, ChevronUp, Download, AlertCircle,
@@ -5300,8 +5302,7 @@ function Admin() {
       icon: Activity,
       items: [
         { id: 'overview', label: 'Overview', icon: LayoutDashboard },
-        { id: 'traffic', label: 'Live Traffic', icon: Globe, onClick: () => { setActiveTab('traffic'); fetchVisitorAnalytics(); } },
-        { id: 'ai-studio', label: 'AI Studio', icon: Sparkles }
+        { id: 'traffic', label: 'Live Traffic', icon: Globe, onClick: () => { setActiveTab('traffic'); fetchVisitorAnalytics(); } }
       ]
     },
     {
@@ -5319,7 +5320,6 @@ function Admin() {
       items: [
         { id: 'products', label: 'Products Catalog', icon: ShoppingBag },
         { id: 'hero-slider', label: 'Hero Slider', icon: ImageIcon },
-        { id: 'news', label: 'News & Schemes', icon: Flame },
         { id: 'sync', label: 'ERP Sync & Logs', icon: Zap, onClick: () => { setActiveTab('sync'); fetchSyncStatus(); } }
       ]
     },
@@ -5727,9 +5727,6 @@ function Admin() {
               <button onClick={() => setActiveTab('hero-slider')} className={`admin-tab-chip ${activeTab === 'hero-slider' ? 'active' : ''}`}>
                 <ImageIcon size={14} /> Hero Slider
               </button>
-              <button onClick={() => setActiveTab('news')} className={`admin-tab-chip ${activeTab === 'news' ? 'active' : ''}`}>
-                <Flame size={14} /> {t('admin.tabBulletins', 'Schemes')} ({news.length})
-              </button>
               <button 
                 onClick={() => { setActiveTab('traffic'); fetchVisitorAnalytics(); }} 
                 className={`admin-tab-chip ${activeTab === 'traffic' ? 'active' : ''}`}
@@ -5753,9 +5750,6 @@ function Admin() {
               )}
               <button onClick={() => { setActiveTab('sync'); fetchSyncStatus(); }} className={`admin-tab-chip ${activeTab === 'sync' ? 'active' : ''}`}>
                 <Zap size={14} color="#d97706" /> ERP Sync
-              </button>
-              <button onClick={() => setActiveTab('ai-studio')} className={`admin-tab-chip ${activeTab === 'ai-studio' ? 'active' : ''}`}>
-                <Sparkles size={14} color="#0284c7" /> AI Studio
               </button>
               <button onClick={handleOpenProfileModal} className="admin-tab-chip" style={{ color: '#059669', borderColor: '#a7f3d0' }}>
                 <User size={14} /> Profile
@@ -6441,7 +6435,7 @@ function Admin() {
                           <option value="All">All Payments</option>
                           <option value="Pending">Pending</option>
                           <option value="Pending Verification">Pending Verification</option>
-                          <option value="In Clearing">In Clearing (Cheque)</option>
+                          <option value="In Clearing">Pending Verification</option>
                           <option value="Partially Paid">Partially Paid</option>
                           <option value="Paid">Paid</option>
                           <option value="Bounced">Bounced</option>
@@ -6949,7 +6943,7 @@ function Admin() {
 
                   {/* Ledgers Table & Mobile Pocket Cards */}
                   <div className="card" style={{ padding: '20px' }}>
-                    <div className="admin-table-container admin-ledgers-desktop-table">
+                    <div className="admin-table-container admin-ledgers-desktop-table" style={{ maxHeight: '440px', overflowY: 'auto', overflowX: 'auto' }}>
                       <table className="admin-table" style={{ width: '100%', minWidth: '1050px' }}>
                         <thead>
                           <tr>
@@ -7207,197 +7201,6 @@ function Admin() {
                         })
                       )}
                     </div>
-                  </div>
-                </div>
-              )}
-
-              {/* ==========================================
-                  TAB 4: DYNAMIC NEWS & SCHEMES MANAGER
-                  ========================================== */}
-              {activeTab === 'news' && (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '25px' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '15px' }}>
-                    <div>
-                      <h2 style={{ fontSize: '1.6rem', color: 'var(--primary-blue)', margin: 0 }}>Dynamic News & Schemes Manager</h2>
-                      <p style={{ color: 'var(--text-medium)', fontSize: '0.9rem', marginTop: '4px' }}>
-                        Publish product schemes, price drops, new brand launches & live announcement tickers for retail chemists
-                      </p>
-                    </div>
-
-                    <button 
-                      onClick={() => handleOpenNewsModal(null)} 
-                      className="btn btn-secondary btn-sm" 
-                      style={{ gap: '6px' }}
-                    >
-                      <Plus size={14} /> Create New Announcement / Scheme
-                    </button>
-                  </div>
-
-                  {/* Filter Toolbar */}
-                  <div className="card" style={{ padding: '20px' }}>
-                    <div className="admin-filter-bar" style={{ width: '100%' }}>
-                      <div className="admin-filter-search" style={{ position: 'relative' }}>
-                        <Search size={16} style={{ position: 'absolute', left: '14px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-light)' }} />
-                        <input 
-                          type="text"
-                          placeholder="Search announcements by title or content..."
-                          value={newsSearch}
-                          onChange={(e) => setNewsSearch(e.target.value)}
-                          style={{ width: '100%', padding: '10px 14px 10px 38px', borderRadius: '8px', border: '1px solid var(--border-medium, #cbd5e1)', backgroundColor: 'var(--bg-input)', color: 'var(--text-dark)', fontSize: '0.9rem' }}
-                        />
-                      </div>
-
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                        <span style={{ fontSize: '0.85rem', color: 'var(--text-medium)', fontWeight: '600' }}>Category:</span>
-                        <select 
-                          value={newsCategoryFilter}
-                          onChange={(e) => setNewsCategoryFilter(e.target.value)}
-                          style={{ padding: '10px 12px', borderRadius: '8px', border: '1px solid var(--border-medium, #cbd5e1)', fontSize: '0.85rem', backgroundColor: 'var(--bg-input, #fff)', color: 'var(--text-dark)' }}
-                        >
-                          <option value="All">All Categories</option>
-                          <option value="Scheme">Scheme</option>
-                          <option value="New Launch">New Launch</option>
-                          <option value="Price Update">Price Update</option>
-                          <option value="Notice">Notice</option>
-                          <option value="Market News">Market News</option>
-                        </select>
-                      </div>
-
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                        <span style={{ fontSize: '0.85rem', color: 'var(--text-medium)', fontWeight: '600' }}>Company:</span>
-                        <select 
-                          value={newsCompanyFilter}
-                          onChange={(e) => setNewsCompanyFilter(e.target.value)}
-                          style={{ padding: '10px 12px', borderRadius: '8px', border: '1px solid var(--border-medium, #cbd5e1)', fontSize: '0.85rem', backgroundColor: 'var(--bg-input, #fff)', color: 'var(--text-dark)' }}
-                        >
-                          <option value="All">All Companies</option>
-                          <option value="DAXIA">DAXIA</option>
-                          <option value="Cipla">Cipla</option>
-                          <option value="Troikaa">Troikaa</option>
-                          <option value="General">General / All</option>
-                        </select>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* News Announcements List */}
-                  <div ref={newsListAnimRef} style={{ display: 'flex', flexDirection: 'column', gap: '15px' }}>
-                    {filteredNews.length === 0 ? (
-                      <div className="card" style={{ padding: '50px 20px', textAlign: 'center', color: 'var(--text-light)' }}>
-                        No announcements or schemes match your search criteria.
-                      </div>
-                    ) : (
-                      filteredNews.map((item) => (
-                        <div key={item._id} className="card" style={{ padding: '22px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                          {/* Header row */}
-                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '10px', borderBottom: '1px solid #f1f5f9', paddingBottom: '10px' }}>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
-                              {/* Priority Pill */}
-                              <span style={{
-                                padding: '3px 8px', borderRadius: '4px', fontSize: '0.7rem', fontWeight: '800',
-                                backgroundColor: item.priority === 1 ? '#fee2e2' : '#fef3c7',
-                                color: item.priority === 1 ? '#ef4444' : '#b45309'
-                              }}>
-                                {item.priority === 1 ? 'PRIORITY P1' : `P${item.priority || 2}`}
-                              </span>
-
-                              {/* Category Pill */}
-                              <span style={{
-                                padding: '3px 8px', borderRadius: '4px', fontSize: '0.7rem', fontWeight: '700',
-                                backgroundColor: item.category === 'Scheme' ? '#ecfdf5' : item.category === 'New Launch' ? '#f0fdfa' : '#f1f5f9',
-                                color: item.category === 'Scheme' ? '#059669' : item.category === 'New Launch' ? '#0f766e' : '#0a365c'
-                              }}>
-                                {item.category}
-                              </span>
-
-                              {/* Company Pill */}
-                              <span style={{
-                                padding: '3px 8px', borderRadius: '4px', fontSize: '0.7rem', fontWeight: '700',
-                                backgroundColor: '#f1f5f9', color: 'var(--text-dark)'
-                              }}>
-                                {item.company}
-                              </span>
-
-                              <strong style={{ fontSize: '1.05rem', color: 'var(--text-dark)' }}>{item.title}</strong>
-                            </div>
-
-                            {/* Actions & Ticker Toggle */}
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                              {/* Ticker Toggle Button */}
-                              <button 
-                                onClick={() => handleToggleNewsTicker(item)}
-                                style={{
-                                  display: 'flex', alignItems: 'center', gap: '6px', padding: '4px 10px', borderRadius: '6px',
-                                  fontSize: '0.75rem', fontWeight: '700', border: '1px solid',
-                                  backgroundColor: item.isTickerActive ? 'rgba(15, 118, 110, 0.1)' : 'rgba(148, 163, 184, 0.1)',
-                                  borderColor: item.isTickerActive ? '#99f6e4' : '#cbd5e1',
-                                  color: item.isTickerActive ? '#0f766e' : 'var(--text-light)',
-                                  cursor: 'pointer'
-                                }}
-                                title="Toggle display on live top announcement ticker"
-                              >
-                                <span style={{ width: '7px', height: '7px', borderRadius: '50%', backgroundColor: item.isTickerActive ? '#0f766e' : '#94a3b8' }}></span>
-                                {item.isTickerActive ? 'Live on Ticker' : 'Hidden from Ticker'}
-                              </button>
-
-                              <button 
-                                onClick={() => handleOpenNewsModal(item)}
-                                style={{ color: 'var(--primary-blue)', display: 'flex', alignItems: 'center' }}
-                                title="Edit announcement"
-                              >
-                                <Edit2 size={16} />
-                              </button>
-
-                              {deleteConfirm?.type === 'news' && deleteConfirm?.id === item._id ? (
-                                <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-                                  <button 
-                                    type="button"
-                                    onClick={handleExecuteDelete} 
-                                    style={{ color: '#ffffff', backgroundColor: '#ef4444', border: 'none', display: 'inline-flex', alignItems: 'center', gap: '4px', padding: '3px 8px', borderRadius: '4px', cursor: 'pointer', fontSize: '0.75rem', fontWeight: '700' }}
-                                    title="Confirm Delete"
-                                  >
-                                    Delete
-                                  </button>
-                                  <button 
-                                    type="button"
-                                    onClick={() => setDeleteConfirm(null)} 
-                                    style={{ color: '#475569', backgroundColor: '#f1f5f9', border: '1px solid #cbd5e1', padding: '3px 6px', borderRadius: '4px', cursor: 'pointer', fontSize: '0.75rem' }}
-                                    title="Cancel"
-                                  >
-                                    Cancel
-                                  </button>
-                                </div>
-                              ) : (
-                                <button 
-                                  onClick={() => handleRequestDeleteNews(item)}
-                                  style={{ color: '#ef4444', display: 'flex', alignItems: 'center', background: 'none', border: 'none', cursor: 'pointer' }}
-                                  title="Delete announcement"
-                                >
-                                  <Trash2 size={16} />
-                                </button>
-                              )}
-                            </div>
-                          </div>
-
-                          {/* Content row */}
-                          <p style={{ fontSize: '0.9rem', color: 'var(--text-medium)', lineHeight: '1.5', margin: 0 }}>
-                            {item.content}
-                          </p>
-
-                          {/* Footer row */}
-                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.75rem', color: 'var(--text-light)', paddingTop: '6px' }}>
-                            <span>Created: {formatDate(item.createdAt)}</span>
-                            {item.expiryDate ? (
-                              <span style={{ color: new Date(item.expiryDate) < new Date() ? '#ef4444' : 'var(--primary-blue)', fontWeight: '600' }}>
-                                Valid till: {formatDate(item.expiryDate)}
-                              </span>
-                            ) : (
-                              <span>Valid indefinitely</span>
-                            )}
-                          </div>
-                        </div>
-                      ))
-                    )}
                   </div>
                 </div>
               )}
@@ -9289,12 +9092,6 @@ function Admin() {
               {activeTab === 'hero-slider' && (
                 <ErrorBoundary title="Home Hero Slider Manager">
                   <AdminHeroSliderManager token={adminToken} showToast={showToast} />
-                </ErrorBoundary>
-              )}
-
-              {activeTab === 'ai-studio' && (
-                <ErrorBoundary title="Niyanshu AI Studio">
-                  <AdminAISettings token={adminToken} showToast={showToast} />
                 </ErrorBoundary>
               )}
 
@@ -12173,57 +11970,75 @@ function Admin() {
           display: 'flex', justifyContent: 'center', alignItems: 'center', padding: '16px',
           overflow: 'hidden', overscrollBehavior: 'contain'
         }}>
-          <div data-lenis-prevent className="card admin-modal-card" style={{ maxWidth: '850px' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid var(--border-light)', paddingBottom: '15px', marginBottom: '20px' }}>
+          <div data-lenis-prevent className="card admin-modal-card" style={{ maxWidth: '920px', padding: '0', overflow: 'hidden', display: 'flex', flexDirection: 'column', maxHeight: 'min(92dvh, 860px)' }}>
+            {/* Enterprise Statement Header */}
+            <div style={{
+              background: 'linear-gradient(135deg, #0c3d6c 0%, #0f766e 100%)',
+              color: '#ffffff',
+              padding: '20px 24px',
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'flex-start',
+              gap: '16px',
+              flexShrink: 0
+            }}>
               <div>
-                <span style={{ fontSize: '0.75rem', fontWeight: '700', color: 'var(--primary-blue)', textTransform: 'uppercase' }}>Retailer Statement of Account</span>
-                <h2 style={{ fontSize: '1.4rem', color: 'var(--text-dark)', margin: 0 }}>{selectedLedger.shopName}</h2>
+                <div style={{ fontSize: '0.7rem', fontWeight: '800', letterSpacing: '1.2px', textTransform: 'uppercase', color: '#99f6e4', marginBottom: '4px' }}>
+                  Niyansh Pharma • Wholesale Statement of Account
+                </div>
+                <h2 style={{ fontSize: '1.4rem', color: '#ffffff', margin: '0 0 6px', fontWeight: '800' }}>{selectedLedger.shopName}</h2>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '12px', fontSize: '0.78rem', color: 'rgba(255,255,255,0.88)' }}>
+                  <span>Mobile: <strong>{selectedLedger.retailerMobile}</strong></span>
+                  {selectedLedger.gstin && <span>GSTIN: <strong style={{ fontFamily: 'monospace' }}>{selectedLedger.gstin}</strong></span>}
+                  <span>Generated: <strong>{new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}</strong></span>
+                </div>
               </div>
-              <button onClick={() => setSelectedLedger(null)} style={{ color: 'var(--text-medium)' }} aria-label="Close">
-                <XCircle size={22} />
+              <button onClick={() => setSelectedLedger(null)} style={{ color: '#ffffff', background: 'rgba(255,255,255,0.14)', border: 'none', borderRadius: '8px', width: '34px', height: '34px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }} aria-label="Close">
+                <XCircle size={20} />
               </button>
             </div>
 
-            {/* Account Summary Strip */}
-            <div className="admin-form-grid-4" style={{ backgroundColor: 'var(--bg-surface-alt, #f8fafc)', padding: '16px', borderRadius: '8px', marginBottom: '20px', textAlign: 'center' }}>
-              <div>
-                <span style={{ fontSize: '0.75rem', color: 'var(--text-light)', display: 'block' }}>Total Billed</span>
-                <strong style={{ fontSize: '1.1rem', color: 'var(--primary-blue)' }}>{formatCurrency(selectedLedger.totalBilled)}</strong>
+            <div data-lenis-prevent style={{ padding: '20px 24px', overflowY: 'auto', flex: 1, minHeight: 0 }}>
+              {/* Account Summary Strip */}
+              <div className="admin-form-grid-4" style={{ backgroundColor: 'var(--bg-surface-alt, #f8fafc)', border: '1px solid var(--border-light, #e2e8f0)', padding: '16px', borderRadius: '10px', marginBottom: '20px', textAlign: 'center', fontVariantNumeric: 'tabular-nums' }}>
+                <div>
+                  <span style={{ fontSize: '0.72rem', fontWeight: '700', textTransform: 'uppercase', color: 'var(--text-light)', display: 'block', marginBottom: '4px' }}>Total Billed</span>
+                  <strong style={{ fontSize: '1.15rem', color: 'var(--primary-blue)' }}>{formatCurrency(selectedLedger.totalBilled)}</strong>
+                </div>
+                <div>
+                  <span style={{ fontSize: '0.72rem', fontWeight: '700', textTransform: 'uppercase', color: 'var(--text-light)', display: 'block', marginBottom: '4px' }}>Total Paid</span>
+                  <strong style={{ fontSize: '1.15rem', color: 'var(--secondary-green)' }}>{formatCurrency(selectedLedger.totalPaid)}</strong>
+                </div>
+                <div>
+                  <span style={{ fontSize: '0.72rem', fontWeight: '700', textTransform: 'uppercase', color: 'var(--text-light)', display: 'block', marginBottom: '4px' }}>Outstanding Balance</span>
+                  <strong style={{ fontSize: '1.15rem', color: (selectedLedger.outstandingBalance || 0) > 0 ? '#ef4444' : 'var(--secondary-green)' }}>
+                    {formatCurrency(selectedLedger.outstandingBalance)}
+                  </strong>
+                </div>
+                <div>
+                  <span style={{ fontSize: '0.72rem', fontWeight: '700', textTransform: 'uppercase', color: 'var(--text-light)', display: 'block', marginBottom: '4px' }}>Credit Limit</span>
+                  <strong style={{ fontSize: '1.15rem', color: 'var(--text-dark)' }}>{formatCurrency(selectedLedger.creditLimit || 100000)}</strong>
+                </div>
               </div>
-              <div>
-                <span style={{ fontSize: '0.75rem', color: 'var(--text-light)', display: 'block' }}>Total Paid</span>
-                <strong style={{ fontSize: '1.1rem', color: 'var(--secondary-green)' }}>{formatCurrency(selectedLedger.totalPaid)}</strong>
-              </div>
-              <div>
-                <span style={{ fontSize: '0.75rem', color: 'var(--text-light)', display: 'block' }}>Outstanding Balance</span>
-                <strong style={{ fontSize: '1.1rem', color: (selectedLedger.outstandingBalance || 0) > 0 ? '#ef4444' : 'var(--secondary-green)' }}>
-                  {formatCurrency(selectedLedger.outstandingBalance)}
-                </strong>
-              </div>
-              <div>
-                <span style={{ fontSize: '0.75rem', color: 'var(--text-light)', display: 'block' }}>Credit Limit</span>
-                <strong style={{ fontSize: '1.1rem', color: 'var(--text-dark)' }}>{formatCurrency(selectedLedger.creditLimit)}</strong>
-              </div>
-            </div>
 
-            {/* Invoices List */}
-            <div style={{ marginBottom: '25px' }}>
-              <h4 style={{ fontSize: '1rem', marginBottom: '10px', color: 'var(--text-dark)', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                <FileText size={16} color="var(--primary-blue)" /> Invoices Ledger Breakdown
-              </h4>
-              <div style={{ overflowX: 'auto' }}>
-                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.85rem' }}>
-                  <thead>
-                    <tr style={{ backgroundColor: '#f1f5f9', borderBottom: '1px solid #cbd5e1', textAlign: 'left' }}>
-                      <th style={{ padding: '8px 10px' }}>Invoice #</th>
-                      <th style={{ padding: '8px 10px' }}>Date</th>
-                      <th style={{ padding: '8px 10px' }}>Due Date</th>
-                      <th style={{ padding: '8px 10px' }}>Amount</th>
-                      <th style={{ padding: '8px 10px' }}>Paid</th>
-                      <th style={{ padding: '8px 10px' }}>Balance</th>
-                      <th style={{ padding: '8px 10px' }}>Status</th>
-                    </tr>
-                  </thead>
+              {/* Invoices List */}
+              <div style={{ marginBottom: '22px' }}>
+                <h4 style={{ fontSize: '0.96rem', fontWeight: '800', marginBottom: '10px', color: 'var(--text-dark)', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                  <FileText size={16} color="var(--primary-blue)" /> Invoices Ledger Breakdown ({(selectedLedger.invoices || []).length})
+                </h4>
+                <div style={{ overflowX: 'auto', maxHeight: '220px', overflowY: 'auto', border: '1px solid var(--border-light, #e2e8f0)', borderRadius: '8px' }}>
+                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.84rem', fontVariantNumeric: 'tabular-nums' }}>
+                    <thead style={{ position: 'sticky', top: 0, zIndex: 2 }}>
+                      <tr style={{ backgroundColor: '#f1f5f9', borderBottom: '1px solid #cbd5e1', textAlign: 'left' }}>
+                        <th style={{ padding: '9px 10px' }}>Invoice #</th>
+                        <th style={{ padding: '9px 10px' }}>Date</th>
+                        <th style={{ padding: '9px 10px' }}>Due Date</th>
+                        <th style={{ padding: '9px 10px' }}>Amount</th>
+                        <th style={{ padding: '9px 10px' }}>Paid</th>
+                        <th style={{ padding: '9px 10px' }}>Balance</th>
+                        <th style={{ padding: '9px 10px' }}>Status</th>
+                      </tr>
+                    </thead>
                   <tbody>
                     {(selectedLedger.invoices || []).length === 0 ? (
                       <tr>
@@ -12284,15 +12099,15 @@ function Admin() {
                   {selectedLedger.isBillingHold ? 'Release Billing Hold' : 'Place Billing Hold'}
                 </button>
               </div>
-              <div style={{ overflowX: 'auto' }}>
-                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.84rem' }}>
-                  <thead>
+              <div style={{ overflowX: 'auto', maxHeight: '220px', overflowY: 'auto', border: '1px solid var(--border-light, #e2e8f0)', borderRadius: '8px' }}>
+                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.84rem', fontVariantNumeric: 'tabular-nums' }}>
+                  <thead style={{ position: 'sticky', top: 0, zIndex: 2 }}>
                     <tr style={{ backgroundColor: '#f1f5f9', borderBottom: '1px solid #cbd5e1', textAlign: 'left' }}>
-                      <th style={{ padding: '8px 10px' }}>Ref / Cheque #</th>
-                      <th style={{ padding: '8px 10px' }}>Date</th>
-                      <th style={{ padding: '8px 10px' }}>Method &amp; Status</th>
-                      <th style={{ padding: '8px 10px' }}>Amount</th>
-                      <th style={{ padding: '8px 10px' }}>Notes / Actions</th>
+                      <th style={{ padding: '9px 10px' }}>UTR / Reference #</th>
+                      <th style={{ padding: '9px 10px' }}>Date</th>
+                      <th style={{ padding: '9px 10px' }}>Method &amp; Status</th>
+                      <th style={{ padding: '9px 10px' }}>Amount</th>
+                      <th style={{ padding: '9px 10px' }}>Notes / Actions</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -12341,10 +12156,10 @@ function Admin() {
                                 </button>
                                 <button
                                   type="button"
-                                  onClick={() => handleVerifyPayment({ ...pmt, retailerMobile: selectedLedger.retailerMobile }, pmt.method === 'Cheque' ? 'bounce' : 'reject', {})}
+                                  onClick={() => handleVerifyPayment({ ...pmt, retailerMobile: selectedLedger.retailerMobile }, 'reject', {})}
                                   style={{ padding: '2px 8px', borderRadius: '4px', border: '1px solid #fecaca', backgroundColor: '#fee2e2', color: '#dc2626', fontSize: '0.7rem', fontWeight: '700', cursor: 'pointer' }}
                                 >
-                                  {pmt.method === 'Cheque' ? 'Bounce' : 'Reject'}
+                                  Reject
                                 </button>
                               </div>
                             )}
@@ -12359,7 +12174,7 @@ function Admin() {
             </div>
 
             {/* Actions Bar */}
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '25px', borderTop: '1px solid var(--border-light)', paddingTop: '15px', flexWrap: 'wrap', gap: '10px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '12px', borderTop: '1px solid var(--border-light)', paddingTop: '14px', flexWrap: 'wrap', gap: '10px' }}>
               <button 
                 onClick={() => {
                   const target = selectedLedger;
@@ -12372,33 +12187,86 @@ function Admin() {
                 <Plus size={14} /> Record Offline Payment
               </button>
 
-              <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                <button
+                  onClick={() => {
+                    const doc = new jsPDF();
+                    doc.setFillColor(12, 61, 108);
+                    doc.rect(0, 0, 210, 28, 'F');
+                    doc.setTextColor(255, 255, 255);
+                    doc.setFontSize(14);
+                    doc.text('NIYANSH PHARMA - STATEMENT OF ACCOUNT', 14, 13);
+                    doc.setFontSize(9);
+                    doc.text(`Retailer: ${selectedLedger.shopName || 'Retailer'}  |  Mobile: ${selectedLedger.retailerMobile || ''}  |  GSTIN: ${selectedLedger.gstin || 'N/A'}`, 14, 21);
+                    doc.setTextColor(15, 23, 42);
+                    doc.setFontSize(10);
+                    doc.text(`Total Billed: Rs.${Number(selectedLedger.totalBilled || 0).toLocaleString('en-IN')}   |   Total Paid: Rs.${Number(selectedLedger.totalPaid || 0).toLocaleString('en-IN')}   |   Outstanding: Rs.${Number(selectedLedger.outstandingBalance || 0).toLocaleString('en-IN')}`, 14, 37);
+                    autoTable(doc, {
+                      startY: 43,
+                      head: [['Invoice #', 'Date', 'Due Date', 'Amount', 'Paid', 'Balance', 'Status']],
+                      body: (selectedLedger.invoices || []).map((inv) => [
+                        inv.invoiceNumber || '-',
+                        formatDate(inv.date),
+                        formatDate(inv.dueDate),
+                        `Rs.${Number(inv.amount || 0).toLocaleString('en-IN')}`,
+                        `Rs.${Number(inv.paidAmount || 0).toLocaleString('en-IN')}`,
+                        `Rs.${Number(inv.balance || 0).toLocaleString('en-IN')}`,
+                        inv.status || 'Pending',
+                      ]),
+                      theme: 'grid',
+                      headStyles: { fillColor: [12, 61, 108] },
+                      styles: { fontSize: 8.5 },
+                    });
+                    const afterInvY = doc.lastAutoTable ? doc.lastAutoTable.finalY + 8 : 95;
+                    autoTable(doc, {
+                      startY: afterInvY,
+                      head: [['UTR / Reference', 'Date', 'Method', 'Status', 'Amount', 'Notes']],
+                      body: (selectedLedger.payments || []).map((pmt) => [
+                        pmt.transactionRef || pmt.paymentId || '-',
+                        formatDate(pmt.date),
+                        pmt.method || 'UPI',
+                        pmt.status || 'Cleared',
+                        `Rs.${Number(pmt.amount || 0).toLocaleString('en-IN')}`,
+                        pmt.notes || '-',
+                      ]),
+                      theme: 'grid',
+                      headStyles: { fillColor: [15, 118, 110] },
+                      styles: { fontSize: 8.5 },
+                    });
+                    doc.save(`Statement_${(selectedLedger.shopName || selectedLedger.retailerMobile || 'Retailer').replace(/[^a-z0-9]/gi, '_')}.pdf`);
+                  }}
+                  className="btn btn-outline btn-sm"
+                  style={{ gap: '6px', borderColor: '#0c3d6c', color: '#0c3d6c', fontWeight: '700' }}
+                >
+                  <Download size={14} /> Download PDF
+                </button>
                 <button
                   onClick={() => handleExportLedgerInvoicesCSV(selectedLedger)}
                   className="btn btn-outline btn-sm"
                   style={{ gap: '6px' }}
                   title="Export Invoices Breakdown to Excel (CSV)"
                 >
-                  <FileSpreadsheet size={14} /> Export Invoices (Excel)
+                  <FileSpreadsheet size={14} /> Excel
                 </button>
                 <button 
                   onClick={() => handleSendStatementWhatsApp(selectedLedger)}
                   className="btn btn-primary btn-sm"
                   style={{ backgroundColor: '#25D366', borderColor: '#25D366', gap: '6px' }}
                 >
-                  <Phone size={14} /> Send WhatsApp Statement
+                  <Phone size={14} /> WhatsApp
                 </button>
                 <button
                   onClick={() => handleSendStatementEmail(selectedLedger)}
                   className="btn btn-primary btn-sm"
                   style={{ gap: '6px' }}
                 >
-                  <Mail size={14} /> Email Statement
+                  <Mail size={14} /> Email
                 </button>
                 <button onClick={() => setSelectedLedger(null)} className="btn btn-outline btn-sm">
                   Close
                 </button>
               </div>
+            </div>
             </div>
           </div>
         </div>,
@@ -12454,20 +12322,15 @@ function Admin() {
                   </label>
                   <select 
                     id="pay-method"
-                    value={payMethod}
+                    value={payMethod === 'RTGS' || payMethod === 'NEFT' || payMethod === 'Bank Transfer' ? 'RTGS' : 'UPI'}
                     onChange={(e) => {
-                      const nextMethod = e.target.value;
-                      setPayMethod(nextMethod);
-                      if (nextMethod === 'Cheque') setPayStatusChoice('In Clearing');
-                      else setPayStatusChoice('Cleared');
+                      setPayMethod(e.target.value);
+                      setPayStatusChoice('Cleared');
                     }}
                     style={{ padding: '10px 12px', border: '1px solid #cbd5e1', borderRadius: '6px', fontSize: '0.85rem', backgroundColor: '#fff' }}
                   >
                     <option value="UPI">UPI / QR Code</option>
-                    <option value="Cash">Cash Receipt</option>
-                    <option value="Cheque">Bank Cheque / PDC</option>
-                    <option value="NEFT">NEFT / RTGS</option>
-                    <option value="Bank Transfer">Direct Bank Transfer</option>
+                    <option value="RTGS">RTGS / NEFT</option>
                   </select>
                 </div>
 
@@ -12482,15 +12345,15 @@ function Admin() {
                     style={{ padding: '10px 12px', border: '1px solid #cbd5e1', borderRadius: '6px', fontSize: '0.85rem', backgroundColor: '#fff', fontWeight: '700', color: payStatusChoice === 'Cleared' ? '#15803d' : '#1d4ed8' }}
                   >
                     <option value="Cleared">✓ Cleared (Credit Immediately)</option>
-                    <option value="In Clearing">In Clearing / PDC (Track Until Realized)</option>
+                    <option value="Pending Verification">Pending Verification</option>
                   </select>
                 </div>
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: payMethod === 'Cheque' ? '1fr 1fr' : '1fr', gap: '12px' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: '12px' }}>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
                   <label htmlFor="pay-date" style={{ fontSize: '0.8rem', fontWeight: '600', color: 'var(--text-medium)' }}>
-                    {payMethod === 'Cheque' ? 'Entry / Deposit Date' : 'Payment Date'} <span style={{ color: '#ef4444', fontWeight: 'bold' }}>*</span>
+                    Payment Date <span style={{ color: '#ef4444', fontWeight: 'bold' }}>*</span>
                   </label>
                   <input 
                     id="pay-date"
@@ -12501,37 +12364,22 @@ function Admin() {
                     style={{ padding: '10px 12px', border: '1px solid #cbd5e1', borderRadius: '6px', fontSize: '0.85rem' }}
                   />
                 </div>
-
-                {payMethod === 'Cheque' && (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                    <label htmlFor="pay-cheque-date" style={{ fontSize: '0.8rem', fontWeight: '600', color: 'var(--text-medium)' }}>
-                      Cheque / PDC Date
-                    </label>
-                    <input
-                      id="pay-cheque-date"
-                      type="date"
-                      value={payChequeDate}
-                      onChange={(e) => setPayChequeDate(e.target.value)}
-                      style={{ padding: '10px 12px', border: '1px solid #cbd5e1', borderRadius: '6px', fontSize: '0.85rem' }}
-                    />
-                  </div>
-                )}
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: payMethod === 'Cheque' || payMethod === 'NEFT' ? '1fr 1fr' : '1fr', gap: '12px' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: payMethod === 'RTGS' || payMethod === 'NEFT' ? '1fr 1fr' : '1fr', gap: '12px' }}>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                  <label htmlFor="pay-ref" style={{ fontSize: '0.8rem', fontWeight: '600', color: 'var(--text-medium)' }}>Transaction Ref / Cheque No.</label>
+                  <label htmlFor="pay-ref" style={{ fontSize: '0.8rem', fontWeight: '600', color: 'var(--text-medium)' }}>UTR / Transaction Reference No.</label>
                   <input 
                     id="pay-ref"
                     type="text"
-                    placeholder="E.g., UTR-12891928 or CHQ-551020"
+                    placeholder="E.g., UTR-12891928 or RTGS-551020"
                     value={payRef}
                     onChange={(e) => setPayRef(e.target.value)}
                     style={{ padding: '10px 12px', border: '1px solid #cbd5e1', borderRadius: '6px', fontSize: '0.85rem' }}
                   />
                 </div>
 
-                {(payMethod === 'Cheque' || payMethod === 'NEFT') && (
+                {(payMethod === 'RTGS' || payMethod === 'NEFT') && (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
                     <label htmlFor="pay-bank-name" style={{ fontSize: '0.8rem', fontWeight: '600', color: 'var(--text-medium)' }}>Bank Name</label>
                     <input
