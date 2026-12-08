@@ -789,6 +789,40 @@ router.put('/:id/status', protect, adminOnly, checkPermission('canManageOrders')
       return res.status(404).json({ message: 'Order not found' });
     }
 
+    const currentStatus = order.orderStatus || 'Booked';
+    const ALLOWED_TRANSITIONS = {
+      Booked: ['Booked', 'Confirmed', 'Cancelled'],
+      Confirmed: ['Confirmed', 'Dispatched', 'Cancelled'],
+      Dispatched: ['Dispatched', 'Delivered'],
+      Delivered: ['Delivered'],
+      Cancelled: ['Cancelled'],
+    };
+
+    if (orderStatus && orderStatus !== currentStatus) {
+      const allowedNext = ALLOWED_TRANSITIONS[currentStatus] || ['Confirmed', 'Cancelled'];
+      if (!allowedNext.includes(orderStatus)) {
+        return res.status(400).json({
+          message: `Cannot change order directly from "${currentStatus}" to "${orderStatus}". Follow: Booked → Confirmed → Dispatched → Delivered.`,
+        });
+      }
+
+      if (orderStatus === 'Dispatched') {
+        const payMethod = String(order.paymentMethod || '').toLowerCase();
+        const isCreditOrCod = payMethod.includes('credit') || payMethod.includes('cash') || payMethod.includes('cod');
+        const effectivePayStatus = paymentStatus || order.paymentStatus || 'Pending';
+        if (!isCreditOrCod && effectivePayStatus !== 'Paid') {
+          return res.status(400).json({
+            message: 'Online payment (UPI/RTGS/NEFT) is still pending verification. Mark payment as Paid before dispatching.',
+          });
+        }
+        if (!dispatchDetails && !order.dispatchDetails?.mode) {
+          return res.status(400).json({
+            message: 'Please complete Dispatch Details (In Person / Courier / Transport) before marking as Dispatched.',
+          });
+        }
+      }
+    }
+
     if (dispatchDetails) {
       const actorName = req.user?.name || req.user?.email || 'Admin';
       const normalized = await normalizeAndValidateDispatchDetails(

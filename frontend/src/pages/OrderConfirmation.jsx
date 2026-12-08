@@ -225,9 +225,13 @@ export default function OrderConfirmation() {
                 <div style={{ fontSize: '0.76rem', fontWeight: '800', textTransform: 'uppercase', letterSpacing: '0.7px', color: '#d1fae5' }}>
                   {isCancelled
                     ? 'Order Cancelled'
-                    : (order.paymentStatus === 'Paid' || ['Confirmed', 'Dispatched', 'Delivered'].includes(order.orderStatus))
-                      ? t('orderConfirm.badgeConfirmed', 'Wholesale Order Confirmed')
-                      : t('orderConfirm.badgeBooked', 'Wholesale Order Booked')}
+                    : order.orderStatus === 'Delivered'
+                      ? 'Wholesale Order Delivered'
+                      : order.orderStatus === 'Dispatched'
+                        ? 'Wholesale Order Dispatched'
+                        : (order.paymentStatus === 'Paid' || order.orderStatus === 'Confirmed')
+                          ? t('orderConfirm.badgeConfirmed', 'Wholesale Order Confirmed')
+                          : t('orderConfirm.badgeBooked', 'Wholesale Order Booked')}
                 </div>
                 <h1 style={{ margin: '2px 0', fontSize: '1.5rem', fontWeight: '900', color: '#ffffff' }}>
                   Order #{order.orderNumber}
@@ -338,10 +342,10 @@ export default function OrderConfirmation() {
           </button>
 
           <Link
-            to="/dashboard?tab=orders"
+            to="/dashboard"
             style={{ minHeight: '44px', backgroundColor: 'var(--bg-surface-alt)', color: 'var(--primary-blue)', border: '1px solid var(--border-medium)', borderRadius: '10px', padding: '10px 14px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '7px', fontWeight: '800', fontSize: '0.84rem', textDecoration: 'none' }}
           >
-            <Package size={16} /> Track in My Orders <ArrowRight size={15} />
+            <Package size={16} /> Go to Dashboard <ArrowRight size={15} />
           </Link>
 
           <Link

@@ -2074,14 +2074,42 @@ function Admin() {
     }
   };
 
+  const ALLOWED_STATUS_TRANSITIONS = {
+    Booked: ['Booked', 'Confirmed', 'Cancelled'],
+    Confirmed: ['Confirmed', 'Dispatched', 'Cancelled'],
+    Dispatched: ['Dispatched', 'Delivered'],
+    Delivered: ['Delivered'],
+    Cancelled: ['Cancelled'],
+  };
+
   const handleUpdateOrderStatus = async (orderId, newOrderStatus, newPaymentStatus, dispatchDetails = null) => {
+    const targetOrder =
+      orders.find(o => o._id === orderId) ||
+      (selectedOrder && selectedOrder._id === orderId ? selectedOrder : null);
+
+    if (newOrderStatus && targetOrder) {
+      const currentStatus = targetOrder.orderStatus || 'Booked';
+      const allowedNext = ALLOWED_STATUS_TRANSITIONS[currentStatus] || ['Confirmed', 'Cancelled'];
+      if (newOrderStatus !== currentStatus && !allowedNext.includes(newOrderStatus)) {
+        showToast(`Follow step-by-step order flow: Booked → Confirmed → Dispatched → Delivered.`, 'error');
+        return false;
+      }
+
+      if (newOrderStatus === 'Dispatched') {
+        const payMethod = String(targetOrder.paymentMethod || '').toLowerCase();
+        const isCreditOrCod = payMethod.includes('credit') || payMethod.includes('cash') || payMethod.includes('cod');
+        const effectivePayStatus = newPaymentStatus || targetOrder.paymentStatus || 'Pending';
+        if (!isCreditOrCod && effectivePayStatus !== 'Paid') {
+          showToast('Online payment (UPI/RTGS/NEFT) is still pending. Verify & mark Payment as Paid before dispatching.', 'error');
+          return false;
+        }
+      }
+    }
+
     // Intercept Dispatched status change without details -> open 3-option Dispatch Modal
     if (newOrderStatus === 'Dispatched' && !dispatchDetails) {
-      const target =
-        orders.find(o => o._id === orderId) ||
-        (selectedOrder && selectedOrder._id === orderId ? selectedOrder : null);
-      if (target) {
-        setDispatchModalOrder(target);
+      if (targetOrder) {
+        setDispatchModalOrder(targetOrder);
         return false;
       }
     }
@@ -6569,19 +6597,20 @@ function Admin() {
                                 <td style={{ padding: '10px 8px', verticalAlign: 'middle' }}>
                                   <select 
                                     value={ord.orderStatus || 'Booked'}
+                                    disabled={['Delivered', 'Cancelled'].includes(ord.orderStatus)}
                                     onChange={(e) => handleUpdateOrderStatus(ord._id, e.target.value, null)}
                                     style={{
                                       padding: '4px 8px', borderRadius: '6px', fontSize: '0.8rem', fontWeight: '700',
                                       backgroundColor: ord.orderStatus === 'Delivered' ? 'rgba(34, 197, 94, 0.14)' : ord.orderStatus === 'Dispatched' ? 'rgba(59, 130, 246, 0.14)' : ord.orderStatus === 'Cancelled' ? 'rgba(239, 68, 68, 0.14)' : 'rgba(245, 158, 11, 0.14)',
                                       color: ord.orderStatus === 'Delivered' ? '#16a34a' : ord.orderStatus === 'Dispatched' ? '#38bdf8' : ord.orderStatus === 'Cancelled' ? '#ef4444' : '#f59e0b',
-                                      border: '1px solid var(--border-medium)'
+                                      border: '1px solid var(--border-medium)',
+                                      cursor: ['Delivered', 'Cancelled'].includes(ord.orderStatus) ? 'not-allowed' : 'pointer',
+                                      opacity: ['Delivered', 'Cancelled'].includes(ord.orderStatus) ? 0.85 : 1
                                     }}
                                   >
-                                    <option value="Booked">Booked</option>
-                                    <option value="Confirmed">Confirmed</option>
-                                    <option value="Dispatched">Dispatched</option>
-                                    <option value="Delivered">Delivered</option>
-                                    <option value="Cancelled">Cancelled</option>
+                                    {(ALLOWED_STATUS_TRANSITIONS[ord.orderStatus || 'Booked'] || ['Booked', 'Confirmed', 'Cancelled']).map((st) => (
+                                      <option key={st} value={st}>{st}</option>
+                                    ))}
                                   </select>
                                   {ord.dispatchDetails?.mode && (
                                     <div style={{ fontSize: '0.7rem', color: 'var(--text-medium)', marginTop: '4px', maxWidth: '175px', lineHeight: 1.3 }}>
@@ -11958,14 +11987,13 @@ function Admin() {
                 <span style={{ fontSize: '0.85rem', fontWeight: '600' }}>Change Status:</span>
                 <select 
                   value={selectedOrder.orderStatus || 'Booked'}
+                  disabled={['Delivered', 'Cancelled'].includes(selectedOrder.orderStatus)}
                   onChange={(e) => handleUpdateOrderStatus(selectedOrder._id, e.target.value, null)}
-                  style={{ padding: '6px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.85rem' }}
+                  style={{ padding: '6px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.85rem', cursor: ['Delivered', 'Cancelled'].includes(selectedOrder.orderStatus) ? 'not-allowed' : 'pointer' }}
                 >
-                  <option value="Booked">Booked</option>
-                  <option value="Confirmed">Confirmed</option>
-                  <option value="Dispatched">Dispatched</option>
-                  <option value="Delivered">Delivered</option>
-                  <option value="Cancelled">Cancelled</option>
+                  {(ALLOWED_STATUS_TRANSITIONS[selectedOrder.orderStatus || 'Booked'] || ['Booked', 'Confirmed', 'Cancelled']).map((st) => (
+                    <option key={st} value={st}>{st}</option>
+                  ))}
                 </select>
               </div>
 
