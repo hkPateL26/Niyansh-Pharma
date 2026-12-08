@@ -1,4 +1,5 @@
 const express = require('express');
+const crypto = require('crypto');
 const router = express.Router();
 const isValidObjectId = (id) => typeof id === 'string' && /^[a-fA-F0-9]{24}$/.test(id);
 const Order = require('../models/Order');
@@ -18,7 +19,7 @@ const escapeRegex = (str) => {
 // Helper to generate unique Niyansh Tracking ID (e.g., NP-TRK-849201-4732)
 const generateTrackingIdCandidate = () => {
   const ts = Date.now().toString().slice(-6);
-  const rand = Math.floor(1000 + Math.random() * 9000);
+  const rand = crypto.randomInt(1000, 10000);
   return `NP-TRK-${ts}-${rand}`;
 };
 
@@ -30,7 +31,7 @@ const ensureUniqueTrackingId = async () => {
     });
     if (!exists) return candidate;
   }
-  return `NP-TRK-${Date.now().toString().slice(-8)}-${Math.floor(100 + Math.random() * 900)}`;
+  return `NP-TRK-${Date.now().toString().slice(-8)}-${crypto.randomInt(100, 1000)}`;
 };
 
 // Helper to validate and normalize 3-mode dispatch payload (In Person / Courier / Transport)
@@ -341,7 +342,7 @@ router.post('/', optionalProtect, async (req, res) => {
 
     const generatedOrderNumber =
       req.body.orderNumber ||
-      `NP-ORD-${Date.now().toString().slice(-6)}-${Math.floor(1000 + Math.random() * 9000)}`;
+      `NP-ORD-${Date.now().toString().slice(-6)}-${crypto.randomInt(1000, 10000)}`;
 
     const generatedTrackingId =
       (req.body.trackingId && String(req.body.trackingId).trim()) ||
@@ -413,7 +414,7 @@ router.post('/', optionalProtect, async (req, res) => {
       let paymentEntry = null;
       if (invPaid > 0) {
         paymentEntry = {
-          paymentId: paymentProof?.paymentId || `PMT-${Date.now().toString().slice(-6)}-${Math.floor(100 + Math.random() * 900)}`,
+          paymentId: paymentProof?.paymentId || `PMT-${Date.now().toString().slice(-6)}-${crypto.randomInt(100, 1000)}`,
           date: createdOrder.createdAt || new Date(),
           amount: invPaid,
           method: ledgerMethod,
@@ -424,7 +425,7 @@ router.post('/', optionalProtect, async (req, res) => {
           notes: `Checkout payment for ${createdOrder.orderNumber}`
         };
       } else if (['Pending Verification', 'In Clearing'].includes(safePaymentStatus) && submittedAmount > 0) {
-        const genPayId = paymentProof?.paymentId || `PMT-${Date.now().toString().slice(-6)}-${Math.floor(100 + Math.random() * 900)}`;
+        const genPayId = paymentProof?.paymentId || `PMT-${Date.now().toString().slice(-6)}-${crypto.randomInt(100, 1000)}`;
         paymentEntry = {
           _id: genPayId,
           paymentId: genPayId,
@@ -694,20 +695,32 @@ router.put('/:id/cancel', protect, async (req, res) => {
     }
 
     order.orderStatus = 'Cancelled';
+    order.cancelledBy = isAdmin ? 'Admin' : 'Chemist';
+    order.cancelledByName =
+      req.user?.name || req.user?.companyName || req.user?.email || (isAdmin ? 'Admin' : 'Chemist');
+    order.cancelledAt = new Date().toISOString();
     const updatedOrder = await order.save();
 
-    // Reverse unpaid ledger invoice balance for cancelled order
+    // Reverse unpaid ledger invoice balance for cancelled order & remove unpaid cancelled invoice
     try {
       const ledger = await Ledger.findOne({ retailerMobile: order.retailerMobile });
       if (ledger && Array.isArray(ledger.invoices)) {
         const inv = ledger.invoices.find((i) => i.invoiceNumber === order.orderNumber);
-        if (inv && inv.balance > 0) {
-          const unpaidAmt = inv.balance;
-          inv.balance = 0;
-          inv.amount = inv.paidAmount || 0;
-          inv.status = inv.paidAmount > 0 ? 'Paid' : 'Paid';
-          ledger.totalBilled = Math.max(0, Math.round(((ledger.totalBilled || 0) - unpaidAmt) * 100) / 100);
-          ledger.outstandingBalance = Math.max(0, Math.round(((ledger.outstandingBalance || 0) - unpaidAmt) * 100) / 100);
+        if (inv) {
+          const unpaidAmt = Math.max(0, Number(inv.balance || 0));
+          const paidAmt = Math.max(0, Number(inv.paidAmount || 0));
+          if (paidAmt === 0) {
+            const origAmount = Math.max(0, Number(inv.amount || unpaidAmt));
+            ledger.invoices = ledger.invoices.filter((i) => i.invoiceNumber !== order.orderNumber);
+            ledger.totalBilled = Math.max(0, Math.round(((ledger.totalBilled || 0) - origAmount) * 100) / 100);
+            ledger.outstandingBalance = Math.max(0, Math.round(((ledger.outstandingBalance || 0) - unpaidAmt) * 100) / 100);
+          } else if (unpaidAmt > 0) {
+            inv.balance = 0;
+            inv.amount = paidAmt;
+            inv.status = 'Paid';
+            ledger.totalBilled = Math.max(0, Math.round(((ledger.totalBilled || 0) - unpaidAmt) * 100) / 100);
+            ledger.outstandingBalance = Math.max(0, Math.round(((ledger.outstandingBalance || 0) - unpaidAmt) * 100) / 100);
+          }
           await ledger.save();
         }
       }
@@ -723,6 +736,55 @@ router.put('/:id/cancel', protect, async (req, res) => {
   } catch (error) {
     console.error('Cancel order error:', error);
     res.status(500).json({ message: 'Server error cancelling order', error: error.message });
+  }
+});
+
+// @desc    Delete an unwanted/test order (Admin only)
+// @route   DELETE /api/orders/:id
+// @access  Private / Admin with canManageOrders
+router.delete('/:id', protect, adminOnly, checkPermission('canManageOrders'), async (req, res) => {
+  try {
+    if (!isValidObjectId(req.params.id)) {
+      return res.status(404).json({ message: 'Order not found' });
+    }
+    const order = await Order.findById(req.params.id);
+    if (!order) {
+      return res.status(404).json({ message: 'Order not found' });
+    }
+
+    // Clean up unpaid invoice from Ledger if present
+    try {
+      const ledger = await Ledger.findOne({ retailerMobile: order.retailerMobile });
+      if (ledger && Array.isArray(ledger.invoices)) {
+        const inv = ledger.invoices.find((i) => i.invoiceNumber === order.orderNumber);
+        if (inv && Number(inv.paidAmount || 0) === 0) {
+          const origAmount = Math.max(0, Number(inv.amount || 0));
+          const unpaidAmt = Math.max(0, Number(inv.balance || 0));
+          ledger.invoices = ledger.invoices.filter((i) => i.invoiceNumber !== order.orderNumber);
+          ledger.totalBilled = Math.max(0, Math.round(((ledger.totalBilled || 0) - origAmount) * 100) / 100);
+          ledger.outstandingBalance = Math.max(0, Math.round(((ledger.outstandingBalance || 0) - unpaidAmt) * 100) / 100);
+          await ledger.save();
+        }
+      }
+    } catch (ledgerErr) {
+      console.warn('Notice: Order deleted but ledger cleanup skipped:', ledgerErr.message);
+    }
+
+    await Order.deleteOne({ _id: order._id });
+
+    logAuditEvent({
+      user: req.user,
+      action: 'DELETE_ORDER',
+      entityType: 'Order',
+      entityId: String(order._id),
+      details: `Deleted order ${order.orderNumber} (${order.shopName})`,
+      req,
+    });
+
+    res.json({ success: true, message: `Order ${order.orderNumber} deleted successfully` });
+  } catch (error) {
+    console.error('Delete order error:', error);
+    res.status(500).json({ message: 'Server error deleting order', error: error.message });
   }
 });
 
@@ -839,6 +901,36 @@ router.put('/:id/status', protect, adminOnly, checkPermission('canManageOrders')
 
     if (orderStatus) {
       order.orderStatus = orderStatus;
+      if (orderStatus === 'Cancelled' && currentStatus !== 'Cancelled') {
+        order.cancelledBy = 'Admin';
+        order.cancelledByName = req.user?.name || req.user?.email || 'Admin';
+        order.cancelledAt = new Date().toISOString();
+        try {
+          const ledger = await Ledger.findOne({ retailerMobile: order.retailerMobile });
+          if (ledger && Array.isArray(ledger.invoices)) {
+            const inv = ledger.invoices.find((i) => i.invoiceNumber === order.orderNumber);
+            if (inv) {
+              const unpaidAmt = Math.max(0, Number(inv.balance || 0));
+              const paidAmt = Math.max(0, Number(inv.paidAmount || 0));
+              if (paidAmt === 0) {
+                const origAmount = Math.max(0, Number(inv.amount || unpaidAmt));
+                ledger.invoices = ledger.invoices.filter((i) => i.invoiceNumber !== order.orderNumber);
+                ledger.totalBilled = Math.max(0, Math.round(((ledger.totalBilled || 0) - origAmount) * 100) / 100);
+                ledger.outstandingBalance = Math.max(0, Math.round(((ledger.outstandingBalance || 0) - unpaidAmt) * 100) / 100);
+              } else if (unpaidAmt > 0) {
+                inv.balance = 0;
+                inv.amount = paidAmt;
+                inv.status = 'Paid';
+                ledger.totalBilled = Math.max(0, Math.round(((ledger.totalBilled || 0) - unpaidAmt) * 100) / 100);
+                ledger.outstandingBalance = Math.max(0, Math.round(((ledger.outstandingBalance || 0) - unpaidAmt) * 100) / 100);
+              }
+              await ledger.save();
+            }
+          }
+        } catch (ledgerErr) {
+          console.warn('Notice: Admin status cancel ledger reversal skipped:', ledgerErr.message);
+        }
+      }
     }
 
     // Ensure every dispatched/delivered order always has a Tracking ID

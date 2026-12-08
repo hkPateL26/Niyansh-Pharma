@@ -2190,6 +2190,37 @@ function Admin() {
     return await handleUpdateOrderStatus(order._id, 'Dispatched', null, dispatchDetails);
   };
 
+  const handleDeleteOrder = async (order) => {
+    if (!order?._id) return;
+    if (!window.confirm(`Delete order ${order.orderNumber} (${order.shopName})? This will permanently remove it.`)) {
+      return;
+    }
+    const isDemoOrder = String(order._id || '').startsWith('ord-');
+    if (isDemoOrder) {
+      setOrders(prev => prev.filter(o => o._id !== order._id));
+      if (selectedOrder && selectedOrder._id === order._id) setSelectedOrder(null);
+      showToast(`Order ${order.orderNumber} removed.`);
+      return;
+    }
+    try {
+      const res = await fetch(`/api/orders/${order._id}`, {
+        method: 'DELETE',
+        headers: getAuthHeaders(),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) {
+        setOrders(prev => prev.filter(o => o._id !== order._id));
+        if (selectedOrder && selectedOrder._id === order._id) setSelectedOrder(null);
+        showToast(data.message || `Order ${order.orderNumber} deleted.`);
+      } else {
+        showToast(data.message || `Failed to delete order (${res.status})`, 'error');
+      }
+    } catch (err) {
+      console.error('Error deleting order:', err);
+      showToast('Network error while deleting order.', 'error');
+    }
+  };
+
   const getWhatsAppDispatchUrl = (order) => {
     const msg = buildOrderWhatsAppMessage(order);
     return buildWhatsAppSendUrl(order?.retailerMobile, msg);
@@ -6612,6 +6643,11 @@ function Admin() {
                                       <option key={st} value={st}>{st}</option>
                                     ))}
                                   </select>
+                                  {ord.orderStatus === 'Cancelled' && (
+                                    <div style={{ fontSize: '0.7rem', fontWeight: '700', color: '#dc2626', marginTop: '4px', lineHeight: 1.25 }}>
+                                      Cancelled by {ord.cancelledBy || 'Admin'}
+                                    </div>
+                                  )}
                                   {ord.dispatchDetails?.mode && (
                                     <div style={{ fontSize: '0.7rem', color: 'var(--text-medium)', marginTop: '4px', maxWidth: '175px', lineHeight: 1.3 }}>
                                       {formatDispatchSummary(ord)}
@@ -6750,23 +6786,29 @@ function Admin() {
                                   </button>
                                 )}
                               </div>
-                              <div style={{ display: 'flex', gap: '6px' }}>
+                              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '4px' }}>
                                 <select 
                                   value={ord.orderStatus || 'Booked'}
+                                  disabled={['Delivered', 'Cancelled'].includes(ord.orderStatus)}
                                   onChange={(e) => handleUpdateOrderStatus(ord._id, e.target.value, null)}
                                   style={{
                                     padding: '4px 8px', borderRadius: '6px', fontSize: '0.75rem', fontWeight: '700',
-                                    backgroundColor: ord.orderStatus === 'Delivered' ? 'rgba(34, 197, 94, 0.1)' : ord.orderStatus === 'Dispatched' ? 'rgba(59, 130, 246, 0.1)' : 'rgba(245, 158, 11, 0.1)',
-                                    color: ord.orderStatus === 'Delivered' ? '#16a34a' : ord.orderStatus === 'Dispatched' ? '#2563eb' : '#d97706',
-                                    border: '1px solid #cbd5e1'
+                                    backgroundColor: ord.orderStatus === 'Delivered' ? 'rgba(34, 197, 94, 0.1)' : ord.orderStatus === 'Dispatched' ? 'rgba(59, 130, 246, 0.1)' : ord.orderStatus === 'Cancelled' ? 'rgba(239, 68, 68, 0.14)' : 'rgba(245, 158, 11, 0.1)',
+                                    color: ord.orderStatus === 'Delivered' ? '#16a34a' : ord.orderStatus === 'Dispatched' ? '#2563eb' : ord.orderStatus === 'Cancelled' ? '#ef4444' : '#d97706',
+                                    border: '1px solid #cbd5e1',
+                                    cursor: ['Delivered', 'Cancelled'].includes(ord.orderStatus) ? 'not-allowed' : 'pointer',
+                                    opacity: ['Delivered', 'Cancelled'].includes(ord.orderStatus) ? 0.85 : 1
                                   }}
                                 >
-                                  <option value="Booked">Booked</option>
-                                  <option value="Confirmed">Confirmed</option>
-                                  <option value="Dispatched">Dispatched</option>
-                                  <option value="Delivered">Delivered</option>
-                                  <option value="Cancelled">Cancelled</option>
+                                  {(ALLOWED_STATUS_TRANSITIONS[ord.orderStatus || 'Booked'] || ['Booked', 'Confirmed', 'Cancelled']).map((st) => (
+                                    <option key={st} value={st}>{st}</option>
+                                  ))}
                                 </select>
+                                {ord.orderStatus === 'Cancelled' && (
+                                  <span style={{ fontSize: '0.68rem', fontWeight: '700', color: '#dc2626' }}>
+                                    Cancelled by {ord.cancelledBy || 'Admin'}
+                                  </span>
+                                )}
                               </div>
                             </div>
 
@@ -11772,6 +11814,14 @@ function Admin() {
             style={{ display: 'flex', alignItems: 'center', gap: '8px', width: '100%', padding: '8px 10px', border: 'none', borderRadius: '7px', background: 'transparent', color: '#16a34a', fontSize: '0.82rem', fontWeight: '700', cursor: 'pointer', textAlign: 'left' }}
           >
             <Phone size={14} color="#16a34a" /> Send WhatsApp
+          </button>
+          <div style={{ height: '1px', backgroundColor: 'var(--border-light, #e2e8f0)', margin: '3px 4px' }} />
+          <button
+            type="button"
+            onClick={() => { const ord = orderContextMenu.order; setOrderContextMenu(null); handleDeleteOrder(ord); }}
+            style={{ display: 'flex', alignItems: 'center', gap: '8px', width: '100%', padding: '8px 10px', border: 'none', borderRadius: '7px', background: 'rgba(239, 68, 68, 0.08)', color: '#dc2626', fontSize: '0.82rem', fontWeight: '700', cursor: 'pointer', textAlign: 'left' }}
+          >
+            <Trash2 size={14} color="#dc2626" /> Delete Order
           </button>
         </div>,
         document.body

@@ -471,33 +471,8 @@ function Header({
                 />
               </Link>
 
-              {/* Mobile Action Controls: Cart Pill, Theme Toggle & Hamburger */}
+              {/* Mobile Action Controls: Theme Toggle & Hamburger */}
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
-                <button
-                  type="button"
-                  onClick={onOpenCart}
-                  aria-label={`Open Wholesale Cart (${cartCount} items)`}
-                  style={{
-                    height: '38px',
-                    padding: cartCount > 0 ? '0 10px' : '0 9px',
-                    boxSizing: 'border-box',
-                    borderRadius: '10px',
-                    border: cartCount > 0 ? '1.5px solid #ea580c' : '1.5px solid var(--border-light)',
-                    backgroundColor: cartCount > 0 ? '#ea580c' : 'var(--bg-surface-alt)',
-                    color: cartCount > 0 ? '#ffffff' : 'var(--text-dark)',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: '5px',
-                    fontSize: '0.78rem',
-                    fontWeight: '800',
-                    cursor: 'pointer'
-                  }}
-                >
-                  <ShoppingBag size={16} />
-                  <span>{cartCount}</span>
-                </button>
-
                 <ThemeToggle />
 
                 <button 
@@ -762,32 +737,6 @@ function Header({
                 <CreditCard size={15} />
                 <span>Credit: ₹1.00L</span>
               </div>
-
-              {/* Wholesale Cart Button */}
-              <button 
-                onClick={onOpenCart}
-                style={{
-                  height: '38px',
-                  boxSizing: 'border-box',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '6px',
-                  backgroundColor: cartCount > 0 ? '#ea580c' : 'var(--bg-surface-alt, #f8fafc)',
-                  color: cartCount > 0 ? '#ffffff' : 'var(--text-dark)',
-                  border: cartCount > 0 ? '1.5px solid #ea580c' : '1.5px solid var(--border-light, #e2e8f0)',
-                  borderRadius: '8px',
-                  padding: '0 14px',
-                  cursor: 'pointer',
-                  fontWeight: '700',
-                  fontSize: '0.80rem',
-                  whiteSpace: 'nowrap',
-                  transition: 'transform 0.16s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.18s ease'
-                }}
-                title={`Wholesale Cart (${cartCount} items)`}
-              >
-                <ShoppingBag size={15} />
-                <span>Cart ({cartCount})</span>
-              </button>
 
               {/* Single Theme Toggle Button (Light ☀️ / Dark 🌙 Only) */}
               <ThemeToggle />
@@ -1067,31 +1016,8 @@ function Header({
                 </div>
               </div>
 
-              {/* Quick Cart & Command Search Buttons inside Drawer */}
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsMobileMenuOpen(false);
-                    onOpenCart?.();
-                  }}
-                  style={{
-                    padding: '10px 10px',
-                    borderRadius: '10px',
-                    border: '1px solid rgba(234, 88, 12, 0.35)',
-                    background: cartCount > 0 ? '#ea580c' : 'var(--bg-surface-alt)',
-                    color: cartCount > 0 ? '#ffffff' : 'var(--text-dark)',
-                    fontWeight: 700,
-                    fontSize: '0.82rem',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: '6px',
-                    cursor: 'pointer'
-                  }}
-                >
-                  <ShoppingBag size={16} /> Cart ({cartCount})
-                </button>
+              {/* Command Search Button inside Drawer */}
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: '8px' }}>
                 <button
                   type="button"
                   onClick={() => {

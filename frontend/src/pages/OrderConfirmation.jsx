@@ -76,6 +76,25 @@ export default function OrderConfirmation() {
 
   useEffect(() => {
     fetchLatestOrder(false);
+
+    const pollId = setInterval(() => {
+      if (typeof document === 'undefined' || document.visibilityState === 'visible') {
+        fetchLatestOrder(true);
+      }
+    }, 10000);
+
+    const onFocus = () => fetchLatestOrder(true);
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') fetchLatestOrder(true);
+    };
+    window.addEventListener('focus', onFocus);
+    document.addEventListener('visibilitychange', onVisible);
+
+    return () => {
+      clearInterval(pollId);
+      window.removeEventListener('focus', onFocus);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
   }, [fetchLatestOrder]);
 
   useLiveSync((event) => {

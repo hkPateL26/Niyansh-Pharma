@@ -112,11 +112,11 @@ export default function OutstandingLedger({ user }) {
   };
 
   // Fetch ledger data from backend API
-  const fetchLedger = async (mobile) => {
+  const fetchLedger = async (mobile, silent = false) => {
     const cleanMobile = mobile.trim();
     if (!cleanMobile) return;
 
-    setIsLoading(true);
+    if (!silent) setIsLoading(true);
     try {
       const response = await fetch(`/api/ledger/${cleanMobile}`, {
         headers: {
@@ -146,17 +146,40 @@ export default function OutstandingLedger({ user }) {
       }
     } catch (err) {
       console.error('Error loading live ledger:', err);
-      showToast('Unable to fetch latest ledger from server. Please check connection.');
+      if (!silent) {
+        showToast('Unable to fetch latest ledger from server. Please check connection.');
+      }
       setLastSyncTime(new Date());
     } finally {
-      setIsLoading(false);
+      if (!silent) setIsLoading(false);
     }
   };
 
-  // Load ledger on active mobile change
+  // Load ledger on active mobile change + silent live auto-sync (every 12s & on focus)
   useEffect(() => {
-    fetchLedger(activeMobile);
+    fetchLedger(activeMobile, false);
     localStorage.setItem('niyansh_retailer_mobile', activeMobile);
+
+    const pollId = setInterval(() => {
+      if (typeof document === 'undefined' || document.visibilityState === 'visible') {
+        fetchLedger(activeMobile, true);
+      }
+    }, 12000);
+
+    const handleVisibleSync = () => {
+      if (document.visibilityState === 'visible') {
+        fetchLedger(activeMobile, true);
+      }
+    };
+    const handleFocusSync = () => fetchLedger(activeMobile, true);
+
+    window.addEventListener('focus', handleFocusSync);
+    document.addEventListener('visibilitychange', handleVisibleSync);
+    return () => {
+      clearInterval(pollId);
+      window.removeEventListener('focus', handleFocusSync);
+      document.removeEventListener('visibilitychange', handleVisibleSync);
+    };
   }, [activeMobile]);
 
   // Handle Account Switching
@@ -508,51 +531,25 @@ Rajkot, Gujarat`);
             </h1>
           </div>
 
-          {/* Quick Account Switcher & Search Trigger */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <button
-              onClick={() => setIsSwitchAccountOpen(!isSwitchAccountOpen)}
+          {/* Live Auto-Sync Status Pill */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <span
               style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '8px',
-                padding: '10px 16px',
-                backgroundColor: '#ffffff',
-                border: '1px solid #cbd5e1',
-                borderRadius: '10px',
-                fontWeight: 700,
-                fontSize: '0.88rem',
-                color: '#0c3d6c',
-                cursor: 'pointer',
-                boxShadow: '0 2px 6px rgba(0,0,0,0.04)'
-              }}
-            >
-              <User size={16} />
-              <span>{t('ledger.switchRetailer', 'Switch Retailer')} ({ledgerData.retailerMobile})</span>
-              <ChevronDown size={14} />
-            </button>
-
-            <button
-              onClick={() => fetchLedger(activeMobile)}
-              disabled={isLoading}
-              title="Refresh ledger from server"
-              style={{
-                display: 'flex',
+                display: 'inline-flex',
                 alignItems: 'center',
                 gap: '6px',
-                padding: '10px 14px',
-                backgroundColor: '#ffffff',
-                border: '1px solid #cbd5e1',
-                borderRadius: '10px',
-                fontWeight: 600,
-                fontSize: '0.88rem',
-                color: '#475569',
-                cursor: 'pointer'
+                padding: '7px 12px',
+                backgroundColor: '#f0fdf4',
+                border: '1px solid #bbf7d0',
+                borderRadius: '999px',
+                fontWeight: 700,
+                fontSize: '0.78rem',
+                color: '#15803d',
               }}
             >
-              <RefreshCw size={15} className={isLoading ? 'animate-spin' : ''} />
-              <span className="hide-mobile">Sync</span>
-            </button>
+              <span style={{ width: '7px', height: '7px', borderRadius: '50%', backgroundColor: '#16a34a' }} />
+              Live Auto-Sync
+            </span>
           </div>
         </div>
 
@@ -1660,114 +1657,210 @@ Rajkot, Gujarat`);
             className="card animate-fade-in np-modal-shell"
             style={{
               width: '100%',
-              maxWidth: '520px',
-              maxHeight: 'min(90dvh, calc(100% - 16px))',
+              maxWidth: '500px',
+              maxHeight: 'min(92dvh, calc(100% - 16px))',
               overflowY: 'auto',
               WebkitOverflowScrolling: 'touch',
               overscrollBehavior: 'contain',
               backgroundColor: 'var(--bg-card, #ffffff)',
-              borderRadius: '14px',
-              padding: '24px',
-              boxShadow: '0 20px 40px rgba(0,0,0,0.28)'
+              borderRadius: '16px',
+              padding: '0',
+              boxShadow: '0 24px 48px rgba(15, 23, 42, 0.28)',
+              position: 'relative',
+              overflowX: 'hidden',
+              border: '1px solid rgba(12, 61, 108, 0.14)'
             }}
           >
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #e2e8f0', paddingBottom: '12px', marginBottom: '16px' }}>
+            {/* Branded Top Header */}
+            <div style={{
+              background: 'linear-gradient(135deg, #0c3d6c 0%, #0f766e 100%)',
+              color: '#ffffff',
+              padding: '18px 20px',
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'flex-start',
+              gap: '12px'
+            }}>
               <div>
-                <h3 style={{ margin: 0, color: '#0c3d6c', fontSize: '1.15rem' }}>Payment Receipt</h3>
-                <span style={{ fontSize: '0.75rem', color: '#64748b' }}>Niyansh Pharma Wholesale Distribution</span>
+                <div style={{ fontSize: '0.68rem', fontWeight: 800, letterSpacing: '1.1px', textTransform: 'uppercase', opacity: 0.85 }}>
+                  Niyansh Pharma • Official Wholesale Receipt
+                </div>
+                <h3 style={{ margin: '4px 0 0', color: '#ffffff', fontSize: '1.18rem', fontWeight: 800 }}>
+                  Payment Receipt
+                </h3>
+                <div style={{ fontSize: '0.76rem', opacity: 0.88, marginTop: '2px', fontFamily: 'monospace' }}>
+                  {selectedReceipt.paymentId}
+                </div>
               </div>
               <button
                 onClick={() => setSelectedReceipt(null)}
-                style={{ border: 'none', background: 'none', cursor: 'pointer', color: '#64748b' }}
+                aria-label="Close Receipt"
+                style={{
+                  border: '1px solid rgba(255,255,255,0.28)',
+                  background: 'rgba(255,255,255,0.14)',
+                  borderRadius: '8px',
+                  width: '32px',
+                  height: '32px',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  cursor: 'pointer',
+                  color: '#ffffff',
+                  flexShrink: 0
+                }}
               >
-                <X size={20} />
+                <X size={18} />
               </button>
             </div>
 
-            <div style={{ backgroundColor: '#f8fafc', padding: '16px', borderRadius: '10px', border: '1px solid #e2e8f0', display: 'flex', flexDirection: 'column', gap: '10px', fontSize: '0.85rem' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                <span style={{ color: '#64748b' }}>Receipt ID</span>
-                <strong style={{ fontFamily: 'monospace', color: '#0c3d6c' }}>{selectedReceipt.paymentId}</strong>
-              </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                <span style={{ color: '#64748b' }}>Retailer</span>
-                <strong>{ledgerData.shopName} ({ledgerData.retailerMobile})</strong>
-              </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                <span style={{ color: '#64748b' }}>Amount</span>
-                <strong style={{ fontSize: '1.1rem', color: isPaymentCleared(selectedReceipt) ? '#16a34a' : '#0c3d6c' }}>{formatINR(selectedReceipt.amount)}</strong>
-              </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                <span style={{ color: '#64748b' }}>Verification Status</span>
+            <div style={{ padding: '18px 20px 20px', position: 'relative' }}>
+              {/* Subtle Diagonal Watermark */}
+              <div
+                aria-hidden="true"
+                style={{
+                  position: 'absolute',
+                  inset: 0,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  pointerEvents: 'none',
+                  overflow: 'hidden',
+                  zIndex: 0
+                }}
+              >
                 <span style={{
-                  padding: '2px 8px', borderRadius: '10px', fontSize: '0.75rem', fontWeight: 800,
+                  fontSize: '2.1rem',
+                  fontWeight: 900,
+                  letterSpacing: '4px',
+                  color: 'rgba(12, 61, 108, 0.045)',
+                  transform: 'rotate(-24deg)',
+                  whiteSpace: 'nowrap',
+                  userSelect: 'none'
+                }}>
+                  NIYANSH PHARMA
+                </span>
+              </div>
+
+              {/* Amount Highlight Strip */}
+              <div style={{
+                position: 'relative',
+                zIndex: 1,
+                background: isPaymentCleared(selectedReceipt) ? 'rgba(22, 163, 74, 0.08)' : 'rgba(12, 61, 108, 0.06)',
+                border: `1px solid ${isPaymentCleared(selectedReceipt) ? 'rgba(22, 163, 74, 0.22)' : 'rgba(12, 61, 108, 0.15)'}`,
+                borderRadius: '12px',
+                padding: '14px 16px',
+                marginBottom: '14px',
+                display: 'flex',
+                flexWrap: 'wrap',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                gap: '10px'
+              }}>
+                <div>
+                  <div style={{ fontSize: '0.72rem', fontWeight: 700, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+                    Amount Received
+                  </div>
+                  <div style={{
+                    fontSize: '1.45rem',
+                    fontWeight: 900,
+                    fontVariantNumeric: 'tabular-nums',
+                    color: isPaymentCleared(selectedReceipt) ? '#15803d' : '#0c3d6c',
+                    lineHeight: 1.2
+                  }}>
+                    {formatINR(selectedReceipt.amount)}
+                  </div>
+                </div>
+                <span style={{
+                  padding: '5px 12px',
+                  borderRadius: '999px',
+                  fontSize: '0.76rem',
+                  fontWeight: 800,
                   backgroundColor: getPaymentStatusMeta(selectedReceipt.status).bg,
                   color: getPaymentStatusMeta(selectedReceipt.status).color
                 }}>
                   {getPaymentStatusMeta(selectedReceipt.status).label}
                 </span>
               </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                <span style={{ color: '#64748b' }}>Payment Mode</span>
-                <strong>{getMethodLabel(selectedReceipt.method)}{selectedReceipt.isPdc ? ' (PDC)' : ''}</strong>
-              </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                <span style={{ color: '#64748b' }}>Reference / UTR</span>
-                <span style={{ fontFamily: 'monospace' }}>{selectedReceipt.transactionRef || '-'}</span>
-              </div>
-              {selectedReceipt.bankName && (
-                <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                  <span style={{ color: '#64748b' }}>Drawer Bank</span>
-                  <span>{selectedReceipt.bankName}</span>
-                </div>
-              )}
-              {selectedReceipt.proofUrl && (
-                <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                  <span style={{ color: '#64748b' }}>Attached Proof</span>
-                  <a href={selectedReceipt.proofUrl} target="_blank" rel="noopener noreferrer" style={{ fontWeight: 700, color: '#2563eb' }}>Open Proof Photo ↗</a>
-                </div>
-              )}
-              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                <span style={{ color: '#64748b' }}>Date & Time</span>
-                <span>{new Date(selectedReceipt.date).toLocaleString('en-IN')}</span>
-              </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                <span style={{ color: '#64748b' }}>Notes / Allocation</span>
-                <span>{selectedReceipt.notes || 'FIFO Wholesale Allocation'}</span>
-              </div>
-            </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', marginTop: '16px' }}>
-              <button
-                onClick={() => {
-                  const msg = `*NIYANSH PHARMA - PAYMENT RECEIPT*\nReceipt: ${selectedReceipt.paymentId}\nAmount: ${formatINR(selectedReceipt.amount)}\nMethod: ${selectedReceipt.method}\nRef: ${selectedReceipt.transactionRef}\nShop: ${ledgerData.shopName}`;
-                  window.open(`https://api.whatsapp.com/send?phone=91${ledgerData.retailerMobile.replace(/\D/g, '')}&text=${encodeURIComponent(msg)}`, '_blank');
-                }}
-                style={{
-                  padding: '10px',
-                  borderRadius: '8px',
-                  backgroundColor: '#25D366',
-                  color: '#ffffff',
-                  fontWeight: 700,
-                  fontSize: '0.85rem',
-                  border: 'none',
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: '6px'
-                }}
-              >
-                <Share2 size={15} /> WhatsApp
-              </button>
+              <div style={{
+                position: 'relative',
+                zIndex: 1,
+                backgroundColor: '#f8fafc',
+                padding: '14px 16px',
+                borderRadius: '12px',
+                border: '1px solid #e2e8f0',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '10px',
+                fontSize: '0.84rem'
+              }}>
+                <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: '4px 12px', borderBottom: '1px dashed #e2e8f0', paddingBottom: '8px' }}>
+                  <span style={{ color: '#64748b', fontWeight: 600 }}>Retailer / Chemist</span>
+                  <strong style={{ color: '#0f172a', textAlign: 'right', wordBreak: 'break-word' }}>{ledgerData.shopName} ({ledgerData.retailerMobile})</strong>
+                </div>
+                <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: '4px 12px', borderBottom: '1px dashed #e2e8f0', paddingBottom: '8px' }}>
+                  <span style={{ color: '#64748b', fontWeight: 600 }}>Payment Mode</span>
+                  <strong style={{ color: '#0f172a' }}>{getMethodLabel(selectedReceipt.method)}</strong>
+                </div>
+                <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: '4px 12px', borderBottom: '1px dashed #e2e8f0', paddingBottom: '8px' }}>
+                  <span style={{ color: '#64748b', fontWeight: 600 }}>Reference / UTR</span>
+                  <span style={{ fontFamily: 'monospace', fontWeight: 700, color: '#0c3d6c', wordBreak: 'break-all', textAlign: 'right' }}>
+                    {selectedReceipt.transactionRef || '-'}
+                  </span>
+                </div>
+                {selectedReceipt.bankName && (
+                  <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: '4px 12px', borderBottom: '1px dashed #e2e8f0', paddingBottom: '8px' }}>
+                    <span style={{ color: '#64748b', fontWeight: 600 }}>Bank</span>
+                    <span style={{ color: '#0f172a', wordBreak: 'break-word', textAlign: 'right' }}>{selectedReceipt.bankName}</span>
+                  </div>
+                )}
+                {selectedReceipt.proofUrl && (
+                  <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: '4px 12px', borderBottom: '1px dashed #e2e8f0', paddingBottom: '8px' }}>
+                    <span style={{ color: '#64748b', fontWeight: 600 }}>Attached Proof</span>
+                    <a href={selectedReceipt.proofUrl} target="_blank" rel="noopener noreferrer" style={{ fontWeight: 700, color: '#2563eb' }}>Open Proof Photo ↗</a>
+                  </div>
+                )}
+                <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: '4px 12px', borderBottom: '1px dashed #e2e8f0', paddingBottom: '8px' }}>
+                  <span style={{ color: '#64748b', fontWeight: 600 }}>Date & Time</span>
+                  <span style={{ color: '#0f172a', fontVariantNumeric: 'tabular-nums' }}>{new Date(selectedReceipt.date).toLocaleString('en-IN')}</span>
+                </div>
+                <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: '4px 12px' }}>
+                  <span style={{ color: '#64748b', fontWeight: 600 }}>Notes / Allocation</span>
+                  <span style={{ color: '#334155', wordBreak: 'break-word', textAlign: 'right' }}>{selectedReceipt.notes || 'FIFO Wholesale Allocation'}</span>
+                </div>
+              </div>
 
-              <button
-                onClick={() => window.print()}
-                style={{
-                  padding: '10px',
-                  borderRadius: '8px',
-                  backgroundColor: '#0c3d6c',
-                  color: '#ffffff',
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: '10px', marginTop: '16px', position: 'relative', zIndex: 1 }}>
+                <button
+                  onClick={() => {
+                    const msg = `*NIYANSH PHARMA - PAYMENT RECEIPT*\nReceipt: ${selectedReceipt.paymentId}\nAmount: ${formatINR(selectedReceipt.amount)}\nMethod: ${selectedReceipt.method}\nRef: ${selectedReceipt.transactionRef}\nShop: ${ledgerData.shopName}`;
+                    window.open(`https://api.whatsapp.com/send?phone=91${ledgerData.retailerMobile.replace(/\D/g, '')}&text=${encodeURIComponent(msg)}`, '_blank');
+                  }}
+                  style={{
+                    padding: '11px 12px',
+                    borderRadius: '10px',
+                    backgroundColor: '#25D366',
+                    color: '#ffffff',
+                    fontWeight: 700,
+                    fontSize: '0.85rem',
+                    border: 'none',
+                    cursor: 'pointer',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: '6px'
+                  }}
+                >
+                  <Share2 size={15} /> WhatsApp
+                </button>
+
+                <button
+                  onClick={() => window.print()}
+                  style={{
+                    padding: '11px 12px',
+                    borderRadius: '10px',
+                    backgroundColor: '#0c3d6c',
+                    color: '#ffffff',
                   fontWeight: 700,
                   fontSize: '0.85rem',
                   border: 'none',
@@ -1780,6 +1873,7 @@ Rajkot, Gujarat`);
               >
                 <Printer size={15} /> Print Receipt
               </button>
+            </div>
             </div>
           </div>
         </div>,

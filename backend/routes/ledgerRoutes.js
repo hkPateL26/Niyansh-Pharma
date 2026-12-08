@@ -1,4 +1,5 @@
 const express = require('express');
+const crypto = require('crypto');
 const router = express.Router();
 // MySQL-backed ledger routes
 const Ledger = require('../models/Ledger');
@@ -503,7 +504,7 @@ router.post('/payment', optionalProtect, async (req, res) => {
         (validChequeDate && validChequeDate.toISOString().split('T')[0] > new Date().toISOString().split('T')[0]));
 
     const newPaymentId =
-      paymentId || `PMT-${Date.now().toString().slice(-6)}-${Math.floor(100 + Math.random() * 900)}`;
+      paymentId || `PMT-${Date.now().toString().slice(-6)}-${crypto.randomInt(100, 1000)}`;
 
     const newPayment = {
       _id: newPaymentId,
