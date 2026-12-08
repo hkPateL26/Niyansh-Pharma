@@ -348,8 +348,30 @@ _Niyansh Pharma Wholesale & Distribution • Rajkot_`;
     }
   };
 
-  // Email statement dispatch
-  const handleSendStatementEmail = () => {
+  // Email statement dispatch (via live responsive MJML backend mailer)
+  const handleSendStatementEmail = async () => {
+    try {
+      const res = await fetch('/api/ledger/send-statement', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          retailerMobile: ledgerData.retailerMobile,
+          email: ledgerData.email || '',
+          channel: 'email',
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.emailSent) {
+        showToast(`Statement email sent to ${data.recipientEmail || ledgerData.email}!`);
+        return;
+      }
+      if (data?.emailError) {
+        showToast(`Could not send email (${data.emailError})`);
+      }
+    } catch (e) {
+      console.warn('API email statement error:', e);
+    }
+
     const subject = encodeURIComponent(`Statement of Account - ${ledgerData.shopName} [Niyansh Pharma]`);
     const body = encodeURIComponent(`Dear ${ledgerData.shopName},
 
@@ -362,9 +384,6 @@ Please find below your Statement of Account with Niyansh Pharma Wholesale Distri
 • Available Credit Balance: ${formatINR(Math.max(0, (ledgerData.creditLimit || 100000) - (ledgerData.outstandingBalance || 0)))}
 
 Wholesale Bank Details:
-Axis Bank, Rajkot Main Branch
-Account Number: 923020048192019
-IFSC Code: UTIB0000123
 UPI ID: 9909923130@kotak (NIYANSH PHARMA - Kotak Mahindra Bank)
 
 For billing queries, call +91 9316566894 or reply to this email.

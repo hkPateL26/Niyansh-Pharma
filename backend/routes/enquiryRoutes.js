@@ -4,6 +4,8 @@ const jwt = require('jsonwebtoken');
 const Enquiry = require('../models/Enquiry');
 const User = require('../models/User');
 const { protect, adminOnly, checkPermission } = require('../middleware/authMiddleware');
+const { dispatchUserAndAdminEmails } = require('../utils/emailService');
+const { buildEnquiryEmails } = require('../utils/emailTemplates');
 
 // @desc    Submit a new enquiry (general message, partner, supplier, or quote cart)
 // @route   POST /api/enquiries
@@ -76,9 +78,23 @@ router.post('/', async (req, res) => {
     // We populate the products in the response for verification
     const populatedEnquiry = await Enquiry.findById(createdEnquiry._id).populate('items.product');
 
+    // Dispatch responsive MJML confirmation to user + lead alert to info@niyanshpharma.com
+    let emailStatus = { userSent: false, adminAlertSent: false };
+    try {
+      const targetEnquiry = populatedEnquiry || createdEnquiry;
+      if (!targetEnquiry.email && user?.email) {
+        targetEnquiry.email = user.email;
+      }
+      const { userMail, adminMail } = await buildEnquiryEmails(targetEnquiry);
+      emailStatus = await dispatchUserAndAdminEmails({ userMail, adminMail });
+    } catch (mailErr) {
+      console.warn('[Enquiry] Email dispatch notice:', mailErr.message);
+    }
+
     res.status(201).json({
       success: true,
       message: 'Enquiry submitted successfully',
+      emailStatus,
       enquiry: populatedEnquiry,
     });
   } catch (error) {

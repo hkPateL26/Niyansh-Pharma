@@ -2474,6 +2474,28 @@ function Admin() {
     showToast(`WhatsApp statement opened for ${ledger.shopName}!`);
   };
 
+  const handleSendStatementEmail = async (ledger) => {
+    try {
+      const res = await fetch('/api/ledger/send-statement', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
+        body: JSON.stringify({
+          retailerMobile: ledger.retailerMobile,
+          email: ledger.email || '',
+          channel: 'email',
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.emailSent) {
+        showToast(`Statement email sent to ${data.recipientEmail || ledger.email}!`, 'success');
+      } else {
+        showToast(data.emailError || data.message || 'Could not send ledger statement email', 'error');
+      }
+    } catch (err) {
+      showToast('Error sending statement email: ' + err.message, 'error');
+    }
+  };
+
   // ==========================================
   // DYNAMIC NEWS & SCHEMES HANDLERS
   // ==========================================
@@ -12102,6 +12124,13 @@ function Admin() {
                   style={{ backgroundColor: '#25D366', borderColor: '#25D366', gap: '6px' }}
                 >
                   <Phone size={14} /> Send WhatsApp Statement
+                </button>
+                <button
+                  onClick={() => handleSendStatementEmail(selectedLedger)}
+                  className="btn btn-primary btn-sm"
+                  style={{ gap: '6px' }}
+                >
+                  <Mail size={14} /> Email Statement
                 </button>
                 <button onClick={() => setSelectedLedger(null)} className="btn btn-outline btn-sm">
                   Close

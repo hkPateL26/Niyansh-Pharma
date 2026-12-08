@@ -3,8 +3,11 @@ const router = express.Router();
 const isValidObjectId = (id) => typeof id === 'string' && /^[a-fA-F0-9]{24}$/.test(id);
 const Order = require('../models/Order');
 const Ledger = require('../models/Ledger');
+const User = require('../models/User');
 const { protect, optionalProtect, adminOnly, checkPermission } = require('../middleware/authMiddleware');
 const { logAuditEvent } = require('../utils/auditLogger');
+const { dispatchEmail, dispatchUserAndAdminEmails } = require('../utils/emailService');
+const { buildOrderCreatedEmails, buildOrderDispatchTrackingEmail } = require('../utils/emailTemplates');
 
 // Helper to escape special regex characters
 const escapeRegex = (str) => {
@@ -471,9 +474,25 @@ router.post('/', optionalProtect, async (req, res) => {
     const whatsappMessage = generateWhatsAppOrderMessage(createdOrder);
     const whatsappUrl = buildWhatsAppUrl(destinationWhatsApp, whatsappMessage);
 
+    // Dispatch responsive order confirmation to chemist + new order alert to info@niyanshpharma.com
+    let emailStatus = { userSent: false, adminAlertSent: false };
+    try {
+      let recipientEmail = createdOrder.retailerEmail || req.user?.email || '';
+      if (!recipientEmail && createdOrder.retailerMobile) {
+        const linkedLedger = await Ledger.findOne({ retailerMobile: createdOrder.retailerMobile });
+        recipientEmail = linkedLedger?.email || '';
+      }
+      const orderForEmail = { ...createdOrder, retailerEmail: recipientEmail };
+      const { userMail, adminMail } = await buildOrderCreatedEmails(orderForEmail);
+      emailStatus = await dispatchUserAndAdminEmails({ userMail, adminMail });
+    } catch (mailErr) {
+      console.warn('[Order] Confirmation email notice:', mailErr.message);
+    }
+
     res.status(201).json({
       success: true,
       order: createdOrder,
+      emailStatus,
       whatsappMessage,
       whatsappUrl,
     });
@@ -797,7 +816,52 @@ router.put('/:id/status', protect, adminOnly, checkPermission('canManageOrders')
       order.paymentStatus = paymentStatus;
     }
 
-    const updatedOrder = await order.save();
+    let updatedOrder = await order.save();
+
+    // Send Tracking Number email strictly ONCE per order when dispatched / tracking assigned
+    let trackingEmailStatus = { sent: false, alreadySent: Boolean(updatedOrder.trackingEmailSentFor) };
+    const shouldSendTrackingOnce =
+      (updatedOrder.orderStatus === 'Dispatched' || Boolean(dispatchDetails)) &&
+      Boolean(updatedOrder.trackingId) &&
+      !updatedOrder.trackingEmailSentFor;
+
+    if (shouldSendTrackingOnce) {
+      try {
+        let recipientEmail = updatedOrder.retailerEmail || '';
+        if (!recipientEmail && updatedOrder.user) {
+          const linkedUser = await User.findById(updatedOrder.user);
+          recipientEmail = linkedUser?.email || '';
+        }
+        if (!recipientEmail && updatedOrder.retailerMobile) {
+          const linkedLedger = await Ledger.findOne({ retailerMobile: updatedOrder.retailerMobile });
+          recipientEmail = linkedLedger?.email || '';
+        }
+
+        if (recipientEmail) {
+          const trackingMail = await buildOrderDispatchTrackingEmail(updatedOrder);
+          const mailRes = await Promise.race([
+            dispatchEmail({
+              to: recipientEmail,
+              subject: trackingMail.subject,
+              html: trackingMail.html,
+              relayPayload: { type: 'order_dispatch_tracking', orderNumber: updatedOrder.orderNumber, trackingId: updatedOrder.trackingId },
+            }),
+            new Promise((resolve) => setTimeout(() => resolve({ success: false, error: 'Timed out' }), 8000)),
+          ]);
+          if (mailRes?.success) {
+            updatedOrder.trackingEmailSentFor = updatedOrder.trackingId;
+            updatedOrder.trackingEmailSentAt = new Date().toISOString();
+            updatedOrder = await updatedOrder.save();
+            trackingEmailStatus = { sent: true, alreadySent: false, method: mailRes.method, to: recipientEmail };
+          } else {
+            trackingEmailStatus = { sent: false, alreadySent: false, error: mailRes?.error || 'Dispatch email failed' };
+          }
+        }
+      } catch (trackMailErr) {
+        console.warn('[Order Dispatch] Tracking email notice:', trackMailErr.message);
+        trackingEmailStatus = { sent: false, alreadySent: false, error: trackMailErr.message };
+      }
+    }
 
     const dispatchSummary = updatedOrder.dispatchDetails?.mode
       ? ` via ${updatedOrder.dispatchDetails.mode} (${updatedOrder.trackingId || 'no-track'})`
@@ -815,6 +879,7 @@ router.put('/:id/status', protect, adminOnly, checkPermission('canManageOrders')
     res.json({
       success: true,
       message: 'Order status updated successfully',
+      trackingEmailStatus,
       order: updatedOrder,
     });
   } catch (error) {

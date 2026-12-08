@@ -3,8 +3,27 @@ const router = express.Router();
 // MySQL-backed ledger routes
 const Ledger = require('../models/Ledger');
 const Order = require('../models/Order');
+const User = require('../models/User');
 const { protect, optionalProtect, adminOnly, checkPermission } = require('../middleware/authMiddleware');
 const { logAuditEvent } = require('../utils/auditLogger');
+const { dispatchEmail, dispatchUserAndAdminEmails } = require('../utils/emailService');
+const {
+  buildPaymentSubmittedEmails,
+  buildPaymentVerificationEmail,
+  buildLedgerStatementEmail,
+} = require('../utils/emailTemplates');
+
+const resolveLedgerEmail = async (ledger, reqUser = null, explicitEmail = '') => {
+  const direct = String(explicitEmail || ledger?.email || reqUser?.email || '').trim().toLowerCase();
+  if (direct && direct.includes('@')) return direct;
+  const mob = String(ledger?.retailerMobile || '').replace(/\D/g, '').slice(-10);
+  if (!mob) return '';
+  try {
+    const matchedUser = await User.findOne({ phone: mob, role: { $nin: ['admin', 'superadmin'] } });
+    if (matchedUser?.email) return String(matchedUser.email).trim().toLowerCase();
+  } catch (_) {}
+  return '';
+};
 
 const round2 = (val) => Math.round((Number(val) || 0) * 100) / 100;
 
@@ -536,8 +555,24 @@ router.post('/payment', optionalProtect, async (req, res) => {
 
     const serializedLedger = serializeLedger(updatedLedger);
 
+    // Send responsive payment submission/receipt email to chemist + alert to info@niyanshpharma.com
+    let emailStatus = { userSent: false, adminAlertSent: false };
+    try {
+      const recipientEmail = await resolveLedgerEmail(updatedLedger, req.user, req.body?.email || '');
+      const ledgerForMail = { ...updatedLedger, email: recipientEmail };
+      const { userMail, adminMail } = await buildPaymentSubmittedEmails({
+        ledger: ledgerForMail,
+        payment: newPayment,
+        serializedLedger,
+      });
+      emailStatus = await dispatchUserAndAdminEmails({ userMail, adminMail });
+    } catch (mailErr) {
+      console.warn('[Ledger Payment] Email notice:', mailErr.message);
+    }
+
     res.json({
       success: true,
+      emailStatus,
       message:
         initialStatus === 'Cleared'
           ? 'Payment cleared and applied to ledger successfully'
@@ -692,8 +727,40 @@ router.put('/:mobile/payments/:paymentId/verify', protect, adminOnly, checkPermi
 
     const serialized = serializeLedger(updatedLedger);
 
+    // Notify chemist by email when admin verifies, clears, bounces, or rejects a payment
+    let emailStatus = { sent: false };
+    try {
+      const recipientEmail = await resolveLedgerEmail(updatedLedger, null, req.body?.email || '');
+      if (recipientEmail) {
+        const verifyMail = await buildPaymentVerificationEmail({
+          ledger: updatedLedger,
+          payment,
+          serializedLedger: serialized,
+          action,
+        });
+        const mailRes = await Promise.race([
+          dispatchEmail({
+            to: recipientEmail,
+            subject: verifyMail.subject,
+            html: verifyMail.html,
+            relayPayload: { type: 'payment_verify', paymentId: payment.paymentId, action },
+          }),
+          new Promise((resolve) => setTimeout(() => resolve({ success: false, error: 'Timed out' }), 8000)),
+        ]);
+        emailStatus = {
+          sent: Boolean(mailRes?.success),
+          method: mailRes?.method || null,
+          error: mailRes?.error || null,
+          to: recipientEmail,
+        };
+      }
+    } catch (mailErr) {
+      console.warn('[Ledger Verify] Email notice:', mailErr.message);
+    }
+
     res.json({
       success: true,
+      emailStatus,
       message:
         action === 'clear'
           ? `Payment ${payment.paymentId} cleared! ₹${payment.amount} deducted FIFO.`
@@ -744,9 +811,9 @@ router.put('/:mobile/hold', protect, adminOnly, checkPermission('canManageLedger
 // @access  Public
 router.post('/send-statement', async (req, res) => {
   try {
-    const { retailerMobile, mobile, channel = 'whatsapp' } = req.body;
+    const { retailerMobile, mobile, channel = 'whatsapp', email: explicitEmail = '', sendEmail = false } = req.body;
 
-    const targetMobile = (retailerMobile || mobile || '').toString().replace(/\D/g, '');
+    const targetMobile = (retailerMobile || mobile || '').toString().replace(/\D/g, '').slice(-10);
     if (!targetMobile || targetMobile.length !== 10) {
       return res.status(400).json({ message: 'Retailer mobile number must contain exactly 10 numeric digits' });
     }
@@ -756,20 +823,58 @@ router.post('/send-statement', async (req, res) => {
       return res.status(404).json({ message: `Ledger not found for retailer mobile: ${targetMobile}` });
     }
 
+    const serialized = serializeLedger(ledger);
     const statementText = buildStatementText(ledger);
     const whatsappUrl = buildWhatsAppUrl(ledger.retailerMobile, statementText);
+
+    const wantsEmail =
+      Boolean(sendEmail) ||
+      ['email', 'both'].includes(String(channel || '').toLowerCase()) ||
+      Boolean(explicitEmail);
+
+    let emailSent = false;
+    let emailMethod = null;
+    let emailError = null;
+    let recipientEmail = '';
+
+    if (wantsEmail) {
+      recipientEmail = await resolveLedgerEmail(ledger, null, explicitEmail);
+      if (!recipientEmail) {
+        emailError = 'No email address registered for this chemist ledger.';
+      } else {
+        const stmtMail = await buildLedgerStatementEmail({ ledger, serializedLedger: serialized });
+        const mailRes = await Promise.race([
+          dispatchEmail({
+            to: recipientEmail,
+            subject: stmtMail.subject,
+            html: stmtMail.html,
+            text: statementText,
+            relayPayload: { type: 'ledger_statement', mobile: ledger.retailerMobile },
+          }),
+          new Promise((resolve) => setTimeout(() => resolve({ success: false, error: 'Timed out' }), 8000)),
+        ]);
+        emailSent = Boolean(mailRes?.success);
+        emailMethod = mailRes?.method || null;
+        emailError = mailRes?.error || null;
+      }
+    }
 
     res.json({
       success: true,
       channel,
+      emailSent,
+      emailMethod,
+      emailError,
+      recipientEmail,
       statementText,
       whatsappUrl,
       retailer: {
         shopName: ledger.shopName,
         retailerMobile: ledger.retailerMobile,
-        outstandingBalance: ledger.outstandingBalance,
-        totalBilled: ledger.totalBilled,
-        totalPaid: ledger.totalPaid,
+        email: recipientEmail || ledger.email || '',
+        outstandingBalance: serialized.outstandingBalance,
+        totalBilled: serialized.totalBilled,
+        totalPaid: serialized.totalPaid,
       },
     });
   } catch (error) {

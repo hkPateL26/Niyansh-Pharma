@@ -5,6 +5,8 @@ const path = require('path');
 const fs = require('fs');
 const Career = require('../models/Career');
 const { protect, adminOnly } = require('../middleware/authMiddleware');
+const { dispatchUserAndAdminEmails } = require('../utils/emailService');
+const { buildCareerEmails } = require('../utils/emailTemplates');
 
 // Ensure uploads directory exists
 const uploadDir = path.join(__dirname, '../uploads');
@@ -106,9 +108,18 @@ router.post('/', handleUpload, async (req, res) => {
     const career = new Career(careerData);
     const savedCareer = await career.save();
 
+    let emailStatus = { userSent: false, adminAlertSent: false };
+    try {
+      const { userMail, adminMail } = await buildCareerEmails(savedCareer);
+      emailStatus = await dispatchUserAndAdminEmails({ userMail, adminMail });
+    } catch (mailErr) {
+      console.warn('[Career] Email dispatch notice:', mailErr.message);
+    }
+
     res.status(201).json({
       success: true,
       message: 'Application submitted successfully!',
+      emailStatus,
       career: savedCareer,
     });
   } catch (error) {

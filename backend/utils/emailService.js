@@ -1640,12 +1640,76 @@ ${safeDenyUrl}
   }
 }
 
+/**
+ * Dispatches an optional user confirmation email and an optional SuperAdmin alert email
+ * in parallel with a safe timeout so slow transports never stall API responses.
+ */
+async function dispatchUserAndAdminEmails({ userMail = null, adminMail = null, timeoutMs = 8000 } = {}) {
+  const cfg = await getResolvedEmailConfig();
+  const adminRecipient = cfg.superAdminEmail || 'info@niyanshpharma.com';
+
+  const tasks = [];
+  if (userMail && userMail.to) {
+    tasks.push(
+      dispatchEmail({
+        to: userMail.to,
+        subject: userMail.subject,
+        html: userMail.html,
+        text: userMail.text,
+        relayPayload: userMail.relayPayload || { type: 'user_notice' },
+      })
+    );
+  } else {
+    tasks.push(Promise.resolve({ skipped: true }));
+  }
+
+  if (adminMail && adminMail.subject && adminMail.html) {
+    tasks.push(
+      dispatchEmail({
+        to: adminMail.to || adminRecipient,
+        subject: adminMail.subject,
+        html: adminMail.html,
+        text: adminMail.text,
+        relayPayload: adminMail.relayPayload || { type: 'admin_alert' },
+      })
+    );
+  } else {
+    tasks.push(Promise.resolve({ skipped: true }));
+  }
+
+  let userRes = { success: false };
+  let adminRes = { success: false };
+  try {
+    const settled = await Promise.race([
+      Promise.allSettled(tasks),
+      new Promise((resolve) => setTimeout(() => resolve(null), timeoutMs)),
+    ]);
+    if (Array.isArray(settled)) {
+      userRes = settled[0]?.status === 'fulfilled' ? settled[0].value : { success: false, error: settled[0]?.reason?.message };
+      adminRes = settled[1]?.status === 'fulfilled' ? settled[1].value : { success: false, error: settled[1]?.reason?.message };
+    } else {
+      userRes = { success: false, error: 'Email dispatch timed out' };
+      adminRes = { success: false, error: 'Email dispatch timed out' };
+    }
+  } catch (err) {
+    userRes = { success: false, error: err.message };
+  }
+
+  return {
+    userSent: Boolean(userRes?.success),
+    adminAlertSent: Boolean(adminRes?.success),
+    method: userRes?.method || adminRes?.method || null,
+    error: (!userRes?.skipped && !userRes?.success ? userRes?.error : null) || (!adminRes?.skipped && !adminRes?.success ? adminRes?.error : null) || null,
+  };
+}
+
 module.exports = {
   getTransporter,
   getResolvedEmailConfig,
   invalidateEmailConfigCache,
   getEmailDiagnostics,
   dispatchEmail,
+  dispatchUserAndAdminEmails,
   sendAdminWelcomeEmail,
   sendChemistRegistrationPendingEmail,
   sendSuperAdminNewChemistAlertEmail,
