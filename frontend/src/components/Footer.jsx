@@ -168,14 +168,6 @@ function Footer({ compact = false }) {
                 <span className="footer-twinh-dot" aria-hidden="true"></span>
                 <span>Developed by <strong className="footer-twinh-brand">H2six</strong></span>
               </button>
-              <a
-                href="tel:+918668139528"
-                className="footer-h2six-phone"
-                title="Call Developer 1 (Hita)"
-              >
-                <Phone size={12} aria-hidden="true" />
-                <span>+91 86681 39528</span>
-              </a>
             </div>
             <div style={{ display: 'flex', gap: '14px' }}>
               <Link to="/" style={{ color: '#cbd5e1', textDecoration: 'none' }}>{t('nav.publicSite', 'Public Website')}</Link>
@@ -465,14 +457,6 @@ function Footer({ compact = false }) {
                 <span className="footer-twinh-dot" aria-hidden="true"></span>
                 <span>Developed by <strong className="footer-twinh-brand">H2six</strong></span>
               </button>
-              <a
-                href="tel:+918668139528"
-                className="footer-h2six-phone"
-                title="Call Developer 1 (Hita)"
-              >
-                <Phone size={12} aria-hidden="true" />
-                <span>+91 86681 39528</span>
-              </a>
             </div>
             <div className="footer-bottom-tagline">
               <span>Care • Quality • Trust</span>
