@@ -5,6 +5,7 @@ const Enquiry = require('../models/Enquiry');
 const User = require('../models/User');
 const SiteSetting = require('../models/SiteSetting');
 const { protect, adminOnly, checkPermission } = require('../middleware/authMiddleware');
+const { getJwtSecret } = require('../utils/jwtSecret');
 const { logAuditEvent } = require('../utils/auditLogger');
 const { dispatchEmail, dispatchUserAndAdminEmails } = require('../utils/emailService');
 const { buildEnquiryEmails, buildServiceReplyEmail } = require('../utils/emailTemplates');
@@ -27,7 +28,7 @@ router.post('/', async (req, res) => {
     if (req.headers.authorization && req.headers.authorization.startsWith('Bearer')) {
       try {
         const token = req.headers.authorization.split(' ')[1];
-        const decoded = jwt.verify(token, process.env.JWT_SECRET || 'niyansh_pharma_jwt_secret_key_2026');
+        const decoded = jwt.verify(token, getJwtSecret());
         user = await User.findById(decoded.id);
       } catch (err) {
         console.error('Token validation failed in enquiry:', err.message);
