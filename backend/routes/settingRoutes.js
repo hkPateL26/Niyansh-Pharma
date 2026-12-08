@@ -596,4 +596,88 @@ router.post('/email-test', protect, adminOnly, async (req, res) => {
   }
 });
 
+// ==========================================
+// 7. PER-SERVICE EMAIL ROUTING SETTINGS
+// ==========================================
+const DEFAULT_SERVICES_EMAIL_ROUTING = {
+  manufacturing: {
+    label: 'Contract Manufacturing',
+    notifyEmail: 'info@niyanshpharma.com',
+    autoAckUser: true,
+  },
+  partner: {
+    label: 'Distribution & Supply',
+    notifyEmail: 'info@niyanshpharma.com',
+    autoAckUser: true,
+  },
+  supplier: {
+    label: 'Third Party Manufacturing',
+    notifyEmail: 'info@niyanshpharma.com',
+    autoAckUser: true,
+  },
+  career: {
+    label: 'Career With Us',
+    notifyEmail: 'info@niyanshpharma.com',
+    autoAckUser: true,
+  },
+};
+
+router.get('/services-email-routing', protect, adminOnly, async (req, res) => {
+  try {
+    const cfg = await getResolvedEmailConfig();
+    const fallbackEmail = cfg.superAdminEmail || 'info@niyanshpharma.com';
+    const setting = await SiteSetting.findOne({ key: 'services_email_routing' });
+    const saved = setting && setting.value && typeof setting.value === 'object' ? setting.value : {};
+
+    const merged = {};
+    for (const key of Object.keys(DEFAULT_SERVICES_EMAIL_ROUTING)) {
+      const def = DEFAULT_SERVICES_EMAIL_ROUTING[key];
+      const cur = saved[key] && typeof saved[key] === 'object' ? saved[key] : {};
+      merged[key] = {
+        label: def.label,
+        notifyEmail: String(cur.notifyEmail || fallbackEmail).trim(),
+        autoAckUser: cur.autoAckUser !== false,
+      };
+    }
+
+    return res.json({ success: true, data: merged });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+router.put('/services-email-routing', protect, adminOnly, async (req, res) => {
+  try {
+    const body = req.body && typeof req.body === 'object' ? req.body : {};
+    const setting = await SiteSetting.findOne({ key: 'services_email_routing' });
+    const prev = setting && setting.value && typeof setting.value === 'object' ? setting.value : {};
+
+    const updated = {};
+    for (const key of Object.keys(DEFAULT_SERVICES_EMAIL_ROUTING)) {
+      const def = DEFAULT_SERVICES_EMAIL_ROUTING[key];
+      const incoming = body[key] && typeof body[key] === 'object' ? body[key] : {};
+      const prior = prev[key] && typeof prev[key] === 'object' ? prev[key] : {};
+      updated[key] = {
+        label: def.label,
+        notifyEmail: String(incoming.notifyEmail !== undefined ? incoming.notifyEmail : (prior.notifyEmail || def.notifyEmail)).trim(),
+        autoAckUser: incoming.autoAckUser !== undefined ? Boolean(incoming.autoAckUser) : (prior.autoAckUser !== false),
+      };
+    }
+
+    await SiteSetting.findOneAndUpdate(
+      { key: 'services_email_routing' },
+      { value: updated },
+      { upsert: true, new: true, setDefaultsOnInsert: true }
+    );
+
+    return res.json({
+      success: true,
+      message: 'Service email routing settings saved successfully.',
+      data: updated,
+    });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: 'Failed to save service routing: ' + err.message });
+  }
+});
+
 module.exports = router;

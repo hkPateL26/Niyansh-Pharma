@@ -11,7 +11,7 @@ import {
   FileSpreadsheet, ArrowLeft, ArrowRight, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Layers,
   Copy, CheckCheck, MapPin, Mail, Save, EyeOff, Shield, Users, Key, Crown, UserCheck, UserX, Camera, UserPlus,
   Zap, Activity, Cpu, Server, Terminal, Play, Globe, Volume2, VolumeX, Bell, Maximize2, Minimize2,
-  ArrowUpRight, ArrowDownRight, Menu, Pin
+  ArrowUpRight, ArrowDownRight, Menu, Pin, Factory, Handshake
 } from 'lucide-react';
 import { broadcastLiveEvent, SYNC_EVENTS } from '../utils/liveSync';
 import { useLanguage } from '../context/LanguageContext';
@@ -21,6 +21,7 @@ import AdminHeroSliderManager from '../components/AdminHeroSliderManager';
 import AdminPaymentVerificationQueue from '../components/AdminPaymentVerificationQueue';
 import AdminDispatchModal from '../components/AdminDispatchModal';
 import AdminAISettings from '../components/AdminAISettings';
+import AdminServicesHub from '../components/AdminServicesHub';
 import { OrderTrackingModal } from '../components/AnimatedOrderTracker';
 import WhatsAppTemplateModal from '../components/WhatsAppTemplateModal';
 import {
@@ -5170,13 +5171,22 @@ function Admin() {
       ]
     },
     {
+      title: 'SERVICES',
+      icon: Layers,
+      items: [
+        { id: 'service-manufacturing', label: 'Contract Manufacturing', icon: Factory, visible: (isSuperAdmin || hasPermission('canManageEnquiries')) },
+        { id: 'service-partner', label: 'Distribution & Supply', icon: Handshake, visible: (isSuperAdmin || hasPermission('canManageEnquiries')) },
+        { id: 'service-supplier', label: 'Third Party Manufacturing', icon: Shield, visible: (isSuperAdmin || hasPermission('canManageEnquiries')) },
+        { id: 'service-career', label: 'Career With Us', icon: Briefcase }
+      ]
+    },
+    {
       title: 'GOVERNANCE & HUB',
       icon: Shield,
       items: [
         { id: 'manage-admins', label: 'Manage Admins', icon: Users, visible: isSuperAdmin, onClick: () => { setActiveTab('manage-admins'); fetchAdmins(); } },
         { id: 'audit', label: 'Security & Audit', icon: ShieldCheck, visible: isSuperAdmin, onClick: () => { setActiveTab('audit'); fetchAuditLogs(1); } },
         { id: 'enquiries', label: 'Enquiries', icon: MessageSquare },
-        { id: 'careers', label: 'Careers', icon: Briefcase },
         { id: 'contact', label: 'Contact & Hub', icon: Phone }
       ]
     }
@@ -8473,6 +8483,58 @@ function Admin() {
                 )}
 
                 </div>
+              )}
+
+              {/* ==========================================
+                  DEDICATED SERVICES SECTION (4 SEPARATE SERVICE MENUS + PER-SERVICE EMAIL)
+                  ========================================== */}
+              {['service-manufacturing', 'service-partner', 'service-supplier', 'service-career'].includes(activeTab) && (
+                <ErrorBoundary title="Services & Email Routing Console">
+                  <AdminServicesHub
+                    activeServiceKey={activeTab.replace('service-', '')}
+                    onSelectService={(tabId) => setActiveTab(tabId)}
+                    enquiries={enquiries}
+                    careers={careers}
+                    token={adminToken}
+                    showToast={showToast}
+                    onUpdateEnquiryStatus={handleUpdateEnquiryStatus}
+                    onEnquiryUpdated={(updated) =>
+                      setEnquiries((prev) => prev.map((e) => (e._id === updated._id ? updated : e)))
+                    }
+                    onCareerUpdated={(updated) =>
+                      setCareers((prev) => prev.map((c) => (c._id === updated._id ? updated : c)))
+                    }
+                    onDeleteEnquiryDirect={async (id) => {
+                      try {
+                        const res = await fetch(`/api/enquiries/${id}`, { method: 'DELETE', headers: getAuthHeaders() });
+                        if (!res.ok) {
+                          const err = await res.json().catch(() => ({}));
+                          showToast(err.message || 'Failed to delete enquiry', 'error');
+                          return;
+                        }
+                        setEnquiries((prev) => prev.filter((e) => e._id !== id));
+                        showToast('Service enquiry deleted from database.', 'success');
+                      } catch (err) {
+                        showToast('Error deleting enquiry: ' + err.message, 'error');
+                      }
+                    }}
+                    onDeleteCareerDirect={async (id) => {
+                      try {
+                        const res = await fetch(`/api/careers/${id}`, { method: 'DELETE', headers: getAuthHeaders() });
+                        if (!res.ok) {
+                          const err = await res.json().catch(() => ({}));
+                          showToast(err.message || 'Failed to delete application', 'error');
+                          return;
+                        }
+                        setCareers((prev) => prev.filter((c) => c._id !== id));
+                        showToast('Career application deleted from database.', 'success');
+                      } catch (err) {
+                        showToast('Error deleting application: ' + err.message, 'error');
+                      }
+                    }}
+                    onRefreshData={fetchDashboardData}
+                  />
+                </ErrorBoundary>
               )}
 
               {/* ==========================================

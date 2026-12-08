@@ -631,6 +631,37 @@ async function buildLedgerStatementEmail({ ledger, serializedLedger }) {
   };
 }
 
+async function buildServiceReplyEmail({
+  serviceLabel = 'Wholesale Desk',
+  recipientName = 'Valued Partner',
+  subject = 'Response from Niyansh Pharma',
+  message = '',
+  statusLabel = '',
+  refId = '',
+}) {
+  const safeMsgHtml = escapeHtml(message).replace(/\r?\n/g, '<br />');
+  return {
+    subject,
+    html: await renderBrandedEmail({
+      previewText: message.slice(0, 110),
+      headerSubtitle: `Niyansh Pharma • ${serviceLabel}`,
+      bannerText: statusLabel ? `${serviceLabel.toUpperCase()} • ${statusLabel.toUpperCase()}` : serviceLabel.toUpperCase(),
+      bannerTone: 'blue',
+      greeting: `Dear ${recipientName || 'Partner'},`,
+      introHtml: `<div style="font-size:14px;line-height:1.7;color:#1e293b;">${safeMsgHtml}</div>`,
+      detailsRows: refId
+        ? [
+            { label: 'Service Department', value: serviceLabel, bold: true },
+            { label: 'Reference ID', value: refId, bold: true, color: '#0c3d6c' },
+            ...(statusLabel ? [{ label: 'Current Status', value: statusLabel, bold: true, color: '#0f766e' }] : []),
+          ]
+        : [],
+      ctaText: 'Visit Niyansh Pharma Portal',
+      ctaUrl: PORTAL_URL,
+    }),
+  };
+}
+
 module.exports = {
   renderBrandedEmail,
   buildEnquiryEmails,
@@ -640,4 +671,5 @@ module.exports = {
   buildPaymentSubmittedEmails,
   buildPaymentVerificationEmail,
   buildLedgerStatementEmail,
+  buildServiceReplyEmail,
 };

@@ -4,9 +4,11 @@ const multer = require('multer');
 const path = require('path');
 const fs = require('fs');
 const Career = require('../models/Career');
+const SiteSetting = require('../models/SiteSetting');
 const { protect, adminOnly } = require('../middleware/authMiddleware');
-const { dispatchUserAndAdminEmails } = require('../utils/emailService');
-const { buildCareerEmails } = require('../utils/emailTemplates');
+const { logAuditEvent } = require('../utils/auditLogger');
+const { dispatchEmail, dispatchUserAndAdminEmails } = require('../utils/emailService');
+const { buildCareerEmails, buildServiceReplyEmail } = require('../utils/emailTemplates');
 
 // Ensure uploads directory exists
 const uploadDir = path.join(__dirname, '../uploads');
@@ -110,8 +112,17 @@ router.post('/', handleUpload, async (req, res) => {
 
     let emailStatus = { userSent: false, adminAlertSent: false };
     try {
+      const setting = await SiteSetting.findOne({ key: 'services_email_routing' }).catch(() => null);
+      const careerRule = setting?.value?.career || null;
       const { userMail, adminMail } = await buildCareerEmails(savedCareer);
-      emailStatus = await dispatchUserAndAdminEmails({ userMail, adminMail });
+      if (careerRule?.notifyEmail && adminMail) {
+        adminMail.to = careerRule.notifyEmail;
+      }
+      const allowUserAck = careerRule ? careerRule.autoAckUser !== false : true;
+      emailStatus = await dispatchUserAndAdminEmails({
+        userMail: allowUserAck ? userMail : null,
+        adminMail,
+      });
     } catch (mailErr) {
       console.warn('[Career] Email dispatch notice:', mailErr.message);
     }
@@ -136,6 +147,99 @@ router.get('/', protect, adminOnly, async (req, res) => {
     res.json(applications);
   } catch (error) {
     res.status(500).json({ message: 'Server error', error: error.message });
+  }
+});
+
+// @desc    Update career application status
+// @route   PUT /api/careers/:id
+// @access  Private / Admin
+router.put('/:id', protect, adminOnly, async (req, res) => {
+  try {
+    const career = await Career.findById(req.params.id);
+    if (!career) {
+      return res.status(404).json({ success: false, message: 'Application not found' });
+    }
+    if (req.body?.status) {
+      career.status = String(req.body.status).trim();
+    }
+    const saved = await career.save();
+    res.json({ success: true, career: saved });
+  } catch (error) {
+    res.status(400).json({ success: false, message: 'Error updating application', error: error.message });
+  }
+});
+
+// @desc    Send direct responsive reply email to Career applicant
+// @route   POST /api/careers/:id/reply-email
+// @access  Private / Admin
+router.post('/:id/reply-email', protect, adminOnly, async (req, res) => {
+  try {
+    const career = await Career.findById(req.params.id);
+    if (!career) {
+      return res.status(404).json({ success: false, message: 'Application not found' });
+    }
+
+    const recipient = String(req.body?.to || career.email || '').trim().toLowerCase();
+    if (!recipient || !recipient.includes('@')) {
+      return res.status(400).json({ success: false, message: 'Valid applicant email is required' });
+    }
+
+    const refId = `NP-JOB-${String(career._id).slice(-6).toUpperCase()}`;
+    const subject = String(req.body?.subject || `Update on your Application for ${career.position} (${refId}) — Niyansh Pharma`).trim();
+    const message = String(req.body?.message || '').trim();
+    if (!message) {
+      return res.status(400).json({ success: false, message: 'Email message cannot be empty' });
+    }
+
+    const nextStatus = req.body?.nextStatus || career.status || 'Reviewed';
+    const mail = await buildServiceReplyEmail({
+      serviceLabel: 'Career With Us (HR Desk)',
+      recipientName: career.name || 'Candidate',
+      subject,
+      message,
+      statusLabel: nextStatus,
+      refId,
+    });
+
+    const mailRes = await dispatchEmail({
+      to: recipient,
+      subject: mail.subject,
+      html: mail.html,
+      relayPayload: { type: 'career_reply', careerId: String(career._id) },
+    });
+
+    if (!mailRes?.success) {
+      return res.status(502).json({
+        success: false,
+        emailSent: false,
+        message: mailRes?.error || 'Failed to dispatch reply email',
+      });
+    }
+
+    career.status = nextStatus;
+    career.lastEmailedAt = new Date().toISOString();
+    career.lastEmailSubject = subject;
+    const saved = await career.save();
+
+    logAuditEvent({
+      req,
+      user: req.user,
+      action: 'EMAIL_REPLY',
+      category: 'CAREER',
+      targetId: String(career._id),
+      targetName: `${career.position} • ${career.name}`,
+      details: `Sent HR email to ${recipient}: "${subject}"`,
+    });
+
+    return res.json({
+      success: true,
+      emailSent: true,
+      method: mailRes.method,
+      message: `Email sent to ${recipient}`,
+      career: saved,
+    });
+  } catch (error) {
+    return res.status(500).json({ success: false, message: 'Error sending email: ' + error.message });
   }
 });
 

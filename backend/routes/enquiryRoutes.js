@@ -3,9 +3,17 @@ const router = express.Router();
 const jwt = require('jsonwebtoken');
 const Enquiry = require('../models/Enquiry');
 const User = require('../models/User');
+const SiteSetting = require('../models/SiteSetting');
 const { protect, adminOnly, checkPermission } = require('../middleware/authMiddleware');
-const { dispatchUserAndAdminEmails } = require('../utils/emailService');
-const { buildEnquiryEmails } = require('../utils/emailTemplates');
+const { logAuditEvent } = require('../utils/auditLogger');
+const { dispatchEmail, dispatchUserAndAdminEmails } = require('../utils/emailService');
+const { buildEnquiryEmails, buildServiceReplyEmail } = require('../utils/emailTemplates');
+
+const SERVICE_ROUTING_MAP = {
+  Manufacturing: 'manufacturing',
+  Partner: 'partner',
+  Supplier: 'supplier',
+};
 
 // @desc    Submit a new enquiry (general message, partner, supplier, or quote cart)
 // @route   POST /api/enquiries
@@ -78,15 +86,31 @@ router.post('/', async (req, res) => {
     // We populate the products in the response for verification
     const populatedEnquiry = await Enquiry.findById(createdEnquiry._id).populate('items.product');
 
-    // Dispatch responsive MJML confirmation to user + lead alert to info@niyanshpharma.com
+    // Dispatch responsive MJML confirmation to user + per-service lead alert email
     let emailStatus = { userSent: false, adminAlertSent: false };
     try {
       const targetEnquiry = populatedEnquiry || createdEnquiry;
       if (!targetEnquiry.email && user?.email) {
         targetEnquiry.email = user.email;
       }
+
+      const routeKey = SERVICE_ROUTING_MAP[targetEnquiry.type];
+      let serviceRule = null;
+      if (routeKey) {
+        const setting = await SiteSetting.findOne({ key: 'services_email_routing' }).catch(() => null);
+        serviceRule = setting?.value?.[routeKey] || null;
+      }
+
       const { userMail, adminMail } = await buildEnquiryEmails(targetEnquiry);
-      emailStatus = await dispatchUserAndAdminEmails({ userMail, adminMail });
+      if (serviceRule?.notifyEmail && adminMail) {
+        adminMail.to = serviceRule.notifyEmail;
+      }
+      const allowUserAck = serviceRule ? serviceRule.autoAckUser !== false : true;
+
+      emailStatus = await dispatchUserAndAdminEmails({
+        userMail: allowUserAck ? userMail : null,
+        adminMail,
+      });
     } catch (mailErr) {
       console.warn('[Enquiry] Email dispatch notice:', mailErr.message);
     }
@@ -133,6 +157,86 @@ router.put('/:id', protect, adminOnly, checkPermission('canManageEnquiries'), as
     res.json(populated);
   } catch (error) {
     res.status(400).json({ message: 'Error updating enquiry', error: error.message });
+  }
+});
+
+// @desc    Send direct responsive reply email from Admin Services/Enquiries tab
+// @route   POST /api/enquiries/:id/reply-email
+// @access  Private / Admin with canManageEnquiries
+router.post('/:id/reply-email', protect, adminOnly, checkPermission('canManageEnquiries'), async (req, res) => {
+  try {
+    const enquiry = await Enquiry.findById(req.params.id);
+    if (!enquiry) {
+      return res.status(404).json({ success: false, message: 'Enquiry record not found' });
+    }
+
+    const recipient = String(req.body?.to || enquiry.email || '').trim().toLowerCase();
+    if (!recipient || !recipient.includes('@')) {
+      return res.status(400).json({ success: false, message: 'Valid recipient email address is required' });
+    }
+
+    const serviceLabelMap = {
+      Manufacturing: 'Contract Manufacturing',
+      Partner: 'Distribution & Supply',
+      Supplier: 'Third Party Manufacturing',
+    };
+    const serviceLabel = serviceLabelMap[enquiry.type] || enquiry.type || 'Wholesale Desk';
+    const refId = `NP-ENQ-${String(enquiry._id).slice(-6).toUpperCase()}`;
+    const subject = String(req.body?.subject || `Update on your ${serviceLabel} Enquiry (${refId}) — Niyansh Pharma`).trim();
+    const message = String(req.body?.message || '').trim();
+    if (!message) {
+      return res.status(400).json({ success: false, message: 'Email message content cannot be empty' });
+    }
+
+    const nextStatus = req.body?.nextStatus || (enquiry.status === 'Pending' ? 'Contacted' : enquiry.status);
+    const mail = await buildServiceReplyEmail({
+      serviceLabel,
+      recipientName: enquiry.name || 'Partner',
+      subject,
+      message,
+      statusLabel: nextStatus || enquiry.status,
+      refId,
+    });
+
+    const mailRes = await dispatchEmail({
+      to: recipient,
+      subject: mail.subject,
+      html: mail.html,
+      relayPayload: { type: 'service_reply', enquiryId: String(enquiry._id), service: serviceLabel },
+    });
+
+    if (!mailRes?.success) {
+      return res.status(502).json({
+        success: false,
+        emailSent: false,
+        message: mailRes?.error || 'Failed to dispatch reply email',
+      });
+    }
+
+    if (nextStatus) enquiry.status = nextStatus;
+    enquiry.lastEmailedAt = new Date().toISOString();
+    enquiry.lastEmailSubject = subject;
+    const saved = await enquiry.save();
+
+    logAuditEvent({
+      req,
+      user: req.user,
+      action: 'EMAIL_REPLY',
+      category: 'ENQUIRY',
+      targetId: String(enquiry._id),
+      targetName: `${serviceLabel} • ${enquiry.name}`,
+      details: `Sent reply email to ${recipient}: "${subject}"`,
+    });
+
+    return res.json({
+      success: true,
+      emailSent: true,
+      method: mailRes.method,
+      message: `Reply email sent to ${recipient}`,
+      enquiry: saved,
+    });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: 'Error sending reply email: ' + err.message });
   }
 });
 
