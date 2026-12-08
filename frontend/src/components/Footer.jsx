@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
 import { 
   Phone, 
@@ -10,11 +11,32 @@ import {
   ShieldCheck, 
   MessageCircle,
   ChevronRight,
-  Clock
+  Clock,
+  X,
+  Code2
 } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 import { useTheme } from '../context/ThemeContext';
 import TopBar from './TopBar';
+
+const TWINH_DEVELOPERS = [
+  {
+    name: 'Hita',
+    initial: 'H',
+    variant: 'teal',
+    whatsappDigits: '918668139528',
+    whatsappDisplay: '+91 86681 39528',
+    email: 'shihorahita863@gmail.com',
+  },
+  {
+    name: 'HariKishan Khunt',
+    initial: 'H',
+    variant: 'sky',
+    whatsappDigits: '919974442291',
+    whatsappDisplay: '+91 99744 42291',
+    email: 'haripatel267998@gmail.com',
+  },
+];
 
 function Footer({ compact = false }) {
   const { t } = useLanguage();
@@ -24,27 +46,133 @@ function Footer({ compact = false }) {
   const [subscribed, setSubscribed] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const [loading, setLoading] = useState(false);
+  const [isTwinHOpen, setIsTwinHOpen] = useState(false);
+
+  useEffect(() => {
+    if (!isTwinHOpen) return undefined;
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') setIsTwinHOpen(false);
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isTwinHOpen]);
+
+  const twinHModal = isTwinHOpen && typeof document !== 'undefined'
+    ? createPortal(
+        <div
+          className="twinh-modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="twinh-modal-title"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setIsTwinHOpen(false);
+          }}
+        >
+          <div className="twinh-modal-card">
+            <div className="twinh-modal-header">
+              <div className="twinh-modal-title-wrap">
+                <div className="twinh-modal-pill">
+                  <span className="footer-twinh-dot" aria-hidden="true"></span>
+                  <Code2 size={13} aria-hidden="true" />
+                  <span>TwinH</span>
+                </div>
+                <h3 id="twinh-modal-title" className="twinh-modal-title">
+                  Crafted with Care by TwinH
+                </h3>
+                <p className="twinh-modal-subtitle">
+                  Connect directly with the creators for web platforms &amp; software projects.
+                </p>
+              </div>
+              <button
+                type="button"
+                className="twinh-modal-close"
+                onClick={() => setIsTwinHOpen(false)}
+                aria-label="Close TwinH developer card"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <div className="twinh-dev-grid">
+              {TWINH_DEVELOPERS.map((dev) => {
+                const waText = encodeURIComponent(
+                  `Hello ${dev.name}, I saw your work on Niyansh Pharma and would like to connect.`
+                );
+                return (
+                  <div key={dev.email} className="twinh-dev-card">
+                    <div className="twinh-dev-head">
+                      <span className={`twinh-dev-avatar twinh-dev-avatar--${dev.variant}`} aria-hidden="true">
+                        {dev.initial}
+                      </span>
+                      <div className="twinh-dev-name">{dev.name}</div>
+                    </div>
+
+                    <div className="twinh-dev-links">
+                      <a
+                        href={`https://wa.me/${dev.whatsappDigits}?text=${waText}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="twinh-dev-link twinh-dev-link--wa"
+                      >
+                        <MessageCircle size={15} aria-hidden="true" />
+                        <span className="twinh-dev-link-text">
+                          <span className="twinh-dev-link-label">WhatsApp</span>
+                          <span className="twinh-dev-link-val">{dev.whatsappDisplay}</span>
+                        </span>
+                      </a>
+
+                      <a
+                        href={`mailto:${dev.email}`}
+                        className="twinh-dev-link twinh-dev-link--mail"
+                      >
+                        <Mail size={15} aria-hidden="true" />
+                        <span className="twinh-dev-link-text">
+                          <span className="twinh-dev-link-label">Email</span>
+                          <span className="twinh-dev-link-val">{dev.email}</span>
+                        </span>
+                      </a>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>,
+        document.body
+      )
+    : null;
 
   // If in compact B2B Workstation mode, display a sleek status footer to keep the workstation uncluttered
   if (compact) {
     return (
-      <footer style={{ backgroundColor: '#0f172a', color: '#94a3b8', padding: '16px 20px', borderTop: '1px solid #1e293b', fontSize: '0.82rem' }}>
-        <div className="container" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '12px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-            <span style={{ color: '#2dd4bf' }}>●</span>
-            <span>{t('footer.tagline', 'Care • Quality • Trust • Rajkot, Gujarat')}</span>
-            <span style={{ color: '#64748b' }}>• Crafted with Care by <strong style={{ color: '#2dd4bf', fontWeight: 700 }}>TwinH</strong></span>
+      <>
+        <footer style={{ backgroundColor: '#0f172a', color: '#94a3b8', padding: '16px 20px', borderTop: '1px solid #1e293b', fontSize: '0.82rem' }}>
+          <div className="container" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '12px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+              <span style={{ color: '#2dd4bf' }}>●</span>
+              <span>{t('footer.tagline', 'Care • Quality • Trust • Rajkot, Gujarat')}</span>
+              <button
+                type="button"
+                onClick={() => setIsTwinHOpen(true)}
+                className="footer-twinh-credit footer-twinh-credit--compact"
+                title="View TwinH Developer Contacts"
+              >
+                <span className="footer-twinh-dot" aria-hidden="true"></span>
+                <span>Crafted with Care by <strong className="footer-twinh-brand">TwinH</strong></span>
+              </button>
+            </div>
+            <div>
+              © 2026 {t('footer.chemistPortalRights', 'Niyansh Pharma Chemist Portal')} • {t('footer.directHelpline', 'Direct Helpline')}: <a href="tel:+919909923130" style={{ color: '#38bdf8', fontWeight: '700' }}>+91 99099 23130</a>
+            </div>
+            <div style={{ display: 'flex', gap: '14px' }}>
+              <Link to="/" style={{ color: '#cbd5e1', textDecoration: 'none' }}>{t('nav.publicSite', 'Public Website')}</Link>
+              <Link to="/products" style={{ color: '#cbd5e1', textDecoration: 'none' }}>{t('nav.products', 'All Medicines')}</Link>
+              <Link to="/quick-order" style={{ color: '#ea580c', textDecoration: 'none', fontWeight: '700' }}>{t('nav.quickOrder', 'Quick Order Pad')}</Link>
+            </div>
           </div>
-          <div>
-            © 2026 {t('footer.chemistPortalRights', 'Niyansh Pharma Chemist Portal')} • {t('footer.directHelpline', 'Direct Helpline')}: <a href="tel:+919909923130" style={{ color: '#38bdf8', fontWeight: '700' }}>+91 99099 23130</a>
-          </div>
-          <div style={{ display: 'flex', gap: '14px' }}>
-            <Link to="/" style={{ color: '#cbd5e1', textDecoration: 'none' }}>{t('nav.publicSite', 'Public Website')}</Link>
-            <Link to="/products" style={{ color: '#cbd5e1', textDecoration: 'none' }}>{t('nav.products', 'All Medicines')}</Link>
-            <Link to="/quick-order" style={{ color: '#ea580c', textDecoration: 'none', fontWeight: '700' }}>{t('nav.quickOrder', 'Quick Order Pad')}</Link>
-          </div>
-        </div>
-      </footer>
+        </footer>
+        {twinHModal}
+      </>
     );
   }
 
@@ -314,10 +442,17 @@ function Footer({ compact = false }) {
             </div>
             <div className="footer-bottom-tagline">
               <span>Care • Quality • Trust</span>
-              <span className="footer-twinh-credit" title="Designed & Developed by TwinH">
+              <button
+                type="button"
+                onClick={() => setIsTwinHOpen(true)}
+                className="footer-twinh-credit"
+                title="View TwinH Developer Contacts"
+                aria-haspopup="dialog"
+                aria-expanded={isTwinHOpen}
+              >
                 <span className="footer-twinh-dot" aria-hidden="true"></span>
                 <span>Crafted with Care by <strong className="footer-twinh-brand">TwinH</strong></span>
-              </span>
+              </button>
               <Link 
                 to="/security-check" 
                 style={{ 
@@ -337,6 +472,7 @@ function Footer({ compact = false }) {
           </div>
         </div>
       </div>
+      {twinHModal}
     </footer>
   );
 }
