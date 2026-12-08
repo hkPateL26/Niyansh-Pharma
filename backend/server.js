@@ -95,22 +95,35 @@ const apiRouter = express.Router();
 
 const shouldSkipRateLimit = () => process.env.NODE_ENV === 'test';
 
+const getClientIpKey = (req) => {
+  const cfIp = req.headers['cf-connecting-ip'];
+  if (cfIp && typeof cfIp === 'string') return cfIp.trim();
+  const xff = req.headers['x-forwarded-for'];
+  if (xff && typeof xff === 'string') return xff.split(',')[0].trim();
+  return req.ip || req.socket?.remoteAddress || 'unknown';
+};
+
 const apiLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: 400,
+  max: 500,
   standardHeaders: true,
   legacyHeaders: false,
+  validate: false,
+  keyGenerator: getClientIpKey,
   skip: shouldSkipRateLimit,
   message: { message: 'Too many requests from this IP, please try again shortly.' },
 });
 
 const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: 20,
+  max: 30,
+  skipSuccessfulRequests: true,
   standardHeaders: true,
   legacyHeaders: false,
+  validate: false,
+  keyGenerator: getClientIpKey,
   skip: shouldSkipRateLimit,
-  message: { message: 'Too many authentication attempts. Please wait 15 minutes and try again.' },
+  message: { message: 'Too many failed authentication attempts. Please wait 15 minutes and try again.' },
 });
 
 const publicFormLimiter = rateLimit({
@@ -118,6 +131,8 @@ const publicFormLimiter = rateLimit({
   max: 25,
   standardHeaders: true,
   legacyHeaders: false,
+  validate: false,
+  keyGenerator: getClientIpKey,
   skip: (req) => shouldSkipRateLimit() || req.method === 'GET' || req.method === 'OPTIONS',
   message: { message: 'Too many submissions from this IP. Please try again in a few minutes.' },
 });

@@ -53,25 +53,28 @@ function Header({
   // Dedicated Admin Header Profile & Control States
   const [adminUser, setAdminUser] = useState(() => {
     try {
+      const token = localStorage.getItem('niyansh_admin_token');
       const saved = localStorage.getItem('niyansh_admin_user');
-      return saved ? JSON.parse(saved) : null;
+      return token && saved ? JSON.parse(saved) : null;
     } catch (_) {
       return null;
     }
   });
   const [isAdminProfileOpen, setIsAdminProfileOpen] = useState(false);
-  const [isAdminRefreshing, setIsAdminRefreshing] = useState(false);
   const adminDropdownRef = useRef(null);
 
   useEffect(() => {
     const handleAdminUserUpdate = (e) => {
-      if (e && e.detail) {
-        setAdminUser(e.detail);
+      if (e && 'detail' in e) {
+        setAdminUser(e.detail || null);
       } else {
         try {
+          const token = localStorage.getItem('niyansh_admin_token');
           const saved = localStorage.getItem('niyansh_admin_user');
-          setAdminUser(saved ? JSON.parse(saved) : null);
-        } catch (_) {}
+          setAdminUser(token && saved ? JSON.parse(saved) : null);
+        } catch (_) {
+          setAdminUser(null);
+        }
       }
     };
     window.addEventListener('admin:user-updated', handleAdminUserUpdate);
@@ -251,7 +254,7 @@ function Header({
       }}>
         <div className="np-ios-statusbar-cap" aria-hidden="true" />
         <div className="container" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '6px 16px', minHeight: '58px', gap: '16px' }}>
-          {/* Brand Logo & Compliance Badges */}
+          {/* Brand Logo */}
           <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
             <Link to="/admin" aria-label="Niyansh Pharma Admin Console" style={{ display: 'flex', alignItems: 'center', textDecoration: 'none' }}>
               <img 
@@ -261,49 +264,10 @@ function Header({
                 style={{ height: '56px', width: 'auto', maxWidth: '180px', display: 'block', objectFit: 'contain' }} 
               />
             </Link>
-            <div className="admin-header-licenses" style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.72rem', color: 'var(--text-medium)' }}>
-              <span style={{ backgroundColor: 'rgba(12, 61, 108, 0.05)', border: '1px solid var(--border-light)', padding: '3px 8px', borderRadius: '6px', fontWeight: '600' }} title="Drug License: 20B GJ-RJT-264618, 21B GJ-RJT-264619">
-                D.L.: 20B / 21B
-              </span>
-              <span style={{ backgroundColor: 'rgba(12, 61, 108, 0.05)', border: '1px solid var(--border-light)', padding: '3px 8px', borderRadius: '6px', fontWeight: '600' }} title="GSTIN: 24BVXPP6108F2Z7">
-                GSTIN: 24BVXPP6108F2Z7
-              </span>
-              <span style={{ backgroundColor: 'rgba(12, 61, 108, 0.05)', border: '1px solid var(--border-light)', padding: '3px 8px', borderRadius: '6px', fontWeight: '600' }} title="Food Safety License: 20726030000567">
-                FSSAI: 20726030000567
-              </span>
-            </div>
           </div>
 
-          {/* Right Action Controls: Refresh (Icon Only), Language, Theme & Admin Profile Dropdown */}
+          {/* Right Action Controls: Language, Theme & Admin Profile Dropdown */}
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-            {/* Header Refresh Button - Strictly ICON ONLY */}
-            <button
-              type="button"
-              onClick={() => {
-                setIsAdminRefreshing(true);
-                window.dispatchEvent(new CustomEvent('admin:refresh-data'));
-                setTimeout(() => setIsAdminRefreshing(false), 800);
-              }}
-              title="Refresh Live Data"
-              aria-label="Refresh Live Data"
-              style={{
-                width: '38px',
-                height: '38px',
-                borderRadius: '50%',
-                border: '1px solid var(--border-light, #e2e8f0)',
-                backgroundColor: 'var(--bg-surface, #ffffff)',
-                color: 'var(--text-dark, #1e293b)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                cursor: 'pointer',
-                transition: 'all 0.2s ease',
-                boxShadow: '0 1px 3px rgba(0,0,0,0.04)'
-              }}
-            >
-              <RefreshCw size={17} className={isAdminRefreshing ? 'animate-spin' : ''} />
-            </button>
-
             <LanguageSelector />
             <ThemeToggle />
 

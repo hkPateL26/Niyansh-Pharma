@@ -5210,12 +5210,14 @@ function Admin() {
     };
   }, []);
 
-  // Sync admin user to header
+  // Sync admin user to header (clear header badge whenever logged out)
   useEffect(() => {
-    if (currentUser) {
-      window.dispatchEvent(new CustomEvent('admin:user-updated', { detail: currentUser }));
-    }
-  }, [currentUser]);
+    window.dispatchEvent(
+      new CustomEvent('admin:user-updated', {
+        detail: isAuthenticated && currentUser ? currentUser : null,
+      })
+    );
+  }, [isAuthenticated, currentUser]);
 
   // ==========================================
   // RENDER: LOGIN SCREEN
