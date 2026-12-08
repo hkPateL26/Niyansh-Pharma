@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
-import { Drawer } from 'vaul';
 import { 
   ShoppingBag, Search, Phone, Mail, ChevronDown, ChevronRight, Menu, X, User, LogOut, LogIn, ShieldCheck, FileText, Zap,
   Package, Flame, CreditCard, Factory, Handshake, Users, PhoneCall, Shield,
@@ -932,7 +932,7 @@ function Header({
                 type="text"
                 className="no-uppercase header-search-input"
                 data-no-uppercase="true"
-                placeholder="Search medicines, compositions... (Ctrl+K)"
+                placeholder="Search medicines & salts..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 style={{
@@ -983,26 +983,21 @@ function Header({
           </div>
         </div>
 
-        {/* Chemist Mobile Drawer (Native Vaul Sheet) */}
-        <Drawer.Root
-          direction="right"
-          open={isMobileMenuOpen}
-          onOpenChange={setIsMobileMenuOpen}
-          shouldScaleBackground={false}
-          handleOnly
-        >
-          <Drawer.Portal>
-            <Drawer.Overlay className="np-vaul-overlay np-vaul-side-overlay" />
-            <Drawer.Content
+        {/* Chemist Mobile Drawer (Rock-Solid Portal Slide-Over) */}
+        {isMobileMenuOpen && typeof document !== 'undefined' && createPortal(
+          <div
+            className="np-vaul-overlay np-vaul-side-overlay"
+            style={{ position: 'fixed', inset: 0, zIndex: 10065, backgroundColor: 'rgba(15, 23, 42, 0.55)', backdropFilter: 'blur(3px)' }}
+            onClick={() => setIsMobileMenuOpen(false)}
+          >
+            <aside
               data-lenis-prevent
-              className="mobile-nav-drawer np-vaul-side-drawer"
+              role="dialog"
+              aria-modal="true"
               aria-label="B2B Workstation Navigation Menu"
+              className="mobile-nav-drawer np-clean-side-drawer"
+              onClick={(e) => e.stopPropagation()}
             >
-              <Drawer.Title className="np-sr-only">B2B Workstation Navigation</Drawer.Title>
-              <Drawer.Description className="np-sr-only">
-                Chemist portal links, wholesale ordering, ledger, and account controls
-              </Drawer.Description>
-
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingBottom: '14px', borderBottom: '1px solid var(--border-light)' }}>
                 <span style={{ fontWeight: '800', color: 'var(--primary-blue)', fontSize: '1rem' }}>{t('nav.b2bWorkstation', 'B2B Workstation')}</span>
                 <button type="button" onClick={() => setIsMobileMenuOpen(false)} style={{ width: '40px', height: '40px', borderRadius: '50%', border: '1px solid var(--border-light)', background: 'var(--bg-main)', color: 'var(--text-dark)', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }} aria-label="Close menu"><X size={20} /></button>
@@ -1059,9 +1054,10 @@ function Header({
                   <LogOut size={16} /> {t('nav.logout', 'Sign Out')}
                 </button>
               </div>
-            </Drawer.Content>
-          </Drawer.Portal>
-        </Drawer.Root>
+            </aside>
+          </div>,
+          document.body
+        )}
 
         <MobileSubHeader isStandalone={isStandalone} cartCount={cartCount} onOpenCart={onOpenCart} />
       </header>
@@ -1094,7 +1090,7 @@ function Header({
                 type="text"
                 className="no-uppercase header-search-input"
                 data-no-uppercase="true"
-                placeholder="Search medicines, compositions... (Ctrl+K)"
+                placeholder="Search medicines & salts..."
                 value={searchTerm}
                 onChange={(e) => {
                   setSearchTerm(e.target.value);
@@ -1592,26 +1588,21 @@ function Header({
         </div>
       </nav>
 
-      {/* Mobile Drawer Menu (Native Vaul Sheet) */}
-      <Drawer.Root
-        direction="right"
-        open={isMobileMenuOpen}
-        onOpenChange={setIsMobileMenuOpen}
-        shouldScaleBackground={false}
-        handleOnly
-      >
-        <Drawer.Portal>
-          <Drawer.Overlay className="np-vaul-overlay np-vaul-side-overlay" />
-          <Drawer.Content
+      {/* Mobile Drawer Menu (Rock-Solid Portal Slide-Over) */}
+      {isMobileMenuOpen && typeof document !== 'undefined' && createPortal(
+        <div
+          className="np-vaul-overlay np-vaul-side-overlay"
+          style={{ position: 'fixed', inset: 0, zIndex: 10065, backgroundColor: 'rgba(15, 23, 42, 0.55)', backdropFilter: 'blur(3px)' }}
+          onClick={() => setIsMobileMenuOpen(false)}
+        >
+          <aside
             data-lenis-prevent
-            className="mobile-nav-drawer np-vaul-side-drawer"
+            role="dialog"
+            aria-modal="true"
             aria-label="Mobile Navigation Menu"
+            className="mobile-nav-drawer np-clean-side-drawer"
+            onClick={(e) => e.stopPropagation()}
           >
-            <Drawer.Title className="np-sr-only">Mobile Navigation Menu</Drawer.Title>
-            <Drawer.Description className="np-sr-only">
-              Navigate Niyansh Pharma catalog, chemist login, services, and WhatsApp wholesale desk
-            </Drawer.Description>
-
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingBottom: '14px', borderBottom: '1px solid var(--border-light)' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                 <img src={headerLogo} alt="Niyansh Pharma" className="header-brand-logo" style={{ height: '44px', width: 'auto', maxWidth: '150px', borderRadius: '4px', objectFit: 'contain' }} />
@@ -1840,9 +1831,10 @@ function Header({
             <div style={{ marginTop: 'auto', paddingTop: '15px', borderTop: '1px solid var(--border-light)', textAlign: 'center', fontSize: '0.78rem', color: 'var(--text-light)' }}>
               <span>© {new Date().getFullYear()} Niyansh Pharma B2B</span>
             </div>
-          </Drawer.Content>
-        </Drawer.Portal>
-      </Drawer.Root>
+          </aside>
+        </div>,
+        document.body
+      )}
 
       <MobileSubHeader isStandalone={isStandalone} cartCount={cartCount} onOpenCart={onOpenCart} />
     </header>

@@ -552,7 +552,7 @@ export default function Checkout({ cartItems = [], updateQuantity, removeFromCar
           {/* LEFT COLUMN: Store Info, Delivery Address, Dispatch Method, Payment Mode */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: '18px', minWidth: 0 }}>
             {/* Section 1: Chemist Store & Delivery Address */}
-            <div ref={addressSectionRef} style={{ backgroundColor: 'var(--bg-card)', borderRadius: '14px', border: '1px solid var(--border-light)', padding: '20px', boxShadow: '0 2px 10px rgba(0,0,0,0.03)' }}>
+            <div ref={addressSectionRef} style={{ backgroundColor: 'var(--bg-card)', borderRadius: '14px', border: '1px solid var(--border-light)', padding: 'clamp(14px, 3vw, 20px)', boxShadow: '0 2px 10px rgba(0,0,0,0.03)' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '16px', paddingBottom: '10px', borderBottom: '1px solid var(--border-light)' }}>
                 <div style={{ width: '34px', height: '34px', borderRadius: '9px', backgroundColor: '#eff6ff', color: 'var(--primary-blue)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                   <MapPin size={18} />
