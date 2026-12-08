@@ -245,7 +245,7 @@ function ProductDetail({ addToCart }) {
               boxSizing: 'border-box',
               boxShadow: '0 4px 20px rgba(0, 0, 0, 0.03)'
             }}>
-              {product.featured && (
+              {Boolean(product.featured) && (
                 <span style={{
                   position: 'absolute', top: '12px', left: '12px',
                   backgroundColor: '#fef3c7', color: '#b45309',

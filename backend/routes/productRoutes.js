@@ -587,7 +587,7 @@ router.get('/', async (req, res) => {
 
     let findQuery = Product.find(query).sort(sortOptions).skip(skip).limit(limitNum);
     if (req.query.fields === 'catalog') {
-      findQuery = findQuery.select('name brand company category subCategory sku price mrp stockQuantity inStock packing composition form manufacturer rackId batchNumber hsnCode purchaseGst salesGst expiryDate scheme qualitySpecs unitsPerBox minReorderQty imageUrl images featured isOurProduct isActive');
+      findQuery = findQuery.select('name brand company category subCategory sku price mrp stockQuantity inStock packing composition form manufacturer rackId batchNumber hsnCode purchaseGst salesGst gstRate expiryDate scheme qualitySpecs unitsPerBox minReorderQty imageUrl images featured isOurProduct isActive');
     }
 
     const [total, rawProducts, activeCount, outOfStockCount, featuredCount] = await Promise.all([

@@ -7752,7 +7752,7 @@ function Admin() {
                               {displayedTableProducts.map((p) => {
                                 const photoUrl = (p.images && p.images.length > 0) ? p.images[0] : (p.imageUrl || '');
                                 const hasMultiplePhotos = p.images && p.images.length > 1;
-                                const isOutOfStock = !p.inStock || (p.stockQuantity !== undefined && p.stockQuantity <= 0);
+                                const isOutOfStock = !p.inStock || (p.stockQuantity !== undefined && p.stockQuantity !== null && Number(p.stockQuantity) <= 0);
                                 const discountPercent = p.mrp && p.price && p.mrp > p.price ? Math.round(((p.mrp - p.price) / p.mrp) * 100) : 0;
 
                                 const isTargetedForDelete = deleteConfirm?.type === 'product' && deleteConfirm?.id === p._id;
@@ -7790,12 +7790,12 @@ function Admin() {
                                         <div style={{ minWidth: 0, flex: 1 }}>
                                           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                                             <span style={{ fontWeight: '700', color: 'var(--text-dark)', fontSize: '0.94rem' }}>{p.name}</span>
-                                            {p.featured && (
+                                            {Boolean(p.featured) && (
                                               <span style={{ backgroundColor: '#fef3c7', color: '#b45309', fontSize: '0.68rem', fontWeight: '700', padding: '1px 6px', borderRadius: '4px', display: 'inline-flex', alignItems: 'center', gap: '2px' }}>
                                                 <Star size={10} fill="#b45309" /> Featured
                                               </span>
                                             )}
-                                            {p.isOurProduct && /niyansh/i.test(p.manufacturer || '') && (
+                                            {Boolean(p.isOurProduct) && /niyansh/i.test(p.manufacturer || '') && (
                                               <span style={{ backgroundColor: '#dcfce7', color: '#15803d', fontSize: '0.68rem', fontWeight: '700', padding: '1px 6px', borderRadius: '4px' }}>
                                                 ★ Our Brand
                                               </span>
@@ -7833,11 +7833,16 @@ function Admin() {
                                         {cleanPharmaText(p.category, 'Pharma Products')}
                                       </div>
                                       <div style={{ display: 'flex', alignItems: 'center', gap: '4px', marginTop: '3px', flexWrap: 'wrap' }}>
-                                        {(p.salesGst !== undefined || p.gstRate !== undefined) && (
-                                          <span style={{ fontSize: '0.7rem', backgroundColor: '#dcfce7', color: '#166534', padding: '1px 5px', borderRadius: '4px', fontWeight: '700' }}>
-                                            GST: {p.salesGst !== undefined ? p.salesGst : p.gstRate}%
-                                          </span>
-                                        )}
+                                        {(() => {
+                                          const resolvedGst = (p.salesGst !== undefined && p.salesGst !== null && p.salesGst !== '')
+                                            ? p.salesGst
+                                            : ((p.gstRate !== undefined && p.gstRate !== null && p.gstRate !== '') ? p.gstRate : 12);
+                                          return (
+                                            <span style={{ fontSize: '0.7rem', backgroundColor: '#dcfce7', color: '#166534', padding: '1px 5px', borderRadius: '4px', fontWeight: '700' }}>
+                                              GST: {resolvedGst}%
+                                            </span>
+                                          );
+                                        })()}
                                         {p.hsnCode && (
                                           <span style={{ fontSize: '0.7rem', backgroundColor: '#f1f5f9', color: '#475569', padding: '1px 5px', borderRadius: '4px' }}>
                                             HSN: {p.hsnCode}
@@ -8003,7 +8008,7 @@ function Admin() {
                                 <div style={{ flex: 1, minWidth: 0 }}>
                                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px' }}>
                                     <span style={{ fontWeight: '800', color: 'var(--text-dark)', fontSize: '0.98rem', lineHeight: '1.3' }}>{p.name}</span>
-                                    {p.featured && (
+                                    {Boolean(p.featured) && (
                                       <span style={{ backgroundColor: '#fef3c7', color: '#b45309', fontSize: '0.68rem', fontWeight: '800', padding: '2px 6px', borderRadius: '4px', flexShrink: 0, display: 'inline-flex', alignItems: 'center', gap: '2px' }}>
                                         <Star size={10} fill="#b45309" /> Featured
                                       </span>
@@ -8047,11 +8052,16 @@ function Admin() {
                                     HSN: {p.hsnCode}
                                   </span>
                                 )}
-                                {(p.salesGst !== undefined || p.gstRate !== undefined) && (
-                                  <span style={{ backgroundColor: '#dcfce7', color: '#166534', padding: '2px 7px', borderRadius: '4px', fontWeight: '700' }}>
-                                    GST: {p.salesGst !== undefined ? p.salesGst : p.gstRate}%
-                                  </span>
-                                )}
+                                {(() => {
+                                  const resolvedGst = (p.salesGst !== undefined && p.salesGst !== null && p.salesGst !== '')
+                                    ? p.salesGst
+                                    : ((p.gstRate !== undefined && p.gstRate !== null && p.gstRate !== '') ? p.gstRate : 12);
+                                  return (
+                                    <span style={{ backgroundColor: '#dcfce7', color: '#166534', padding: '2px 7px', borderRadius: '4px', fontWeight: '700' }}>
+                                      GST: {resolvedGst}%
+                                    </span>
+                                  );
+                                })()}
                               </div>
 
                               {/* Commercial Matrix: Price & Stock Controls */}
@@ -8275,11 +8285,16 @@ function Admin() {
                                     HSN: {p.hsnCode}
                                   </span>
                                 )}
-                                {(p.salesGst !== undefined || p.gstRate !== undefined) && (
-                                  <span style={{ fontSize: '0.7rem', backgroundColor: '#dcfce7', color: '#166534', padding: '1px 5px', borderRadius: '3px', fontWeight: '700' }}>
-                                    GST: {p.salesGst !== undefined ? p.salesGst : p.gstRate}%
-                                  </span>
-                                )}
+                                {(() => {
+                                  const resolvedGst = (p.salesGst !== undefined && p.salesGst !== null && p.salesGst !== '')
+                                    ? p.salesGst
+                                    : ((p.gstRate !== undefined && p.gstRate !== null && p.gstRate !== '') ? p.gstRate : 12);
+                                  return (
+                                    <span style={{ fontSize: '0.7rem', backgroundColor: '#dcfce7', color: '#166534', padding: '1px 5px', borderRadius: '3px', fontWeight: '700' }}>
+                                      GST: {resolvedGst}%
+                                    </span>
+                                  );
+                                })()}
                                 {p.expiryDate && (
                                   <span style={{ fontSize: '0.7rem', backgroundColor: '#fee2e2', color: '#991b1b', padding: '1px 5px', borderRadius: '3px', fontWeight: '600' }}>
                                     Exp: {formatPharmaExpiry(p.expiryDate)}

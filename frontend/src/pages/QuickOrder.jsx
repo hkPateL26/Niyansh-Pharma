@@ -963,7 +963,8 @@ function QuickOrder() {
         const lineSubtotal = Math.round(itemUnits * unitPrice * 100) / 100;
         taxableSubtotal += lineSubtotal;
 
-        const gstRate = product.gstRate !== undefined ? parseFloat(product.gstRate) : 12;
+        const rawGst = product.salesGst ?? product.gstRate;
+        const gstRate = (rawGst !== undefined && rawGst !== null && rawGst !== '' && !isNaN(parseFloat(rawGst))) ? parseFloat(rawGst) : 12;
         const lineGst = Math.round(((lineSubtotal * gstRate) / 100) * 100) / 100;
 
         if (gstRate === 18) {
@@ -1887,7 +1888,8 @@ function QuickOrder() {
                         const effectivePtr = getEffectivePtr(product);
                         const effectiveMrp = getEffectiveMrp(product);
                         const lineSubtotal = Math.round(totalUnits * effectivePtr * 100) / 100;
-                        const lineGst = Math.round((lineSubtotal * (product.gstRate || 12) / 100) * 100) / 100;
+                        const prodGst = (product.salesGst ?? product.gstRate) !== undefined && (product.salesGst ?? product.gstRate) !== null && (product.salesGst ?? product.gstRate) !== '' ? Number(product.salesGst ?? product.gstRate) : 12;
+                        const lineGst = Math.round((lineSubtotal * prodGst / 100) * 100) / 100;
                         const lineTotal = Math.round((lineSubtotal + lineGst) * 100) / 100;
                         const cleanComp = cleanPharmaText(product.composition, '');
                         const cleanCompany = cleanPharmaText(product.company || product.brand, 'Daxia Healthcare');
@@ -2225,7 +2227,8 @@ function QuickOrder() {
                   const effectivePtr = getEffectivePtr(product);
                   const effectiveMrp = getEffectiveMrp(product);
                   const lineSubtotal = Math.round(totalUnits * effectivePtr * 100) / 100;
-                  const lineGst = Math.round((lineSubtotal * (product.gstRate || 12) / 100) * 100) / 100;
+                  const prodGst = (product.salesGst ?? product.gstRate) !== undefined && (product.salesGst ?? product.gstRate) !== null && (product.salesGst ?? product.gstRate) !== '' ? Number(product.salesGst ?? product.gstRate) : 12;
+                  const lineGst = Math.round((lineSubtotal * prodGst / 100) * 100) / 100;
                   const lineTotal = Math.round((lineSubtotal + lineGst) * 100) / 100;
                   const cleanComp = cleanPharmaText(product.composition, '');
                   const cleanCompany = cleanPharmaText(product.company || product.brand, 'Daxia Healthcare');

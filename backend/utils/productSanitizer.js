@@ -21,6 +21,12 @@ function isNiyanshManufacturer(manufacturer) {
   return /niyansh/i.test(manufacturer.trim());
 }
 
+function parseGstValue(val) {
+  if (val === undefined || val === null || val === '') return null;
+  const num = Number(val);
+  return Number.isFinite(num) && num >= 0 ? num : null;
+}
+
 function sanitizeProduct(product, options = {}) {
   if (!product || typeof product !== 'object') return product;
   const { preserveRawPrice = false } = options;
@@ -39,6 +45,13 @@ function sanitizeProduct(product, options = {}) {
       : (effectiveMrp > 0 ? roundCurrency(effectiveMrp * 0.70) : 0));
 
   const fallbackCompany = cleanStringField(product.brand, 'Daxia Healthcare');
+  const resolvedSalesGst = parseGstValue(product.salesGst) ?? parseGstValue(product.gstRate) ?? 12;
+  const resolvedPurchaseGst = parseGstValue(product.purchaseGst) ?? resolvedSalesGst;
+  const rawStock = (product.stockQuantity !== undefined && product.stockQuantity !== null && product.stockQuantity !== '')
+    ? Number(product.stockQuantity)
+    : 100;
+  const resolvedUnitsPerBox = Number(product.unitsPerBox) > 0 ? Number(product.unitsPerBox) : 10;
+  const resolvedMinReorder = Number(product.minReorderQty) > 0 ? Number(product.minReorderQty) : 1;
 
   return {
     ...product,
@@ -48,8 +61,19 @@ function sanitizeProduct(product, options = {}) {
     composition: cleanStringField(product.composition, ''),
     form: cleanStringField(product.form, 'Tablet'),
     packing: cleanStringField(product.packing, '10 x 10 Tablets'),
+    hsnCode: cleanStringField(product.hsnCode, ''),
     price: effectivePrice,
     mrp: effectiveMrp,
+    salesGst: resolvedSalesGst,
+    gstRate: resolvedSalesGst,
+    purchaseGst: resolvedPurchaseGst,
+    stockQuantity: Number.isFinite(rawStock) ? rawStock : 100,
+    unitsPerBox: resolvedUnitsPerBox,
+    minReorderQty: resolvedMinReorder,
+    featured: product.featured === true || product.featured === 1,
+    isOurProduct: product.isOurProduct === true || product.isOurProduct === 1,
+    inStock: product.inStock !== false && product.inStock !== 0,
+    isActive: product.isActive !== false && product.isActive !== 0,
   };
 }
 
