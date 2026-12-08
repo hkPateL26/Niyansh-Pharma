@@ -5487,9 +5487,10 @@ function Admin() {
                   if (isDrawer) setIsMobileNavOpen(false);
                 }}
                 className={`admin-glass-nav-btn ${isActive ? 'active' : ''}`}
+                style={{ display: 'flex', alignItems: 'center', gap: '10px' }}
                 title={itemUnseen > 0 ? `${item.label} (${itemUnseen} new)` : item.label}
               >
-                <ItemIcon size={18} className="nav-icon" />
+                <ItemIcon size={18} className="nav-icon" style={{ flexShrink: 0 }} />
                 {!isExpanded && itemUnseen > 0 && (
                   <span
                     className="admin-notify-dot"
@@ -5732,102 +5733,43 @@ function Admin() {
               </button>
             </div>
           )}
-          {/* Mobile & Tablet Responsive Horizontal Tab Bar */}
-          <div className="admin-mobile-tabs-bar" style={{ marginBottom: '18px' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          {/* Mobile & Tablet Clean Header Bar (All tabs stay inside Menu Sidebar) */}
+          <div className="admin-mobile-tabs-bar" style={{ marginBottom: '16px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
                 <button
                   type="button"
                   onClick={() => setIsMobileNavOpen(true)}
                   className="btn btn-outline btn-sm"
-                  style={{ padding: '6px 12px', height: '34px', gap: '6px', borderRadius: '10px', fontWeight: '700' }}
+                  style={{ padding: '6px 12px', height: '36px', gap: '6px', borderRadius: '10px', fontWeight: '700', whiteSpace: 'nowrap', flexShrink: 0 }}
                   title="Open Navigation Menu"
                 >
                   <Menu size={16} /> <span>Menu</span>
                 </button>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                  <div style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#22c55e', animation: 'pulse 2s infinite' }}></div>
-                  <strong style={{ fontSize: '0.9rem', color: 'var(--text-dark)' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', minWidth: 0 }}>
+                  <div style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#22c55e', animation: 'pulse 2s infinite', flexShrink: 0 }}></div>
+                  <strong style={{ fontSize: '0.88rem', color: 'var(--text-dark)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                     {isSuperAdmin ? 'Super Admin' : 'Admin'}
                   </strong>
                 </div>
               </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
                 <button
                   onClick={fetchDashboardData}
                   className="btn btn-outline btn-sm"
-                  style={{ padding: '4px 10px', fontSize: '0.75rem', gap: '4px', height: '32px', borderRadius: '8px' }}
+                  style={{ padding: '0 10px', fontSize: '0.78rem', gap: '4px', height: '34px', borderRadius: '8px' }}
                   title="Refresh Live Data"
                 >
-                  <RefreshCw size={12} className={isLoading ? 'animate-spin' : ''} />
+                  <RefreshCw size={13} className={isLoading ? 'animate-spin' : ''} />
                 </button>
                 <button
                   onClick={handleLogout}
                   className="btn btn-sm"
-                  style={{ padding: '4px 10px', fontSize: '0.75rem', color: '#ef4444', backgroundColor: '#fee2e2', border: 'none', borderRadius: '8px', fontWeight: '700', display: 'flex', alignItems: 'center', gap: '4px', height: '32px' }}
+                  style={{ padding: '0 10px', fontSize: '0.78rem', color: '#ef4444', backgroundColor: '#fee2e2', border: 'none', borderRadius: '8px', fontWeight: '700', display: 'flex', alignItems: 'center', gap: '4px', height: '34px', whiteSpace: 'nowrap' }}
                 >
-                  <LogOut size={12} /> Exit
+                  <LogOut size={13} /> Exit
                 </button>
               </div>
-            </div>
-
-            <div className="admin-mobile-tabs-scroll">
-              <button onClick={() => setActiveTab('overview')} className={`admin-tab-chip ${activeTab === 'overview' ? 'active' : ''}`}>
-                <LayoutDashboard size={14} /> Overview
-              </button>
-              {(isSuperAdmin || hasPermission('canManageEnquiries') || hasPermission('canManageOrders')) && (
-                <button 
-                  onClick={() => { markTabSeen('chemists'); setActiveTab('chemists'); }} 
-                  className={`admin-tab-chip ${activeTab === 'chemists' ? 'active' : ''}`}
-                  style={{ backgroundColor: activeTab === 'chemists' ? '#0f766e' : '#f0fdfa', color: activeTab === 'chemists' ? '#fff' : '#0f766e', border: '1px solid #99f6e4', fontWeight: '700', gap: '6px' }}
-                >
-                  <Building2 size={14} /> Chemists KYC
-                  {(unseenByTab.chemists || 0) > 0 && <span className="admin-notify-dot" />}
-                </button>
-              )}
-              <button onClick={() => { markTabSeen('orders'); setActiveTab('orders'); }} className={`admin-tab-chip ${activeTab === 'orders' ? 'active' : ''}`} style={{ gap: '6px' }}>
-                <Package size={14} /> {t('admin.tabOrders', 'Orders')} ({orders.length})
-                {(unseenByTab.orders || 0) > 0 && <span className="admin-notify-dot" />}
-              </button>
-              {(isSuperAdmin || hasPermission('canManageLedgers')) && (
-                <button onClick={() => { markTabSeen('ledgers'); setActiveTab('ledgers'); }} className={`admin-tab-chip ${activeTab === 'ledgers' ? 'active' : ''}`} style={{ gap: '6px' }}>
-                  <CreditCard size={14} /> {t('admin.tabLedgers', 'Ledgers')} {pendingPaymentsSummary.totalPendingCount > 0 ? `(${pendingPaymentsSummary.totalPendingCount} Verify)` : overdueLedgersCount > 0 ? `(${overdueLedgersCount} Due)` : `(${ledgers.length})`}
-                  {(unseenByTab.ledgers || 0) > 0 && <span className="admin-notify-dot" />}
-                </button>
-              )}
-              <button onClick={() => setActiveTab('products')} className={`admin-tab-chip ${activeTab === 'products' ? 'active' : ''}`}>
-                <ShoppingBag size={14} /> {t('admin.tabProducts', 'Products')} ({productStats.totalProducts || products.length})
-              </button>
-              <button onClick={() => setActiveTab('hero-slider')} className={`admin-tab-chip ${activeTab === 'hero-slider' ? 'active' : ''}`}>
-                <ImageIcon size={14} /> Hero Slider
-              </button>
-              <button 
-                onClick={() => { setActiveTab('traffic'); fetchVisitorAnalytics(); }} 
-                className={`admin-tab-chip ${activeTab === 'traffic' ? 'active' : ''}`}
-                style={{
-                  backgroundColor: activeTab === 'traffic' ? '#ecfdf5' : undefined,
-                  color: activeTab === 'traffic' ? '#059669' : undefined,
-                  borderColor: activeTab === 'traffic' ? '#a7f3d0' : undefined,
-                  fontWeight: activeTab === 'traffic' ? '700' : undefined
-                }}
-              >
-                <Globe size={14} color="#10b981" /> Live Traffic
-              </button>
-              {isSuperAdmin && (
-                <button 
-                  onClick={() => { setActiveTab('manage-admins'); fetchAdmins(); }} 
-                  className={`admin-tab-chip ${activeTab === 'manage-admins' ? 'active' : ''}`}
-                  style={{ backgroundColor: activeTab === 'manage-admins' ? '#f59e0b' : '#fffbeb', color: activeTab === 'manage-admins' ? '#fff' : '#b45309', border: '1.5px solid #fde68a', fontWeight: '700' }}
-                >
-                  <Users size={14} /> Admins ({adminList.length})
-                </button>
-              )}
-              <button onClick={() => { setActiveTab('sync'); fetchSyncStatus(); }} className={`admin-tab-chip ${activeTab === 'sync' ? 'active' : ''}`}>
-                <Zap size={14} color="#d97706" /> ERP Sync
-              </button>
-              <button onClick={handleOpenProfileModal} className="admin-tab-chip" style={{ color: '#059669', borderColor: '#a7f3d0' }}>
-                <User size={14} /> Profile
-              </button>
             </div>
           </div>
 
@@ -6047,10 +5989,10 @@ function Admin() {
                     </div>
 
                     {/* Live Dynamic Catalog Category Breakdown */}
-                    <div className="admin-glass-card" style={{ padding: '22px' }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '18px' }}>
+                    <div className="admin-glass-card" style={{ padding: 'clamp(14px, 3vw, 22px)' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px', marginBottom: '16px' }}>
                         <div>
-                          <h3 style={{ fontSize: '1.1rem', fontWeight: '800', color: 'var(--text-dark)', margin: 0 }}>
+                          <h3 style={{ fontSize: '1.05rem', fontWeight: '800', color: 'var(--text-dark)', margin: 0 }}>
                             Live Catalog Distribution
                           </h3>
                           <span style={{ fontSize: '0.78rem', color: 'var(--text-light)' }}>
@@ -6061,13 +6003,13 @@ function Admin() {
                           type="button" 
                           onClick={() => setActiveTab('products')}
                           className="btn btn-outline btn-sm" 
-                          style={{ fontSize: '0.75rem', padding: '4px 10px', height: '28px' }}
+                          style={{ fontSize: '0.75rem', padding: '4px 10px', height: '30px', whiteSpace: 'nowrap', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
                         >
                           All Products <ArrowUpRight size={12} />
                         </button>
                       </div>
 
-                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '10px' }}>
+                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))', gap: '10px' }}>
                         {dynamicCategories.map(cat => (
                           <div key={cat.name} style={{ padding: '12px', borderRadius: '12px', backgroundColor: 'var(--bg-surface, #f8fafc)', border: '1px solid var(--border-light, #e2e8f0)' }}>
                             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -6100,8 +6042,8 @@ function Admin() {
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 310px), 1fr))', gap: '18px' }}>
                     
                     {/* Recent Orders Queue */}
-                    <div className="admin-glass-card" style={{ padding: '22px' }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
+                    <div className="admin-glass-card" style={{ padding: 'clamp(14px, 3vw, 22px)' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px', marginBottom: '14px' }}>
                         <div>
                           <h3 style={{ fontSize: '1.05rem', fontWeight: '800', color: 'var(--text-dark)', margin: 0 }}>
                             Recent Wholesale Orders
@@ -6114,7 +6056,7 @@ function Admin() {
                           type="button"
                           onClick={() => setActiveTab('orders')}
                           className="btn btn-outline btn-sm"
-                          style={{ fontSize: '0.75rem', padding: '3px 10px', height: '28px' }}
+                          style={{ fontSize: '0.75rem', padding: '4px 10px', height: '30px', whiteSpace: 'nowrap' }}
                         >
                           All Orders ({orders.length})
                         </button>
@@ -6177,7 +6119,7 @@ function Admin() {
                     </div>
 
                     {/* System Health, Live Traffic & Operations Hub */}
-                    <div className="admin-glass-card" style={{ padding: '22px' }}>
+                    <div className="admin-glass-card" style={{ padding: 'clamp(14px, 3vw, 22px)' }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
                         <div>
                           <h3 style={{ fontSize: '1.05rem', fontWeight: '800', color: 'var(--text-dark)', margin: 0 }}>
@@ -6191,13 +6133,13 @@ function Admin() {
 
                       <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
                         {/* ERP Sync status */}
-                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 14px', borderRadius: '12px', backgroundColor: 'var(--bg-surface, #f8fafc)', border: '1px solid var(--border-light, #e2e8f0)' }}>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                            <div style={{ width: '34px', height: '34px', borderRadius: '10px', backgroundColor: 'rgba(217, 119, 6, 0.12)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#d97706' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px', padding: '12px 14px', borderRadius: '12px', backgroundColor: 'var(--bg-surface, #f8fafc)', border: '1px solid var(--border-light, #e2e8f0)' }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0, flex: '1 1 170px' }}>
+                            <div style={{ width: '34px', height: '34px', borderRadius: '10px', backgroundColor: 'rgba(217, 119, 6, 0.12)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#d97706', flexShrink: 0 }}>
                               <Zap size={18} />
                             </div>
-                            <div>
-                              <strong style={{ fontSize: '0.82rem', color: 'var(--text-dark)' }}>Prompt ERP Sync</strong>
+                            <div style={{ minWidth: 0 }}>
+                              <strong style={{ fontSize: '0.82rem', color: 'var(--text-dark)', display: 'block' }}>Prompt ERP Sync</strong>
                               <div style={{ fontSize: '0.72rem', color: 'var(--text-light)' }}>Automated bi-directional catalog sync</div>
                             </div>
                           </div>
@@ -6205,20 +6147,20 @@ function Admin() {
                             type="button" 
                             onClick={() => { setActiveTab('sync'); fetchSyncStatus(); }}
                             className="btn btn-outline btn-sm" 
-                            style={{ fontSize: '0.72rem', padding: '3px 8px', height: '28px' }}
+                            style={{ fontSize: '0.74rem', padding: '4px 10px', height: '30px', whiteSpace: 'nowrap', flexShrink: 0 }}
                           >
                             Sync Console
                           </button>
                         </div>
 
                         {/* Live Visitor Traffic */}
-                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 14px', borderRadius: '12px', backgroundColor: 'var(--bg-surface, #f8fafc)', border: '1px solid var(--border-light, #e2e8f0)' }}>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                            <div style={{ width: '34px', height: '34px', borderRadius: '10px', backgroundColor: 'rgba(16, 185, 129, 0.12)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#10b981' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px', padding: '12px 14px', borderRadius: '12px', backgroundColor: 'var(--bg-surface, #f8fafc)', border: '1px solid var(--border-light, #e2e8f0)' }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0, flex: '1 1 170px' }}>
+                            <div style={{ width: '34px', height: '34px', borderRadius: '10px', backgroundColor: 'rgba(16, 185, 129, 0.12)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#10b981', flexShrink: 0 }}>
                               <Globe size={18} />
                             </div>
-                            <div>
-                              <strong style={{ fontSize: '0.82rem', color: 'var(--text-dark)' }}>Live B2B Visitors</strong>
+                            <div style={{ minWidth: 0 }}>
+                              <strong style={{ fontSize: '0.82rem', color: 'var(--text-dark)', display: 'block' }}>Live B2B Visitors</strong>
                               <div style={{ fontSize: '0.72rem', color: 'var(--text-light)' }}>Real-time IP & session monitoring</div>
                             </div>
                           </div>
@@ -6226,20 +6168,20 @@ function Admin() {
                             type="button" 
                             onClick={() => { setActiveTab('traffic'); fetchVisitorAnalytics(); }}
                             className="btn btn-outline btn-sm" 
-                            style={{ fontSize: '0.72rem', padding: '3px 8px', height: '28px' }}
+                            style={{ fontSize: '0.74rem', padding: '4px 10px', height: '30px', whiteSpace: 'nowrap', flexShrink: 0 }}
                           >
                             View Traffic
                           </button>
                         </div>
 
                         {/* Sound alerts notification */}
-                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 14px', borderRadius: '12px', backgroundColor: 'var(--bg-surface, #f8fafc)', border: '1px solid var(--border-light, #e2e8f0)' }}>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                            <div style={{ width: '34px', height: '34px', borderRadius: '10px', backgroundColor: isSoundEnabled ? 'rgba(34, 197, 94, 0.12)' : 'rgba(100, 116, 139, 0.12)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: isSoundEnabled ? '#16a34a' : '#64748b' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px', padding: '12px 14px', borderRadius: '12px', backgroundColor: 'var(--bg-surface, #f8fafc)', border: '1px solid var(--border-light, #e2e8f0)' }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0, flex: '1 1 170px' }}>
+                            <div style={{ width: '34px', height: '34px', borderRadius: '10px', backgroundColor: isSoundEnabled ? 'rgba(34, 197, 94, 0.12)' : 'rgba(100, 116, 139, 0.12)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: isSoundEnabled ? '#16a34a' : '#64748b', flexShrink: 0 }}>
                               {isSoundEnabled ? <Volume2 size={18} /> : <VolumeX size={18} />}
                             </div>
-                            <div>
-                              <strong style={{ fontSize: '0.82rem', color: 'var(--text-dark)' }}>Wholesale Order Chime</strong>
+                            <div style={{ minWidth: 0 }}>
+                              <strong style={{ fontSize: '0.82rem', color: 'var(--text-dark)', display: 'block' }}>Wholesale Order Chime</strong>
                               <div style={{ fontSize: '0.72rem', color: 'var(--text-light)' }}>{isSoundEnabled ? 'Audio alert active on new orders' : 'Audio chime muted'}</div>
                             </div>
                           </div>
@@ -6247,7 +6189,7 @@ function Admin() {
                             type="button" 
                             onClick={toggleSound}
                             className="btn btn-outline btn-sm" 
-                            style={{ fontSize: '0.72rem', padding: '3px 8px', height: '28px' }}
+                            style={{ fontSize: '0.74rem', padding: '4px 10px', height: '30px', whiteSpace: 'nowrap', flexShrink: 0 }}
                           >
                             {isSoundEnabled ? 'Mute' : 'Enable'}
                           </button>

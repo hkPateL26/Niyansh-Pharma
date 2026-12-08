@@ -477,7 +477,7 @@ function Header({
 
                 <button 
                   className="mobile-menu-btn" 
-                  onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
+                  onClick={(e) => { e.currentTarget.blur(); setIsMobileMenuOpen(!isMobileMenuOpen); }}
                   aria-label={isMobileMenuOpen ? "Close menu" : "Open menu"}
                   aria-expanded={isMobileMenuOpen}
                   style={{ 
@@ -983,12 +983,13 @@ function Header({
           </div>
         </div>
 
-        {/* Chemist Mobile Drawer (Native Swipeable Vaul Sheet) */}
+        {/* Chemist Mobile Drawer (Native Vaul Sheet) */}
         <Drawer.Root
           direction="right"
           open={isMobileMenuOpen}
           onOpenChange={setIsMobileMenuOpen}
           shouldScaleBackground={false}
+          handleOnly
         >
           <Drawer.Portal>
             <Drawer.Overlay className="np-vaul-overlay np-vaul-side-overlay" />
@@ -1014,33 +1015,6 @@ function Header({
                 <div style={{ fontSize: '0.78rem', color: 'var(--text-medium)', marginTop: '2px', display: 'flex', alignItems: 'center', gap: '5px' }}>
                   <User size={13} /> {user?.name || 'Verified Partner'}
                 </div>
-              </div>
-
-              {/* Command Search Button inside Drawer */}
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: '8px' }}>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsMobileMenuOpen(false);
-                    openCommandPalette();
-                  }}
-                  style={{
-                    padding: '10px 10px',
-                    borderRadius: '10px',
-                    border: '1px solid var(--border-light)',
-                    background: 'var(--bg-surface-alt)',
-                    color: 'var(--text-dark)',
-                    fontWeight: 700,
-                    fontSize: '0.82rem',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: '6px',
-                    cursor: 'pointer'
-                  }}
-                >
-                  <Search size={16} /> Quick Search
-                </button>
               </div>
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
@@ -1256,36 +1230,6 @@ function Header({
           <div className="header-actions">
             {/* Language Selector (English | ગુજરાતી | हिन्दी) */}
             <LanguageSelector />
-
-            {/* Mobile & Desktop Quick Cart Button when logged in or items in cart */}
-            {(user || cartCount > 0) && (
-              <button
-                type="button"
-                onClick={onOpenCart}
-                className="header-cart-pill"
-                aria-label={`Open Wholesale Cart (${cartCount} items)`}
-                style={{
-                  height: '36px',
-                  padding: '0 10px',
-                  boxSizing: 'border-box',
-                  borderRadius: '18px',
-                  border: cartCount > 0 ? '1.5px solid #ea580c' : '1.5px solid var(--border-light)',
-                  backgroundColor: cartCount > 0 ? '#ea580c' : 'var(--bg-surface-alt)',
-                  color: cartCount > 0 ? '#ffffff' : 'var(--text-dark)',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: '5px',
-                  fontSize: '0.78rem',
-                  fontWeight: '800',
-                  cursor: 'pointer',
-                  flexShrink: 0
-                }}
-              >
-                <ShoppingBag size={15} />
-                <span>{cartCount}</span>
-              </button>
-            )}
 
             {/* Dark / Light Mode Toggle */}
             <ThemeToggle />
@@ -1551,7 +1495,7 @@ function Header({
 
             <button 
               className="mobile-menu-btn" 
-              onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
+              onClick={(e) => { e.currentTarget.blur(); setIsMobileMenuOpen(!isMobileMenuOpen); }}
               aria-label={isMobileMenuOpen ? "Close navigation menu" : "Open navigation menu"}
               aria-expanded={isMobileMenuOpen}
             >
@@ -1648,12 +1592,13 @@ function Header({
         </div>
       </nav>
 
-      {/* Mobile Drawer Menu (Native Swipeable Vaul Sheet) */}
+      {/* Mobile Drawer Menu (Native Vaul Sheet) */}
       <Drawer.Root
         direction="right"
         open={isMobileMenuOpen}
         onOpenChange={setIsMobileMenuOpen}
         shouldScaleBackground={false}
+        handleOnly
       >
         <Drawer.Portal>
           <Drawer.Overlay className="np-vaul-overlay np-vaul-side-overlay" />
@@ -1793,56 +1738,6 @@ function Header({
                 <span>{t('nav.login', 'Chemist Login / Register')}</span>
               </button>
             )}
-
-            {/* Quick Cart & Quick Search Row */}
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
-              <button
-                type="button"
-                onClick={() => {
-                  setIsMobileMenuOpen(false);
-                  onOpenCart?.();
-                }}
-                style={{
-                  padding: '10px',
-                  borderRadius: '10px',
-                  border: '1px solid rgba(234, 88, 12, 0.35)',
-                  background: cartCount > 0 ? '#ea580c' : 'var(--bg-surface-alt)',
-                  color: cartCount > 0 ? '#ffffff' : 'var(--text-dark)',
-                  fontWeight: 700,
-                  fontSize: '0.82rem',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: '6px',
-                  cursor: 'pointer'
-                }}
-              >
-                <ShoppingBag size={16} /> Cart ({cartCount})
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setIsMobileMenuOpen(false);
-                  openCommandPalette();
-                }}
-                style={{
-                  padding: '10px',
-                  borderRadius: '10px',
-                  border: '1px solid var(--border-light)',
-                  background: 'var(--bg-surface-alt)',
-                  color: 'var(--text-dark)',
-                  fontWeight: 700,
-                  fontSize: '0.82rem',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: '6px',
-                  cursor: 'pointer'
-                }}
-              >
-                <Search size={16} /> Quick Search
-              </button>
-            </div>
 
             {canInstall && (
               <button

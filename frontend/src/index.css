@@ -5113,21 +5113,14 @@ html[lang="gu"] .nav-link, html[lang="hi"] .nav-link {
   }
 }
 
-/* Adaptive Dashboard Metrics Grid */
+/* Adaptive Dashboard Metrics Grid (1 full-width column on phones, 2 on tablets, 4 on desktop) */
 .dashboard-metrics-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
+  grid-template-columns: 1fr;
+  gap: 12px;
 }
 
-@media (max-width: 340px) {
-  .dashboard-metrics-grid {
-    grid-template-columns: 1fr;
-    gap: 10px;
-  }
-}
-
-@media (min-width: 540px) {
+@media (min-width: 580px) {
   .dashboard-metrics-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 14px;
