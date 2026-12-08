@@ -5100,7 +5100,8 @@ function Admin() {
   }, [news, newsSearch, newsCategoryFilter, newsCompanyFilter]);
 
   const filteredEnquiries = useMemo(() => {
-    return enquiries.filter(e => enquiryFilter === 'All' ? true : e.type === enquiryFilter);
+    const nonServiceEnquiries = enquiries.filter((e) => !['Manufacturing', 'Partner', 'Supplier'].includes(e.type));
+    return nonServiceEnquiries.filter((e) => (enquiryFilter === 'All' ? true : e.type === enquiryFilter));
   }, [enquiries, enquiryFilter]);
 
   const filteredCompanies = useMemo(() => {
@@ -5345,7 +5346,7 @@ function Admin() {
       items: [
         { id: 'manage-admins', label: 'Manage Admins', icon: Users, visible: isSuperAdmin, onClick: () => { setActiveTab('manage-admins'); fetchAdmins(); } },
         { id: 'audit', label: 'Security & Audit', icon: ShieldCheck, visible: isSuperAdmin, onClick: () => { setActiveTab('audit'); fetchAuditLogs(1); } },
-        { id: 'enquiries', label: 'Enquiries', icon: MessageSquare },
+        { id: 'enquiries', label: 'Contact Enquiries', icon: MessageSquare },
         { id: 'contact', label: 'Contact & Hub', icon: Phone }
       ]
     }
@@ -8731,7 +8732,7 @@ function Admin() {
               {activeTab === 'enquiries' && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '15px' }}>
-                    <h2 style={{ fontSize: '1.6rem', color: 'var(--primary-blue)', margin: 0 }}>Enquiries & Chemist Registrations</h2>
+                    <h2 style={{ fontSize: '1.6rem', color: 'var(--primary-blue)', margin: 0 }}>Contact Us &amp; General Enquiries</h2>
                     
                     {/* Filters */}
                     <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
@@ -8741,12 +8742,10 @@ function Admin() {
                         onChange={(e) => setEnquiryFilter(e.target.value)}
                         style={{ padding: '8px 12px', borderRadius: '6px', border: '1px solid var(--border-light)', fontSize: '0.9rem', backgroundColor: 'var(--bg-input, #fff)', color: 'var(--text-dark)' }}
                       >
-                        <option value="All">All Submissions</option>
+                        <option value="All">All Contact &amp; Quotes</option>
+                        <option value="General Enquiry">Contact Us Form</option>
                         <option value="Cart Quote">Quote Carts</option>
-                        <option value="Partner">B2B Partners</option>
-                        <option value="Supplier">B2B Suppliers</option>
-                        <option value="Manufacturing">Contract Mfg</option>
-                        <option value="General Enquiry">General Contact</option>
+                        <option value="Newsletter">Trade Bulletins</option>
                       </select>
                     </div>
                   </div>
