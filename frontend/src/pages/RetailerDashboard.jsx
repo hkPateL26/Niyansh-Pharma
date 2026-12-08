@@ -337,8 +337,8 @@ export default function RetailerDashboard({ reorderToCart }) {
   // If not logged in, show verified chemist access barrier
   if (!isLoggedIn && !user) {
     return (
-      <div style={{ minHeight: '80vh', backgroundColor: 'var(--bg-main)', padding: '40px 16px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-        <div style={{ maxWidth: '520px', width: '100%', backgroundColor: 'var(--bg-card)', borderRadius: '16px', border: '1px solid #e2e8f0', boxShadow: '0 20px 40px -15px rgba(0,0,0,0.07)', padding: '36px 24px', textAlign: 'center' }}>
+      <div style={{ minHeight: 'calc(100dvh - 80px)', backgroundColor: 'var(--bg-main)', padding: '20px 12px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+        <div style={{ maxWidth: '520px', width: '100%', backgroundColor: 'var(--bg-card)', borderRadius: '16px', border: '1px solid var(--border-light, #e2e8f0)', boxShadow: '0 20px 40px -15px rgba(0,0,0,0.07)', padding: 'clamp(20px, 4vw, 36px) clamp(16px, 4vw, 24px)', textAlign: 'center', boxSizing: 'border-box' }}>
           <div style={{ width: '64px', height: '64px', borderRadius: '50%', backgroundColor: '#eff6ff', color: 'var(--primary-blue)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', marginBottom: '16px' }}>
             <Lock size={32} />
           </div>

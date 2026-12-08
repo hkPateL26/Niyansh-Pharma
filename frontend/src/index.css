@@ -5325,7 +5325,6 @@ html[lang="gu"] .nav-link, html[lang="hi"] .nav-link {
     width: calc(100vw - 16px) !important;
     max-width: calc(100vw - 16px) !important;
     margin: 0 auto !important;
-    padding: 0 !important;
     border-radius: 14px !important;
   }
 
@@ -7548,5 +7547,92 @@ html, body {
   .np-spec-bar,
   .np-metric-bar {
     transform: scaleX(1) !important;
+  }
+}
+
+/* ============================================================
+   GLOBAL ANDROID & iPHONE PWA NATIVE RESPONSIVE LAYER
+   ============================================================ */
+html,
+body,
+#root {
+  max-width: 100%;
+  overflow-x: clip;
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  overscroll-behavior-y: contain;
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+}
+
+button,
+a,
+[role="button"],
+.tappable {
+  touch-action: manipulation;
+}
+
+button,
+[role="button"] {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* Prevent iOS Safari auto-zoom on input focus without breaking accessibility zoom */
+@media (pointer: coarse) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+}
+
+/* Tactile press feedback on touch & prevent sticky hover */
+@media (hover: none) and (pointer: coarse) {
+  button:active:not(:disabled),
+  a:active,
+  [role="button"]:active {
+    transform: scale(0.985);
+    transition: transform 0.1s ease-out;
+  }
+}
+
+@media (max-width: 560px) {
+  .np-auth-card {
+    padding: 18px 16px !important;
+    border-radius: 16px !important;
+    max-height: min(92dvh, calc(100dvh - 16px)) !important;
+  }
+
+  .admin-login-card {
+    padding: 22px 18px !important;
+    border-radius: 16px !important;
+  }
+
+  .retailer-hero-banner {
+    padding: 18px 0 !important;
+  }
+
+  .retailer-hero-actions {
+    width: 100%;
+  }
+
+  .retailer-hero-actions > a,
+  .retailer-hero-actions > button {
+    flex: 1 1 140px;
+  }
+
+  .retailer-tabs-bar {
+    width: 100% !important;
+  }
+
+  /* Ensure tables & wide containers scroll smoothly inside cards instead of breaking page width */
+  .card,
+  .admin-card,
+  .dashboard-kpi-card {
+    max-width: 100%;
+    min-width: 0;
   }
 }

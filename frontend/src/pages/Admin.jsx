@@ -5282,8 +5282,8 @@ function Admin() {
 
   if (!isAuthenticated) {
     return (
-      <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '85vh', backgroundColor: 'var(--bg-main)', padding: '20px' }} className="animate-fade-in">
-        <div className="card" style={{ width: '100%', maxWidth: '440px', padding: '36px', boxShadow: 'var(--card-shadow-hover)' }}>
+      <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: 'calc(100dvh - 80px)', backgroundColor: 'var(--bg-main)', padding: '14px' }} className="animate-fade-in">
+        <div className="card admin-login-card" style={{ width: '100%', maxWidth: '440px', padding: 'clamp(20px, 5vw, 36px)', boxShadow: 'var(--card-shadow-hover)', boxSizing: 'border-box' }}>
           <div style={{ textAlign: 'center', marginBottom: '28px' }}>
             <span style={{ backgroundColor: 'var(--bg-surface-alt)', border: '1px solid var(--border-light)', padding: '14px', borderRadius: '10px', color: 'var(--primary-blue)', display: 'inline-flex', marginBottom: '14px' }}>
               <Lock size={28} />
@@ -11770,8 +11770,8 @@ function Admin() {
           onClick={(e) => e.stopPropagation()}
           style={{
             position: 'fixed',
-            top: orderContextMenu.y,
-            left: orderContextMenu.x,
+            top: typeof window !== 'undefined' ? Math.max(12, Math.min(orderContextMenu.y, window.innerHeight - 236)) : orderContextMenu.y,
+            left: typeof window !== 'undefined' ? Math.max(12, Math.min(orderContextMenu.x, window.innerWidth - 224)) : orderContextMenu.x,
             width: '210px',
             backgroundColor: 'var(--bg-surface, #ffffff)',
             border: '1px solid var(--border-light, #e2e8f0)',
