@@ -5,6 +5,7 @@ const path = require('path');
 const fs = require('fs');
 const Career = require('../models/Career');
 const SiteSetting = require('../models/SiteSetting');
+const cloudinary = require('../config/cloudinary');
 const { protect, adminOnly } = require('../middleware/authMiddleware');
 const { logAuditEvent } = require('../utils/auditLogger');
 const { dispatchEmail, dispatchUserAndAdminEmails } = require('../utils/emailService');
@@ -87,14 +88,48 @@ router.post('/', handleUpload, async (req, res) => {
       return res.status(400).json({ message: 'Please fill in all required fields' });
     }
 
-    const cleanPhone = phone.toString().replace(/\D/g, '').replace(/^91/, '').slice(-10);
+    const cleanPhone = phone.toString().replace(/\D/g, '').replace(/^(?:91|0)(?=\d{10}$)/, '').slice(-10);
     if (cleanPhone.length !== 10) {
       return res.status(400).json({ message: 'Phone number must contain exactly 10 numeric digits' });
     }
 
     let resumePath = '';
     if (req.file) {
-      resumePath = `/uploads/${req.file.filename}`;
+      try {
+        const uploadResult = await cloudinary.uploader.upload(req.file.path, {
+          folder: 'niyansh/resumes',
+          resource_type: 'auto',
+        });
+        if (uploadResult && uploadResult.secure_url) {
+          resumePath = uploadResult.secure_url;
+        }
+      } catch (cloudErr) {
+        console.warn('[Career] Cloudinary resume upload fallback:', cloudErr.message);
+      }
+
+      if (!resumePath) {
+        try {
+          if (req.file.size <= 2.5 * 1024 * 1024) {
+            const buf = fs.readFileSync(req.file.path);
+            const ext = path.extname(req.file.originalname).toLowerCase();
+            let mime = req.file.mimetype || 'application/octet-stream';
+            if (ext === '.pdf') mime = 'application/pdf';
+            else if (ext === '.doc') mime = 'application/msword';
+            else if (ext === '.docx') mime = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+            else if (ext === '.jpg' || ext === '.jpeg') mime = 'image/jpeg';
+            else if (ext === '.png') mime = 'image/png';
+            resumePath = `data:${mime};base64,${buf.toString('base64')}`;
+          } else {
+            resumePath = `/uploads/${req.file.filename}`;
+          }
+        } catch (_) {
+          resumePath = `/uploads/${req.file.filename}`;
+        }
+      }
+
+      if (resumePath && !resumePath.startsWith('/uploads/')) {
+        try { fs.unlinkSync(req.file.path); } catch (_) {}
+      }
     }
 
     const careerData = {

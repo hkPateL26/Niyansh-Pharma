@@ -170,7 +170,7 @@ const escapeRegex = (str) => {
 // Helper to normalize phone numbers to standard 10-digit format
 const cleanMobileDigits = (num) => {
   if (!num) return '';
-  return num.toString().replace(/\D/g, '').replace(/^91/, '').slice(-10);
+  return num.toString().replace(/\D/g, '').replace(/^(?:91|0)(?=\d{10}$)/, '').slice(-10);
 };
 
 // Helper to find ledger matching raw or normalized 10-digit mobile
@@ -506,6 +506,7 @@ router.post('/payment', optionalProtect, async (req, res) => {
       paymentId || `PMT-${Date.now().toString().slice(-6)}-${Math.floor(100 + Math.random() * 900)}`;
 
     const newPayment = {
+      _id: newPaymentId,
       paymentId: newPaymentId,
       date: date ? new Date(date) : new Date(),
       amount: payAmount,

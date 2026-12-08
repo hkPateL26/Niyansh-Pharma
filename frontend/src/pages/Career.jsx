@@ -99,8 +99,9 @@ function Career() {
       return;
     }
 
-    const cleanPhone = phone.replace(/\D/g, '');
-    if (cleanPhone.length < 10) {
+    const rawDigits = phone.replace(/\D/g, '');
+    const cleanPhone = rawDigits.length > 10 ? rawDigits.replace(/^(91|0)+/, '').slice(-10) : rawDigits;
+    if (cleanPhone.length !== 10) {
       setErrorMessage(
         language === 'gu'
           ? 'કૃપા કરીને માન્ય ૧૦ આંકડાનો મોબાઈલ નંબર દાખલ કરો.'

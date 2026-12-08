@@ -404,19 +404,78 @@ function createMySQLModel(tableName, defaults = {}) {
       if (queryCols.length) await ensureTableColumns(tableName, queryCols);
       const pool = getPool();
       const { sql: whereSql, params } = buildWhereClause(query, tableName);
-      let sql = `SELECT * FROM \`${tableName}\``;
-      if (whereSql) sql += ` WHERE ${whereSql}`;
       const orderSql = buildOrderBy(sort);
-      if (orderSql) sql += ` ${orderSql}`;
-      if (limit !== null && Number.isFinite(limit)) {
-        sql += ` LIMIT ${limit}`;
-        if (skip !== null && Number.isFinite(skip)) {
-          sql += ` OFFSET ${skip}`;
+
+      let rows = [];
+      if (orderSql) {
+        // Two-step sorted fetch prevents MySQL ER_OUT_OF_SORTMEMORY on tables with LONGTEXT blobs
+        try {
+          let idSql = `SELECT \`_id\` FROM \`${tableName}\``;
+          if (whereSql) idSql += ` WHERE ${whereSql}`;
+          idSql += ` ${orderSql}`;
+          if (limit !== null && Number.isFinite(limit)) {
+            idSql += ` LIMIT ${limit}`;
+            if (skip !== null && Number.isFinite(skip)) {
+              idSql += ` OFFSET ${skip}`;
+            }
+          } else if (skip !== null && Number.isFinite(skip)) {
+            idSql += ` LIMIT 18446744073709551615 OFFSET ${skip}`;
+          }
+          const [idRows] = await pool.query(idSql, params);
+          if (!idRows.length) {
+            setCached(tableName, cacheKey, []);
+            return [];
+          }
+          const orderedIds = idRows.map((r) => r._id);
+          const rowMap = new Map();
+          for (let i = 0; i < orderedIds.length; i += 1500) {
+            const chunkIds = orderedIds.slice(i, i + 1500);
+            const placeholders = chunkIds.map(() => '?').join(', ');
+            const [fullRows] = await pool.query(
+              `SELECT * FROM \`${tableName}\` WHERE \`_id\` IN (${placeholders})`,
+              chunkIds
+            );
+            for (const r of fullRows) {
+              rowMap.set(String(r._id), r);
+            }
+          }
+          rows = orderedIds.map((id) => rowMap.get(String(id))).filter(Boolean);
+        } catch (sortErr) {
+          console.warn(`[MySQLModel:${tableName}] Sort fallback notice:`, sortErr.message);
+          let fbSql = `SELECT * FROM \`${tableName}\``;
+          if (whereSql) fbSql += ` WHERE ${whereSql}`;
+          const [fbRows] = await pool.query(fbSql, params);
+          const sorted = fbRows.slice();
+          if (sort && typeof sort === 'object') {
+            const entries = Object.entries(sort).filter(([, v]) => !(v && typeof v === 'object' && v.$meta));
+            sorted.sort((a, b) => {
+              for (const [k, dir] of entries) {
+                const av = a[k] ?? '';
+                const bv = b[k] ?? '';
+                if (av < bv) return dir === -1 || dir === 'desc' ? 1 : -1;
+                if (av > bv) return dir === -1 || dir === 'desc' ? -1 : 1;
+              }
+              return 0;
+            });
+          }
+          const start = skip !== null && Number.isFinite(skip) ? skip : 0;
+          rows = limit !== null && Number.isFinite(limit) ? sorted.slice(start, start + limit) : sorted.slice(start);
         }
-      } else if (skip !== null && Number.isFinite(skip)) {
-        sql += ` LIMIT 18446744073709551615 OFFSET ${skip}`;
+      } else {
+        let sql = `SELECT * FROM \`${tableName}\``;
+        if (whereSql) sql += ` WHERE ${whereSql}`;
+        if (limit !== null && Number.isFinite(limit)) {
+          sql += ` LIMIT ${limit}`;
+          if (skip !== null && Number.isFinite(skip)) {
+            sql += ` OFFSET ${skip}`;
+          }
+        } else if (skip !== null && Number.isFinite(skip)) {
+          sql += ` LIMIT 18446744073709551615 OFFSET ${skip}`;
+        }
+        const [rawRows] = await pool.query(sql, params);
+        rows = rawRows;
       }
-      const [rows] = await pool.query(sql, params);
+
       const hydrated = rows.map((r) => hydrateRow(r));
       setCached(tableName, cacheKey, hydrated);
       return hydrated.map((r) => attachMethods(applySelectProjection({ ...r }, select)));

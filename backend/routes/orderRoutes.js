@@ -420,8 +420,10 @@ router.post('/', optionalProtect, async (req, res) => {
           notes: `Checkout payment for ${createdOrder.orderNumber}`
         };
       } else if (['Pending Verification', 'In Clearing'].includes(safePaymentStatus) && submittedAmount > 0) {
+        const genPayId = paymentProof?.paymentId || `PMT-${Date.now().toString().slice(-6)}-${Math.floor(100 + Math.random() * 900)}`;
         paymentEntry = {
-          paymentId: paymentProof?.paymentId || `PMT-${Date.now().toString().slice(-6)}-${Math.floor(100 + Math.random() * 900)}`,
+          _id: genPayId,
+          paymentId: genPayId,
           date: createdOrder.createdAt || new Date(),
           amount: submittedAmount,
           method: ledgerMethod,

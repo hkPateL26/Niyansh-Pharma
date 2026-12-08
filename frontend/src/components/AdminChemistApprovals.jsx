@@ -118,7 +118,7 @@ export default function AdminChemistApprovals({ token, showNotification, onChemi
 
   // Helper to generate WhatsApp credentials deep link
   const buildWhatsAppUrl = (chemist, customPassword) => {
-    const cleanPhone = (chemist.phone || '').replace(/\D/g, '').replace(/^91/, '');
+    const cleanPhone = (chemist.phone || '').replace(/\D/g, '').replace(/^(?:91|0)(?=\d{10}$)/, '').slice(-10);
     const pwd = (customPassword !== undefined ? customPassword : getChemistDefaultPassword(chemist)).trim();
     const pwdLine = pwd || 'Password set by you during registration';
     const msg = [

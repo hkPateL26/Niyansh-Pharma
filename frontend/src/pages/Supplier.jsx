@@ -81,7 +81,8 @@ function Supplier() {
     e.preventDefault();
     setErrorMessage('');
 
-    const cleanPhone = phone.replace(/\D/g, '');
+    const rawDigits = phone.replace(/\D/g, '');
+    const cleanPhone = rawDigits.length > 10 ? rawDigits.replace(/^(91|0)+/, '').slice(-10) : rawDigits;
     if (cleanPhone.length !== 10) {
       setErrorMessage(
         language === 'gu'
@@ -118,7 +119,10 @@ function Supplier() {
     setIsSubmitting(true);
 
     try {
-      const fullMessage = `COMPANY: ${companyName.trim().toUpperCase()}\nCONTACT PERSON: ${contactName.trim().toUpperCase()}\nDESIGNATION: ${designation.trim().toUpperCase()}\nGSTIN: ${gstNumber.trim().toUpperCase()}\nPORTFOLIO FILE: ${(portfolioFile?.name || 'UPLOADED').toUpperCase()}\nPORTFOLIO LINK: ${portfolioUrl || 'ATTACHED'}\n\nPORTFOLIO DETAILS: ${message.trim().toUpperCase()}`;
+      const portfolioLinkSummary = portfolioUrl
+        ? (portfolioUrl.startsWith('data:') ? 'ATTACHED IN PORTAL' : portfolioUrl)
+        : 'ATTACHED';
+      const fullMessage = `COMPANY: ${companyName.trim().toUpperCase()}\nCONTACT PERSON: ${contactName.trim().toUpperCase()}\nDESIGNATION: ${designation.trim().toUpperCase()}\nGSTIN: ${gstNumber.trim().toUpperCase()}\nPORTFOLIO FILE: ${(portfolioFile?.name || 'UPLOADED').toUpperCase()}\nPORTFOLIO LINK: ${portfolioLinkSummary}\n\nPORTFOLIO DETAILS: ${message.trim().toUpperCase()}`;
 
       const response = await fetch('/api/enquiries', {
         method: 'POST',
@@ -524,12 +528,16 @@ function Supplier() {
 
               <button 
                 type="submit" 
-                disabled={isSubmitting}
+                disabled={isSubmitting || isUploadingFile}
                 className="btn btn-primary" 
                 style={{ width: '100%', height: '45px', gap: '10px', marginTop: '10px' }}
               >
                 <Send size={16} />
-                {isSubmitting ? t('supplier.submittingBtn', 'Registering...') : t('supplier.submitBtn', 'Register as Supplier')}
+                {isUploadingFile
+                  ? (language === 'gu' ? 'ફાઇલ અપલોડ થઈ રહી છે...' : language === 'hi' ? 'फ़ाइल अपलोड हो रही है...' : 'Uploading Portfolio...')
+                  : isSubmitting
+                  ? t('supplier.submittingBtn', 'Registering...')
+                  : t('supplier.submitBtn', 'Register as Supplier')}
               </button>
 
               <div style={{ textAlign: 'center', marginTop: '14px', fontSize: '0.82rem', color: 'var(--text-medium)' }}>

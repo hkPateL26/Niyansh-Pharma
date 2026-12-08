@@ -1378,24 +1378,34 @@ function Admin() {
         .catch(() => {});
 
       fetch('/api/enquiries', { headers })
-        .then(r => r.ok ? r.json() : [])
-        .then(enq => setEnquiries(Array.isArray(enq) ? enq : []))
-        .catch(() => setEnquiries([]));
+        .then(async (r) => ({ ok: r.ok, status: r.status, data: await r.json().catch(() => null) }))
+        .then(({ ok, status, data: enq }) => {
+          if (ok && Array.isArray(enq)) {
+            setEnquiries(enq);
+          } else if (status === 401 || status === 403 || status >= 500) {
+            setDataSyncError((prev) => prev || (enq?.message || `Could not sync enquiries (HTTP ${status}).`));
+          }
+        })
+        .catch(() => {});
 
       fetch('/api/careers', { headers })
-        .then(r => r.ok ? r.json() : [])
-        .then(car => setCareers(Array.isArray(car) ? car : []))
-        .catch(() => setCareers([]));
+        .then(async (r) => ({ ok: r.ok, status: r.status, data: await r.json().catch(() => null) }))
+        .then(({ ok, data: car }) => {
+          if (ok && Array.isArray(car)) {
+            setCareers(car);
+          }
+        })
+        .catch(() => {});
 
       fetch('/api/companies?limit=1000&admin=true', { headers })
-        .then(r => r.ok ? r.json() : { companies: [] })
+        .then(r => r.ok ? r.json() : null)
         .then(cData => {
-          if (cData?.companies) {
+          if (cData && Array.isArray(cData.companies)) {
             setCompanies(cData.companies);
             if (cData.total) setTotalCompaniesCount(cData.total);
           }
         })
-        .catch(() => setCompanies([]));
+        .catch(() => {});
 
       fetch('/api/products/custom-fields', { headers })
         .then(r => r.ok ? r.json() : { fields: [] })
@@ -5346,7 +5356,7 @@ function Admin() {
       items: [
         { id: 'manage-admins', label: 'Manage Admins', icon: Users, visible: isSuperAdmin, onClick: () => { setActiveTab('manage-admins'); fetchAdmins(); } },
         { id: 'audit', label: 'Security & Audit', icon: ShieldCheck, visible: isSuperAdmin, onClick: () => { setActiveTab('audit'); fetchAuditLogs(1); } },
-        { id: 'enquiries', label: 'Contact Enquiries', icon: MessageSquare },
+        { id: 'enquiries', label: 'Contact Enquiries', icon: MessageSquare, visible: (isSuperAdmin || hasPermission('canManageEnquiries')) },
         { id: 'contact', label: 'Contact & Hub', icon: Phone }
       ]
     }

@@ -58,7 +58,7 @@ function checkDocType(file, cb) {
 // Document Upload limited to 500 KB as requested
 const docUpload = multer({
   storage,
-  limits: { fileSize: 500 * 1024 }, // 500 KB strict limit // 10MB limit (specific register limits enforced on client/register endpoint)
+  limits: { fileSize: 5 * 1024 * 1024 }, // 5 MB limit for KYC & supplier documents
   fileFilter(req, file, cb) {
     checkDocType(file, cb);
   },
@@ -80,7 +80,7 @@ router.post('/upload-doc', (req, res) => {
       if (err.code === 'LIMIT_FILE_SIZE') {
         return res.status(400).json({
           success: false,
-          message: 'File size exceeds 500 KB limit. Please compress the file before uploading.',
+          message: 'File size exceeds 5 MB limit. Please upload a smaller file.',
         });
       }
       return res.status(400).json({ success: false, message: `Upload error: ${err.message}` });
@@ -94,19 +94,17 @@ router.post('/upload-doc', (req, res) => {
     const sizeKB = Math.round(req.file.size / 1024);
     let finalUrl = '';
 
-    // If Cloudinary credentials are configured, attempt persistent cloud upload
-    if (process.env.CLOUDINARY_CLOUD_NAME && process.env.CLOUDINARY_API_KEY && process.env.CLOUDINARY_API_SECRET) {
-      try {
-        const uploadResult = await cloudinary.uploader.upload(req.file.path, {
-          folder: 'niyansh/documents',
-          resource_type: 'auto',
-        });
-        if (uploadResult && uploadResult.secure_url) {
-          finalUrl = uploadResult.secure_url;
-        }
-      } catch (cloudErr) {
-        console.warn('Cloudinary upload fallback to data URL:', cloudErr.message);
+    // Attempt persistent Cloudinary cloud upload (configured in cloudinary.js)
+    try {
+      const uploadResult = await cloudinary.uploader.upload(req.file.path, {
+        folder: 'niyansh/documents',
+        resource_type: 'auto',
+      });
+      if (uploadResult && uploadResult.secure_url) {
+        finalUrl = uploadResult.secure_url;
       }
+    } catch (cloudErr) {
+      console.warn('Cloudinary upload fallback to data URL:', cloudErr.message);
     }
 
     // Persistent fallback: convert file to Base64 Data URL (guarantees zero 404s across deployments)
@@ -125,6 +123,10 @@ router.post('/upload-doc', (req, res) => {
       } catch (readErr) {
         finalUrl = `/uploads/${req.file.filename}`;
       }
+    }
+
+    if (finalUrl && !finalUrl.startsWith('/uploads/')) {
+      try { fs.unlinkSync(req.file.path); } catch (_) {}
     }
 
     return res.json({ 
