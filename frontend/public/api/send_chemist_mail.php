@@ -492,13 +492,6 @@ function sendViaSmtpDetailed($recipients, $subject, $htmlContent) {
 
 $safeTo = implode(', ', $recipients);
 $encodedSubject = '=?UTF-8?B?' . base64_encode($subject) . '?=';
-$hasInternalRecipient = false;
-foreach ($recipients as $rcpt) {
-    if (stripos($rcpt, '@niyanshpharma.com') !== false) {
-        $hasInternalRecipient = true;
-        break;
-    }
-}
 
 $headers = [
     'MIME-Version: 1.0',
@@ -508,12 +501,11 @@ $headers = [
     'X-Mailer: NiyanshPharma-PHP/' . phpversion()
 ];
 
-$mailSuccess = false;
+$mailSuccess = @mail($safeTo, $encodedSubject, $htmlContent, implode("\r\n", $headers), "-finfo@niyanshpharma.com");
 $smtpResult = ['success' => false, 'method' => 'NONE', 'errors' => []];
-$usedMethod = 'NONE';
+$usedMethod = $mailSuccess ? 'PHP_MAIL' : 'NONE';
 
-if ($hasInternalRecipient) {
-    // Prefer authenticated GoDaddy/Titan SMTP for @niyanshpharma.com so local cPanel Exim doesn't trap mail locally
+if (!$mailSuccess) {
     try {
         $smtpResult = sendViaSmtpDetailed($recipients, $encodedSubject, $htmlContent);
     } catch (Exception $e) {
@@ -521,25 +513,6 @@ if ($hasInternalRecipient) {
     }
     if ($smtpResult['success']) {
         $usedMethod = $smtpResult['method'];
-    } else {
-        $mailSuccess = @mail($safeTo, $encodedSubject, $htmlContent, implode("\r\n", $headers), "-finfo@niyanshpharma.com");
-        if ($mailSuccess) {
-            $usedMethod = 'PHP_MAIL';
-        }
-    }
-} else {
-    $mailSuccess = @mail($safeTo, $encodedSubject, $htmlContent, implode("\r\n", $headers), "-finfo@niyanshpharma.com");
-    if ($mailSuccess) {
-        $usedMethod = 'PHP_MAIL';
-    } else {
-        try {
-            $smtpResult = sendViaSmtpDetailed($recipients, $encodedSubject, $htmlContent);
-        } catch (Exception $e) {
-            $smtpResult['errors'][] = $e->getMessage();
-        }
-        if ($smtpResult['success']) {
-            $usedMethod = $smtpResult['method'];
-        }
     }
 }
 
