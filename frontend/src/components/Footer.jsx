@@ -32,6 +32,8 @@ const H2SIX_DEVELOPERS = [
     name: 'HariKishan Khunt',
     initial: 'H',
     variant: 'sky',
+    whatsappDigits: '919974442291',
+    whatsappDisplay: '+91 99744 42291',
     email: 'haripatel267998@gmail.com',
   },
 ];
