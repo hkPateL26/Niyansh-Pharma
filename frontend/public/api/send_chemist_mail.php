@@ -32,8 +32,17 @@ if (!$data) {
     $data = $_POST;
 }
 
-$to = isset($data['to']) ? trim($data['to']) : (isset($data['email']) ? trim($data['email']) : '');
-if (empty($to) || !filter_var($to, FILTER_VALIDATE_EMAIL)) {
+$rawTo = isset($data['to']) ? trim($data['to']) : (isset($data['email']) ? trim($data['email']) : '');
+$rawParts = array_filter(array_map('trim', explode(',', $rawTo)));
+$recipients = [];
+foreach ($rawParts as $addr) {
+    if (filter_var($addr, FILTER_VALIDATE_EMAIL)) {
+        $recipients[] = str_replace(["\r", "\n"], '', $addr);
+    }
+}
+$recipients = array_values(array_unique($recipients));
+$to = implode(', ', $recipients);
+if (empty($recipients)) {
     http_response_code(400);
     echo json_encode([
         'success' => false,
@@ -375,84 +384,122 @@ HTML;
 HTML;
 }
 
-// 1. Attempt SMTP direct via GoDaddy SSL Gateway (Port 465)
-function sendViaSmtp($to, $subject, $htmlContent) {
-    $host = 'smtpout.secureserver.net';
-    $port = 465;
+// Multi-endpoint Authenticated SMTP Delivery (GoDaddy Workspace + Titan Email)
+function sendViaSmtpDetailed($recipients, $subject, $htmlContent) {
     $user = 'info@niyanshpharma.com';
     $pass = '@Neeya232026';
+    $errors = [];
 
-    $context = stream_context_create([
-        'ssl' => [
-            'verify_peer' => false,
-            'verify_peer_name' => false,
-            'allow_self_signed' => true
-        ]
-    ]);
+    $candidates = [
+        ['host' => 'smtp.titan.email', 'port' => 465, 'scheme' => 'ssl', 'starttls' => false, 'label' => 'SMTP_TITAN_465'],
+        ['host' => 'smtpout.secureserver.net', 'port' => 465, 'scheme' => 'ssl', 'starttls' => false, 'label' => 'SMTP_GD_465'],
+        ['host' => 'smtp.titan.email', 'port' => 587, 'scheme' => 'tcp', 'starttls' => true, 'label' => 'SMTP_TITAN_587'],
+        ['host' => 'smtpout.secureserver.net', 'port' => 587, 'scheme' => 'tcp', 'starttls' => true, 'label' => 'SMTP_GD_587'],
+    ];
 
-    $socket = @stream_socket_client("ssl://{$host}:{$port}", $errno, $errstr, 4, STREAM_CLIENT_CONNECT, $context);
-    if (!$socket) {
-        return false;
-    }
+    foreach ($candidates as $cand) {
+        $context = stream_context_create([
+            'ssl' => [
+                'verify_peer' => false,
+                'verify_peer_name' => false,
+                'allow_self_signed' => true
+            ]
+        ]);
 
-    $read = function() use ($socket) {
-        $data = "";
-        while ($line = fgets($socket, 512)) {
-            $data .= $line;
-            if (isset($line[3]) && $line[3] == ' ') break;
+        $remote = "{$cand['scheme']}://{$cand['host']}:{$cand['port']}";
+        $socket = @stream_socket_client($remote, $errno, $errstr, 2, STREAM_CLIENT_CONNECT, $context);
+        if (!$socket) {
+            $errors[] = "{$cand['label']}: {$errno} {$errstr}";
+            continue;
         }
-        return $data;
-    };
 
-    $write = function($cmd) use ($socket) {
-        fputs($socket, $cmd . "\r\n");
-    };
+        stream_set_timeout($socket, 3);
+        $read = function() use ($socket) {
+            $data = "";
+            while ($line = fgets($socket, 512)) {
+                $data .= $line;
+                if (isset($line[3]) && $line[3] == ' ') break;
+            }
+            return $data;
+        };
+        $write = function($cmd) use ($socket) {
+            @fputs($socket, $cmd . "\r\n");
+        };
 
-    $read(); // banner
-    $write("EHLO niyanshpharma.com");
-    $read();
+        $read(); // banner
+        $write("EHLO niyanshpharma.com");
+        $read();
 
-    $write("AUTH LOGIN");
-    $read();
-    $write(base64_encode($user));
-    $read();
-    $write(base64_encode($pass));
-    $authResp = $read();
+        if ($cand['starttls']) {
+            $write("STARTTLS");
+            $tlsResp = $read();
+            if (strpos($tlsResp, '220') === false || !@stream_socket_enable_crypto($socket, true, STREAM_CRYPTO_METHOD_TLS_CLIENT)) {
+                $errors[] = "{$cand['label']}: STARTTLS failed ({$tlsResp})";
+                fclose($socket);
+                continue;
+            }
+            $write("EHLO niyanshpharma.com");
+            $read();
+        }
 
-    if (strpos($authResp, '235') === false) {
+        $write("AUTH LOGIN");
+        $read();
+        $write(base64_encode($user));
+        $read();
+        $write(base64_encode($pass));
+        $authResp = $read();
+
+        if (strpos($authResp, '235') === false) {
+            $errors[] = "{$cand['label']}: AUTH rejected (" . trim($authResp) . ")";
+            fclose($socket);
+            continue;
+        }
+
+        $write("MAIL FROM:<{$user}>");
+        $read();
+        foreach ($recipients as $rcpt) {
+            $write("RCPT TO:<{$rcpt}>");
+            $read();
+        }
+        $write("DATA");
+        $read();
+
+        $toHeader = implode(', ', $recipients);
+        $headers  = "MIME-Version: 1.0\r\n";
+        $headers .= "Content-Type: text/html; charset=UTF-8\r\n";
+        $headers .= "From: Niyansh Pharma Wholesale <{$user}>\r\n";
+        $headers .= "Reply-To: {$user}\r\n";
+        $headers .= "To: {$toHeader}\r\n";
+        $headers .= "Subject: {$subject}\r\n";
+        $headers .= "Date: " . date("r") . "\r\n";
+        $headers .= "Message-ID: <" . uniqid('np-', true) . "@niyanshpharma.com>\r\n";
+        $headers .= "X-Mailer: NiyanshPharma-SMTP/3.0\r\n";
+
+        $write($headers . "\r\n" . $htmlContent . "\r\n.");
+        $dataResp = $read();
+
+        $write("QUIT");
         fclose($socket);
-        return false;
+
+        if (strpos($dataResp, '250') !== false) {
+            return ['success' => true, 'method' => $cand['label'], 'errors' => $errors];
+        }
+        $errors[] = "{$cand['label']}: DATA rejected (" . trim($dataResp) . ")";
     }
 
-    $write("MAIL FROM:<{$user}>");
-    $read();
-    $write("RCPT TO:<{$to}>");
-    $read();
-    $write("DATA");
-    $read();
-
-    $headers  = "MIME-Version: 1.0\r\n";
-    $headers .= "Content-Type: text/html; charset=UTF-8\r\n";
-    $headers .= "From: Niyansh Pharma Wholesale <{$user}>\r\n";
-    $headers .= "Reply-To: {$user}\r\n";
-    $headers .= "To: {$to}\r\n";
-    $headers .= "Subject: {$subject}\r\n";
-    $headers .= "Date: " . date("r") . "\r\n";
-    $headers .= "X-Mailer: NiyanshPharma-SMTP/2.0\r\n";
-
-    $write($headers . "\r\n" . $htmlContent . "\r\n.");
-    $dataResp = $read();
-
-    $write("QUIT");
-    fclose($socket);
-
-    return strpos($dataResp, '250') !== false;
+    return ['success' => false, 'method' => 'NONE', 'errors' => $errors];
 }
 
-$safeTo = str_replace(["\r", "\n"], '', $to);
+$safeTo = implode(', ', $recipients);
 $encodedSubject = '=?UTF-8?B?' . base64_encode($subject) . '?=';
+$hasInternalRecipient = false;
+foreach ($recipients as $rcpt) {
+    if (stripos($rcpt, '@niyanshpharma.com') !== false) {
+        $hasInternalRecipient = true;
+        break;
+    }
+}
 
-// 1. Primary: Local cPanel PHP mail() MTA (fast, port-465-free on GoDaddy Deluxe cPanel)
 $headers = [
     'MIME-Version: 1.0',
     'Content-Type: text/html; charset=UTF-8',
@@ -460,26 +507,51 @@ $headers = [
     'Reply-To: info@niyanshpharma.com',
     'X-Mailer: NiyanshPharma-PHP/' . phpversion()
 ];
-$mailSuccess = @mail($safeTo, $encodedSubject, $htmlContent, implode("\r\n", $headers), "-finfo@niyanshpharma.com");
 
-// 2. Fallback: SMTP SSL (4s timeout) if local mail() returns false
-$smtpSuccess = false;
-if (!$mailSuccess) {
+$mailSuccess = false;
+$smtpResult = ['success' => false, 'method' => 'NONE', 'errors' => []];
+$usedMethod = 'NONE';
+
+if ($hasInternalRecipient) {
+    // Prefer authenticated GoDaddy/Titan SMTP for @niyanshpharma.com so local cPanel Exim doesn't trap mail locally
     try {
-        $smtpSuccess = sendViaSmtp($safeTo, $encodedSubject, $htmlContent);
+        $smtpResult = sendViaSmtpDetailed($recipients, $encodedSubject, $htmlContent);
     } catch (Exception $e) {
-        $smtpSuccess = false;
+        $smtpResult['errors'][] = $e->getMessage();
+    }
+    if ($smtpResult['success']) {
+        $usedMethod = $smtpResult['method'];
+    } else {
+        $mailSuccess = @mail($safeTo, $encodedSubject, $htmlContent, implode("\r\n", $headers), "-finfo@niyanshpharma.com");
+        if ($mailSuccess) {
+            $usedMethod = 'PHP_MAIL';
+        }
+    }
+} else {
+    $mailSuccess = @mail($safeTo, $encodedSubject, $htmlContent, implode("\r\n", $headers), "-finfo@niyanshpharma.com");
+    if ($mailSuccess) {
+        $usedMethod = 'PHP_MAIL';
+    } else {
+        try {
+            $smtpResult = sendViaSmtpDetailed($recipients, $encodedSubject, $htmlContent);
+        } catch (Exception $e) {
+            $smtpResult['errors'][] = $e->getMessage();
+        }
+        if ($smtpResult['success']) {
+            $usedMethod = $smtpResult['method'];
+        }
     }
 }
 
-$sent = $mailSuccess || $smtpSuccess;
+$sent = $mailSuccess || $smtpResult['success'];
 
 if ($sent) {
     echo json_encode([
         'success' => true,
         'type' => $type,
-        'method' => $mailSuccess ? 'PHP_MAIL' : 'SMTP_SSL',
-        'message' => "Email ({$type}) successfully delivered to {$safeTo}"
+        'method' => $usedMethod,
+        'smtpErrors' => $smtpResult['errors'],
+        'message' => "Email ({$type}) dispatched to {$safeTo} via {$usedMethod}"
     ]);
 } else {
     http_response_code(502);
@@ -487,6 +559,7 @@ if ($sent) {
         'success' => false,
         'type' => $type,
         'method' => 'NONE',
-        'message' => "Both local PHP mail() and SMTP delivery failed for {$safeTo}."
+        'smtpErrors' => $smtpResult['errors'],
+        'message' => "Both SMTP and local PHP mail() delivery failed for {$safeTo}."
     ]);
 }

@@ -263,6 +263,15 @@ async function buildEnquiryEmails(enquiry) {
       ])
     : [];
 
+  const rawAttachment = String(enquiry?.attachment || '').trim();
+  const safeEmailAttachment = rawAttachment.startsWith('data:')
+    ? 'Uploaded Document Attached (View/Download in Admin Console)'
+    : rawAttachment;
+  const rawMessage = String(enquiry?.message || '').trim();
+  const safeEmailMessage = rawMessage
+    .replace(/(PORTFOLIO LINK:\s*)data:[^\s\r\n]+/gi, '$1Uploaded Document Attached (View in Admin Console)')
+    .replace(/data:[a-z0-9.+\-\/]+;base64,[A-Za-z0-9+/=]+/gi, '[Uploaded Document Attached]');
+
   const sharedRows = [
     { label: 'Reference ID', value: refId, bold: true, color: '#0c3d6c' },
     { label: 'Enquiry Type', value: type, bold: true },
@@ -271,7 +280,7 @@ async function buildEnquiryEmails(enquiry) {
     { label: 'Email', value: enquiry?.email || '' },
     { label: 'Designation', value: enquiry?.designation || '' },
     { label: 'Address / Company', value: enquiry?.address || '' },
-    { label: 'Attachment URL', value: enquiry?.attachment || '' },
+    { label: 'Attachment', value: safeEmailAttachment },
     { label: 'Submitted At', value: formatDateIst(enquiry?.createdAt) },
   ];
 
@@ -292,7 +301,7 @@ async function buildEnquiryEmails(enquiry) {
                 { label: 'Subscribed Email', value: enquiry.email, bold: true },
                 { label: 'Date', value: formatDateIst(enquiry?.createdAt) },
               ]
-            : sharedRows.concat(enquiry?.message ? [{ label: 'Submitted Details', value: enquiry.message }] : []),
+            : sharedRows.concat(safeEmailMessage ? [{ label: 'Submitted Details', value: safeEmailMessage }] : []),
           gridSectionTitle: itemRows.length ? 'Requested Products' : '',
           gridTable: itemRows.length
             ? { headers: ['#', 'Product / Medicine', 'Company', 'Qty'], rows: itemRows, alignRightCols: [3] }
@@ -315,7 +324,7 @@ async function buildEnquiryEmails(enquiry) {
       bannerTone: 'amber',
       greeting: 'New Website Enquiry Submitted',
       introHtml: `A visitor submitted the <strong>${escapeHtml(type)}</strong> form on <strong>niyanshpharma.com</strong>. Please review and follow up.`,
-      detailsRows: sharedRows.concat(enquiry?.message ? [{ label: 'Full Message / Specs', value: enquiry.message }] : []),
+      detailsRows: sharedRows.concat(safeEmailMessage ? [{ label: 'Full Message / Specs', value: safeEmailMessage }] : []),
       gridSectionTitle: itemRows.length ? 'Requested Quote Items' : '',
       gridTable: itemRows.length
         ? { headers: ['#', 'Product / Medicine', 'Company', 'Qty'], rows: itemRows, alignRightCols: [3] }

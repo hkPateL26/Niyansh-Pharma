@@ -1644,7 +1644,7 @@ ${safeDenyUrl}
  * Dispatches an optional user confirmation email and an optional SuperAdmin alert email
  * in parallel with a safe timeout so slow transports never stall API responses.
  */
-async function dispatchUserAndAdminEmails({ userMail = null, adminMail = null, timeoutMs = 8000 } = {}) {
+async function dispatchUserAndAdminEmails({ userMail = null, adminMail = null, timeoutMs = 12000 } = {}) {
   const cfg = await getResolvedEmailConfig();
   const adminRecipient = cfg.superAdminEmail || 'info@niyanshpharma.com';
 

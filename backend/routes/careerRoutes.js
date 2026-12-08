@@ -219,6 +219,8 @@ router.post('/:id/reply-email', protect, adminOnly, async (req, res) => {
     career.status = nextStatus;
     career.lastEmailedAt = new Date().toISOString();
     career.lastEmailSubject = subject;
+    career.lastEmailMessage = message;
+    career.lastEmailTo = recipient;
     const saved = await career.save();
 
     logAuditEvent({

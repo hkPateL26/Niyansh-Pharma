@@ -251,6 +251,12 @@ jobs:
               echo "WARNING: cPanel Node.js virtualenv not found at ~/nodevenv/backend/*/bin/activate."
             fi
 
+            # Ensure cPanel Exim routes @niyanshpharma.com externally to Titan / secureserver MX instead of local cPanel webmail
+            if command -v uapi >/dev/null 2>&1; then
+              echo "Configuring cPanel Email Routing -> Remote Mail Exchanger for niyanshpharma.com..."
+              uapi Email set_always_accept domain=niyanshpharma.com mxcheck=remote 2>/dev/null || true
+            fi
+
             touch ~/backend/tmp/restart.txt
           '
 

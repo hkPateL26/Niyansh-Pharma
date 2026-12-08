@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import * as XLSX from 'xlsx';
 import { 
@@ -390,7 +390,17 @@ function Admin() {
   // Database / Live States (100% live MongoDB records)
   const [products, setProducts] = useState([]);
   const [orders, setOrders] = useState([]);
+  const [chemistsList, setChemistsList] = useState([]);
   const [chemistsSummary, setChemistsSummary] = useState({ total: 0, approved: 0, pending: 0, rejected: 0 });
+  const seenStorageKey = `niyansh_admin_seen_tabs_v1_${String(currentUser?.email || 'default').toLowerCase()}`;
+  const [seenTabs, setSeenTabs] = useState(() => {
+    try {
+      const key = `niyansh_admin_seen_tabs_v1_${String(currentUser?.email || 'default').toLowerCase()}`;
+      return JSON.parse(localStorage.getItem(key) || '{}') || {};
+    } catch (_) {
+      return {};
+    }
+  });
   const [dataSyncError, setDataSyncError] = useState('');
   const adminMainScrollRef = useRef(null);
   const productVirtualScrollRef = useRef(null);
@@ -1034,15 +1044,20 @@ function Admin() {
     if (!isAuthenticated) return;
     const orderTimer = setInterval(async () => {
       try {
-        const res = await fetch('/api/orders?limit=100', {
-          headers: {
-            ...getAuthHeaders(),
-            'x-silent-request': 'true',
-          },
-          silent: true
-        });
-        if (res.ok) {
-          const data = await res.json();
+        const silentHeaders = {
+          ...getAuthHeaders(),
+          'x-silent-request': 'true',
+        };
+        const [ordRes, chemRes, enqRes, carRes, payRes] = await Promise.allSettled([
+          fetch('/api/orders?limit=100', { headers: silentHeaders, silent: true }),
+          fetch('/api/users/chemists', { headers: silentHeaders, silent: true }),
+          fetch('/api/enquiries', { headers: silentHeaders, silent: true }),
+          fetch('/api/careers', { headers: silentHeaders, silent: true }),
+          fetch(`/api/ledger/pending-payments?scope=${encodeURIComponent(pendingScope)}`, { headers: silentHeaders, silent: true }),
+        ]);
+
+        if (ordRes.status === 'fulfilled' && ordRes.value.ok) {
+          const data = await ordRes.value.json();
           if (Array.isArray(data.orders) && data.orders.length > 0) {
             setOrders(prev => {
               const prevNonDemo = prev.filter(o => !String(o._id || '').startsWith('ord-'));
@@ -1059,11 +1074,154 @@ function Admin() {
             });
           }
         }
+
+        if (chemRes.status === 'fulfilled' && chemRes.value.ok) {
+          const cData = await chemRes.value.json().catch(() => ({}));
+          if (cData?.success && Array.isArray(cData.chemists)) {
+            const list = cData.chemists;
+            setChemistsList(list);
+            setChemistsSummary({
+              total: list.length,
+              approved: list.filter(c => c.status === 'approved' || c.isApproved === true).length,
+              pending: list.filter(c => c.status !== 'approved' && !c.isApproved && c.status !== 'rejected').length,
+              rejected: list.filter(c => c.status === 'rejected').length,
+            });
+          }
+        }
+
+        if (enqRes.status === 'fulfilled' && enqRes.value.ok) {
+          const eData = await enqRes.value.json().catch(() => null);
+          if (Array.isArray(eData)) setEnquiries(eData);
+        }
+
+        if (carRes.status === 'fulfilled' && carRes.value.ok) {
+          const carData = await carRes.value.json().catch(() => null);
+          if (Array.isArray(carData)) setCareers(carData);
+        }
+
+        if (payRes.status === 'fulfilled' && payRes.value.ok) {
+          const pData = await payRes.value.json().catch(() => null);
+          if (pData?.success) {
+            setPendingPayments(Array.isArray(pData.items) ? pData.items : []);
+            if (pData.summary) setPendingPaymentsSummary(pData.summary);
+          }
+        }
       } catch (_) {}
     }, 15000);
 
     return () => clearInterval(orderTimer);
-  }, [isAuthenticated, isSoundEnabled, adminToken]);
+  }, [isAuthenticated, isSoundEnabled, adminToken, pendingScope]);
+
+  // Reload per-admin seen timestamps when user changes
+  useEffect(() => {
+    try {
+      setSeenTabs(JSON.parse(localStorage.getItem(seenStorageKey) || '{}') || {});
+    } catch (_) {
+      setSeenTabs({});
+    }
+  }, [seenStorageKey]);
+
+  const toTimestampMs = (item) => {
+    const raw = item?.createdAt || item?.submittedAt || item?.registeredAt || item?.date || item?.updatedAt;
+    const ms = raw ? new Date(raw).getTime() : 0;
+    return Number.isFinite(ms) ? ms : 0;
+  };
+
+  const getTabItemsForNotifications = useCallback((tabId) => {
+    switch (tabId) {
+      case 'chemists':
+        return chemistsList.filter((c) => c.status !== 'approved' && !c.isApproved && c.status !== 'rejected');
+      case 'orders':
+        return orders.filter((o) => !String(o._id || '').startsWith('ord-'));
+      case 'ledgers':
+        return pendingPayments;
+      case 'service-manufacturing':
+        return enquiries.filter((e) => e.type === 'Manufacturing');
+      case 'service-partner':
+        return enquiries.filter((e) => e.type === 'Partner');
+      case 'service-supplier':
+        return enquiries.filter((e) => e.type === 'Supplier');
+      case 'service-career':
+        return careers;
+      case 'enquiries':
+        return enquiries.filter((e) => !['Manufacturing', 'Partner', 'Supplier'].includes(e.type));
+      default:
+        return [];
+    }
+  }, [chemistsList, orders, pendingPayments, enquiries, careers]);
+
+  const unseenByTab = useMemo(() => {
+    const tracked = [
+      'chemists',
+      'orders',
+      'ledgers',
+      'service-manufacturing',
+      'service-partner',
+      'service-supplier',
+      'service-career',
+      'enquiries',
+    ];
+    const counts = {};
+    for (const tabId of tracked) {
+      const seenAt = Number(seenTabs[tabId] || 0);
+      const list = getTabItemsForNotifications(tabId);
+      if (tabId === 'chemists' && list.length === 0 && chemistsSummary.pending > 0 && !seenAt) {
+        counts[tabId] = chemistsSummary.pending;
+        continue;
+      }
+      if (tabId === 'ledgers' && list.length === 0 && (pendingPaymentsSummary?.totalPendingCount || 0) > 0 && !seenAt) {
+        counts[tabId] = pendingPaymentsSummary.totalPendingCount;
+        continue;
+      }
+      if (seenAt > 0) {
+        counts[tabId] = list.filter((it) => toTimestampMs(it) > seenAt).length;
+      } else {
+        if (tabId === 'orders') {
+          counts[tabId] = list.filter((o) => ['booked', 'pending'].includes(String(o.orderStatus || o.status || 'Booked').toLowerCase())).length;
+        } else if (tabId === 'chemists' || tabId === 'ledgers') {
+          counts[tabId] = list.length;
+        } else {
+          counts[tabId] = list.filter((it) => (it.status || 'Pending') === 'Pending').length;
+        }
+      }
+    }
+    return counts;
+  }, [seenTabs, getTabItemsForNotifications, chemistsSummary.pending, pendingPaymentsSummary]);
+
+  const markTabSeen = useCallback((tabId) => {
+    const tracked = new Set([
+      'chemists',
+      'orders',
+      'ledgers',
+      'service-manufacturing',
+      'service-partner',
+      'service-supplier',
+      'service-career',
+      'enquiries',
+    ]);
+    if (!tracked.has(tabId)) return;
+    const list = getTabItemsForNotifications(tabId);
+    let maxItemMs = 0;
+    for (const it of list) {
+      const ms = toTimestampMs(it);
+      if (ms > maxItemMs) maxItemMs = ms;
+    }
+    const nextTs = Math.max(Date.now(), maxItemMs + 1);
+    setSeenTabs((prev) => {
+      if (prev[tabId] && prev[tabId] >= nextTs) return prev;
+      const updated = { ...prev, [tabId]: nextTs };
+      try {
+        localStorage.setItem(seenStorageKey, JSON.stringify(updated));
+      } catch (_) {}
+      return updated;
+    });
+  }, [getTabItemsForNotifications, seenStorageKey]);
+
+  // Automatically clear the unread dot as soon as the admin opens/views that tab
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    markTabSeen(activeTab);
+  }, [isAuthenticated, activeTab, markTabSeen]);
 
   const handleTriggerManualSync = async () => {
     setIsManualSyncRunning(true);
@@ -1179,6 +1337,7 @@ function Admin() {
         .then(({ ok, status, data }) => {
           if (ok && data?.success && Array.isArray(data.chemists)) {
             const list = data.chemists;
+            setChemistsList(list);
             setChemistsSummary({
               total: list.length,
               approved: list.filter(c => c.status === 'approved' || c.isApproved === true).length,
@@ -5207,6 +5366,7 @@ function Admin() {
       if (visibleItems.length === 0) return null;
       const SectionIcon = section.icon;
       const isCollapsed = Boolean(collapsedSections[section.title]);
+      const sectionUnseen = visibleItems.reduce((sum, it) => sum + (unseenByTab[it.id] || 0), 0);
 
       return (
         <div key={section.title} style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
@@ -5231,6 +5391,12 @@ function Admin() {
                 <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: '0.7rem', fontWeight: '800', letterSpacing: '0.5px' }}>
                   {section.title}
                 </span>
+                {sectionUnseen > 0 && (
+                  <span
+                    className="admin-notify-dot"
+                    title={`${sectionUnseen} new unseen item(s) in ${section.title}`}
+                  />
+                )}
               </div>
               <ChevronDown size={12} style={{ transform: isCollapsed ? 'rotate(-90deg)' : 'none', transition: 'transform 0.2s ease', flexShrink: 0, marginLeft: 'auto', opacity: 0.6 }} />
             </div>
@@ -5241,33 +5407,51 @@ function Admin() {
           {(!isCollapsed || !isExpanded) && visibleItems.map(item => {
             const ItemIcon = item.icon;
             const isActive = activeTab === item.id;
+            const itemUnseen = unseenByTab[item.id] || 0;
             return (
               <button
                 key={item.id}
                 type="button"
                 onClick={() => {
+                  markTabSeen(item.id);
                   if (item.onClick) item.onClick();
                   else setActiveTab(item.id);
                   if (isDrawer) setIsMobileNavOpen(false);
                 }}
                 className={`admin-glass-nav-btn ${isActive ? 'active' : ''}`}
-                title={item.label}
+                title={itemUnseen > 0 ? `${item.label} (${itemUnseen} new)` : item.label}
               >
                 <ItemIcon size={18} className="nav-icon" />
+                {!isExpanded && itemUnseen > 0 && (
+                  <span
+                    className="admin-notify-dot"
+                    style={{ position: 'absolute', top: '6px', right: '6px' }}
+                  />
+                )}
                 {isExpanded && (
-                  <span 
-                    className="admin-nav-label"
-                    style={{
-                      fontSize: '0.86rem',
-                      fontWeight: isActive ? '700' : '600',
-                      whiteSpace: 'nowrap',
-                      overflow: 'hidden',
-                      textOverflow: 'ellipsis',
-                      lineHeight: 1.2
-                    }}
-                  >
-                    {item.label}
-                  </span>
+                  <>
+                    <span 
+                      className="admin-nav-label"
+                      style={{
+                        fontSize: '0.86rem',
+                        fontWeight: isActive ? '700' : '600',
+                        whiteSpace: 'nowrap',
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        lineHeight: 1.2,
+                        flex: 1,
+                        minWidth: 0
+                      }}
+                    >
+                      {item.label}
+                    </span>
+                    {itemUnseen > 0 && (
+                      <span className="admin-notify-badge" title={`${itemUnseen} new unseen`}>
+                        <span className="admin-notify-dot" style={{ width: '6px', height: '6px' }} />
+                        <span>{itemUnseen > 99 ? '99+' : itemUnseen}</span>
+                      </span>
+                    )}
+                  </>
                 )}
               </button>
             );
@@ -5525,19 +5709,22 @@ function Admin() {
               </button>
               {(isSuperAdmin || hasPermission('canManageEnquiries') || hasPermission('canManageOrders')) && (
                 <button 
-                  onClick={() => setActiveTab('chemists')} 
+                  onClick={() => { markTabSeen('chemists'); setActiveTab('chemists'); }} 
                   className={`admin-tab-chip ${activeTab === 'chemists' ? 'active' : ''}`}
-                  style={{ backgroundColor: activeTab === 'chemists' ? '#0f766e' : '#f0fdfa', color: activeTab === 'chemists' ? '#fff' : '#0f766e', border: '1px solid #99f6e4', fontWeight: '700' }}
+                  style={{ backgroundColor: activeTab === 'chemists' ? '#0f766e' : '#f0fdfa', color: activeTab === 'chemists' ? '#fff' : '#0f766e', border: '1px solid #99f6e4', fontWeight: '700', gap: '6px' }}
                 >
                   <Building2 size={14} /> Chemists KYC
+                  {(unseenByTab.chemists || 0) > 0 && <span className="admin-notify-dot" />}
                 </button>
               )}
-              <button onClick={() => setActiveTab('orders')} className={`admin-tab-chip ${activeTab === 'orders' ? 'active' : ''}`}>
+              <button onClick={() => { markTabSeen('orders'); setActiveTab('orders'); }} className={`admin-tab-chip ${activeTab === 'orders' ? 'active' : ''}`} style={{ gap: '6px' }}>
                 <Package size={14} /> {t('admin.tabOrders', 'Orders')} ({orders.length})
+                {(unseenByTab.orders || 0) > 0 && <span className="admin-notify-dot" />}
               </button>
               {(isSuperAdmin || hasPermission('canManageLedgers')) && (
-                <button onClick={() => setActiveTab('ledgers')} className={`admin-tab-chip ${activeTab === 'ledgers' ? 'active' : ''}`}>
+                <button onClick={() => { markTabSeen('ledgers'); setActiveTab('ledgers'); }} className={`admin-tab-chip ${activeTab === 'ledgers' ? 'active' : ''}`} style={{ gap: '6px' }}>
                   <CreditCard size={14} /> {t('admin.tabLedgers', 'Ledgers')} {pendingPaymentsSummary.totalPendingCount > 0 ? `(${pendingPaymentsSummary.totalPendingCount} Verify)` : overdueLedgersCount > 0 ? `(${overdueLedgersCount} Due)` : `(${ledgers.length})`}
+                  {(unseenByTab.ledgers || 0) > 0 && <span className="admin-notify-dot" />}
                 </button>
               )}
               <button onClick={() => setActiveTab('products')} className={`admin-tab-chip ${activeTab === 'products' ? 'active' : ''}`}>
@@ -8492,9 +8679,10 @@ function Admin() {
                 <ErrorBoundary title="Services & Email Routing Console">
                   <AdminServicesHub
                     activeServiceKey={activeTab.replace('service-', '')}
-                    onSelectService={(tabId) => setActiveTab(tabId)}
+                    onSelectService={(tabId) => { markTabSeen(tabId); setActiveTab(tabId); }}
                     enquiries={enquiries}
                     careers={careers}
+                    unseenCounts={unseenByTab}
                     token={adminToken}
                     showToast={showToast}
                     onUpdateEnquiryStatus={handleUpdateEnquiryStatus}
@@ -8584,6 +8772,11 @@ function Admin() {
                               <span style={{ fontSize: '0.85rem', color: 'var(--text-light)', marginLeft: '10px' }}>
                                 {formatDate(enq.createdAt)}
                               </span>
+                              {enq.lastEmailedAt && (
+                                <span style={{ fontSize: '0.72rem', fontWeight: '800', padding: '2px 8px', borderRadius: '999px', backgroundColor: '#ecfdf5', color: '#047857', border: '1px solid #a7f3d0', marginLeft: '8px' }}>
+                                  ✓ Reply Sent
+                                </span>
+                              )}
                             </div>
                             
                             <div style={{ display: 'flex', alignItems: 'center', gap: '15px' }}>
@@ -8636,9 +8829,21 @@ function Admin() {
                               {enq.email && <div>Email: <a href={`mailto:${enq.email}`} style={{ color: 'var(--text-dark)' }}>{enq.email}</a></div>}
                               {enq.address && <div>Address: <span style={{ color: 'var(--text-medium)' }}>{enq.address}</span></div>}
                             </div>
-                            <div style={{ borderLeft: '2px solid #f1f5f9', paddingLeft: '20px' }}>
+                            <div style={{ borderLeft: '2px solid #f1f5f9', paddingLeft: '20px', minWidth: 0 }}>
                               <strong style={{ fontSize: '0.85rem', display: 'block', marginBottom: '5px' }}>Message details / Requirements:</strong>
-                              <p style={{ fontSize: '0.9rem', color: 'var(--text-medium)', whiteSpace: 'pre-line', lineHeight: '1.5' }}>{enq.message}</p>
+                              <p style={{ fontSize: '0.9rem', color: 'var(--text-medium)', whiteSpace: 'pre-line', lineHeight: '1.5', overflowWrap: 'anywhere' }}>
+                                {String(enq.message || '')
+                                  .split('\n')
+                                  .filter((ln) => {
+                                    const t = ln.trim();
+                                    if (!t) return false;
+                                    if (t.includes('data:') && t.includes(';base64,')) return false;
+                                    const ci = t.indexOf(':');
+                                    if (ci > 0 && ci <= 36 && !t.slice(ci + 1).trim()) return false;
+                                    return true;
+                                  })
+                                  .join('\n') || '—'}
+                              </p>
                             </div>
                           </div>
 
@@ -10548,6 +10753,7 @@ function Admin() {
                     showNotification={showToast}
                     onChemistsLoaded={(list) => {
                       if (!Array.isArray(list)) return;
+                      setChemistsList(list);
                       setChemistsSummary({
                         total: list.length,
                         approved: list.filter(c => c.status === 'approved' || c.isApproved === true).length,

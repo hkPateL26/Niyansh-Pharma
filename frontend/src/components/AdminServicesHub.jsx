@@ -15,10 +15,11 @@ import {
   ExternalLink,
   CheckCircle2,
   Clock,
-  Save,
   X,
   FileText,
   MapPin,
+  Download,
+  Building2,
 } from 'lucide-react';
 import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
 
@@ -65,11 +66,164 @@ const SERVICE_META = {
   },
 };
 
+const NOTE_KEYS = new Set(['NOTES', 'NOTE', 'MESSAGE', 'COMMENTS', 'ADDITIONAL NOTES', 'PORTFOLIO DETAILS', 'REMARKS']);
+const LINK_KEYS = new Set(['PORTFOLIO LINK', 'ATTACHMENT', 'RESUME', 'DOCUMENT LINK', 'WEBSITE']);
+
+const FIELD_LABEL_MAP = {
+  COMPANY: 'Company Name',
+  'DISTRIBUTOR NAME': 'Distributor / Agency',
+  'STORE/HOSPITAL NAME': 'Store / Hospital Name',
+  'OWNER/CONTACT PERSON': 'Owner / Contact Person',
+  'CONTACT PERSON': 'Contact Person',
+  DESIGNATION: 'Designation',
+  'REQUESTED FORMULATIONS': 'Requested Formulations',
+  'ESTIMATED BATCH SIZE': 'Estimated Batch Size',
+  'DRUG LICENSE': 'Drug License No.',
+  GSTIN: 'GSTIN',
+  'PORTFOLIO FILE': 'Uploaded File',
+  'PORTFOLIO DETAILS': 'Portfolio Summary',
+};
+
+function formatFieldLabel(rawKey) {
+  const upper = rawKey.trim().toUpperCase();
+  if (FIELD_LABEL_MAP[upper]) return FIELD_LABEL_MAP[upper];
+  return upper
+    .toLowerCase()
+    .replace(/(?:^|\s|\/)\S/g, (m) => m.toUpperCase());
+}
+
+/**
+ * Parses semi-structured "KEY: VALUE" multi-line form submissions into crisp labeled
+ * spec items + extracted note text + downloadable attachment link, stripping empty blanks
+ * and raw inline data:base64 strings.
+ */
+function parseStructuredSubmission(rawText = '', fallbackAttachment = '') {
+  const fields = [];
+  const noteParts = [];
+  let embeddedDataUrl = '';
+  let embeddedExternalUrl = '';
+  let fileNameHint = '';
+
+  const lines = String(rawText || '').replace(/\r\n/g, '\n').split('\n');
+  let activeNoteMode = false;
+
+  for (let i = 0; i < lines.length; i += 1) {
+    const line = lines[i];
+    const trimmed = line.trim();
+    if (!trimmed) {
+      if (activeNoteMode && noteParts.length > 0 && noteParts[noteParts.length - 1] !== '') {
+        noteParts.push('');
+      }
+      continue;
+    }
+
+    const colonIdx = trimmed.indexOf(':');
+    const maybeKey = colonIdx > 0 ? trimmed.slice(0, colonIdx).trim() : '';
+    const isLikelyHeaderKey =
+      colonIdx > 1 &&
+      colonIdx <= 42 &&
+      /^[A-Za-z0-9\s/()&-]+$/.test(maybeKey);
+
+    if (isLikelyHeaderKey) {
+      const upperKey = maybeKey.toUpperCase();
+      const val = trimmed.slice(colonIdx + 1).trim();
+
+      if (NOTE_KEYS.has(upperKey)) {
+        activeNoteMode = true;
+        if (val) {
+          if (upperKey === 'PORTFOLIO DETAILS') {
+            fields.push({ key: upperKey, label: formatFieldLabel(upperKey), value: val });
+          } else {
+            noteParts.push(val);
+          }
+        }
+        continue;
+      }
+
+      activeNoteMode = false;
+      if (!val) continue; // Skip empty fields cleanly
+
+      if (val.startsWith('data:')) {
+        embeddedDataUrl = val;
+        continue;
+      }
+
+      if (LINK_KEYS.has(upperKey) && /^https?:\/\//i.test(val)) {
+        embeddedExternalUrl = val;
+        continue;
+      }
+
+      if (upperKey === 'PORTFOLIO FILE') {
+        fileNameHint = val;
+      }
+
+      fields.push({
+        key: upperKey,
+        label: formatFieldLabel(upperKey),
+        value: val,
+      });
+    } else if (activeNoteMode) {
+      if (!trimmed.startsWith('data:')) {
+        noteParts.push(trimmed);
+      } else {
+        embeddedDataUrl = trimmed;
+      }
+    } else if (!trimmed.startsWith('data:')) {
+      noteParts.push(trimmed);
+    }
+  }
+
+  const finalAttachment =
+    fallbackAttachment && String(fallbackAttachment).trim()
+      ? String(fallbackAttachment).trim()
+      : embeddedDataUrl || embeddedExternalUrl;
+
+  return {
+    fields,
+    notes: noteParts.join('\n').trim(),
+    attachmentUrl: finalAttachment,
+    fileNameHint,
+  };
+}
+
+function openOrDownloadAttachment(url, suggestedName = 'portfolio-document') {
+  if (!url) return;
+  if (!url.startsWith('data:')) {
+    window.open(url, '_blank', 'noopener,noreferrer');
+    return;
+  }
+  try {
+    const [header, b64] = url.split(',');
+    const mimeMatch = header.match(/data:([^;]+)/);
+    const mime = mimeMatch ? mimeMatch[1] : 'application/octet-stream';
+    const binary = atob(b64 || '');
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i += 1) {
+      bytes[i] = binary.charCodeAt(i);
+    }
+    const blob = new Blob([bytes], { type: mime });
+    const objectUrl = URL.createObjectURL(blob);
+    const opened = window.open(objectUrl, '_blank', 'noopener,noreferrer');
+    if (!opened) {
+      const a = document.createElement('a');
+      a.href = objectUrl;
+      a.download = suggestedName || 'document.pdf';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+    }
+    setTimeout(() => URL.revokeObjectURL(objectUrl), 60000);
+  } catch (_) {
+    window.open(url, '_blank', 'noopener,noreferrer');
+  }
+}
+
 export default function AdminServicesHub({
   activeServiceKey = 'manufacturing',
   onSelectService,
   enquiries = [],
   careers = [],
+  unseenCounts = {},
   token,
   showToast,
   onUpdateEnquiryStatus,
@@ -81,13 +235,6 @@ export default function AdminServicesHub({
 }) {
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('All');
-  const [routing, setRouting] = useState({
-    manufacturing: { notifyEmail: 'info@niyanshpharma.com', autoAckUser: true },
-    partner: { notifyEmail: 'info@niyanshpharma.com', autoAckUser: true },
-    supplier: { notifyEmail: 'info@niyanshpharma.com', autoAckUser: true },
-    career: { notifyEmail: 'info@niyanshpharma.com', autoAckUser: true },
-  });
-  const [savingRouting, setSavingRouting] = useState(false);
   const [confirmDeleteId, setConfirmDeleteId] = useState(null);
   const [replyModalItem, setReplyModalItem] = useState(null);
   const [replySubject, setReplySubject] = useState('');
@@ -100,7 +247,6 @@ export default function AdminServicesHub({
 
   const activeMeta = SERVICE_META[activeServiceKey] || SERVICE_META.manufacturing;
   const ActiveIcon = activeMeta.icon;
-  const activeRule = routing[activeMeta.key] || { notifyEmail: 'info@niyanshpharma.com', autoAckUser: true };
 
   const getAuthHeaders = (includeJson = false) => {
     const activeToken = token || localStorage.getItem('niyansh_admin_token') || '';
@@ -109,24 +255,6 @@ export default function AdminServicesHub({
       ...(activeToken ? { Authorization: `Bearer ${activeToken}` } : {}),
     };
   };
-
-  const fetchRouting = async () => {
-    const activeToken = token || localStorage.getItem('niyansh_admin_token') || '';
-    if (!activeToken) return;
-    try {
-      const res = await fetch('/api/settings/services-email-routing', {
-        headers: getAuthHeaders(),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (res.ok && data?.success && data.data) {
-        setRouting(data.data);
-      }
-    } catch (_) {}
-  };
-
-  useEffect(() => {
-    fetchRouting();
-  }, [token]);
 
   useEffect(() => {
     setSearchTerm('');
@@ -140,6 +268,16 @@ export default function AdminServicesHub({
       partner: enquiries.filter((e) => e.type === 'Partner').length,
       supplier: enquiries.filter((e) => e.type === 'Supplier').length,
       career: careers.length,
+    }),
+    [enquiries, careers]
+  );
+
+  const pendingCounts = useMemo(
+    () => ({
+      manufacturing: enquiries.filter((e) => e.type === 'Manufacturing' && (e.status || 'Pending') === 'Pending').length,
+      partner: enquiries.filter((e) => e.type === 'Partner' && (e.status || 'Pending') === 'Pending').length,
+      supplier: enquiries.filter((e) => e.type === 'Supplier' && (e.status || 'Pending') === 'Pending').length,
+      career: careers.filter((c) => (c.status || 'Pending') === 'Pending').length,
     }),
     [enquiries, careers]
   );
@@ -165,29 +303,6 @@ export default function AdminServicesHub({
       );
     });
   }, [activeMeta, careers, enquiries, searchTerm, statusFilter]);
-
-  const handleSaveRouting = async (e) => {
-    e?.preventDefault?.();
-    setSavingRouting(true);
-    try {
-      const res = await fetch('/api/settings/services-email-routing', {
-        method: 'PUT',
-        headers: getAuthHeaders(true),
-        body: JSON.stringify(routing),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok || !data.success) {
-        showToast?.(data.message || 'Failed to save service email routing', 'error');
-        return;
-      }
-      if (data.data) setRouting(data.data);
-      showToast?.(`Email routing saved for ${activeMeta.title}!`, 'success');
-    } catch (err) {
-      showToast?.('Error saving email routing: ' + err.message, 'error');
-    } finally {
-      setSavingRouting(false);
-    }
-  };
 
   const handleOpenReplyModal = (item) => {
     setReplyModalItem(item);
@@ -266,7 +381,7 @@ export default function AdminServicesHub({
 
   const handleRefresh = async () => {
     setRefreshing(true);
-    await Promise.allSettled([onRefreshData?.(), fetchRouting()]);
+    await Promise.allSettled([onRefreshData?.()]);
     setRefreshing(false);
   };
 
@@ -282,14 +397,30 @@ export default function AdminServicesHub({
     return d.toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' });
   };
 
+  const getStatusBadgeStyle = (st) => {
+    switch (st) {
+      case 'Completed':
+      case 'Hired':
+        return { bg: 'rgba(16, 185, 129, 0.14)', color: '#047857', border: '#a7f3d0' };
+      case 'Contacted':
+      case 'Reviewed':
+      case 'Shortlisted':
+        return { bg: 'rgba(2, 132, 199, 0.12)', color: '#0369a1', border: '#bae6fd' };
+      case 'Rejected':
+        return { bg: 'rgba(239, 68, 68, 0.12)', color: '#b91c1c', border: '#fecaca' };
+      default:
+        return { bg: 'rgba(245, 158, 11, 0.14)', color: '#b45309', border: '#fde68a' };
+    }
+  };
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-      {/* Top Title & Quick Service Switcher */}
+      {/* Top Title & Refresh */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '14px' }}>
         <div>
           <h2 style={{ fontSize: '1.6rem', fontWeight: '800', color: 'var(--primary-blue)', margin: '0 0 4px 0', display: 'flex', alignItems: 'center', gap: '10px' }}>
             <ActiveIcon size={24} color={activeMeta.accent} />
-            <span>Services • {activeMeta.title}</span>
+            <span>Services &bull; {activeMeta.title}</span>
           </h2>
           <p style={{ margin: 0, fontSize: '0.88rem', color: 'var(--text-medium)' }}>{activeMeta.subtitle}</p>
         </div>
@@ -305,11 +436,15 @@ export default function AdminServicesHub({
         </button>
       </div>
 
-      {/* 4 Dedicated Service Menu Tabs */}
+      {/* 4 Dedicated Service Switcher Cards */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '10px' }}>
         {Object.values(SERVICE_META).map((svc) => {
           const Icon = svc.icon;
           const isActive = svc.key === activeMeta.key;
+          const totalCount = counts[svc.key] || 0;
+          const pendingCount = pendingCounts[svc.key] || 0;
+          const unseen = Number(unseenCounts[svc.tabId] || 0);
+
           return (
             <button
               key={svc.key}
@@ -326,93 +461,45 @@ export default function AdminServicesHub({
                 gap: '10px',
                 border: isActive ? `2px solid ${svc.accent}` : '1px solid var(--border-light, #e2e8f0)',
                 backgroundColor: isActive ? 'rgba(12, 61, 108, 0.06)' : undefined,
+                position: 'relative',
               }}
             >
               <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
-                <div style={{ width: '34px', height: '34px', borderRadius: '8px', backgroundColor: isActive ? svc.accent : 'rgba(148, 163, 184, 0.16)', color: isActive ? '#fff' : svc.accent, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                <div style={{ position: 'relative', width: '36px', height: '36px', borderRadius: '9px', backgroundColor: isActive ? svc.accent : 'rgba(148, 163, 184, 0.16)', color: isActive ? '#fff' : svc.accent, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
                   <Icon size={17} />
+                  {unseen > 0 && !isActive && (
+                    <span
+                      title={`${unseen} new unread submission(s)`}
+                      style={{
+                        position: 'absolute',
+                        top: '-3px',
+                        right: '-3px',
+                        width: '10px',
+                        height: '10px',
+                        borderRadius: '50%',
+                        backgroundColor: '#ef4444',
+                        border: '2px solid #fff',
+                        boxShadow: '0 0 0 2px rgba(239,68,68,0.28)',
+                      }}
+                    />
+                  )}
                 </div>
                 <div style={{ minWidth: 0 }}>
                   <div style={{ fontSize: '0.86rem', fontWeight: '800', color: 'var(--text-dark)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                     {svc.title}
                   </div>
-                  <div style={{ fontSize: '0.73rem', color: 'var(--text-light)' }}>
-                    {routing[svc.key]?.notifyEmail || 'info@niyanshpharma.com'}
+                  <div style={{ fontSize: '0.73rem', color: pendingCount > 0 ? '#b45309' : 'var(--text-light)', fontWeight: pendingCount > 0 ? '700' : '500' }}>
+                    {pendingCount > 0 ? `${pendingCount} Pending` : 'All caught up'}
                   </div>
                 </div>
               </div>
               <span className="tabular-nums" style={{ padding: '2px 9px', borderRadius: '999px', fontSize: '0.78rem', fontWeight: '800', backgroundColor: isActive ? svc.accent : 'rgba(100,116,139,0.14)', color: isActive ? '#fff' : 'var(--text-dark)' }}>
-                {counts[svc.key] || 0}
+                {totalCount}
               </span>
             </button>
           );
         })}
       </div>
-
-      {/* Separate Email Routing Settings for This Service */}
-      <form
-        onSubmit={handleSaveRouting}
-        className="card"
-        style={{
-          padding: '16px 20px',
-          borderLeft: `4px solid ${activeMeta.accent}`,
-          display: 'flex',
-          alignItems: 'flex-end',
-          justifyContent: 'space-between',
-          flexWrap: 'wrap',
-          gap: '14px',
-        }}
-      >
-        <div style={{ flex: '1 1 280px' }}>
-          <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: '800', color: 'var(--text-medium)', textTransform: 'uppercase', marginBottom: '6px' }}>
-            {activeMeta.title} — Dedicated Alert Recipient Email(s)
-          </label>
-          <input
-            type="text"
-            value={activeRule.notifyEmail || ''}
-            onChange={(e) =>
-              setRouting((prev) => ({
-                ...prev,
-                [activeMeta.key]: { ...(prev[activeMeta.key] || {}), notifyEmail: e.target.value },
-              }))
-            }
-            placeholder="info@niyanshpharma.com (comma-separated for multiple)"
-            style={{
-              width: '100%',
-              padding: '9px 12px',
-              borderRadius: '8px',
-              border: '1px solid var(--border-medium, #cbd5e1)',
-              backgroundColor: 'var(--bg-input)',
-              color: 'var(--text-dark)',
-              fontSize: '0.88rem',
-            }}
-          />
-        </div>
-
-        <label style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', padding: '9px 12px', borderRadius: '8px', border: '1px solid var(--border-light)', cursor: 'pointer', fontSize: '0.84rem', fontWeight: '600', color: 'var(--text-dark)' }}>
-          <input
-            type="checkbox"
-            checked={activeRule.autoAckUser !== false}
-            onChange={(e) =>
-              setRouting((prev) => ({
-                ...prev,
-                [activeMeta.key]: { ...(prev[activeMeta.key] || {}), autoAckUser: e.target.checked },
-              }))
-            }
-          />
-          <span>Auto-send Confirmation Email to User</span>
-        </label>
-
-        <button
-          type="submit"
-          disabled={savingRouting}
-          className="btn btn-primary"
-          style={{ padding: '9px 18px', fontSize: '0.85rem', fontWeight: '700', display: 'inline-flex', alignItems: 'center', gap: '6px' }}
-        >
-          <Save size={15} />
-          <span>{savingRouting ? 'Saving...' : 'Save Mail Routing'}</span>
-        </button>
-      </form>
 
       {/* Search & Status Filter */}
       <div className="card" style={{ padding: '14px 18px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
@@ -422,7 +509,7 @@ export default function AdminServicesHub({
             type="text"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            placeholder={`Search ${activeMeta.title} by name, phone, email, or details...`}
+            placeholder={`Search ${activeMeta.title} by name, company, phone, email, or details...`}
             style={{
               width: '100%',
               padding: '9px 12px 9px 36px',
@@ -456,7 +543,7 @@ export default function AdminServicesHub({
       </div>
 
       {/* Active Service Submissions List */}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
         {itemsForActiveService.length === 0 ? (
           <div className="card" style={{ padding: '48px 20px', textAlign: 'center', color: 'var(--text-light)' }}>
             No {activeMeta.title} submissions found yet.
@@ -466,11 +553,17 @@ export default function AdminServicesHub({
             const currentStatus = item.status || 'Pending';
             const cleanPhone = String(item.phone || '').replace(/\D/g, '').slice(-10);
             const isCareer = activeMeta.key === 'career';
-            const resumeUrl = item.resumePath
-              ? item.resumePath.startsWith('http')
-                ? item.resumePath
-                : item.resumePath
-              : '';
+            const hasReplied = Boolean(item.lastEmailedAt);
+            const stStyle = getStatusBadgeStyle(currentStatus);
+
+            const parsed = isCareer
+              ? { fields: [], notes: item.coverLetter || '', attachmentUrl: item.resumePath || '', fileNameHint: 'Resume' }
+              : parseStructuredSubmission(item.message, item.attachment);
+
+            const visibleFields = [...parsed.fields];
+            if (!isCareer && item.designation && !visibleFields.some((f) => f.key === 'DESIGNATION')) {
+              visibleFields.unshift({ key: 'DESIGNATION', label: 'Designation', value: item.designation });
+            }
 
             return (
               <div
@@ -480,15 +573,15 @@ export default function AdminServicesHub({
                   padding: '20px 22px',
                   display: 'flex',
                   flexDirection: 'column',
-                  gap: '14px',
-                  borderLeft: `4px solid ${activeMeta.accent}`,
+                  gap: '16px',
+                  borderLeft: `4px solid ${hasReplied ? '#10b981' : activeMeta.accent}`,
                 }}
               >
-                {/* Header */}
+                {/* Card Header */}
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '12px', borderBottom: '1px solid var(--border-light, #e2e8f0)', paddingBottom: '12px' }}>
-                  <div>
+                  <div style={{ minWidth: 0 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                      <strong style={{ fontSize: '1.1rem', color: 'var(--text-dark)' }}>{item.name}</strong>
+                      <strong style={{ fontSize: '1.12rem', color: 'var(--text-dark)' }}>{item.name}</strong>
                       {isCareer && item.position && (
                         <span style={{ fontSize: '0.74rem', fontWeight: '800', padding: '3px 9px', borderRadius: '6px', backgroundColor: 'rgba(15, 118, 110, 0.12)', color: '#0f766e' }}>
                           {item.position}
@@ -499,27 +592,41 @@ export default function AdminServicesHub({
                           {item.designation}
                         </span>
                       )}
-                      {item.lastEmailedAt && (
-                        <span style={{ fontSize: '0.72rem', fontWeight: '700', padding: '2px 8px', borderRadius: '999px', backgroundColor: 'rgba(16, 185, 129, 0.14)', color: '#047857', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                          <CheckCircle2 size={12} /> Replied by Mail
+                      <span style={{ fontSize: '0.72rem', fontWeight: '800', padding: '2px 9px', borderRadius: '999px', backgroundColor: stStyle.bg, color: stStyle.color, border: `1px solid ${stStyle.border}` }}>
+                        {currentStatus}
+                      </span>
+                      {hasReplied && (
+                        <span style={{ fontSize: '0.72rem', fontWeight: '800', padding: '3px 10px', borderRadius: '999px', backgroundColor: '#ecfdf5', color: '#047857', border: '1px solid #6ee7b7', display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+                          <CheckCircle2 size={12} /> Reply Sent &bull; {formatIstDate(item.lastEmailedAt)}
                         </span>
                       )}
                     </div>
-                    <div style={{ fontSize: '0.8rem', color: 'var(--text-light)', marginTop: '4px', display: 'flex', alignItems: 'center', gap: '5px' }}>
+                    <div style={{ fontSize: '0.8rem', color: 'var(--text-light)', marginTop: '5px', display: 'flex', alignItems: 'center', gap: '5px' }}>
                       <Clock size={12} /> Submitted: {formatIstDate(item.createdAt)}
                     </div>
                   </div>
 
-                  {/* Actions */}
+                  {/* Action Controls */}
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                     {item.email && (
                       <button
                         type="button"
                         onClick={() => handleOpenReplyModal(item)}
-                        className="btn btn-primary"
-                        style={{ padding: '6px 12px', fontSize: '0.8rem', fontWeight: '700', display: 'inline-flex', alignItems: 'center', gap: '5px' }}
+                        className={hasReplied ? 'btn btn-outline' : 'btn btn-primary'}
+                        style={{
+                          padding: '7px 13px',
+                          fontSize: '0.8rem',
+                          fontWeight: '700',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '5px',
+                          ...(hasReplied
+                            ? { borderColor: '#10b981', color: '#047857', backgroundColor: 'rgba(16, 185, 129, 0.08)' }
+                            : {}),
+                        }}
                       >
-                        <Mail size={14} /> Send Email Reply
+                        {hasReplied ? <CheckCircle2 size={14} /> : <Mail size={14} />}
+                        <span>{hasReplied ? 'Replied ✓ (Send Again)' : 'Send Email Reply'}</span>
                       </button>
                     )}
 
@@ -529,7 +636,7 @@ export default function AdminServicesHub({
                         target="_blank"
                         rel="noopener noreferrer"
                         className="btn"
-                        style={{ padding: '6px 12px', fontSize: '0.8rem', fontWeight: '700', backgroundColor: '#25D366', color: '#fff', border: 'none', borderRadius: '8px', display: 'inline-flex', alignItems: 'center', gap: '5px', textDecoration: 'none' }}
+                        style={{ padding: '7px 13px', fontSize: '0.8rem', fontWeight: '700', backgroundColor: '#25D366', color: '#fff', border: 'none', borderRadius: '8px', display: 'inline-flex', alignItems: 'center', gap: '5px', textDecoration: 'none' }}
                       >
                         <MessageSquare size={14} /> WhatsApp
                       </a>
@@ -543,7 +650,7 @@ export default function AdminServicesHub({
                           : onUpdateEnquiryStatus?.(item._id, e.target.value)
                       }
                       style={{
-                        padding: '6px 10px',
+                        padding: '7px 10px',
                         borderRadius: '6px',
                         fontSize: '0.82rem',
                         fontWeight: '700',
@@ -594,63 +701,207 @@ export default function AdminServicesHub({
                   </div>
                 </div>
 
-                {/* Details Grid */}
-                <div className="admin-form-grid-2-1" style={{ gap: '16px' }}>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '7px', fontSize: '0.85rem' }}>
+                {/* Body Grid: Contact Panel (Left) + Structured Specs Cards (Right) */}
+                <div className="admin-service-body-grid">
+                  {/* Contact Information Box */}
+                  <div
+                    style={{
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '10px',
+                      padding: '14px',
+                      borderRadius: '10px',
+                      backgroundColor: 'rgba(148, 163, 184, 0.08)',
+                      border: '1px solid var(--border-light, #e2e8f0)',
+                      minWidth: 0,
+                      fontSize: '0.85rem',
+                    }}
+                  >
+                    <div style={{ fontSize: '0.71rem', fontWeight: '800', letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--text-light)' }}>
+                      Contact Details
+                    </div>
+
                     {cleanPhone && (
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                        <Phone size={14} color="#0c3d6c" />
-                        <a href={`tel:${cleanPhone}`} style={{ fontWeight: '700', color: 'var(--primary-blue)' }}>+91 {cleanPhone}</a>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                        <Phone size={14} color="#0c3d6c" style={{ flexShrink: 0 }} />
+                        <a href={`tel:${cleanPhone}`} style={{ fontWeight: '700', color: 'var(--primary-blue)', whiteSpace: 'nowrap' }}>+91 {cleanPhone}</a>
                       </div>
                     )}
+
                     {item.email && (
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                        <Mail size={14} color="#0284c7" />
-                        <a href={`mailto:${item.email}`} style={{ color: '#0284c7', fontWeight: '600', wordBreak: 'break-all' }}>{item.email}</a>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
+                        <Mail size={14} color="#0284c7" style={{ flexShrink: 0 }} />
+                        <a href={`mailto:${item.email}`} style={{ color: '#0284c7', fontWeight: '600', overflowWrap: 'anywhere', wordBreak: 'break-word' }}>
+                          {item.email}
+                        </a>
                       </div>
                     )}
+
                     {item.address && (
-                      <div style={{ display: 'flex', alignItems: 'flex-start', gap: '6px', color: 'var(--text-medium)' }}>
-                        <MapPin size={14} style={{ flexShrink: 0, marginTop: '2px' }} />
-                        <span>{item.address}</span>
+                      <div style={{ display: 'flex', alignItems: 'flex-start', gap: '8px', color: 'var(--text-medium)', minWidth: 0 }}>
+                        <MapPin size={14} style={{ flexShrink: 0, marginTop: '2px', color: '#64748b' }} />
+                        <span style={{ overflowWrap: 'anywhere' }}>{item.address}</span>
                       </div>
                     )}
+
                     {isCareer && item.experience && (
-                      <div>
-                        <strong>Experience:</strong> {item.experience}
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', paddingTop: '2px' }}>
+                        <Building2 size={14} color="#0f766e" style={{ flexShrink: 0 }} />
+                        <span><strong>Experience:</strong> {item.experience}</span>
                       </div>
                     )}
-                    {resumeUrl && (
-                      <a
-                        href={resumeUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', color: '#0f766e', fontWeight: '700', textDecoration: 'underline', marginTop: '2px' }}
+
+                    {parsed.attachmentUrl && (
+                      <button
+                        type="button"
+                        onClick={() => openOrDownloadAttachment(parsed.attachmentUrl, parsed.fileNameHint || (isCareer ? `${item.name}-resume` : `${item.name}-portfolio.pdf`))}
+                        style={{
+                          marginTop: '4px',
+                          padding: '8px 11px',
+                          borderRadius: '8px',
+                          border: '1px solid #bae6fd',
+                          backgroundColor: '#eff6ff',
+                          color: '#0369a1',
+                          fontSize: '0.8rem',
+                          fontWeight: '700',
+                          cursor: 'pointer',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          gap: '6px',
+                          width: '100%',
+                        }}
                       >
-                        <FileText size={14} /> View / Download Resume <ExternalLink size={12} />
-                      </a>
-                    )}
-                    {!isCareer && item.attachment && (
-                      <a
-                        href={item.attachment}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', color: '#0284c7', fontWeight: '700', textDecoration: 'underline', marginTop: '2px' }}
-                      >
-                        <FileText size={14} /> View Product Portfolio <ExternalLink size={12} />
-                      </a>
+                        {parsed.attachmentUrl.startsWith('data:') ? <Download size={14} /> : <FileText size={14} />}
+                        <span>{isCareer ? 'View / Download Resume' : 'View / Download Portfolio'}</span>
+                        <ExternalLink size={12} />
+                      </button>
                     )}
                   </div>
 
-                  <div style={{ borderLeft: '2px solid var(--border-light, #f1f5f9)', paddingLeft: '16px' }}>
-                    <strong style={{ fontSize: '0.82rem', display: 'block', marginBottom: '5px', color: 'var(--text-dark)' }}>
-                      {isCareer ? 'Cover Letter / Summary:' : 'Submitted Specifications & Message:'}
-                    </strong>
-                    <p style={{ margin: 0, fontSize: '0.86rem', color: 'var(--text-medium)', whiteSpace: 'pre-line', lineHeight: '1.55' }}>
-                      {isCareer ? (item.coverLetter || 'No cover letter provided.') : (item.message || '—')}
-                    </p>
+                  {/* Structured Specification Grid + Notes */}
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', minWidth: 0 }}>
+                    {isCareer ? (
+                      <>
+                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(175px, 1fr))', gap: '10px' }}>
+                          <div style={{ padding: '10px 12px', borderRadius: '8px', border: '1px solid var(--border-light, #e2e8f0)', backgroundColor: 'rgba(15, 118, 110, 0.04)' }}>
+                            <div style={{ fontSize: '0.69rem', fontWeight: '700', textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--text-light)', marginBottom: '3px' }}>
+                              Applied Position
+                            </div>
+                            <div style={{ fontSize: '0.88rem', fontWeight: '800', color: '#0f766e' }}>
+                              {item.position || '—'}
+                            </div>
+                          </div>
+                          <div style={{ padding: '10px 12px', borderRadius: '8px', border: '1px solid var(--border-light, #e2e8f0)', backgroundColor: 'rgba(148, 163, 184, 0.06)' }}>
+                            <div style={{ fontSize: '0.69rem', fontWeight: '700', textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--text-light)', marginBottom: '3px' }}>
+                              Work Experience
+                            </div>
+                            <div style={{ fontSize: '0.88rem', fontWeight: '700', color: 'var(--text-dark)' }}>
+                              {item.experience || '—'}
+                            </div>
+                          </div>
+                          <div style={{ padding: '10px 12px', borderRadius: '8px', border: '1px solid var(--border-light, #e2e8f0)', backgroundColor: 'rgba(148, 163, 184, 0.06)' }}>
+                            <div style={{ fontSize: '0.69rem', fontWeight: '700', textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--text-light)', marginBottom: '3px' }}>
+                              Resume / CV
+                            </div>
+                            <div style={{ fontSize: '0.86rem', fontWeight: '700', color: parsed.attachmentUrl ? '#0369a1' : 'var(--text-light)' }}>
+                              {parsed.attachmentUrl ? 'Attached ✓' : 'Not uploaded'}
+                            </div>
+                          </div>
+                        </div>
+
+                        <div style={{ padding: '12px 14px', borderRadius: '9px', border: '1px solid var(--border-light, #e2e8f0)', backgroundColor: 'rgba(148, 163, 184, 0.05)' }}>
+                          <div style={{ fontSize: '0.71rem', fontWeight: '800', textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--text-light)', marginBottom: '5px' }}>
+                            Cover Letter / Applicant Summary
+                          </div>
+                          <div style={{ fontSize: '0.86rem', color: parsed.notes ? 'var(--text-dark)' : 'var(--text-light)', lineHeight: '1.55', whiteSpace: 'pre-line', overflowWrap: 'anywhere' }}>
+                            {parsed.notes || 'No additional cover letter written by candidate.'}
+                          </div>
+                        </div>
+                      </>
+                    ) : (
+                      <>
+                        {visibleFields.length > 0 && (
+                          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(185px, 1fr))', gap: '10px' }}>
+                            {visibleFields.map((field, fIdx) => (
+                              <div
+                                key={`${field.key}-${fIdx}`}
+                                style={{
+                                  padding: '10px 12px',
+                                  borderRadius: '9px',
+                                  border: '1px solid var(--border-light, #e2e8f0)',
+                                  backgroundColor: 'rgba(148, 163, 184, 0.06)',
+                                  minWidth: 0,
+                                }}
+                              >
+                                <div style={{ fontSize: '0.69rem', fontWeight: '800', textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--text-light)', marginBottom: '3px' }}>
+                                  {field.label}
+                                </div>
+                                <div style={{ fontSize: '0.86rem', fontWeight: '700', color: 'var(--text-dark)', overflowWrap: 'anywhere', wordBreak: 'break-word', lineHeight: '1.35' }}>
+                                  {field.value}
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+
+                        {parsed.notes && (
+                          <div style={{ padding: '12px 14px', borderRadius: '9px', border: '1px solid var(--border-light, #e2e8f0)', backgroundColor: 'rgba(12, 61, 108, 0.04)' }}>
+                            <div style={{ fontSize: '0.71rem', fontWeight: '800', textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--text-light)', marginBottom: '4px' }}>
+                              Notes &amp; Message
+                            </div>
+                            <div style={{ fontSize: '0.86rem', color: 'var(--text-dark)', lineHeight: '1.55', whiteSpace: 'pre-line', overflowWrap: 'anywhere' }}>
+                              {parsed.notes}
+                            </div>
+                          </div>
+                        )}
+
+                        {visibleFields.length === 0 && !parsed.notes && (
+                          <div style={{ padding: '12px 14px', borderRadius: '9px', border: '1px dashed var(--border-light, #cbd5e1)', color: 'var(--text-light)', fontSize: '0.85rem' }}>
+                            No additional specifications submitted.
+                          </div>
+                        )}
+                      </>
+                    )}
                   </div>
                 </div>
+
+                {/* Official Reply Sent Confirmation Log */}
+                {hasReplied && (
+                  <div
+                    style={{
+                      padding: '11px 14px',
+                      borderRadius: '9px',
+                      backgroundColor: '#ecfdf5',
+                      border: '1px solid #a7f3d0',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '3px',
+                      fontSize: '0.81rem',
+                      color: '#065f46',
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px', fontWeight: '800' }}>
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                        <CheckCircle2 size={14} color="#059669" />
+                        Reply Sent to {item.lastEmailTo || item.email}
+                      </span>
+                      <span style={{ fontSize: '0.75rem', fontWeight: '700', color: '#047857' }}>
+                        {formatIstDate(item.lastEmailedAt)}
+                      </span>
+                    </div>
+                    {item.lastEmailSubject && (
+                      <div>
+                        <strong>Subject:</strong> {item.lastEmailSubject}
+                      </div>
+                    )}
+                    {item.lastEmailMessage && (
+                      <div style={{ color: '#047857', whiteSpace: 'pre-line', overflowWrap: 'anywhere', marginTop: '2px' }}>
+                        {item.lastEmailMessage}
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
             );
           })

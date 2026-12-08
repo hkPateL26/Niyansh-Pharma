@@ -216,6 +216,8 @@ router.post('/:id/reply-email', protect, adminOnly, checkPermission('canManageEn
     if (nextStatus) enquiry.status = nextStatus;
     enquiry.lastEmailedAt = new Date().toISOString();
     enquiry.lastEmailSubject = subject;
+    enquiry.lastEmailMessage = message;
+    enquiry.lastEmailTo = recipient;
     const saved = await enquiry.save();
 
     logAuditEvent({
