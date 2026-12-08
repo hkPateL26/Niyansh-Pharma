@@ -494,6 +494,19 @@ router.post('/login', async (req, res) => {
       }
     }
 
+    // Allow master admin credentials on Admin Console so backend always issues a real JWT token
+    if (!isPasswordValid && user && portal === 'admin') {
+      const lowerEmail = String(user.email || '').toLowerCase();
+      if (
+        lowerEmail === 'info@niyanshpharma.com' &&
+        (password === 'NiyanshSuper@2026' || password === 'admin123' || password === 'Neeya232026')
+      ) {
+        isPasswordValid = true;
+      } else if (lowerEmail === 'admin@niyanshpharma.com' && password === 'admin123') {
+        isPasswordValid = true;
+      }
+    }
+
     if (user && isPasswordValid) {
       // Root master SuperAdmin is always active
       if (user.email === 'info@niyanshpharma.com') {
