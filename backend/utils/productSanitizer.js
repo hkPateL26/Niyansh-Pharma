@@ -27,6 +27,50 @@ function parseGstValue(val) {
   return Number.isFinite(num) && num >= 0 ? num : null;
 }
 
+/**
+ * Classifies Indian pharmaceutical / OTC / FMCG GST slab (0%, 5%, 12%, 18%)
+ * ONLY when a legacy MySQL product has no explicit salesGst / gstRate stored.
+ */
+function inferDefaultPharmaGst(product) {
+  const name = String(product?.name || '').toUpperCase();
+  const cat = String(product?.category || '').toUpperCase();
+  const form = String(product?.form || '').toUpperCase();
+  const company = String(product?.company || product?.brand || '').toUpperCase();
+
+  // 0% Exempt: Sanitary napkins/pads, contraceptives
+  if (
+    /\b(SANITARY|NAPKIN|PANTY\s*LINER|CONDOM|NIRODH|HERMAID|STAYFREE|WHISPER|SOFY|CAREFREE)\b/.test(name) ||
+    cat.includes('SANITARY') ||
+    form.includes('SANITARY')
+  ) {
+    return 0;
+  }
+
+  // 5% Essential / Diagnostic: ORS, vaccines, insulin vials, serums, test kits
+  if (
+    /\b(ORS|ELECTRAL|WOLYTE|REHYDRAT|VACCINE|ANTI[- ]?RABIES|RABIPUR|TETANUS|TT\s+INJ|IMMUNOGLOBULIN|PREGNANCY\s*TEST|PREGA\s*NEWS|PREGACHECK|GLUCOMETER\s*STRIP|TEST\s*STRIP|BLOOD\s*BAG|HEPARIN|ALBUMIN|GLARGINE|ASPART|LISPRO)\b/.test(name) ||
+    (/\bINSULIN\b/.test(name) && !/SYRIN/.test(name))
+  ) {
+    return 5;
+  }
+
+  // 18% Consumer / Cosmeceuticals / Devices / Baby Care / Fragrance / Nutrition
+  if (
+    form === 'SOAP' ||
+    /\b(SOAP|SHAMPOO|FACE\s*WASH|FACEWASH|BODY\s*WASH|BODYWASH|CLEANSER|SCRUB|MOISTURIZ|SUNSCREEN|SUNBLOCK|SPF\b|DEO\b|DEODORANT|PERFUME|FRAGRANCE|COLOGNE|ROLL\s*ON|AIRVEL|AIR\s*FRESHNER|AIR\s*FRESHENER|ROOM\s*SPRAY|SANITIZER|HAND\s*WASH|HANDWASH|TOOTHPASTE|MOUTHWASH|TALC|PRICKLY\s*HEAT|CONDITIONER|HAIR\s*SERUM|LIP\s*BALM|VAPORIZER|STEAMER|NEBULIZER|BP\s*MONITOR|OXIMETER|THERMOMETER|GLUCOMETER|WEIGHING|HEATING\s*PAD|MASSAGER|DIAPER|PAMPERS|HUGGIES|MAMY\s*POKO|WIPES|PROTEIN|PROTINEX|ENSURE|PEDIASURE|SIMILAC|LACTOGEN|DEXOLAC|NAN\s*PRO|GLUCON[- ]?D|ENERGY\s*DRINK)\b/.test(name) ||
+    /COSMACIA/.test(company)
+  ) {
+    if (
+      !/\b(TAB|TABLET|CAP|CAPSULE|INJ|INJECTION|IV\s+INFUSION)\b/.test(name) ||
+      /\b(SOAP|WASH|VAPORIZER|STEAMER|NEBULIZER|OXIMETER|DIAPER|AIRVEL|DEO)\b/.test(name)
+    ) {
+      return 18;
+    }
+  }
+
+  return 12;
+}
+
 function sanitizeProduct(product, options = {}) {
   if (!product || typeof product !== 'object') return product;
   const { preserveRawPrice = false } = options;
@@ -45,7 +89,7 @@ function sanitizeProduct(product, options = {}) {
       : (effectiveMrp > 0 ? roundCurrency(effectiveMrp * 0.70) : 0));
 
   const fallbackCompany = cleanStringField(product.brand, 'Daxia Healthcare');
-  const resolvedSalesGst = parseGstValue(product.salesGst) ?? parseGstValue(product.gstRate) ?? 12;
+  const resolvedSalesGst = parseGstValue(product.salesGst) ?? parseGstValue(product.gstRate) ?? inferDefaultPharmaGst(product);
   const resolvedPurchaseGst = parseGstValue(product.purchaseGst) ?? resolvedSalesGst;
   const rawStock = (product.stockQuantity !== undefined && product.stockQuantity !== null && product.stockQuantity !== '')
     ? Number(product.stockQuantity)
