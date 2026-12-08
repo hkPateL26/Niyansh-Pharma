@@ -253,20 +253,18 @@ function Header({
         borderBottom: '1px solid var(--border-light, #e2e8f0)' 
       }}>
         <div className="np-ios-statusbar-cap" aria-hidden="true" />
-        <div className="container" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '6px 16px', minHeight: '58px', gap: '16px' }}>
-          {/* Brand Logo */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
-            <Link to="/admin" aria-label="Niyansh Pharma Admin Console" style={{ display: 'flex', alignItems: 'center', textDecoration: 'none' }}>
+        <div className="main-header" style={{ borderBottom: 'none' }}>
+          <div className="container main-header-content" style={{ gap: '16px' }}>
+            {/* Brand Logo */}
+            <Link to="/admin" className="logo-container" aria-label="Niyansh Pharma Admin Console" style={{ textDecoration: 'none' }}>
               <img 
                 src={headerLogo} 
                 alt="Niyansh Pharma" 
                 className="header-brand-logo"
-                style={{ height: '56px', width: 'auto', maxWidth: '180px', display: 'block', objectFit: 'contain' }} 
               />
             </Link>
-          </div>
 
-          {/* Right Action Controls: Language, Theme & Admin Profile Dropdown */}
+            {/* Right Action Controls: Language, Theme & Admin Profile Dropdown */}
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
             <LanguageSelector />
             <ThemeToggle />
@@ -445,6 +443,7 @@ function Header({
               </div>
             )}
           </div>
+          </div>
         </div>
       </header>
     );
@@ -460,8 +459,8 @@ function Header({
         <div className="np-ios-statusbar-cap" aria-hidden="true" />
         
         {/* Main Workstation Header Bar - STRICT SINGLE LINE ENTERPRISE B2B BAR */}
-        <div style={{ backgroundColor: 'var(--bg-surface)', borderBottom: '1px solid var(--border-light)', padding: '6px 16px' }}>
-          <div className="container np-b2b-header-row" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', flexWrap: 'nowrap', minHeight: '56px' }}>
+        <div className="main-header">
+          <div className="container main-header-content np-b2b-header-row" style={{ gap: '12px', flexWrap: 'nowrap' }}>
             
             {/* Top Row on Mobile: Logo (Left) + Cart, Theme, Hamburger (Right) */}
             <div className="hide-desktop" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%', gap: '8px' }}>
@@ -529,12 +528,11 @@ function Header({
 
             {/* Left: Brand Logo on Desktop */}
             <div className="hide-mobile" style={{ display: 'flex', alignItems: 'center', flexShrink: 0 }}>
-              <Link to="/dashboard" aria-label="Niyansh Pharma B2B Dashboard" style={{ display: 'flex', alignItems: 'center', textDecoration: 'none' }}>
+              <Link to="/dashboard" className="logo-container" aria-label="Niyansh Pharma B2B Dashboard" style={{ textDecoration: 'none' }}>
                 <img 
                   src={headerLogo} 
                   alt="Niyansh Pharma" 
                   className="header-brand-logo"
-                  style={{ height: '56px', width: 'auto', maxWidth: '180px', display: 'block', objectFit: 'contain' }} 
                 />
               </Link>
             </div>

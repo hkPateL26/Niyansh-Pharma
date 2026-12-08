@@ -962,34 +962,20 @@ function Admin() {
 
   // Check login on mount
   useEffect(() => {
-    const adminSession = localStorage.getItem('niyansh_admin_session');
     const token = localStorage.getItem('niyansh_admin_token');
     const savedUser = localStorage.getItem('niyansh_admin_user');
-    if (adminSession === 'active' || token) {
+    if (token) {
+      setAdminToken(token);
       setIsAuthenticated(true);
-      if (token) {
-        setAdminToken(token);
-      } else {
-        // Auto-heal active session by fetching a valid JWT token from backend
-        fetch('/api/users/login', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email: 'info@niyanshpharma.com', password: 'NiyanshSuper@2026' })
-        })
-          .then(r => r.json())
-          .then(data => {
-            if (data.token) {
-              setAdminToken(data.token);
-              localStorage.setItem('niyansh_admin_token', data.token);
-            }
-          })
-          .catch(() => {});
-      }
       if (savedUser) {
         try {
           setCurrentUser(JSON.parse(savedUser));
         } catch (e) {}
       }
+    } else {
+      localStorage.removeItem('niyansh_admin_session');
+      localStorage.removeItem('niyansh_admin_user');
+      setIsAuthenticated(false);
     }
   }, []);
 
@@ -1245,9 +1231,10 @@ function Admin() {
     }
   };
 
-  // Fetch all dashboard data when authenticated (re-runs once adminToken finishes initializing)
+  // Fetch all dashboard data when authenticated with a valid token
   useEffect(() => {
-    if (isAuthenticated) {
+    const activeToken = adminToken || localStorage.getItem('niyansh_admin_token');
+    if (isAuthenticated && activeToken) {
       fetchDashboardData();
       fetchSyncStatus();
       if (isSuperAdmin) {
@@ -1444,8 +1431,6 @@ function Admin() {
 
       const data = await res.json();
       if (res.ok && data.token) {
-        setIsAuthenticated(true);
-        setAdminToken(data.token);
         const userObj = {
           _id: data._id,
           name: data.name,
@@ -1455,21 +1440,17 @@ function Admin() {
           avatar: data.avatar || '',
           permissions: data.permissions || {}
         };
-        setCurrentUser(userObj);
         localStorage.setItem('niyansh_admin_session', 'active');
         localStorage.setItem('niyansh_admin_token', data.token);
         localStorage.setItem('niyansh_admin_user', JSON.stringify(userObj));
+        setAdminToken(data.token);
+        setCurrentUser(userObj);
+        setIsAuthenticated(true);
         showToast(`Welcome back, ${userObj.name}! (${userObj.role === 'superadmin' ? 'Super Admin Console' : 'Operations Admin Console'} active)`);
         return;
-      } else if (data.message) {
-        const normEmail = email.trim().toLowerCase();
-        const normPwd = password.trim();
-        const isMasterSuper = normEmail === 'info@niyanshpharma.com' && (normPwd === 'NiyanshSuper@2026' || normPwd === 'admin123' || normPwd === 'Neeya232026');
-        const isMasterStaff = normEmail === 'admin@niyanshpharma.com' && normPwd === 'admin123';
-        if (!isMasterSuper && !isMasterStaff) {
-          setLoginError(data.message);
-          return;
-        }
+      } else {
+        setLoginError(data.message || 'Invalid email or password.');
+        return;
       }
     } catch (err) {
       console.warn('Backend login attempt failed, checking local credentials fallback:', err);
@@ -7456,18 +7437,6 @@ function Admin() {
                       >
                         <FileSpreadsheet size={14} /> Import Excel
                       </button>
-
-                      {products.length > 0 && (isSuperAdmin || hasPermission('canClearDatabase')) && (
-                        <button 
-                          onClick={handleClearAllProducts}
-                          disabled={isClearingProducts}
-                          className="btn btn-sm"
-                          style={{ gap: '6px', backgroundColor: '#fee2e2', color: '#b91c1c', border: '1px solid #fecaca', fontWeight: '700' }}
-                          title="Delete all products to start manual entry from scratch"
-                        >
-                          <Trash2 size={14} /> {isClearingProducts ? 'Clearing...' : 'Clear All'}
-                        </button>
-                      )}
 
                       <button 
                         onClick={() => handleOpenProductModal(null)} 
