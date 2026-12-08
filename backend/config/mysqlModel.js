@@ -710,6 +710,11 @@ function createMySQLModel(tableName, defaults = {}) {
     return Number(rows[0]?.cnt || 0);
   };
 
+  Model.exists = async (query = {}) => {
+    const doc = await Model.findOne(query).select('_id').lean();
+    return doc ? { _id: doc._id } : null;
+  };
+
   Model.distinct = async (field, query = {}) => {
     await ensureSchema();
     const queryCols = extractQueryColumns(query, null, field);

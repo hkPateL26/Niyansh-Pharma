@@ -488,71 +488,6 @@ function EnquiryCartModal({ isOpen, onClose, cartItems, updateQuantity, removeFr
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
                     <button
                       type="button"
-                      onClick={handleWhatsAppCartOrder}
-                      style={{
-                        padding: '10px 8px',
-                        borderRadius: '8px',
-                        backgroundColor: '#16a34a',
-                        color: '#ffffff',
-                        border: 'none',
-                        fontWeight: '800',
-                        fontSize: '0.8rem',
-                        cursor: 'pointer',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        gap: '5px'
-                      }}
-                    >
-                      <MessageCircle size={15} /> WhatsApp Order
-                    </button>
-                    <button
-                      type="button"
-                      onClick={handlePrintCartBill}
-                      style={{
-                        padding: '10px 8px',
-                        borderRadius: '8px',
-                        backgroundColor: '#eff6ff',
-                        color: '#0c3d6c',
-                        border: '1px solid #bfdbfe',
-                        fontWeight: '800',
-                        fontSize: '0.8rem',
-                        cursor: 'pointer',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        gap: '5px'
-                      }}
-                    >
-                      <Printer size={15} /> Print GST Bill
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        onClose();
-                        navigate('/cart');
-                      }}
-                      style={{
-                        gridColumn: '1 / -1',
-                        padding: '9px 10px',
-                        borderRadius: '8px',
-                        backgroundColor: '#f8fafc',
-                        color: 'var(--primary-blue)',
-                        border: '1px solid var(--border-light)',
-                        fontWeight: '800',
-                        fontSize: '0.8rem',
-                        cursor: 'pointer',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        gap: '6px'
-                      }}
-                    >
-                      <ShoppingBag size={15} /> {t('cart.viewFullCart', 'View Full Cart & GST Breakdown')}
-                    </button>
-
-                    <button
-                      type="button"
                       onClick={handleSyncToQuickOrder}
                       style={{
                         gridColumn: '1 / -1',
@@ -562,7 +497,7 @@ function EnquiryCartModal({ isOpen, onClose, cartItems, updateQuantity, removeFr
                         color: '#ea580c',
                         border: '1px solid #fed7aa',
                         fontWeight: '800',
-                        fontSize: '0.8rem',
+                        fontSize: '0.82rem',
                         cursor: 'pointer',
                         display: 'flex',
                         alignItems: 'center',
@@ -570,7 +505,7 @@ function EnquiryCartModal({ isOpen, onClose, cartItems, updateQuantity, removeFr
                         gap: '6px'
                       }}
                     >
-                      <Zap size={15} /> Open in Quick Order Matrix
+                      <Zap size={15} /> Add / Edit Items in Quick Order Pad
                     </button>
                   </div>
 
