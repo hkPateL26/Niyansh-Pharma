@@ -559,6 +559,7 @@ function Admin() {
   const [photoSearchMap, setPhotoSearchMap] = useState({});
   const [assigningPhotoUrl, setAssigningPhotoUrl] = useState(null);
   const [cloudPageIdx, setCloudPageIdx] = useState(0);
+  const [cloudPerPage, setCloudPerPage] = useState(50);
   const lastKnownSyncIdRef = useRef(null);
   const lastKnownCatalogMetaRef = useRef(null);
   const rateLimitBackoffUntilRef = useRef(0);
@@ -1525,7 +1526,7 @@ function Admin() {
 
   const handleRunAiMatchBatch = async (autoApply = false) => {
     const unlinked = cloudRecoveryData?.unlinked || [];
-    const pageStart = cloudPageIdx * 10;
+    const pageStart = cloudPageIdx * cloudPerPage;
     const targetBatch = unlinked.slice(pageStart, pageStart + 10).map((u) => u.url);
     if (targetBatch.length === 0) {
       showToast('No photos in current page to match.', 'error');
@@ -15222,7 +15223,7 @@ function Admin() {
                 <p style={{ textAlign: 'center', padding: '40px 0', color: '#15803d', fontWeight: '700' }}>All Cloudinary photos are linked to products!</p>
               ) : (
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(290px, 1fr))', gap: '14px' }}>
-                  {(cloudRecoveryData.unlinked || []).slice(cloudPageIdx * 10, cloudPageIdx * 10 + 10).map((item) => {
+                  {(cloudRecoveryData.unlinked || []).slice(cloudPageIdx * cloudPerPage, cloudPageIdx * cloudPerPage + cloudPerPage).map((item) => {
                     const aiRes = aiMatchResults[item.url];
                     const q = (photoSearchMap[item.url] ?? aiRes?.detectedName ?? '').trim().toLowerCase();
                     const searchMatches = q.length >= 2
@@ -15281,27 +15282,37 @@ function Admin() {
               )}
             </div>
 
-            <div style={{ padding: '12px 20px', borderTop: '1px solid #e2e8f0', backgroundColor: '#f8fafc', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
-              <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+            <div style={{ padding: '12px 20px', borderTop: '1px solid #e2e8f0', backgroundColor: '#f8fafc', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
+              <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
                 <button
                   type="button"
                   disabled={cloudPageIdx === 0}
                   onClick={() => setCloudPageIdx((p) => Math.max(0, p - 1))}
                   className="btn btn-secondary btn-sm"
                 >
-                  Previous 10
+                  Previous
                 </button>
                 <span style={{ fontSize: '0.82rem', fontWeight: '600' }}>
-                  Page {cloudPageIdx + 1} / {Math.max(1, Math.ceil((cloudRecoveryData?.unlinked?.length || 0) / 10))}
+                  Showing {((cloudRecoveryData?.unlinked?.length || 0) === 0 ? 0 : cloudPageIdx * cloudPerPage + 1)}–{Math.min((cloudPageIdx + 1) * cloudPerPage, cloudRecoveryData?.unlinked?.length || 0)} of <strong>{cloudRecoveryData?.unlinked?.length || 0}</strong> photos (Page {cloudPageIdx + 1} / {Math.max(1, Math.ceil((cloudRecoveryData?.unlinked?.length || 0) / cloudPerPage))})
                 </span>
                 <button
                   type="button"
-                  disabled={(cloudPageIdx + 1) * 10 >= (cloudRecoveryData?.unlinked?.length || 0)}
+                  disabled={(cloudPageIdx + 1) * cloudPerPage >= (cloudRecoveryData?.unlinked?.length || 0)}
                   onClick={() => setCloudPageIdx((p) => p + 1)}
                   className="btn btn-secondary btn-sm"
                 >
-                  Next 10
+                  Next
                 </button>
+                <select
+                  value={cloudPerPage}
+                  onChange={(e) => { setCloudPerPage(Number(e.target.value)); setCloudPageIdx(0); }}
+                  style={{ padding: '4px 8px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.8rem', fontWeight: '600' }}
+                >
+                  <option value={20}>20 / page</option>
+                  <option value={50}>50 / page</option>
+                  <option value={100}>100 / page</option>
+                  <option value={99999}>Show All ({cloudRecoveryData?.unlinked?.length || 0})</option>
+                </select>
               </div>
               <button type="button" onClick={() => setIsPhotoRecoveryOpen(false)} className="btn btn-secondary btn-sm">
                 Close
