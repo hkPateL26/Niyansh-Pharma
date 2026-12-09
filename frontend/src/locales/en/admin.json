@@ -150,6 +150,50 @@
     "overview": {
       "subtitlePrefix": "Niyansh Pharma Operations Command Center •",
       "showAllVirtual": "Show All ({{count}} • Virtual Scroll)"
+    },
+    "categoryManager": {
+      "moveUp": "Move Up",
+      "moveDown": "Move Down",
+      "duplicateCard": "Duplicate Card",
+      "deleteCard": "Delete Card",
+      "customPhotoAttached": "Custom photo attached (click Save & Publish Live)",
+      "urlPlaceholderCustom": "Custom photo uploaded — or paste external URL to replace",
+      "titlePlaceholder": "e.g., Pharma Products",
+      "descPlaceholder": "Short description shown on the card...",
+      "linkPlaceholder": "/products?category=Pharma Products",
+      "quickFillDefault": "Quick-fill link from live catalog categories...",
+      "allProductsOpt": "All Products (/products)",
+      "btnDefaultPrefix": "Default:",
+      "exploreCategory": "Explore Category",
+      "sectionTitlePlaceholder": "Shop By Category",
+      "sectionDescPlaceholder": "We distribute a comprehensive portfolio of pharmaceutical and clinical supplies.",
+      "noCardsConfigured": "No category cards configured yet."
+    },
+    "aiReview": {
+      "highConfidence": "High Confidence",
+      "mediumConfidence": "Medium Confidence",
+      "missing": "Missing",
+      "needsVerification": "Needs Verification",
+      "panelTitle": "AI Medicine Recognition & Safety Review",
+      "apiKeyPlaceholder": "Paste Gemini API Key (AIza...)",
+      "strengthPlaceholder": "E.g., 500 mg, 650 mg, 100 mg/5 ml",
+      "therapeuticPlaceholder": "E.g., Analgesic & Antipyretic",
+      "schedulePlaceholder": "Schedule H / OTC",
+      "packagingPlaceholder": "E.g., Blister strip of 10 tablets in carton",
+      "storagePlaceholder": "E.g., Store below 25°C in a dry place, away from light",
+      "removeUse": "Remove use",
+      "addUsePlaceholder": "Add verified medical use (e.g., Relief of mild to moderate pain)",
+      "removeFeature": "Remove feature",
+      "addFeaturePlaceholder": "Add key feature (e.g., Tamper-evident blister strip)",
+      "variantStrengthPlaceholder": "Strength (e.g. 500 mg)",
+      "variantFormPlaceholder": "Form (e.g. Tablet)",
+      "variantPackPlaceholder": "Pack Size (e.g. 10x10)",
+      "toggleAdminVerifyTitle": "Click to toggle Admin Verification status for this variant",
+      "removeVariant": "Remove variant",
+      "removeWarning": "Remove warning",
+      "addWarningPlaceholder": "Add precaution or safety warning",
+      "seoTitlePlaceholder": "E.g., Dolo 650 Tablet (Paracetamol 650mg) | Niyansh Pharma",
+      "seoDescPlaceholder": "Concise search engine meta description..."
     }
   }
 }

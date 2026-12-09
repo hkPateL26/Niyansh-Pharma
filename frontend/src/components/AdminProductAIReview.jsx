@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useLanguage } from '../context/LanguageContext';
 import {
   Sparkles, CheckCircle2, AlertTriangle, XCircle, ShieldAlert,
   RefreshCw, Plus, Trash2, FileText, ExternalLink, Lock, Layers,
@@ -6,25 +7,26 @@ import {
 } from 'lucide-react';
 
 function ConfidenceBadge({ level }) {
+  const { t } = useLanguage();
   const norm = String(level || '').toLowerCase();
   if (norm === 'high') {
     return (
       <span style={{ fontSize: '0.68rem', fontWeight: 700, padding: '1px 7px', borderRadius: '99px', backgroundColor: '#dcfce7', color: '#15803d', border: '1px solid #bbf7d0' }}>
-        High Confidence
+        {t('admin.aiReview.highConfidence', 'High Confidence')}
       </span>
     );
   }
   if (norm === 'medium') {
     return (
       <span style={{ fontSize: '0.68rem', fontWeight: 700, padding: '1px 7px', borderRadius: '99px', backgroundColor: '#fef3c7', color: '#b45309', border: '1px solid #fde68a' }}>
-        Medium Confidence
+        {t('admin.aiReview.mediumConfidence', 'Medium Confidence')}
       </span>
     );
   }
   if (norm === 'missing' || norm === 'low' || norm === 'uncertain') {
     return (
       <span style={{ fontSize: '0.68rem', fontWeight: 700, padding: '1px 7px', borderRadius: '99px', backgroundColor: '#fee2e2', color: '#b91c1c', border: '1px solid #fecaca' }}>
-        {norm === 'missing' ? 'Missing' : 'Needs Verification'}
+        {norm === 'missing' ? t('admin.aiReview.missing', 'Missing') : t('admin.aiReview.needsVerification', 'Needs Verification')}
       </span>
     );
   }
@@ -57,6 +59,7 @@ export default function AdminProductAIReview({
   prodSeoDescription, setProdSeoDescription,
   extractedOcrText,
 }) {
+  const { t } = useLanguage();
   const [showOcrText, setShowOcrText] = useState(false);
   const [newUseInput, setNewUseInput] = useState('');
   const [newFeatureInput, setNewFeatureInput] = useState('');
@@ -190,7 +193,7 @@ export default function AdminProductAIReview({
             </div>
             <div style={{ minWidth: 0 }}>
               <div style={{ fontSize: '0.88rem', fontWeight: 800, color: '#0f172a', display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                <span>AI Medicine Recognition &amp; Safety Review</span>
+                <span>{t('admin.aiReview.panelTitle', 'AI Medicine Recognition & Safety Review')}</span>
                 {aiAnalysis?.overallConfidence && (
                   <span
                     style={{
@@ -357,7 +360,7 @@ export default function AdminProductAIReview({
                     <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
                       <input
                         type="password"
-                        placeholder="Paste Gemini API Key (AIza...)"
+                        placeholder={t('admin.aiReview.apiKeyPlaceholder', 'Paste Gemini API Key (AIza...)')}
                         value={geminiKeyInput}
                         onChange={(e) => setGeminiKeyInput(e.target.value)}
                         style={{ flex: 1, minWidth: '180px', padding: '6px 9px', borderRadius: '5px', border: '1px solid #cbd5e1', fontSize: '0.78rem' }}
@@ -578,7 +581,7 @@ export default function AdminProductAIReview({
               <input
                 id="modal-strength"
                 type="text"
-                placeholder="E.g., 500 mg, 650 mg, 100 mg/5 ml"
+                placeholder={t('admin.aiReview.strengthPlaceholder', 'E.g., 500 mg, 650 mg, 100 mg/5 ml')}
                 value={prodStrength}
                 onChange={(e) => setProdStrength(e.target.value)}
                 style={{
@@ -601,7 +604,7 @@ export default function AdminProductAIReview({
               <input
                 id="modal-therapeutic"
                 type="text"
-                placeholder="E.g., Analgesic & Antipyretic"
+                placeholder={t('admin.aiReview.therapeuticPlaceholder', 'E.g., Analgesic & Antipyretic')}
                 value={prodTherapeuticCategory}
                 onChange={(e) => setProdTherapeuticCategory(e.target.value)}
                 style={{
@@ -622,7 +625,7 @@ export default function AdminProductAIReview({
                 <input
                   id="modal-schedule"
                   type="text"
-                  placeholder="Schedule H / OTC"
+                  placeholder={t('admin.aiReview.schedulePlaceholder', 'Schedule H / OTC')}
                   value={prodScheduleCategory}
                   onChange={(e) => setProdScheduleCategory(e.target.value)}
                   style={{
@@ -672,7 +675,7 @@ export default function AdminProductAIReview({
               <input
                 id="modal-packinfo"
                 type="text"
-                placeholder="E.g., Blister strip of 10 tablets in carton"
+                placeholder={t('admin.aiReview.packagingPlaceholder', 'E.g., Blister strip of 10 tablets in carton')}
                 value={prodPackagingInfo}
                 onChange={(e) => setProdPackagingInfo(e.target.value)}
                 style={{ padding: '8px 11px', border: '1px solid #cbd5e1', borderRadius: '7px', fontSize: '0.85rem', backgroundColor: '#ffffff' }}
@@ -689,7 +692,7 @@ export default function AdminProductAIReview({
               <input
                 id="modal-storage"
                 type="text"
-                placeholder="E.g., Store below 25°C in a dry place, away from light"
+                placeholder={t('admin.aiReview.storagePlaceholder', 'E.g., Store below 25°C in a dry place, away from light')}
                 value={prodStorageInstructions}
                 onChange={(e) => setProdStorageInstructions(e.target.value)}
                 style={{
@@ -723,7 +726,7 @@ export default function AdminProductAIReview({
                   type="button"
                   onClick={() => handleRemoveListItem(idx, setProdUses)}
                   style={{ background: '#fee2e2', color: '#b91c1c', border: 'none', borderRadius: '6px', padding: '7px', cursor: 'pointer' }}
-                  title="Remove use"
+                  title={t('admin.aiReview.removeUse', 'Remove use')}
                 >
                   <Trash2 size={13} />
                 </button>
@@ -770,7 +773,7 @@ export default function AdminProductAIReview({
                   type="button"
                   onClick={() => handleRemoveListItem(idx, setProdKeyFeatures)}
                   style={{ background: '#fee2e2', color: '#b91c1c', border: 'none', borderRadius: '6px', padding: '7px', cursor: 'pointer' }}
-                  title="Remove feature"
+                  title={t('admin.aiReview.removeFeature', 'Remove feature')}
                 >
                   <Trash2 size={13} />
                 </button>
@@ -837,21 +840,21 @@ export default function AdminProductAIReview({
                   >
                     <input
                       type="text"
-                      placeholder="Strength (e.g. 500 mg)"
+                      placeholder={t('admin.aiReview.variantStrengthPlaceholder', 'Strength (e.g. 500 mg)')}
                       value={v.strength || ''}
                       onChange={(e) => handleUpdateVariant(idx, { strength: e.target.value })}
                       style={{ padding: '6px 8px', border: '1px solid #cbd5e1', borderRadius: '5px', fontSize: '0.8rem' }}
                     />
                     <input
                       type="text"
-                      placeholder="Form (e.g. Tablet)"
+                      placeholder={t('admin.aiReview.variantFormPlaceholder', 'Form (e.g. Tablet)')}
                       value={v.dosageForm || ''}
                       onChange={(e) => handleUpdateVariant(idx, { dosageForm: e.target.value })}
                       style={{ padding: '6px 8px', border: '1px solid #cbd5e1', borderRadius: '5px', fontSize: '0.8rem' }}
                     />
                     <input
                       type="text"
-                      placeholder="Pack Size (e.g. 10x10)"
+                      placeholder={t('admin.aiReview.variantPackPlaceholder', 'Pack Size (e.g. 10x10)')}
                       value={v.packSize || ''}
                       onChange={(e) => handleUpdateVariant(idx, { packSize: e.target.value })}
                       style={{ padding: '6px 8px', border: '1px solid #cbd5e1', borderRadius: '5px', fontSize: '0.8rem' }}
@@ -874,7 +877,7 @@ export default function AdminProductAIReview({
                           gap: '3px',
                           whiteSpace: 'nowrap',
                         }}
-                        title="Click to toggle Admin Verification status for this variant"
+                        title={t('admin.aiReview.toggleAdminVerifyTitle', 'Click to toggle Admin Verification status for this variant')}
                       >
                         {v.verified ? <Check size={11} /> : <AlertTriangle size={11} />}
                         {v.verified ? 'Verified' : 'Verify?'}
@@ -883,7 +886,7 @@ export default function AdminProductAIReview({
                         type="button"
                         onClick={() => handleRemoveVariant(idx)}
                         style={{ background: '#fee2e2', color: '#b91c1c', border: 'none', borderRadius: '5px', padding: '5px', cursor: 'pointer' }}
-                        title="Remove variant"
+                        title={t('admin.aiReview.removeVariant', 'Remove variant')}
                       >
                         <Trash2 size={12} />
                       </button>
@@ -914,7 +917,7 @@ export default function AdminProductAIReview({
                   type="button"
                   onClick={() => handleRemoveListItem(idx, setProdWarnings)}
                   style={{ background: '#fee2e2', color: '#b91c1c', border: 'none', borderRadius: '6px', padding: '7px', cursor: 'pointer' }}
-                  title="Remove warning"
+                  title={t('admin.aiReview.removeWarning', 'Remove warning')}
                 >
                   <Trash2 size={13} />
                 </button>
@@ -977,7 +980,7 @@ export default function AdminProductAIReview({
               <textarea
                 id="modal-seodesc"
                 rows={2}
-                placeholder="Concise search engine meta description..."
+                placeholder={t('admin.aiReview.seoDescPlaceholder', 'Concise search engine meta description...')}
                 value={prodSeoDescription}
                 onChange={(e) => setProdSeoDescription(e.target.value)}
                 style={{ padding: '7px 11px', border: '1px solid #cbd5e1', borderRadius: '7px', fontSize: '0.83rem', resize: 'vertical', backgroundColor: '#ffffff' }}
