@@ -6,6 +6,8 @@
  *  3. transport -> Transport Name, Bilty No, Date
  */
 
+import { getIntlLocale } from './formatters';
+
 export const DISPATCH_MODES = [
   {
     key: 'in_person',
@@ -108,16 +110,17 @@ export function getTodayDateInput() {
   return `${y}-${m}-${d}`;
 }
 
-export function formatDispatchDate(dateStr) {
+export function formatDispatchDate(dateStr, language = 'en') {
   if (!dateStr) return '';
+  const locale = getIntlLocale(language);
   const match = String(dateStr).match(/^(\d{4})-(\d{2})-(\d{2})/);
   if (match) {
     const dt = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
-    return dt.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+    return dt.toLocaleDateString(locale, { day: '2-digit', month: 'short', year: 'numeric' });
   }
   const parsed = new Date(dateStr);
   if (Number.isNaN(parsed.getTime())) return String(dateStr);
-  return parsed.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+  return parsed.toLocaleDateString(locale, { day: '2-digit', month: 'short', year: 'numeric' });
 }
 
 export function getDispatchModeMeta(mode) {

@@ -283,5 +283,73 @@
     "paymentSuccessTitle": "Payment Reference Submitted!",
     "paymentSuccessDesc": "Our accounts desk will reconcile your UTR and update your outstanding ledger balance within 2 working hours.",
     "closeBtn": "Close Window"
+  },
+  "analytics": {
+    "spendTitle": "6-Month Wholesale Spend",
+    "spendSubHasOrders": "Order volume trend across recent months",
+    "spendSubEmpty": "Trend updates automatically as you place orders",
+    "orderValueLabel": "Order Value",
+    "creditMixTitle": "Credit & Settlement Mix",
+    "creditMixSub": "Available credit vs dues & payments",
+    "availableCredit": "Available Credit",
+    "outstandingDue": "Outstanding Due",
+    "totalSettled": "Total Settled",
+    "amountLabel": "Amount"
+  },
+  "tracker": {
+    "stageBooked": "Order Booked",
+    "stageBookedSub": "Received at desk",
+    "stageConfirmed": "Packed & Billed",
+    "stageConfirmedSub": "Batch QA & GST invoice",
+    "stageDispatched": "In Transit",
+    "stageDispatchedSub": "Dispatched from Rajkot hub",
+    "stageDelivered": "Delivered",
+    "stageDeliveredSub": "Received at pharmacy",
+    "orderCancelled": "Order Cancelled",
+    "progressLabel": "Order Progress",
+    "trackingIdLabel": "Tracking ID",
+    "copyTrackingId": "Copy Tracking ID",
+    "copied": "Copied"
+  },
+  "paymentMethods": {
+    "UPI": "UPI",
+    "Cheque": "Cheque",
+    "NEFT": "NEFT",
+    "RTGS": "RTGS",
+    "Bank Transfer": "Bank Transfer",
+    "Card": "Card",
+    "Cash": "Cash"
+  },
+  "dispatch": {
+    "inPerson": "In Person",
+    "inPersonDesc": "Hand delivery / Counter pickup",
+    "courier": "Courier",
+    "courierDesc": "Maruti, Delhivery, Anjani, Custom",
+    "transport": "Transport",
+    "transportDesc": "Road transport / Lorry / Bilty"
+  },
+  "invoice": {
+    "taxInvoiceTitle": "GST Tax Invoice",
+    "billTo": "Bill To",
+    "invoiceNo": "Invoice No",
+    "date": "Date",
+    "paymentStatus": "Payment Status",
+    "trackingId": "Tracking ID",
+    "colSr": "Sr.",
+    "colItem": "Product / Description",
+    "colHsn": "HSN",
+    "colPack": "Pack",
+    "colQty": "Qty",
+    "colFree": "Free",
+    "colRate": "PTR Rate",
+    "colGst": "GST %",
+    "colTaxable": "Taxable",
+    "colTotal": "Total",
+    "taxableSubtotal": "Taxable Subtotal",
+    "totalGst": "Total GST",
+    "grandTotal": "Grand Total",
+    "amountInWords": "Amount in Words",
+    "authorizedSignatory": "Authorized Signatory",
+    "printBtn": "Print / Save PDF"
   }
 }

@@ -12,6 +12,8 @@ import {
 } from 'recharts';
 import { TrendingUp, PieChart } from 'lucide-react';
 import { useTheme } from '../context/ThemeContext';
+import { useLanguage } from '../context/LanguageContext';
+import { getIntlLocale } from '../utils/formatters';
 
 const formatCompactINR = (val) => {
   const num = Number(val) || 0;
@@ -22,6 +24,8 @@ const formatCompactINR = (val) => {
 
 export default function RetailerAnalyticsPanel({ orders = [], ledger = {} }) {
   const { isDark } = useTheme();
+  const { t, language, formatCurrency } = useLanguage();
+  const intlLocale = getIntlLocale(language);
 
   // Build 6-month order spend trend from actual orders
   const monthlyData = useMemo(() => {
@@ -30,7 +34,7 @@ export default function RetailerAnalyticsPanel({ orders = [], ledger = {} }) {
     for (let i = 5; i >= 0; i--) {
       const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
       const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-      const label = d.toLocaleString('en-IN', { month: 'short' });
+      const label = d.toLocaleString(intlLocale, { month: 'short' });
       months.push({ key, label, amount: 0, count: 0 });
     }
 
@@ -52,7 +56,7 @@ export default function RetailerAnalyticsPanel({ orders = [], ledger = {} }) {
     });
 
     return months;
-  }, [orders]);
+  }, [orders, intlLocale]);
 
   // Build Invoice / Credit Utilization breakdown
   const creditSummaryData = useMemo(() => {
@@ -69,11 +73,11 @@ export default function RetailerAnalyticsPanel({ orders = [], ledger = {} }) {
     }, 0);
 
     return [
-      { name: 'Available Credit', value: available },
-      { name: 'Outstanding Due', value: outstanding },
-      { name: 'Total Settled', value: totalPaid }
+      { name: t('analytics.availableCredit', 'Available Credit'), value: available },
+      { name: t('analytics.outstandingDue', 'Outstanding Due'), value: outstanding },
+      { name: t('analytics.totalSettled', 'Total Settled'), value: totalPaid }
     ];
-  }, [ledger]);
+  }, [ledger, t]);
 
   const hasOrders = monthlyData.some((m) => m.amount > 0 || m.count > 0);
   const gridColor = isDark ? '#243049' : '#e2e8f0';
@@ -101,10 +105,12 @@ export default function RetailerAnalyticsPanel({ orders = [], ledger = {} }) {
             </div>
             <div>
               <h3 style={{ margin: 0, fontSize: '0.92rem', fontWeight: '800', color: 'var(--text-dark)' }}>
-                6-Month Wholesale Spend
+                {t('analytics.spendTitle', '6-Month Wholesale Spend')}
               </h3>
               <span style={{ fontSize: '0.73rem', color: 'var(--text-light)' }}>
-                {hasOrders ? 'Order volume trend across recent months' : 'Trend updates automatically as you place orders'}
+                {hasOrders
+                  ? t('analytics.spendSubHasOrders', 'Order volume trend across recent months')
+                  : t('analytics.spendSubEmpty', 'Trend updates automatically as you place orders')}
               </span>
             </div>
           </div>
@@ -123,7 +129,7 @@ export default function RetailerAnalyticsPanel({ orders = [], ledger = {} }) {
               <XAxis dataKey="label" tick={{ fill: tickColor, fontSize: 11 }} axisLine={false} tickLine={false} />
               <YAxis tickFormatter={formatCompactINR} tick={{ fill: tickColor, fontSize: 11 }} axisLine={false} tickLine={false} />
               <Tooltip
-                formatter={(val) => [`₹${Number(val).toLocaleString('en-IN')}`, 'Order Value']}
+                formatter={(val) => [formatCurrency(val, { minimumFractionDigits: 0, maximumFractionDigits: 0 }), t('analytics.orderValueLabel', 'Order Value')]}
                 contentStyle={{
                   backgroundColor: tooltipBg,
                   border: `1px solid ${tooltipBorder}`,
@@ -164,10 +170,10 @@ export default function RetailerAnalyticsPanel({ orders = [], ledger = {} }) {
           </div>
           <div>
             <h3 style={{ margin: 0, fontSize: '0.92rem', fontWeight: '800', color: 'var(--text-dark)' }}>
-              Credit & Settlement Mix
+              {t('analytics.creditMixTitle', 'Credit & Settlement Mix')}
             </h3>
             <span style={{ fontSize: '0.73rem', color: 'var(--text-light)' }}>
-              Available credit vs dues & payments
+              {t('analytics.creditMixSub', 'Available credit vs dues & payments')}
             </span>
           </div>
         </div>
@@ -179,7 +185,7 @@ export default function RetailerAnalyticsPanel({ orders = [], ledger = {} }) {
               <XAxis dataKey="name" tick={{ fill: tickColor, fontSize: 10.5 }} axisLine={false} tickLine={false} />
               <YAxis tickFormatter={formatCompactINR} tick={{ fill: tickColor, fontSize: 11 }} axisLine={false} tickLine={false} />
               <Tooltip
-                formatter={(val) => [`₹${Number(val).toLocaleString('en-IN')}`, 'Amount']}
+                formatter={(val) => [formatCurrency(val, { minimumFractionDigits: 0, maximumFractionDigits: 0 }), t('analytics.amountLabel', 'Amount')]}
                 contentStyle={{
                   backgroundColor: tooltipBg,
                   border: `1px solid ${tooltipBorder}`,

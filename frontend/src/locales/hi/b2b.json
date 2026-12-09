@@ -283,5 +283,73 @@
     "paymentSuccessTitle": "भुगतान संदर्भ सफलतापूर्वक जमा किया गया!",
     "paymentSuccessDesc": "हमारा लेखा विभाग २ घंटों के भीतर यूटीआर का मिलान कर आपके बहीखाते को अपडेट कर देगा।",
     "closeBtn": "खिड़की बंद करें"
+  },
+  "analytics": {
+    "spendTitle": "6-माह का होलसेल खर्च",
+    "spendSubHasOrders": "हाल के महीनों में ऑर्डर वॉल्यूम ट्रेंड",
+    "spendSubEmpty": "जैसे ही आप ऑर्डर देते हैं, ट्रेंड अपने आप अपडेट होता है",
+    "orderValueLabel": "ऑर्डर मूल्य",
+    "creditMixTitle": "क्रेडिट और निपटान मिश्रण",
+    "creditMixSub": "उपलब्ध क्रेडिट बनाम बकाया और भुगतान",
+    "availableCredit": "उपलब्ध क्रेडिट",
+    "outstandingDue": "बकाया राशि",
+    "totalSettled": "कुल भुगतान",
+    "amountLabel": "राशि"
+  },
+  "tracker": {
+    "stageBooked": "ऑर्डर बुक हुआ",
+    "stageBookedSub": "डेस्क पर प्राप्त",
+    "stageConfirmed": "पैक और बिल किया गया",
+    "stageConfirmedSub": "बैच QA और GST चालान",
+    "stageDispatched": "रास्ते में है",
+    "stageDispatchedSub": "राजकोट हब से रवाना",
+    "stageDelivered": "डिलीवर हो गया",
+    "stageDeliveredSub": "फार्मेसी पर प्राप्त",
+    "orderCancelled": "ऑर्डर रद्द किया गया",
+    "progressLabel": "ऑर्डर प्रगति",
+    "trackingIdLabel": "ट्रैकिंग ID",
+    "copyTrackingId": "ट्रैकिंग ID कॉपी करें",
+    "copied": "कॉपी किया गया"
+  },
+  "paymentMethods": {
+    "UPI": "UPI",
+    "Cheque": "चेक",
+    "NEFT": "NEFT",
+    "RTGS": "RTGS",
+    "Bank Transfer": "बैंक ट्रांसफर",
+    "Card": "कार्ड",
+    "Cash": "नकद"
+  },
+  "dispatch": {
+    "inPerson": "व्यक्तिगत रूप से",
+    "inPersonDesc": "हैंड डिलीवरी / काउंटर पिकअप",
+    "courier": "कूरियर",
+    "courierDesc": "मारुति, डेल्हीवरी, अंजनि, कस्टम",
+    "transport": "ट्रांसपोर्ट",
+    "transportDesc": "रोड ट्रांसपोर्ट / लॉरी / बिल्टी"
+  },
+  "invoice": {
+    "taxInvoiceTitle": "GST टैक्स चालान",
+    "billTo": "बिल प्राप्तकर्ता",
+    "invoiceNo": "चालान सं.",
+    "date": "तिथि",
+    "paymentStatus": "भुगतान स्थिति",
+    "trackingId": "ट्रैकिंग ID",
+    "colSr": "क्र.",
+    "colItem": "उत्पाद / विवरण",
+    "colHsn": "HSN",
+    "colPack": "पैक",
+    "colQty": "मात्रा",
+    "colFree": "मुफ़्त",
+    "colRate": "PTR दर",
+    "colGst": "GST %",
+    "colTaxable": "कर योग्य",
+    "colTotal": "कुल",
+    "taxableSubtotal": "कर योग्य उप-योग",
+    "totalGst": "कुल GST",
+    "grandTotal": "कुल योग",
+    "amountInWords": "शब्दों में राशि",
+    "authorizedSignatory": "अधिकृत हस्ताक्षरकर्ता",
+    "printBtn": "प्रिंट / PDF सहेजें"
   }
 }

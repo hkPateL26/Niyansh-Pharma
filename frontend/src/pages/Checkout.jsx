@@ -268,7 +268,7 @@ export default function Checkout({ cartItems = [], updateQuantity, removeFromCar
     toast.success(`Selected address: ${addr.city}${addr.pincode ? ` - ${addr.pincode}` : ''}`);
   };
 
-  const formatINR = (val) => `₹${(Number(val) || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  const formatINR = (val) => formatCurrency(val);
 
   const validateCheckoutForm = () => {
     setErrorMsg('');

@@ -283,5 +283,73 @@
     "paymentSuccessTitle": "પેમેન્ટ વિગત સફળતાપૂર્વક નોંધાઈ ગઈ!",
     "paymentSuccessDesc": "અમારા એકાઉન્ટ ડેસ્ક દ્વારા ૨ કલાકમાં UTR ની ચકાસણી કરીને આપની ખાતાવહી અપડેટ કરવામાં આવશે.",
     "closeBtn": "વિન્ડો બંધ કરો"
+  },
+  "analytics": {
+    "spendTitle": "6-મહિનાનો હોલસેલ ખર્ચ",
+    "spendSubHasOrders": "તાજેતરના મહિનાઓમાં ઓર્ડર વોલ્યુમ ટ્રેન્ડ",
+    "spendSubEmpty": "તમે ઓર્ડર આપો તેમ ટ્રેન્ડ આપોઆપ અપડેટ થાય છે",
+    "orderValueLabel": "ઓર્ડર મૂલ્ય",
+    "creditMixTitle": "ક્રેડિટ અને સેટલમેન્ટ મિશ્રણ",
+    "creditMixSub": "ઉપલબ્ધ ક્રેડિટ વિરુદ્ધ બાકી રકમ અને ચુકવણી",
+    "availableCredit": "ઉપલબ્ધ ક્રેડિટ",
+    "outstandingDue": "બાકી રકમ",
+    "totalSettled": "કુલ ચૂકવેલ",
+    "amountLabel": "રકમ"
+  },
+  "tracker": {
+    "stageBooked": "ઓર્ડર બુક થયો",
+    "stageBookedSub": "ડેસ્ક પર પ્રાપ્ત",
+    "stageConfirmed": "પેક અને બિલ થયેલ",
+    "stageConfirmedSub": "બેચ QA અને GST ઇન્વૉઇસ",
+    "stageDispatched": "રસ્તામાં છે",
+    "stageDispatchedSub": "રાજકોટ હબથી રવાના",
+    "stageDelivered": "ડિલિવર થયેલ",
+    "stageDeliveredSub": "ફાર્મસી પર પ્રાપ્ત",
+    "orderCancelled": "ઓર્ડર રદ થયો",
+    "progressLabel": "ઓર્ડર પ્રગતિ",
+    "trackingIdLabel": "ટ્રેકિંગ ID",
+    "copyTrackingId": "ટ્રેકિંગ ID કૉપિ કરો",
+    "copied": "કૉપિ થયું"
+  },
+  "paymentMethods": {
+    "UPI": "UPI",
+    "Cheque": "ચેક",
+    "NEFT": "NEFT",
+    "RTGS": "RTGS",
+    "Bank Transfer": "બેંક ટ્રાન્સફર",
+    "Card": "કાર્ડ",
+    "Cash": "રોકડ"
+  },
+  "dispatch": {
+    "inPerson": "રૂબરૂ",
+    "inPersonDesc": "હાથોહાથ ડિલિવરી / કાઉન્ટર પિકઅપ",
+    "courier": "કુરિયર",
+    "courierDesc": "મારુતિ, ડેલ્હીવરી, અંજની, કસ્ટમ",
+    "transport": "ટ્રાન્સપોર્ટ",
+    "transportDesc": "રોડ ટ્રાન્સપોર્ટ / લોરી / બિલ્ટી"
+  },
+  "invoice": {
+    "taxInvoiceTitle": "GST ટેક્સ ઇન્વૉઇસ",
+    "billTo": "બિલ મેળવનાર",
+    "invoiceNo": "ઇન્વૉઇસ નં.",
+    "date": "તારીખ",
+    "paymentStatus": "ચુકવણી સ્થિતિ",
+    "trackingId": "ટ્રેકિંગ ID",
+    "colSr": "ક્રમ",
+    "colItem": "પ્રોડક્ટ / વિગત",
+    "colHsn": "HSN",
+    "colPack": "પેક",
+    "colQty": "જથ્થો",
+    "colFree": "ફ્રી",
+    "colRate": "PTR ભાવ",
+    "colGst": "GST %",
+    "colTaxable": "કરપાત્ર",
+    "colTotal": "કુલ",
+    "taxableSubtotal": "કરપાત્ર સબટોટલ",
+    "totalGst": "કુલ GST",
+    "grandTotal": "કુલ રકમ",
+    "amountInWords": "શબ્દોમાં રકમ",
+    "authorizedSignatory": "અધિકૃત સહી",
+    "printBtn": "પ્રિન્ટ / PDF સાચવો"
   }
 }

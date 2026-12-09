@@ -23,6 +23,7 @@ import {
   getDispatchModeMeta,
 } from '../utils/dispatchUtils';
 import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
+import { useLanguage } from '../context/LanguageContext';
 
 const TRACK_STAGES = [
   {
@@ -63,6 +64,7 @@ function resolveStageIndex(status) {
  * Animated B2B Order Journey & Logistics Timeline powered by GSAP + Framer Motion + canvas-confetti.
  */
 export function AnimatedOrderTracker({ order, compact = false }) {
+  const { t, formatDate } = useLanguage();
   const rootRef = useRef(null);
   const progressBarRef = useRef(null);
   const truckRef = useRef(null);
@@ -272,7 +274,7 @@ export function AnimatedOrderTracker({ order, compact = false }) {
               fontWeight: '800',
               cursor: 'pointer',
             }}
-            title="Copy Tracking ID"
+            title={t('tracker.copyTrackingId', 'Copy Tracking ID')}
           >
             <span>ID: {trackingCode}</span>
             {copiedId ? <CheckCheck size={14} color="#10b981" /> : <Copy size={13} />}
@@ -508,7 +510,7 @@ export function AnimatedOrderTracker({ order, compact = false }) {
           </div>
 
           <span style={{ fontSize: '0.72rem', color: 'var(--text-light, #64748b)', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-            <Clock size={12} /> Updated {order.updatedAt ? new Date(order.updatedAt).toLocaleDateString('en-IN') : 'Today'}
+            <Clock size={12} /> {order.updatedAt ? formatDate(order.updatedAt) : ''}
           </span>
         </div>
       )}
@@ -565,7 +567,7 @@ export function OrderTrackingModal({ order, isOpen, onClose, fullDetailsUrl }) {
       <m.div
         role="dialog"
         aria-modal="true"
-        aria-label={`Live tracking for ${order.orderNumber}`}
+        aria-label={`${t('tracker.progressLabel', 'Order Progress')}: ${order.orderNumber}`}
         data-lenis-prevent
         className="card np-modal-shell"
         initial={{ opacity: 0, scale: 0.96, y: 8 }}
@@ -608,7 +610,7 @@ export function OrderTrackingModal({ order, isOpen, onClose, fullDetailsUrl }) {
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close tracking dialog"
+            aria-label={t('auth.closeDialog', 'Close tracking dialog')}
             style={{
               background: 'var(--bg-surface-alt, #f1f5f9)',
               border: '1px solid var(--border-light, #e2e8f0)',
