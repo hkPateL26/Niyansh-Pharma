@@ -115,7 +115,11 @@
     "login": {
       "hidePassword": "पासवर्ड छिपाएं",
       "showPassword": "पासवर्ड दिखाएं",
-      "signInBtn": "एडमिन पैनल में साइन इन करें"
+      "signInBtn": "एडमिन पैनल में साइन इन करें",
+      "title": "एडमिन कंसोल",
+      "subtitle": "नियांश फार्मा होलसेल और B2B प्रबंधन",
+      "emailLabel": "एडमिन ईमेल",
+      "passwordLabel": "पासवर्ड"
     },
     "navSections": {
       "dashboardsLive": "डैशबोर्ड और लाइव",

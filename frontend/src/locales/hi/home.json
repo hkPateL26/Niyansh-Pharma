@@ -29,7 +29,11 @@
     "browseBrandTitle": "{{brand}} द्वारा निर्मित दवाएं देखें",
     "loadingBannersAria": "विशेष प्रचार बैनर लोड हो रहे हैं",
     "featuredBannersAria": "विशेष प्रचार बैनर",
-    "bannerAlt": "नियांश फार्मा बैनर {{num}}"
+    "bannerAlt": "नियांश फार्मा बैनर {{num}}",
+    "defaultSlideBadge": "WHO-GMP प्रमाणित आपूर्ति",
+    "defaultSlideTitle": "असली दवाएं और क्रिटिकल केयर",
+    "defaultSlideSubtitle": "सत्यापित बैच अनुपालन के साथ पूरे राजकोट और गुजरात में सीधा थोक वितरण।",
+    "browseCatalog": "कैटलॉग देखें"
   },
   "categories": {
     "title": "श्रेणी अनुसार खरीदारी करें",

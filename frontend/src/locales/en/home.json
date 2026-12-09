@@ -29,7 +29,11 @@
     "browseBrandTitle": "Browse medicines manufactured by {{brand}}",
     "loadingBannersAria": "Loading Featured Promotional Banners",
     "featuredBannersAria": "Featured Promotional Banners",
-    "bannerAlt": "Niyansh Pharma Banner {{num}}"
+    "bannerAlt": "Niyansh Pharma Banner {{num}}",
+    "defaultSlideBadge": "WHO-GMP CERTIFIED SUPPLY",
+    "defaultSlideTitle": "Genuine Formulations & Critical Care",
+    "defaultSlideSubtitle": "Direct wholesale distribution across Rajkot & Gujarat with verified batch compliance.",
+    "browseCatalog": "Browse Catalog"
   },
   "categories": {
     "title": "Shop By Category",

@@ -29,7 +29,11 @@
     "browseBrandTitle": "{{brand}} દ્વારા ઉત્પાદિત દવાઓ જુઓ",
     "loadingBannersAria": "વિશેષ પ્રમોશનલ બેનર્સ લોડ થઈ રહ્યા છે",
     "featuredBannersAria": "વિશેષ પ્રમોશનલ બેનર્સ",
-    "bannerAlt": "નિયાંશ ફાર્મા બેનર {{num}}"
+    "bannerAlt": "નિયાંશ ફાર્મા બેનર {{num}}",
+    "defaultSlideBadge": "WHO-GMP પ્રમાણિત સપ્લાય",
+    "defaultSlideTitle": "અસલી દવાઓ અને ક્રિટિકલ કેર",
+    "defaultSlideSubtitle": "ચકાસાયેલ બેચ અનુપાલન સાથે સમગ્ર રાજકોટ અને ગુજરાતમાં સીધું હોલસેલ વિતરણ.",
+    "browseCatalog": "કેટલોગ જુઓ"
   },
   "categories": {
     "title": "કેટેગરી મુજબ ખરીદી કરો",

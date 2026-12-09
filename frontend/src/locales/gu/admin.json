@@ -115,7 +115,11 @@
     "login": {
       "hidePassword": "પાસવર્ડ છુપાવો",
       "showPassword": "પાસવર્ડ બતાવો",
-      "signInBtn": "એડમિન પેનલમાં સાઇન ઇન કરો"
+      "signInBtn": "એડમિન પેનલમાં સાઇન ઇન કરો",
+      "title": "એડમિન કોન્સોલ",
+      "subtitle": "નિયાંશ ફાર્મા હોલસેલ અને B2B મેનેજમેન્ટ",
+      "emailLabel": "એડમિન ઇમેઇલ",
+      "passwordLabel": "પાસવર્ડ"
     },
     "navSections": {
       "dashboardsLive": "ડેશબોર્ડ અને લાઇવ",

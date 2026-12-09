@@ -6122,8 +6122,8 @@ function Admin() {
             <span style={{ backgroundColor: 'var(--bg-surface-alt)', border: '1px solid var(--border-light)', padding: '14px', borderRadius: '10px', color: 'var(--primary-blue)', display: 'inline-flex', marginBottom: '14px' }}>
               <Lock size={28} />
             </span>
-            <h1 style={{ fontSize: '1.7rem', marginBottom: '5px' }}>Admin Console</h1>
-            <p style={{ color: 'var(--text-medium)', fontSize: '0.9rem' }}>Niyansh Pharma Wholesale & B2B Management</p>
+            <h1 style={{ fontSize: '1.7rem', marginBottom: '5px' }}>{t('admin.login.title', 'Admin Console')}</h1>
+            <p style={{ color: 'var(--text-medium)', fontSize: '0.9rem' }}>{t('admin.login.subtitle', 'Niyansh Pharma Wholesale & B2B Management')}</p>
           </div>
 
           {loginError && (
@@ -6135,7 +6135,7 @@ function Admin() {
 
           <form onSubmit={handleLogin} className="login-form" data-auth-mode="login" style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-              <label htmlFor="admin-email" style={{ fontSize: '0.85rem', fontWeight: '600', color: 'var(--text-medium)' }}>Admin Email</label>
+              <label htmlFor="admin-email" style={{ fontSize: '0.85rem', fontWeight: '600', color: 'var(--text-medium)' }}>{t('admin.login.emailLabel', 'Admin Email')}</label>
               <input 
                 id="admin-email"
                 type="email" 
@@ -6150,7 +6150,7 @@ function Admin() {
             </div>
             
             <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-              <label htmlFor="admin-pwd" style={{ fontSize: '0.85rem', fontWeight: '600', color: 'var(--text-medium)' }}>Password</label>
+              <label htmlFor="admin-pwd" style={{ fontSize: '0.85rem', fontWeight: '600', color: 'var(--text-medium)' }}>{t('admin.login.passwordLabel', 'Password')}</label>
               <div style={{ position: 'relative' }}>
                 <input 
                   id="admin-pwd"

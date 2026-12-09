@@ -529,16 +529,29 @@ function Home({ addToCart }) {
     };
   };
 
-  const dynamicHeadline = splitSlideHeadline(activeSlide?.title);
-  const activeBadgeText = (activeSlide?.badge || '').trim() || t('hero.badge', 'Authorized Wholesale & Distribution • PAN India');
+  const rawSlideTitle = (activeSlide?.title || '').trim();
+  const translatedSlideTitle = rawSlideTitle === 'Genuine Formulations & Critical Care'
+    ? t('hero.defaultSlideTitle', rawSlideTitle)
+    : rawSlideTitle;
+  const dynamicHeadline = splitSlideHeadline(translatedSlideTitle);
+  const rawBadge = (activeSlide?.badge || '').trim();
+  const activeBadgeText = (rawBadge === 'WHO-GMP CERTIFIED SUPPLY'
+    ? t('hero.defaultSlideBadge', rawBadge)
+    : rawBadge) || t('hero.badge', 'Authorized Wholesale & Distribution • PAN India');
+  const rawSubtitle = (activeSlide?.subtitle || '').trim();
   const activeSubtitleText =
-    (activeSlide?.subtitle || '').trim() ||
+    (rawSubtitle === 'Direct wholesale distribution across Rajkot & Gujarat with verified batch compliance.'
+      ? t('hero.defaultSlideSubtitle', rawSubtitle)
+      : rawSubtitle) ||
     t('hero.subtitle', 'Niyansh Pharma delivers genuine healthcare formulations, generic medicines, and hospital consumables from certified manufacturers with verified batch compliance and prompt delivery across Saurashtra & Gujarat.');
   const activeHighlights = Array.isArray(activeSlide?.highlights) ? activeSlide.highlights.filter(Boolean).slice(0, 4) : [];
   const activeMrpLabel = (activeSlide?.mrpLabel || '').trim();
   const activeSchemeTag = (activeSlide?.schemeTag || '').trim();
   const activeComposition = (activeSlide?.composition || '').trim();
-  const activeCtaText = (activeSlide?.ctaText || '').trim();
+  const rawCtaText = (activeSlide?.ctaText || '').trim();
+  const activeCtaText = rawCtaText === 'Browse Catalog'
+    ? t('hero.browseCatalog', 'Browse Catalog')
+    : rawCtaText;
   const activeCtaLink = (activeSlide?.ctaLink || '').trim() || '/products';
   const isExternalCta = /^https?:\/\//i.test(activeCtaLink);
 

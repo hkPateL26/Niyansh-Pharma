@@ -115,7 +115,11 @@
     "login": {
       "hidePassword": "Hide password",
       "showPassword": "Show password",
-      "signInBtn": "Sign In to Admin Panel"
+      "signInBtn": "Sign In to Admin Panel",
+      "title": "Admin Console",
+      "subtitle": "Niyansh Pharma Wholesale & B2B Management",
+      "emailLabel": "Admin Email",
+      "passwordLabel": "Password"
     },
     "navSections": {
       "dashboardsLive": "DASHBOARDS & LIVE",
