@@ -550,6 +550,15 @@ function Admin() {
   const [unmatchedSearch, setUnmatchedSearch] = useState('');
   const [addingUnmatchedKey, setAddingUnmatchedKey] = useState(null);
   const [isAddingAllUnmatched, setIsAddingAllUnmatched] = useState(false);
+  // Cloudinary Photo Recovery & AI Auto-Matcher States
+  const [isPhotoRecoveryOpen, setIsPhotoRecoveryOpen] = useState(false);
+  const [cloudRecoveryData, setCloudRecoveryData] = useState(null);
+  const [isLoadingCloudPhotos, setIsLoadingCloudPhotos] = useState(false);
+  const [isAiMatchingPhotos, setIsAiMatchingPhotos] = useState(false);
+  const [aiMatchResults, setAiMatchResults] = useState({});
+  const [photoSearchMap, setPhotoSearchMap] = useState({});
+  const [assigningPhotoUrl, setAssigningPhotoUrl] = useState(null);
+  const [cloudPageIdx, setCloudPageIdx] = useState(0);
   const lastKnownSyncIdRef = useRef(null);
   const lastKnownCatalogMetaRef = useRef(null);
   const rateLimitBackoffUntilRef = useRef(0);
@@ -1437,6 +1446,130 @@ function Admin() {
       showToast(`Exported ${rows.length} unmatched items to Excel!`, 'success');
     } catch (err) {
       showToast('Excel export failed: ' + err.message, 'error');
+    }
+  };
+
+  const handleOpenPhotoRecovery = async () => {
+    setIsPhotoRecoveryOpen(true);
+    setIsLoadingCloudPhotos(true);
+    try {
+      const res = await fetch('/api/products/cloudinary-unlinked', { headers: getAuthHeaders() });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        setCloudRecoveryData(data);
+        setCloudPageIdx(0);
+      } else {
+        showToast(data.message || 'Could not load Cloudinary photos', 'error');
+      }
+    } catch (err) {
+      showToast('Error loading Cloudinary photos: ' + err.message, 'error');
+    } finally {
+      setIsLoadingCloudPhotos(false);
+    }
+  };
+
+  const handleRestoreFromBackups = async () => {
+    setIsLoadingCloudPhotos(true);
+    try {
+      const res = await fetch('/api/products/restore-from-backups', {
+        method: 'POST',
+        headers: getAuthHeaders()
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        showToast(data.message || 'Backup restore complete!', 'success');
+        fetchDashboardData(false);
+        handleOpenPhotoRecovery();
+      } else {
+        showToast(data.message || 'Backup restore failed', 'error');
+      }
+    } catch (err) {
+      showToast('Error restoring backups: ' + err.message, 'error');
+    } finally {
+      setIsLoadingCloudPhotos(false);
+    }
+  };
+
+  const handleAssignCloudPhoto = async (url, productId) => {
+    if (!url || !productId) return;
+    setAssigningPhotoUrl(url);
+    try {
+      const res = await fetch('/api/products/cloudinary-assign', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
+        body: JSON.stringify({ assignments: [{ url, productId }], setPrimary: true })
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        showToast(data.message || 'Photo assigned to product!', 'success');
+        setCloudRecoveryData((prev) => {
+          if (!prev) return prev;
+          const remaining = (prev.unlinked || []).filter((u) => u.url !== url);
+          return {
+            ...prev,
+            linkedCount: (prev.linkedCount || 0) + 1,
+            unlinkedCount: remaining.length,
+            unlinked: remaining
+          };
+        });
+        fetchDashboardData(false);
+      } else {
+        showToast(data.message || 'Failed to assign photo', 'error');
+      }
+    } catch (err) {
+      showToast('Error assigning photo: ' + err.message, 'error');
+    } finally {
+      setAssigningPhotoUrl(null);
+    }
+  };
+
+  const handleRunAiMatchBatch = async (autoApply = false) => {
+    const unlinked = cloudRecoveryData?.unlinked || [];
+    const pageStart = cloudPageIdx * 10;
+    const targetBatch = unlinked.slice(pageStart, pageStart + 10).map((u) => u.url);
+    if (targetBatch.length === 0) {
+      showToast('No photos in current page to match.', 'error');
+      return;
+    }
+    setIsAiMatchingPhotos(true);
+    try {
+      const res = await fetch('/api/products/cloudinary-ai-match', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
+        body: JSON.stringify({ urls: targetBatch, autoApply })
+      });
+      const data = await res.json();
+      if (res.ok && data.success && Array.isArray(data.results)) {
+        const nextMap = { ...aiMatchResults };
+        const appliedUrls = new Set();
+        for (const r of data.results) {
+          nextMap[r.url] = r;
+          if (r.autoApplied) appliedUrls.add(r.url);
+        }
+        setAiMatchResults(nextMap);
+        if (appliedUrls.size > 0) {
+          setCloudRecoveryData((prev) => {
+            if (!prev) return prev;
+            const remaining = (prev.unlinked || []).filter((u) => !appliedUrls.has(u.url));
+            return {
+              ...prev,
+              linkedCount: (prev.linkedCount || 0) + appliedUrls.size,
+              unlinkedCount: remaining.length,
+              unlinked: remaining
+            };
+          });
+          fetchDashboardData(false);
+          showToast(`AI matched & auto-assigned ${appliedUrls.size} photo(s) to products!`, 'success');
+        } else {
+          showToast(`AI analyzed ${data.results.length} photos. Review & click Assign!`, 'success');
+        }
+      } else {
+        showToast(data.message || 'AI matching failed', 'error');
+      }
+    } catch (err) {
+      showToast('AI match error: ' + err.message, 'error');
+    } finally {
+      setIsAiMatchingPhotos(false);
     }
   };
 
@@ -7997,6 +8130,15 @@ function Admin() {
                       </button>
 
                       <button 
+                        onClick={handleOpenPhotoRecovery} 
+                        className="btn btn-outline btn-sm"
+                        style={{ gap: '6px', fontWeight: '600', borderColor: '#0f766e', color: '#0f766e' }}
+                        title="Recover & AI-match unlinked Cloudinary product photos"
+                      >
+                        <ImageIcon size={14} /> Recover Cloud Photos
+                      </button>
+
+                      <button 
                         onClick={() => { setBulkImportResults(null); setIsBulkImportOpen(true); }} 
                         className="btn btn-outline btn-sm"
                         style={{ gap: '6px', fontWeight: '600' }}
@@ -10354,6 +10496,150 @@ function Admin() {
                       </div>
                     );
                   })()}
+
+                  {/* Cloudinary Photo Recovery & AI Auto-Matcher Modal */}
+                  {isPhotoRecoveryOpen && typeof document !== 'undefined' && createPortal(
+                    <div data-lenis-prevent data-modal-lock="true" role="dialog" aria-modal="true" style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, width: '100%', height: '100%', backgroundColor: 'rgba(15, 23, 42, 0.7)', backdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 10060, padding: '16px', overflow: 'hidden' }}>
+                      <div data-lenis-prevent className="card np-modal-shell" style={{ width: '100%', maxWidth: '1050px', maxHeight: 'min(92dvh, calc(100% - 16px))', display: 'flex', flexDirection: 'column', padding: 0, overflow: 'hidden' }}>
+                        <div style={{ padding: '16px 20px', borderBottom: '1px solid #e2e8f0', display: 'flex', justifyContent: 'space-between', alignItems: 'center', backgroundColor: '#f8fafc', flexWrap: 'wrap', gap: '10px' }}>
+                          <div>
+                            <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: '800', color: '#0a365c', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                              <ImageIcon size={20} color="#0f766e" /> Cloudinary Photo Recovery & AI Product Matcher
+                            </h3>
+                            <p style={{ margin: '3px 0 0 0', fontSize: '0.8rem', color: 'var(--text-medium)' }}>
+                              Total in Cloudinary: <strong>{cloudRecoveryData?.totalCloudinary ?? '...'}</strong> • Linked: <strong style={{ color: '#15803d' }}>{cloudRecoveryData?.linkedCount ?? '...'}</strong> • Unlinked: <strong style={{ color: '#d97706' }}>{cloudRecoveryData?.unlinkedCount ?? '...'}</strong>
+                            </p>
+                          </div>
+                          <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
+                            <button
+                              type="button"
+                              disabled={isLoadingCloudPhotos}
+                              onClick={handleRestoreFromBackups}
+                              className="btn btn-secondary btn-sm"
+                              style={{ fontSize: '0.78rem', fontWeight: '700' }}
+                            >
+                              Restore Local Backups
+                            </button>
+                            <button
+                              type="button"
+                              disabled={isAiMatchingPhotos || isLoadingCloudPhotos}
+                              onClick={() => handleRunAiMatchBatch(false)}
+                              className="btn btn-primary btn-sm"
+                              style={{ fontSize: '0.78rem', fontWeight: '700', backgroundColor: '#0a365c', borderColor: '#0a365c' }}
+                            >
+                              {isAiMatchingPhotos ? 'Analyzing with AI...' : 'AI Scan Current 10 Photos'}
+                            </button>
+                            <button
+                              type="button"
+                              disabled={isAiMatchingPhotos || isLoadingCloudPhotos}
+                              onClick={() => handleRunAiMatchBatch(true)}
+                              className="btn btn-primary btn-sm"
+                              style={{ fontSize: '0.78rem', fontWeight: '700', backgroundColor: '#0f766e', borderColor: '#0f766e' }}
+                            >
+                              {isAiMatchingPhotos ? 'Auto-Assigning...' : 'AI Auto-Match & Assign (10)'}
+                            </button>
+                            <button type="button" onClick={() => setIsPhotoRecoveryOpen(false)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-medium)', padding: '4px' }}>
+                              <X size={20} />
+                            </button>
+                          </div>
+                        </div>
+
+                        <div data-lenis-prevent style={{ padding: '16px 20px', flex: 1, minHeight: 0, overflowY: 'auto', WebkitOverflowScrolling: 'touch' }}>
+                          {isLoadingCloudPhotos ? (
+                            <p style={{ textAlign: 'center', padding: '40px 0', color: 'var(--text-medium)' }}>Loading Cloudinary photos...</p>
+                          ) : (cloudRecoveryData?.unlinked || []).length === 0 ? (
+                            <p style={{ textAlign: 'center', padding: '40px 0', color: '#15803d', fontWeight: '700' }}>All Cloudinary photos are linked to products!</p>
+                          ) : (
+                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(290px, 1fr))', gap: '14px' }}>
+                              {(cloudRecoveryData.unlinked || []).slice(cloudPageIdx * 10, cloudPageIdx * 10 + 10).map((item) => {
+                                const aiRes = aiMatchResults[item.url];
+                                const q = (photoSearchMap[item.url] ?? aiRes?.detectedName ?? '').trim().toLowerCase();
+                                const searchMatches = q.length >= 2
+                                  ? products.filter((p) => (p.name || '').toLowerCase().includes(q) || (p.sku || '').toLowerCase().includes(q)).slice(0, 6)
+                                  : (aiRes?.topCandidates || []);
+                                return (
+                                  <div key={item.public_id} className="card" style={{ padding: '12px', border: '1px solid #e2e8f0', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                                    <div style={{ height: '140px', backgroundColor: '#f8fafc', borderRadius: '8px', overflow: 'hidden', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                                      <img src={item.url.replace('/upload/', '/upload/w_400,q_auto/')} alt="Unlinked" style={{ maxHeight: '100%', maxWidth: '100%', objectFit: 'contain' }} loading="lazy" />
+                                    </div>
+                                    <div style={{ fontSize: '0.73rem', color: 'var(--text-light)' }}>
+                                      Uploaded: {new Date(item.created_at).toLocaleDateString()}
+                                      {aiRes?.detectedName && (
+                                        <div style={{ color: '#0a365c', fontWeight: '700', marginTop: '2px' }}>
+                                          AI Read: {aiRes.detectedName} ({aiRes.score}% match)
+                                        </div>
+                                      )}
+                                    </div>
+                                    <input
+                                      type="text"
+                                      value={photoSearchMap[item.url] ?? (aiRes?.detectedName || '')}
+                                      onChange={(e) => setPhotoSearchMap((prev) => ({ ...prev, [item.url]: e.target.value }))}
+                                      placeholder="Search product name or SKU..."
+                                      style={{ padding: '6px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.8rem', width: '100%' }}
+                                    />
+                                    {aiRes?.matchedProduct && (
+                                      <button
+                                        type="button"
+                                        disabled={assigningPhotoUrl === item.url}
+                                        onClick={() => handleAssignCloudPhoto(item.url, aiRes.matchedProduct._id)}
+                                        className="btn btn-primary btn-sm"
+                                        style={{ fontSize: '0.75rem', padding: '5px 8px', backgroundColor: '#0f766e', borderColor: '#0f766e', textAlign: 'left' }}
+                                      >
+                                        {assigningPhotoUrl === item.url ? 'Assigning...' : `✓ Assign to: ${aiRes.matchedProduct.name}`}
+                                      </button>
+                                    )}
+                                    {searchMatches.length > 0 && (
+                                      <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', maxHeight: '110px', overflowY: 'auto' }}>
+                                        {searchMatches.map((cand) => (
+                                          <button
+                                            key={cand._id}
+                                            type="button"
+                                            disabled={assigningPhotoUrl === item.url}
+                                            onClick={() => handleAssignCloudPhoto(item.url, cand._id)}
+                                            style={{ textAlign: 'left', padding: '4px 8px', fontSize: '0.74rem', borderRadius: '5px', border: '1px solid #e2e8f0', backgroundColor: '#f8fafc', cursor: 'pointer', color: 'var(--text-dark)' }}
+                                          >
+                                            + {cand.name} {cand.packing ? `(${cand.packing})` : ''}
+                                          </button>
+                                        ))}
+                                      </div>
+                                    )}
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          )}
+                        </div>
+
+                        <div style={{ padding: '12px 20px', borderTop: '1px solid #e2e8f0', backgroundColor: '#f8fafc', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
+                          <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                            <button
+                              type="button"
+                              disabled={cloudPageIdx === 0}
+                              onClick={() => setCloudPageIdx((p) => Math.max(0, p - 1))}
+                              className="btn btn-secondary btn-sm"
+                            >
+                              Previous 10
+                            </button>
+                            <span style={{ fontSize: '0.82rem', fontWeight: '600' }}>
+                              Page {cloudPageIdx + 1} / {Math.max(1, Math.ceil((cloudRecoveryData?.unlinked?.length || 0) / 10))}
+                            </span>
+                            <button
+                              type="button"
+                              disabled={(cloudPageIdx + 1) * 10 >= (cloudRecoveryData?.unlinked?.length || 0)}
+                              onClick={() => setCloudPageIdx((p) => p + 1)}
+                              className="btn btn-secondary btn-sm"
+                            >
+                              Next 10
+                            </button>
+                          </div>
+                          <button type="button" onClick={() => setIsPhotoRecoveryOpen(false)} className="btn btn-secondary btn-sm">
+                            Close
+                          </button>
+                        </div>
+                      </div>
+                    </div>,
+                    document.body
+                  )}
 
                   {/* Smart Inspection Modal for Selected Sync Run */}
                   {selectedSyncLog && typeof document !== 'undefined' && createPortal(

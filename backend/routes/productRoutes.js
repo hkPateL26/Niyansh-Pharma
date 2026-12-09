@@ -499,9 +499,13 @@ router.post('/upload', protect, adminOnly, (req, res) => {
 
       try {
         // Primary: Upload to Cloudinary with auto-compression, auto WebP format, and 1200px limit
+        const ctxParts = [];
+        if (req.body?.productName) ctxParts.push(`product_name=${String(req.body.productName).replace(/[|=]/g, ' ').trim()}`);
+        if (req.body?.sku) ctxParts.push(`sku=${String(req.body.sku).replace(/[|=]/g, ' ').trim()}`);
         const result = await uploadBufferToCloudinary(file.buffer, {
           folder: 'niyansh_pharma/products',
           resource_type: 'image',
+          ...(ctxParts.length ? { context: ctxParts.join('|') } : {}),
           transformation: [
             { width: 1200, height: 1200, crop: 'limit' },
             { quality: 'auto:good' },
@@ -1010,6 +1014,335 @@ router.all('/sync-catalog', protect, adminOnly, checkPermission('canBulkImport')
   } catch (error) {
     console.error('Catalog sync error:', error);
     res.status(500).json({ success: false, message: 'Server error during catalog sync', error: error.message });
+  }
+});
+
+// Helper: Extract Cloudinary public_id from secure_url
+function extractCloudinaryPublicId(url = '') {
+  const m = String(url).match(/\/upload\/(?:v\d+\/)?(.+?)(?:\.[a-z0-9]+)?(?:\?.*)?$/i);
+  return m ? m[1] : '';
+}
+
+// Helper: Score how well a detected medicine name matches a catalog product
+function scoreMedicineMatch(detectedName, productName) {
+  const norm = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  const tokens = (s) =>
+    String(s || '')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, ' ')
+      .trim()
+      .split(/\s+/)
+      .filter((t) => t.length >= 2 && !['tab', 'tabs', 'tablet', 'tablets', 'cap', 'caps', 'capsule', 'capsules', 'syp', 'syrup', 'inj', 'mg', 'ml', 'gm'].includes(t));
+
+  const dNorm = norm(detectedName);
+  const pNorm = norm(productName);
+  if (!dNorm || !pNorm) return 0;
+  if (dNorm === pNorm) return 1.0;
+  if (pNorm.includes(dNorm) || dNorm.includes(pNorm)) return 0.9;
+
+  const dToks = tokens(detectedName);
+  const pToks = tokens(productName);
+  if (dToks.length === 0 || pToks.length === 0) return 0;
+
+  let hits = 0;
+  for (const dt of dToks) {
+    if (pToks.some((pt) => pt === dt || (dt.length >= 4 && pt.includes(dt)) || (pt.length >= 4 && dt.includes(pt)))) {
+      hits += 1;
+    }
+  }
+  if (hits === 0) return 0;
+  const firstWordBoost = dToks[0] && pToks[0] && (pToks[0] === dToks[0] || pToks[0].startsWith(dToks[0])) ? 0.15 : 0;
+  return Math.min(0.95, (hits / Math.max(dToks.length, 1)) * 0.75 + (hits / Math.max(pToks.length, 1)) * 0.25 + firstWordBoost);
+}
+
+// @desc    List unlinked Cloudinary product photos so Admin can recover/assign them
+// @route   GET /api/products/cloudinary-unlinked
+// @access  Private / Admin
+router.get('/cloudinary-unlinked', protect, adminOnly, async (req, res) => {
+  try {
+    const allResources = [];
+    let cursor = undefined;
+    let guard = 0;
+    do {
+      const resp = await cloudinary.api.resources({
+        type: 'upload',
+        prefix: 'niyansh_pharma',
+        max_results: 500,
+        context: true,
+        ...(cursor ? { next_cursor: cursor } : {})
+      });
+      if (Array.isArray(resp.resources)) {
+        allResources.push(...resp.resources);
+      }
+      cursor = resp.next_cursor;
+      guard += 1;
+    } while (cursor && guard < 20);
+
+    const products = await Product.find({}, '_id name sku imageUrl images packing company');
+    const linkedPublicIds = new Set();
+    const linkedUrls = new Set();
+
+    for (const p of products) {
+      const urls = [p.imageUrl, ...(Array.isArray(p.images) ? p.images : [])].filter(Boolean);
+      for (const u of urls) {
+        const s = String(u).trim();
+        if (s.includes('cloudinary.com')) {
+          linkedUrls.add(s);
+          const pid = extractCloudinaryPublicId(s);
+          if (pid) linkedPublicIds.add(pid);
+        }
+      }
+    }
+
+    const unlinked = allResources
+      .filter((r) => !linkedUrls.has(r.secure_url) && !linkedPublicIds.has(r.public_id))
+      .sort((a, b) => new Date(b.created_at) - new Date(a.created_at))
+      .map((r) => ({
+        public_id: r.public_id,
+        url: r.secure_url,
+        created_at: r.created_at,
+        bytes: r.bytes,
+        context: r.context?.custom || null
+      }));
+
+    return res.json({
+      success: true,
+      totalCloudinary: allResources.length,
+      linkedCount: allResources.length - unlinked.length,
+      unlinkedCount: unlinked.length,
+      unlinked
+    });
+  } catch (err) {
+    console.error('Cloudinary unlinked error:', err);
+    return res.status(500).json({ success: false, message: 'Failed to inspect Cloudinary images: ' + err.message });
+  }
+});
+
+// @desc    Restore product images from repo backup JSONs (if missing in live DB)
+// @route   POST /api/products/restore-from-backups
+// @access  Private / Admin
+router.post('/restore-from-backups', protect, adminOnly, async (req, res) => {
+  try {
+    const backupFiles = [
+      path.join(__dirname, '../data/backup_the_4_products.json'),
+      path.join(__dirname, '../data/backup_all_61_products.json'),
+    ];
+    const backupItems = [];
+    for (const fp of backupFiles) {
+      if (fs.existsSync(fp)) {
+        try {
+          const parsed = JSON.parse(fs.readFileSync(fp, 'utf-8'));
+          if (Array.isArray(parsed)) backupItems.push(...parsed);
+        } catch (_) {}
+      }
+    }
+
+    const norm = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+    const products = await Product.find({}, '_id name sku imageUrl images');
+    const byNormName = new Map();
+    const bySku = new Map();
+    for (const p of products) {
+      if (p.name) byNormName.set(norm(p.name), p);
+      if (p.sku) bySku.set(String(p.sku).toLowerCase().trim(), p);
+    }
+
+    let restoredCount = 0;
+    const restoredNames = [];
+    for (const b of backupItems) {
+      const bImg = (b.imageUrl && String(b.imageUrl).trim()) || '';
+      if (!bImg || bImg.includes('unsplash.com') || bImg.includes('placeholder.com')) continue;
+      const match = (b.sku && bySku.get(String(b.sku).toLowerCase().trim())) || byNormName.get(norm(b.name));
+      if (!match) continue;
+      const curImg = (match.imageUrl && String(match.imageUrl).trim()) || '';
+      if (!curImg || curImg.includes('unsplash.com') || curImg.includes('placeholder.com') || curImg.startsWith('/uploads/')) {
+        const imgs = Array.isArray(b.images) && b.images.length ? b.images : [bImg];
+        await Product.findByIdAndUpdate(match._id, { $set: { imageUrl: bImg, images: imgs.slice(0, 5) } });
+        restoredCount += 1;
+        restoredNames.push(match.name);
+      }
+    }
+
+    return res.json({
+      success: true,
+      message: `Restored ${restoredCount} product image(s) from backup files.`,
+      restoredCount,
+      restoredNames
+    });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: 'Backup restore failed: ' + err.message });
+  }
+});
+
+// @desc    Assign Cloudinary image URL(s) to specific catalog product(s)
+// @route   POST /api/products/cloudinary-assign
+// @access  Private / Admin
+router.post('/cloudinary-assign', protect, adminOnly, async (req, res) => {
+  try {
+    const { assignments = [], setPrimary = true } = req.body || {};
+    if (!Array.isArray(assignments) || assignments.length === 0) {
+      return res.status(400).json({ success: false, message: 'Assignments array is required.' });
+    }
+
+    let assignedCount = 0;
+    const updatedProducts = [];
+
+    for (const item of assignments) {
+      const { url, productId } = item || {};
+      if (!url || !productId) continue;
+      const prod = await Product.findById(productId);
+      if (!prod) continue;
+
+      const existingImgs = Array.isArray(prod.images) ? prod.images.filter((u) => u && !String(u).includes('unsplash.com') && !String(u).includes('placeholder.com')) : [];
+      const nextImgs = [...new Set(setPrimary ? [url, ...existingImgs] : [...existingImgs, url])].slice(0, 5);
+      const curPrimary = (prod.imageUrl && String(prod.imageUrl).trim()) || '';
+      const hasRealPrimary = curPrimary && !curPrimary.includes('unsplash.com') && !curPrimary.includes('placeholder.com') && !curPrimary.startsWith('/uploads/');
+      const nextPrimary = setPrimary || !hasRealPrimary ? url : curPrimary;
+
+      await Product.findByIdAndUpdate(prod._id, {
+        $set: { imageUrl: nextPrimary, images: nextImgs }
+      });
+
+      // Tag Cloudinary asset with product metadata for future safety
+      try {
+        const pid = extractCloudinaryPublicId(url);
+        if (pid && cloudinary?.uploader?.explicit) {
+          await cloudinary.uploader.explicit(pid, {
+            type: 'upload',
+            context: `product_name=${String(prod.name || '').replace(/[|=]/g, ' ').trim()}|sku=${String(prod.sku || '').replace(/[|=]/g, ' ').trim()}`
+          });
+        }
+      } catch (_) {}
+
+      assignedCount += 1;
+      updatedProducts.push({ _id: prod._id, name: prod.name, imageUrl: nextPrimary });
+    }
+
+    return res.json({
+      success: true,
+      message: `Assigned ${assignedCount} photo(s) to products successfully.`,
+      assignedCount,
+      updatedProducts
+    });
+  } catch (err) {
+    console.error('Cloudinary assign error:', err);
+    return res.status(500).json({ success: false, message: 'Assign failed: ' + err.message });
+  }
+});
+
+// @desc    Use Gemini Vision to read medicine names on unlinked Cloudinary photos & match catalog
+// @route   POST /api/products/cloudinary-ai-match
+// @access  Private / Admin
+router.post('/cloudinary-ai-match', protect, adminOnly, async (req, res) => {
+  try {
+    const { urls = [], autoApply = false } = req.body || {};
+    if (!Array.isArray(urls) || urls.length === 0) {
+      return res.status(400).json({ success: false, message: 'Provide an array of image URLs.' });
+    }
+
+    let apiKey = String(process.env.GEMINI_API_KEY || '').trim();
+    if (!apiKey) {
+      try {
+        const SiteSetting = require('../models/SiteSetting');
+        const doc = await SiteSetting.findOne({ key: 'ai_credentials' });
+        apiKey = String(doc?.value?.geminiApiKey || '').trim();
+      } catch (_) {}
+    }
+    if (!apiKey) {
+      return res.status(503).json({ success: false, message: 'Gemini API key is not configured in AI Settings.' });
+    }
+
+    const catalogProducts = await Product.find({}, '_id name sku packing company imageUrl images');
+    const batchUrls = urls.slice(0, 10);
+    const results = [];
+
+    for (const rawUrl of batchUrls) {
+      try {
+        // Fetch lightweight resized version from Cloudinary for fast Vision OCR
+        const fastUrl = String(rawUrl).replace('/upload/', '/upload/w_800,q_auto,f_jpg/');
+        const imgResp = await fetch(fastUrl);
+        if (!imgResp.ok) {
+          results.push({ url: rawUrl, error: 'Failed to fetch image', matchedProduct: null, score: 0 });
+          continue;
+        }
+        const buf = Buffer.from(await imgResp.arrayBuffer());
+        const base64Data = buf.toString('base64');
+
+        const geminiResp = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              contents: [{
+                parts: [
+                  {
+                    text: 'Read the medicine/product packaging in this photo. Return ONLY valid JSON: {"medicineName":"exact brand/product name printed on pack","company":"manufacturer if visible","packing":"pack size if visible"}. If unreadable, return {"medicineName":"","company":"","packing":""}.'
+                  },
+                  {
+                    inlineData: { mimeType: 'image/jpeg', data: base64Data }
+                  }
+                ]
+              }],
+              generationConfig: { temperature: 0.1, responseMimeType: 'application/json' }
+            })
+          }
+        );
+
+        const geminiJson = await geminiResp.json();
+        const text = geminiJson?.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
+        let parsed = {};
+        try { parsed = JSON.parse(text); } catch (_) {}
+
+        const detectedName = String(parsed.medicineName || '').trim();
+        let bestMatch = null;
+        let bestScore = 0;
+        const candidates = [];
+
+        if (detectedName) {
+          for (const cp of catalogProducts) {
+            const s = scoreMedicineMatch(detectedName, cp.name);
+            if (s >= 0.45) {
+              candidates.push({ _id: cp._id, name: cp.name, sku: cp.sku, packing: cp.packing, company: cp.company, score: Math.round(s * 100) });
+              if (s > bestScore) {
+                bestScore = s;
+                bestMatch = cp;
+              }
+            }
+          }
+          candidates.sort((a, b) => b.score - a.score);
+        }
+
+        let autoApplied = false;
+        if (autoApply && bestMatch && bestScore >= 0.72) {
+          const curImg = (bestMatch.imageUrl && String(bestMatch.imageUrl).trim()) || '';
+          const hasReal = curImg && !curImg.includes('unsplash.com') && !curImg.includes('placeholder.com') && !curImg.startsWith('/uploads/');
+          const existingImgs = Array.isArray(bestMatch.images) ? bestMatch.images.filter((u) => u && !String(u).includes('unsplash.com')) : [];
+          const nextImgs = [...new Set([rawUrl, ...existingImgs])].slice(0, 5);
+          await Product.findByIdAndUpdate(bestMatch._id, {
+            $set: { imageUrl: hasReal ? curImg : rawUrl, images: nextImgs }
+          });
+          autoApplied = true;
+        }
+
+        results.push({
+          url: rawUrl,
+          detectedName,
+          detectedCompany: String(parsed.company || '').trim(),
+          detectedPacking: String(parsed.packing || '').trim(),
+          score: Math.round(bestScore * 100),
+          matchedProduct: bestMatch ? { _id: bestMatch._id, name: bestMatch.name, sku: bestMatch.sku, packing: bestMatch.packing, company: bestMatch.company } : null,
+          topCandidates: candidates.slice(0, 5),
+          autoApplied
+        });
+      } catch (itemErr) {
+        results.push({ url: rawUrl, error: itemErr.message, matchedProduct: null, score: 0 });
+      }
+    }
+
+    return res.json({ success: true, results });
+  } catch (err) {
+    console.error('Cloudinary AI match error:', err);
+    return res.status(500).json({ success: false, message: 'AI matching failed: ' + err.message });
   }
 });
 
