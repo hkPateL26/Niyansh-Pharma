@@ -4643,7 +4643,7 @@ function Admin() {
       }
       setProducts(prev => prev.map(p => p._id === product._id ? { ...p, isActive: newActive } : p));
       broadcastLiveEvent(SYNC_EVENTS.PRODUCT_UPDATED, { id: product._id, isActive: newActive });
-      showToast(`Product visibility set to ${newActive ? 'Active (Live)' : 'Inactive (Hidden)'}`);
+      showToast(`Product visibility set to ${newActive ? t('admin.productsTab.activeLive', 'Active (Live)') : t('admin.productsTab.inactiveOnly', 'Inactive (Hidden)')}`);
     } catch (err) {
       showToast(`Network error updating visibility: ${err.message}`, 'error');
     }
@@ -5647,7 +5647,7 @@ function Admin() {
       }
       setCompanies(prev => prev.map(c => c._id === company._id ? { ...c, isPublished: newStatus } : c));
       broadcastLiveEvent(SYNC_EVENTS.COMPANY_MUTATED, { action: 'toggle', id: company._id, isPublished: newStatus });
-      showToast(`Company visibility set to ${newStatus ? 'Published (Live)' : 'Unpublished (Hidden)'}`);
+      showToast(`Company visibility set to ${newStatus ? t('admin.companiesTab.publishedLive', 'Published (Live)') : 'Unpublished (Hidden)'}`);
     } catch (err) {
       showToast(`Network error updating company: ${err.message}`, 'error');
     }
@@ -6487,7 +6487,7 @@ function Admin() {
                 <Search size={14} style={{ position: 'absolute', left: '11px', top: '50%', transform: 'translateY(-50%)', color: '#94a3b8', pointerEvents: 'none' }} />
                 <input 
                   type="text"
-                  placeholder="Search tabs / modules..."
+                  placeholder={t('admin.overview.searchTabsPlaceholder', 'Search tabs / modules...')}
                   value={sidebarSearch}
                   onChange={(e) => setSidebarSearch(e.target.value)}
                   className="admin-glass-input"
@@ -6702,7 +6702,7 @@ function Admin() {
                       <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '10px' }}>
                         <div>
                           <span style={{ fontSize: '0.8rem', fontWeight: '700', color: 'var(--text-medium)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
-                            Wholesale B2B Orders
+                            {t('admin.orders.title', 'Wholesale B2B Orders')}
                           </span>
                           <div className="tabular-nums" style={{ fontSize: '1.9rem', fontWeight: '800', color: 'var(--text-dark)', margin: '6px 0 4px 0' }}>
                             {orders.length}
@@ -7085,7 +7085,7 @@ function Admin() {
                       <Search size={14} style={{ position: 'absolute', left: '11px', top: '50%', transform: 'translateY(-50%)', color: '#94a3b8', pointerEvents: 'none' }} />
                       <input 
                         type="text"
-                        placeholder="Search tabs / modules..."
+                        placeholder={t('admin.overview.searchTabsPlaceholder', 'Search tabs / modules...')}
                         value={sidebarSearch}
                         onChange={(e) => setSidebarSearch(e.target.value)}
                         className="admin-glass-input"
@@ -7170,7 +7170,7 @@ function Admin() {
                   >
                   <div className="np-card-header-actions" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '15px' }}>
                     <div>
-                      <h2 style={{ fontSize: '1.6rem', color: 'var(--primary-blue)', margin: 0 }}>Wholesale B2B Orders</h2>
+                      <h2 style={{ fontSize: '1.6rem', color: 'var(--primary-blue)', margin: 0 }}>{t('admin.orders.title', 'Wholesale B2B Orders')}</h2>
                       <p style={{ color: 'var(--text-medium)', fontSize: '0.9rem', marginTop: '4px' }}>
                         Track booked chemist orders, update dispatch state, view itemized lists & trigger WhatsApp confirmations
                       </p>
@@ -7285,7 +7285,7 @@ function Admin() {
                         <Search size={16} style={{ position: 'absolute', left: '14px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-light)' }} />
                         <input 
                           type="text"
-                          placeholder="Search by Order #, Tracking ID, Bilty #, Store, Phone..."
+                          placeholder={t('admin.orders.searchPlaceholder', 'Search by Order #, Tracking ID, Bilty #, Store, Phone...')}
                           value={orderSearch}
                           onChange={(e) => setOrderSearch(e.target.value)}
                           style={{ width: '100%', padding: '10px 14px 10px 38px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '0.9rem' }}
@@ -7294,36 +7294,36 @@ function Admin() {
 
                       {/* Order Status Filter */}
                       <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                        <span style={{ fontSize: '0.85rem', color: 'var(--text-medium)', fontWeight: '600' }}>Order Status:</span>
+                        <span style={{ fontSize: '0.85rem', color: 'var(--text-medium)', fontWeight: '600' }}>{t('admin.orders.orderStatusLabel', 'Order Status:')}</span>
                         <select 
                           value={orderStatusFilter}
                           onChange={(e) => setOrderStatusFilter(e.target.value)}
                           style={{ padding: '10px 12px', borderRadius: '8px', border: '1px solid var(--border-medium, #cbd5e1)', fontSize: '0.85rem', backgroundColor: 'var(--bg-input, #fff)', color: 'var(--text-dark)' }}
                         >
-                          <option value="All">All Orders</option>
-                          <option value="Booked">Booked</option>
-                          <option value="Confirmed">Confirmed</option>
-                          <option value="Dispatched">Dispatched</option>
-                          <option value="Delivered">Delivered</option>
-                          <option value="Cancelled">Cancelled</option>
+                          <option value="All">{t('admin.orders.allOrders', 'All Orders')}</option>
+                          <option value="Booked">{translateStatus('Booked')}</option>
+                          <option value="Confirmed">{translateStatus('Confirmed')}</option>
+                          <option value="Dispatched">{translateStatus('Dispatched')}</option>
+                          <option value="Delivered">{translateStatus('Delivered')}</option>
+                          <option value="Cancelled">{translateStatus('Cancelled')}</option>
                         </select>
                       </div>
 
                       {/* Payment Status Filter */}
                       <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                        <span style={{ fontSize: '0.85rem', color: 'var(--text-medium)', fontWeight: '600' }}>Payment:</span>
+                        <span style={{ fontSize: '0.85rem', color: 'var(--text-medium)', fontWeight: '600' }}>{t('admin.orders.paymentLabel', 'Payment:')}</span>
                         <select 
                           value={paymentStatusFilter}
                           onChange={(e) => setPaymentStatusFilter(e.target.value)}
                           style={{ padding: '10px 12px', borderRadius: '8px', border: '1px solid var(--border-medium, #cbd5e1)', fontSize: '0.85rem', backgroundColor: 'var(--bg-input, #fff)', color: 'var(--text-dark)' }}
                         >
-                          <option value="All">All Payments</option>
-                          <option value="Pending">Pending</option>
-                          <option value="Pending Verification">Pending Verification</option>
-                          <option value="In Clearing">Pending Verification</option>
-                          <option value="Partially Paid">Partially Paid</option>
-                          <option value="Paid">Paid</option>
-                          <option value="Bounced">Bounced</option>
+                          <option value="All">{t('admin.orders.allPayments', 'All Payments')}</option>
+                          <option value="Pending">{translatePaymentStatus('Pending')}</option>
+                          <option value="Pending Verification">{translatePaymentStatus('Pending Verification')}</option>
+                          <option value="In Clearing">{translatePaymentStatus('In Clearing')}</option>
+                          <option value="Partially Paid">{translatePaymentStatus('Partially Paid')}</option>
+                          <option value="Paid">{translatePaymentStatus('Paid')}</option>
+                          <option value="Bounced">{translatePaymentStatus('Bounced')}</option>
                         </select>
                       </div>
                     </div>
@@ -7333,7 +7333,7 @@ function Admin() {
                   {/* Orders Table & Pocket Mobile Cards */}
                   <div className="card" style={{ padding: '16px' }}>
                     <div style={{ fontSize: '0.78rem', color: 'var(--text-medium)', marginBottom: '10px', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                      <span>💡 <strong>Tip:</strong> Right-click any order row (or click <strong>⋮</strong>) for quick actions — View, Track, Invoice &amp; WhatsApp.</span>
+                      <span>💡 <strong>{t('admin.orders.tipLabel', 'Tip:')}</strong> {t('admin.orders.tipText', 'Right-click any order row (or click')} <strong>⋮</strong>{t('admin.orders.tipSuffix', ') for quick actions — View, Track, Invoice & WhatsApp.')}</span>
                     </div>
                     <div
                       data-lenis-prevent="true"
@@ -7343,13 +7343,13 @@ function Admin() {
                       <table className="admin-table" style={{ width: '100%', minWidth: '880px' }}>
                         <thead style={{ position: 'sticky', top: 0, zIndex: 5, backgroundColor: 'var(--bg-surface-alt, #f8fafc)' }}>
                           <tr>
-                            <th style={{ minWidth: '120px', whiteSpace: 'nowrap' }}>Order ID & Date</th>
-                            <th style={{ minWidth: '140px' }}>Store & Retailer</th>
-                            <th style={{ minWidth: '150px' }}>Items Summary</th>
-                            <th style={{ minWidth: '92px', whiteSpace: 'nowrap' }}>Total</th>
-                            <th style={{ minWidth: '115px' }}>Status</th>
-                            <th style={{ minWidth: '115px' }}>Payment</th>
-                            <th style={{ width: '210px', textAlign: 'center', whiteSpace: 'nowrap' }}>Actions</th>
+                            <th style={{ minWidth: '120px', whiteSpace: 'nowrap' }}>{t('admin.orders.colOrderIdDate', 'Order ID & Date')}</th>
+                            <th style={{ minWidth: '140px' }}>{t('admin.orders.colStoreRetailer', 'Store & Retailer')}</th>
+                            <th style={{ minWidth: '150px' }}>{t('admin.orders.colItemsSummary', 'Items Summary')}</th>
+                            <th style={{ minWidth: '92px', whiteSpace: 'nowrap' }}>{t('admin.orders.colTotal', 'Total')}</th>
+                            <th style={{ minWidth: '115px' }}>{t('admin.orders.colStatus', 'Status')}</th>
+                            <th style={{ minWidth: '115px' }}>{t('admin.orders.colPayment', 'Payment')}</th>
+                            <th style={{ width: '210px', textAlign: 'center', whiteSpace: 'nowrap' }}>{t('admin.orders.colActions', 'Actions')}</th>
                           </tr>
                         </thead>
                         <tbody>
@@ -7383,7 +7383,7 @@ function Admin() {
                                         navigator.clipboard?.writeText(ord.trackingId).catch(() => {});
                                         showToast(`Copied Tracking ID: ${ord.trackingId}`);
                                       }}
-                                      title="Click to copy Tracking ID"
+                                      title={t('admin.orders.copyTrackingTitle', 'Click to copy Tracking ID')}
                                       style={{
                                         marginTop: '4px',
                                         display: 'inline-flex',
@@ -7496,7 +7496,7 @@ function Admin() {
                                       onClick={() => setSelectedOrder(ord)} 
                                       className="btn btn-outline btn-sm"
                                       style={{ padding: '4px 9px', fontSize: '0.74rem', gap: '4px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
-                                      title="View Order Breakdown"
+                                      title={t('admin.orders.viewBreakdownTitle', 'View Order Breakdown')}
                                     >
                                       <Eye size={13} /> View
                                     </button>
@@ -7513,8 +7513,8 @@ function Admin() {
                                       }}
                                       className="btn btn-outline btn-sm"
                                       style={{ padding: '4px 7px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
-                                      title="Quick Actions (Right-click row or click ⋮)"
-                                      aria-label="Order Quick Actions"
+                                      title={t('admin.orders.quickActionsTitle', 'Quick Actions (Right-click row or click ⋮)')}
+                                      aria-label={t('admin.orders.quickActionsAria', 'Order Quick Actions')}
                                     >
                                       <MoreVertical size={14} />
                                     </button>
@@ -7704,7 +7704,7 @@ function Admin() {
                                 href={`tel:${ord.retailerMobile}`}
                                 className="btn btn-outline btn-sm"
                                 style={{ padding: '6px 8px', fontSize: '0.75rem', gap: '4px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
-                                title="Call Chemist"
+                                title={t('admin.orders.callChemistTitle', 'Call Chemist')}
                               >
                                 <Phone size={13} color="var(--primary-blue)" /> Call
                               </a>
@@ -7787,28 +7787,28 @@ function Admin() {
                   {/* Summary Metric Cards for Ledgers */}
                   <div className="admin-stat-tiles-grid">
                     <div className="card" style={{ padding: '18px', border: '1px solid var(--border-light, #e2e8f0)' }}>
-                      <span style={{ fontSize: '0.75rem', color: 'var(--text-light)', fontWeight: '700', textTransform: 'uppercase' }}>Total Billed (All Time)</span>
+                      <span style={{ fontSize: '0.75rem', color: 'var(--text-light)', fontWeight: '700', textTransform: 'uppercase' }}>{t('admin.ledgers.totalBilledAllTime', 'Total Billed (All Time)')}</span>
                       <div className="tabular-nums" style={{ fontSize: '1.5rem', fontWeight: '800', color: 'var(--primary-blue)', marginTop: '4px' }}>
                         {formatCurrency(ledgers.reduce((s, l) => s + (l.totalBilled || 0), 0))}
                       </div>
                     </div>
 
                     <div className="card" style={{ padding: '18px', border: '1px solid rgba(15, 118, 110, 0.28)' }}>
-                      <span style={{ fontSize: '0.75rem', color: 'var(--text-light)', fontWeight: '700', textTransform: 'uppercase' }}>Total Recovered / Paid</span>
+                      <span style={{ fontSize: '0.75rem', color: 'var(--text-light)', fontWeight: '700', textTransform: 'uppercase' }}>{t('admin.ledgers.totalRecoveredPaid', 'Total Recovered / Paid')}</span>
                       <div className="tabular-nums" style={{ fontSize: '1.5rem', fontWeight: '800', color: 'var(--secondary-green)', marginTop: '4px' }}>
                         {formatCurrency(ledgers.reduce((s, l) => s + (l.totalPaid || 0), 0))}
                       </div>
                     </div>
 
                     <div className="card" style={{ padding: '18px', border: '1px solid rgba(239, 68, 68, 0.3)' }}>
-                      <span style={{ fontSize: '0.75rem', color: 'var(--text-light)', fontWeight: '700', textTransform: 'uppercase' }}>Total Outstanding Dues</span>
+                      <span style={{ fontSize: '0.75rem', color: 'var(--text-light)', fontWeight: '700', textTransform: 'uppercase' }}>{t('admin.ledgers.totalOutstandingDues', 'Total Outstanding Dues')}</span>
                       <div className="tabular-nums" style={{ fontSize: '1.5rem', fontWeight: '800', color: '#ef4444', marginTop: '4px' }}>
                         {formatCurrency(totalOutstandingDues)}
                       </div>
                     </div>
 
                     <div className="card" style={{ padding: '18px', border: '1px solid rgba(245, 158, 11, 0.35)' }}>
-                      <span style={{ fontSize: '0.75rem', color: 'var(--text-light)', fontWeight: '700', textTransform: 'uppercase' }}>Overdue Accounts</span>
+                      <span style={{ fontSize: '0.75rem', color: 'var(--text-light)', fontWeight: '700', textTransform: 'uppercase' }}>{t('admin.ledgers.overdueAccounts', 'Overdue Accounts')}</span>
                       <div className="tabular-nums" style={{ fontSize: '1.5rem', fontWeight: '800', color: '#f59e0b', marginTop: '4px' }}>
                         {overdueLedgersCount} / {ledgers.length}
                       </div>
@@ -7838,7 +7838,7 @@ function Admin() {
                         <Search size={16} style={{ position: 'absolute', left: '14px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-light)' }} />
                         <input 
                           type="text"
-                          placeholder="Search by Retailer Name, Mobile Number, or GSTIN..."
+                          placeholder={t('admin.ledgers.searchPlaceholder', 'Search by Retailer Name, Mobile Number, or GSTIN...')}
                           value={ledgerSearch}
                           onChange={(e) => setLedgerSearch(e.target.value)}
                           style={{ width: '100%', padding: '10px 14px 10px 38px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '0.9rem' }}
@@ -7854,8 +7854,8 @@ function Admin() {
                         >
                           <option value="All">All Retailers ({ledgers.length})</option>
                           <option value="Overdue">Overdue Invoices Only ({overdueLedgersCount})</option>
-                          <option value="WithBalance">Outstanding Balance &gt; 0</option>
-                          <option value="Settled">Fully Settled (0 Dues)</option>
+                          <option value="WithBalance">{t('admin.ledgers.balanceGt0', 'Outstanding Balance > 0')}</option>
+                          <option value="Settled">{t('admin.ledgers.fullySettled', 'Fully Settled (0 Dues)')}</option>
                         </select>
                       </div>
                     </div>
@@ -7953,7 +7953,7 @@ function Admin() {
                                         onClick={() => setSelectedLedger(ledger)}
                                         className="btn btn-outline btn-sm"
                                         style={{ padding: '4px 8px', fontSize: '0.75rem', gap: '4px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
-                                        title="View Full Invoices Statement"
+                                        title={t('admin.ledgers.viewStatementTitle', 'View Full Invoices Statement')}
                                       >
                                         <FileText size={12} /> Statement
                                       </button>
@@ -7962,7 +7962,7 @@ function Admin() {
                                         onClick={() => handleOpenPaymentModal(ledger)}
                                         className="btn btn-secondary btn-sm"
                                         style={{ padding: '4px 8px', fontSize: '0.75rem', gap: '4px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
-                                        title="Record Manual Payment"
+                                        title={t('admin.ledgers.recordPaymentTitle', 'Record Manual Payment')}
                                       >
                                         <Plus size={12} /> Pay
                                       </button>
@@ -7971,7 +7971,7 @@ function Admin() {
                                         onClick={() => handleSendStatementWhatsApp(ledger)}
                                         className="btn btn-primary btn-sm"
                                         style={{ padding: '4px 8px', fontSize: '0.75rem', gap: '4px', backgroundColor: '#25D366', borderColor: '#25D366', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
-                                        title="Send WhatsApp Dues Reminder"
+                                        title={t('admin.ledgers.sendReminderTitle', 'Send WhatsApp Dues Reminder')}
                                       >
                                         <Phone size={12} /> Dues
                                       </button>
@@ -8102,7 +8102,7 @@ function Admin() {
                                   onClick={() => handleOpenPaymentModal(ledger)}
                                   className="btn btn-secondary btn-sm"
                                   style={{ padding: '7px 6px', fontSize: '0.76rem', gap: '4px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
-                                  title="Record Manual Payment"
+                                  title={t('admin.ledgers.recordPaymentTitle', 'Record Manual Payment')}
                                 >
                                   <Plus size={13} /> Pay
                                 </button>
@@ -8111,7 +8111,7 @@ function Admin() {
                                   onClick={() => handleSendStatementWhatsApp(ledger)}
                                   className="btn btn-sm"
                                   style={{ padding: '7px 6px', fontSize: '0.76rem', gap: '4px', backgroundColor: '#25D366', color: '#ffffff', border: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: '700' }}
-                                  title="Send WhatsApp Dues Reminder"
+                                  title={t('admin.ledgers.sendReminderTitle', 'Send WhatsApp Dues Reminder')}
                                 >
                                   <Phone size={13} /> WhatsApp
                                 </button>
@@ -8155,7 +8155,7 @@ function Admin() {
                         onClick={() => fetchDashboardData(true)} 
                         className="btn btn-outline btn-sm"
                         style={{ gap: '6px' }}
-                        title="Reload latest products directly from database"
+                        title={t('admin.productsTab.reloadTitle', 'Reload latest products directly from database')}
                       >
                         <RefreshCw size={14} /> Refresh
                       </button>
@@ -8165,7 +8165,7 @@ function Admin() {
                         onClick={handleOpenPhotoRecovery} 
                         className="btn btn-primary btn-sm"
                         style={{ gap: '6px', fontWeight: '700', backgroundColor: '#0f766e', borderColor: '#0f766e', color: '#ffffff' }}
-                        title="Recover & AI-match unlinked Cloudinary product photos"
+                        title={t('admin.productsTab.recoverPhotosTitle', 'Recover & AI-match unlinked Cloudinary product photos')}
                       >
                         <ImageIcon size={14} /> Recover Cloud Photos
                       </button>
@@ -8174,7 +8174,7 @@ function Admin() {
                         onClick={() => { setBulkImportResults(null); setIsBulkImportOpen(true); }} 
                         className="btn btn-outline btn-sm"
                         style={{ gap: '6px', fontWeight: '600' }}
-                        title="Import multiple products from Excel spreadsheet (.xlsx, .xls)"
+                        title={t('admin.productsTab.importExcelTitle', 'Import multiple products from Excel spreadsheet (.xlsx, .xls)')}
                       >
                         <FileSpreadsheet size={14} /> Import Excel
                       </button>
@@ -8196,7 +8196,7 @@ function Admin() {
                         <Package size={22} />
                       </div>
                       <div>
-                        <div style={{ fontSize: '0.8rem', color: 'var(--text-medium)', textTransform: 'uppercase', fontWeight: '600', letterSpacing: '0.5px' }}>Total Products</div>
+                        <div style={{ fontSize: '0.8rem', color: 'var(--text-medium)', textTransform: 'uppercase', fontWeight: '600', letterSpacing: '0.5px' }}>{t('admin.productsTab.totalProducts', 'Total Products')}</div>
                         <div className="tabular-nums" style={{ fontSize: '1.6rem', fontWeight: '800', color: 'var(--text-dark)', lineHeight: 1.2 }}>{productStats.totalProducts}</div>
                       </div>
                     </div>
@@ -8206,7 +8206,7 @@ function Admin() {
                         <CheckCircle2 size={22} />
                       </div>
                       <div>
-                        <div style={{ fontSize: '0.8rem', color: 'var(--text-medium)', textTransform: 'uppercase', fontWeight: '600', letterSpacing: '0.5px' }}>Active (Live)</div>
+                        <div style={{ fontSize: '0.8rem', color: 'var(--text-medium)', textTransform: 'uppercase', fontWeight: '600', letterSpacing: '0.5px' }}>{t('admin.productsTab.activeLive', 'Active (Live)')}</div>
                         <div className="tabular-nums" style={{ fontSize: '1.6rem', fontWeight: '800', color: '#0f766e', lineHeight: 1.2 }}>{productStats.activeProducts}</div>
                       </div>
                     </div>
@@ -8216,7 +8216,7 @@ function Admin() {
                         <AlertTriangle size={22} />
                       </div>
                       <div>
-                        <div style={{ fontSize: '0.8rem', color: 'var(--text-medium)', textTransform: 'uppercase', fontWeight: '600', letterSpacing: '0.5px' }}>Out of Stock</div>
+                        <div style={{ fontSize: '0.8rem', color: 'var(--text-medium)', textTransform: 'uppercase', fontWeight: '600', letterSpacing: '0.5px' }}>{t('admin.productsTab.outOfStock', 'Out of Stock')}</div>
                         <div className="tabular-nums" style={{ fontSize: '1.6rem', fontWeight: '800', color: '#ef4444', lineHeight: 1.2 }}>{productStats.outOfStock}</div>
                       </div>
                     </div>
@@ -8251,7 +8251,7 @@ function Admin() {
                         <Search size={18} style={{ position: 'absolute', left: '14px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-light)' }} />
                         <input 
                           type="text" 
-                          placeholder="Search by name, SKU ID, brand, composition, category..."
+                          placeholder={t('admin.productsTab.searchPlaceholder', 'Search by name, SKU ID, brand, composition, category...')}
                           value={productSearch}
                           onChange={(e) => { setProductSearch(e.target.value); setProductPage(1); }}
                           style={{ width: '100%', padding: '10px 14px 10px 42px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '0.9rem' }}
@@ -8285,7 +8285,7 @@ function Admin() {
                               fontSize: '0.85rem',
                               fontWeight: '600'
                             }}
-                            title="Table View"
+                            title={t('admin.productsTab.tableViewTitle', 'Table View')}
                           >
                             <List size={16} /> Table
                           </button>
@@ -8304,7 +8304,7 @@ function Admin() {
                               fontSize: '0.85rem',
                               fontWeight: '600'
                             }}
-                            title="Grid Cards View"
+                            title={t('admin.productsTab.gridViewTitle', 'Grid Cards View')}
                           >
                             <Grid size={16} /> Grid
                           </button>
@@ -8348,9 +8348,9 @@ function Admin() {
                           onChange={(e) => { setProductStockFilter(e.target.value); setProductPage(1); }}
                           style={{ padding: '6px 10px', borderRadius: '6px', border: '1px solid var(--border-medium, #cbd5e1)', fontSize: '0.85rem', backgroundColor: 'var(--bg-input, #fff)', color: 'var(--text-dark)' }}
                         >
-                          <option value="All">All Stock</option>
-                          <option value="InStock">In Stock Only</option>
-                          <option value="OutOfStock">Out of Stock Only</option>
+                          <option value="All">{t('admin.productsTab.allStock', 'All Stock')}</option>
+                          <option value="InStock">{t('admin.productsTab.inStockOnly', 'In Stock Only')}</option>
+                          <option value="OutOfStock">{t('admin.productsTab.outOfStockOnly', 'Out of Stock Only')}</option>
                         </select>
                       </div>
 
@@ -8361,9 +8361,9 @@ function Admin() {
                           onChange={(e) => { setProductActiveFilter(e.target.value); setProductPage(1); }}
                           style={{ padding: '6px 10px', borderRadius: '6px', border: '1px solid var(--border-medium, #cbd5e1)', fontSize: '0.85rem', backgroundColor: 'var(--bg-input, #fff)', color: 'var(--text-dark)' }}
                         >
-                          <option value="All">All Status</option>
-                          <option value="Active">Active / Live Only</option>
-                          <option value="Inactive">Inactive / Hidden Only</option>
+                          <option value="All">{t('admin.productsTab.allStatus', 'All Status')}</option>
+                          <option value="Active">{t('admin.productsTab.activeOnly', 'Active / Live Only')}</option>
+                          <option value="Inactive">{t('admin.productsTab.inactiveOnly', 'Inactive / Hidden Only')}</option>
                         </select>
                       </div>
 
@@ -8374,13 +8374,13 @@ function Admin() {
                           onChange={(e) => setProductSort(e.target.value)}
                           style={{ padding: '6px 10px', borderRadius: '6px', border: '1px solid var(--border-medium, #cbd5e1)', fontSize: '0.85rem', backgroundColor: 'var(--bg-input, #fff)', color: 'var(--text-dark)' }}
                         >
-                          <option value="newest">Recently Added</option>
-                          <option value="nameAsc">Name (A → Z)</option>
-                          <option value="nameDesc">Name (Z → A)</option>
-                          <option value="priceAsc">Price (Low → High)</option>
-                          <option value="priceDesc">Price (High → Low)</option>
-                          <option value="stockAsc">Stock (Low → High)</option>
-                          <option value="stockDesc">Stock (High → Low)</option>
+                          <option value="newest">{t('admin.productsTab.sortRecent', 'Recently Added')}</option>
+                          <option value="nameAsc">{t('admin.productsTab.sortNameAz', 'Name (A → Z)')}</option>
+                          <option value="nameDesc">{t('admin.productsTab.sortNameZa', 'Name (Z → A)')}</option>
+                          <option value="priceAsc">{t('admin.productsTab.sortPriceLow', 'Price (Low → High)')}</option>
+                          <option value="priceDesc">{t('admin.productsTab.sortPriceHigh', 'Price (High → Low)')}</option>
+                          <option value="stockAsc">{t('admin.productsTab.sortStockLow', 'Stock (Low → High)')}</option>
+                          <option value="stockDesc">{t('admin.productsTab.sortStockHigh', 'Stock (High → Low)')}</option>
                         </select>
                       </div>
 
@@ -8420,7 +8420,7 @@ function Admin() {
                       <div style={{ width: '60px', height: '60px', borderRadius: '50%', backgroundColor: '#f1f5f9', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-light)' }}>
                         <Package size={30} />
                       </div>
-                      <h3 style={{ margin: 0, color: 'var(--text-dark)' }}>No products found</h3>
+                      <h3 style={{ margin: 0, color: 'var(--text-dark)' }}>{t('admin.productsTab.noProductsFound', 'No products found')}</h3>
                       <p style={{ color: 'var(--text-medium)', maxWidth: '400px', margin: 0, fontSize: '0.9rem' }}>
                         {productSearch || productCategoryFilter !== 'All' 
                           ? 'Try adjusting your search criteria or resetting the active filters.'
@@ -9214,7 +9214,7 @@ function Admin() {
                           disabled={isClearingCompanies}
                           className="btn btn-sm"
                           style={{ gap: '6px', backgroundColor: '#fee2e2', color: '#b91c1c', border: '1px solid #fecaca', fontWeight: '700' }}
-                          title="Delete all companies to start manual entry from scratch"
+                          title={t('admin.companiesTab.deleteAllTitle', 'Delete all companies to start manual entry from scratch')}
                         >
                           <Trash2 size={14} /> {isClearingCompanies ? 'Clearing...' : 'Clear All Companies'}
                         </button>
@@ -9233,19 +9233,19 @@ function Admin() {
                   {/* Summary Metric Tiles */}
                   <div className="admin-stat-tiles-grid">
                     <div className="card" style={{ padding: '18px 20px', border: '1px solid var(--border-light, #e2e8f0)' }}>
-                      <div style={{ fontSize: '0.8rem', color: 'var(--text-medium)', textTransform: 'uppercase', fontWeight: '600' }}>Total Companies</div>
+                      <div style={{ fontSize: '0.8rem', color: 'var(--text-medium)', textTransform: 'uppercase', fontWeight: '600' }}>{t('admin.companiesTab.totalCompanies', 'Total Companies')}</div>
                       <div className="tabular-nums" style={{ fontSize: '1.6rem', fontWeight: '800', color: 'var(--text-dark)' }}>{totalCompaniesCount || companies.length}</div>
                     </div>
                     <div className="card" style={{ padding: '18px 20px', border: '1px solid rgba(15, 118, 110, 0.28)' }}>
-                      <div style={{ fontSize: '0.8rem', color: 'var(--text-medium)', textTransform: 'uppercase', fontWeight: '600' }}>Published (Live)</div>
+                      <div style={{ fontSize: '0.8rem', color: 'var(--text-medium)', textTransform: 'uppercase', fontWeight: '600' }}>{t('admin.companiesTab.publishedLive', 'Published (Live)')}</div>
                       <div className="tabular-nums" style={{ fontSize: '1.6rem', fontWeight: '800', color: '#0f766e' }}>{companies.filter(c => c.isPublished !== false).length}</div>
                     </div>
                     <div className="card" style={{ padding: '18px 20px', border: '1px solid rgba(10, 54, 92, 0.25)' }}>
-                      <div style={{ fontSize: '0.8rem', color: 'var(--text-medium)', textTransform: 'uppercase', fontWeight: '600' }}>Verified Partners</div>
+                      <div style={{ fontSize: '0.8rem', color: 'var(--text-medium)', textTransform: 'uppercase', fontWeight: '600' }}>{t('admin.companiesTab.verifiedPartners', 'Verified Partners')}</div>
                       <div className="tabular-nums" style={{ fontSize: '1.6rem', fontWeight: '800', color: 'var(--primary-blue)' }}>{companies.filter(c => c.isVerified !== false).length}</div>
                     </div>
                     <div className="card" style={{ padding: '18px 20px', border: '1px solid var(--border-light, #e2e8f0)' }}>
-                      <div style={{ fontSize: '0.8rem', color: 'var(--text-medium)', textTransform: 'uppercase', fontWeight: '600' }}>Total Categories</div>
+                      <div style={{ fontSize: '0.8rem', color: 'var(--text-medium)', textTransform: 'uppercase', fontWeight: '600' }}>{t('admin.companiesTab.totalCategories', 'Total Categories')}</div>
                       <div className="tabular-nums" style={{ fontSize: '1.6rem', fontWeight: '800', color: '#0a365c' }}>{Math.max(1, uniqueCompanyCategories.length - 1)}</div>
                     </div>
                   </div>
@@ -9257,7 +9257,7 @@ function Admin() {
                         <Search size={18} style={{ position: 'absolute', left: '14px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-light)' }} />
                         <input 
                           type="text" 
-                          placeholder="Search companies by name, category, or location..."
+                          placeholder={t('admin.companiesTab.searchPlaceholder', 'Search companies by name, category, or location...')}
                           value={companySearch}
                           onChange={(e) => setCompanySearch(e.target.value)}
                           style={{ width: '100%', padding: '10px 14px 10px 42px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '0.9rem' }}
@@ -9285,7 +9285,7 @@ function Admin() {
                       <div style={{ width: '60px', height: '60px', borderRadius: '50%', backgroundColor: '#f1f5f9', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-light)' }}>
                         <Building2 size={30} />
                       </div>
-                      <h3 style={{ margin: 0, color: 'var(--text-dark)' }}>No companies found</h3>
+                      <h3 style={{ margin: 0, color: 'var(--text-dark)' }}>{t('admin.companiesTab.noCompaniesFound', 'No companies found')}</h3>
                       <p style={{ color: 'var(--text-medium)', maxWidth: '420px', margin: 0, fontSize: '0.9rem' }}>
                         {companySearch || companyCategoryFilter !== 'All'
                           ? 'Try adjusting your search criteria or resetting the category filter.'
@@ -9333,7 +9333,7 @@ function Admin() {
                                 <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                                   <strong style={{ color: 'var(--text-dark)' }}>{c.name}</strong>
                                   {c.isVerified !== false && (
-                                    <ShieldCheck size={14} color="#0284c7" fill="#e0f2fe" title="Verified Manufacturer" />
+                                    <ShieldCheck size={14} color="#0284c7" fill="#e0f2fe" title={t('admin.companiesTab.verifiedMfgTitle', 'Verified Manufacturer')} />
                                   )}
                                 </div>
                                 {c.websiteUrl && (
@@ -9400,7 +9400,7 @@ function Admin() {
                                         type="button"
                                         onClick={() => handleOpenCompanyModal(c)}
                                         style={{ color: 'var(--primary-blue)', padding: '6px', borderRadius: '6px', border: '1px solid #bfdbfe', backgroundColor: '#eff6ff', cursor: 'pointer' }}
-                                        title="Edit Company Profile & Logo"
+                                        title={t('admin.companiesTab.editCompanyTitle', 'Edit Company Profile & Logo')}
                                       >
                                         <Edit2 size={14} />
                                       </button>
@@ -9408,7 +9408,7 @@ function Admin() {
                                         type="button"
                                         onClick={() => handleRequestDeleteCompany(c)}
                                         style={{ color: '#ef4444', padding: '6px', borderRadius: '6px', border: '1px solid #fecaca', backgroundColor: '#fef2f2', cursor: 'pointer' }}
-                                        title="Delete Company"
+                                        title={t('admin.companiesTab.deleteCompanyTitle', 'Delete Company')}
                                       >
                                         <Trash2 size={14} />
                                       </button>
@@ -9431,7 +9431,7 @@ function Admin() {
                   DEDICATED SERVICES SECTION (4 SEPARATE SERVICE MENUS + PER-SERVICE EMAIL)
                   ========================================== */}
               {['service-manufacturing', 'service-partner', 'service-supplier', 'service-career'].includes(activeTab) && (
-                <ErrorBoundary title="Services & Email Routing Console">
+                <ErrorBoundary title={t('admin.companiesTab.servicesConsoleTitle', 'Services & Email Routing Console')}>
                   <AdminServicesHub
                     activeServiceKey={activeTab.replace('service-', '')}
                     onSelectService={(tabId) => { markTabSeen(tabId); setActiveTab(tabId); }}
@@ -15984,7 +15984,7 @@ function Admin() {
                           {pageRows.length === 0 ? (
                             <tr>
                               <td colSpan="14" style={{ textAlign: 'center', padding: '36px', color: 'var(--text-medium)' }}>
-                                No products found matching your search and filter criteria.
+                                {t('admin.productsTab.noProductsFound', 'No products found')} matching your search and filter criteria.
                               </td>
                             </tr>
                           ) : (
@@ -16116,7 +16116,7 @@ function Admin() {
                     <div data-lenis-prevent className="bulk-mobile-cards" style={{ overscrollBehavior: 'contain', WebkitOverflowScrolling: 'touch' }}>
                       {pageRows.length === 0 ? (
                         <div style={{ textAlign: 'center', padding: '30px', color: '#64748b' }}>
-                          No products found matching filters.
+                          {t('admin.productsTab.noProductsFound', 'No products found')} matching filters.
                         </div>
                       ) : (
                         pageRows.map((r) => {
