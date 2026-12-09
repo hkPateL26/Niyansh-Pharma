@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { broadcastLiveEvent, SYNC_EVENTS } from '../utils/liveSync';
 import { setCachedHomeContent } from '../utils/settingsCache';
+import SkeletonLoader from './SkeletonLoader';
 
 const DEFAULT_SECTION = {
   enabled: true,
@@ -674,8 +675,8 @@ const AdminShopByCategoryManager = React.memo(function AdminShopByCategoryManage
 
   if (loading) {
     return (
-      <div className="card" style={{ padding: '40px', textAlign: 'center', color: 'var(--text-medium)' }}>
-        Loading Shop By Category settings...
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+        <SkeletonLoader variant="product-grid" count={6} />
       </div>
     );
   }

@@ -761,6 +761,9 @@ Rajkot, Gujarat`);
         )}
 
         {/* 4 Key Financial Metrics Cards */}
+        {isLoading && (!ledgerData?.invoices || ledgerData.invoices.length === 0) ? (
+          <SkeletonLoader variant="metrics" />
+        ) : (
         <div
           style={{
             display: 'grid',
@@ -897,6 +900,7 @@ Rajkot, Gujarat`);
             </div>
           </div>
         </div>
+        )}
 
         {/* Quick Action Bar */}
         <div

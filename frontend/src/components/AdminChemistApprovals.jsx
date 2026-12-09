@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
+import SkeletonLoader from './SkeletonLoader';
 import { 
   Building2, 
   User, 
@@ -656,10 +657,7 @@ export default function AdminChemistApprovals({ token, showNotification, onChemi
       {/* Chemist Registrations Roster */}
       <div ref={rosterAnimRef} style={{ display: 'flex', flexDirection: 'column', gap: '16px', maxHeight: '620px', overflowY: 'auto', paddingRight: '4px' }}>
         {loading ? (
-          <div className="card" style={{ padding: '60px 20px', textAlign: 'center', color: 'var(--text-medium)' }}>
-            <RefreshCw size={28} className="animate-spin" style={{ margin: '0 auto 12px', display: 'block', color: 'var(--primary-blue)' }} />
-            Loading live chemist KYC registrations...
-          </div>
+          <SkeletonLoader variant="admin-chemist-cards" rows={4} />
         ) : filteredChemists.length === 0 ? (
           <div className="card" style={{ padding: '50px 20px', textAlign: 'center', color: 'var(--text-medium)', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '10px' }}>
             <Building2 size={32} style={{ opacity: 0.4 }} />

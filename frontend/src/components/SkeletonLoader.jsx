@@ -662,6 +662,218 @@ export default function SkeletonLoader({ variant = 'product-grid', count = 8, ro
     );
   }
 
+  // ==========================================
+  // 12. MOBILE CARDS STACK SKELETON (Invoices / Orders)
+  // ==========================================
+  if (variant === 'cards') {
+    return (
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', width: '100%' }}>
+        {Array.from({ length: count }).map((_, idx) => (
+          <div
+            key={idx}
+            className="card"
+            style={{
+              padding: '16px',
+              borderRadius: '12px',
+              border: '1px solid var(--border-light)',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '12px'
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                <div className="skeleton-shimmer" style={{ width: '120px', height: '18px' }} />
+                <div className="skeleton-shimmer" style={{ width: '85px', height: '12px' }} />
+              </div>
+              <div className="skeleton-shimmer" style={{ width: '72px', height: '22px', borderRadius: '12px' }} />
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '10px', paddingTop: '8px', borderTop: '1px solid var(--border-light)' }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                <div className="skeleton-shimmer" style={{ width: '50px', height: '11px' }} />
+                <div className="skeleton-shimmer" style={{ width: '75px', height: '16px' }} />
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                <div className="skeleton-shimmer" style={{ width: '50px', height: '11px' }} />
+                <div className="skeleton-shimmer" style={{ width: '75px', height: '16px' }} />
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                <div className="skeleton-shimmer" style={{ width: '50px', height: '11px' }} />
+                <div className="skeleton-shimmer" style={{ width: '75px', height: '16px' }} />
+              </div>
+            </div>
+            <div className="skeleton-shimmer" style={{ width: '100%', height: '36px', borderRadius: '8px' }} />
+          </div>
+        ))}
+      </div>
+    );
+  }
+
+  // ==========================================
+  // 13. ANALYTICS PANEL (2 CHARTS) SKELETON
+  // ==========================================
+  if (variant === 'analytics-panel') {
+    return (
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 340px), 1fr))', gap: '18px', marginBottom: '22px', width: '100%' }}>
+        {Array.from({ length: 2 }).map((_, idx) => (
+          <div
+            key={idx}
+            className="card"
+            style={{
+              padding: '20px',
+              borderRadius: '16px',
+              border: '1px solid var(--border-light)',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '16px'
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                <div className="skeleton-shimmer" style={{ width: '32px', height: '32px', borderRadius: '9px' }} />
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                  <div className="skeleton-shimmer" style={{ width: '160px', height: '16px' }} />
+                  <div className="skeleton-shimmer" style={{ width: '110px', height: '12px' }} />
+                </div>
+              </div>
+              <div className="skeleton-shimmer" style={{ width: '70px', height: '22px', borderRadius: '10px' }} />
+            </div>
+            <div className="skeleton-shimmer" style={{ width: '100%', height: '190px', borderRadius: '10px' }} />
+          </div>
+        ))}
+      </div>
+    );
+  }
+
+  // ==========================================
+  // 14. ORDER CONFIRMATION PAGE SKELETON
+  // ==========================================
+  if (variant === 'order-confirmation') {
+    return (
+      <div className="container" style={{ padding: '24px 16px 56px', display: 'flex', flexDirection: 'column', gap: '20px' }}>
+        {/* Hero Confirmation Banner */}
+        <div className="card" style={{ padding: '28px', borderRadius: '18px', border: '1px solid var(--border-light)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '16px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+            <div className="skeleton-shimmer" style={{ width: '56px', height: '56px', borderRadius: '50%', flexShrink: 0 }} />
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              <div className="skeleton-shimmer" style={{ width: '240px', height: '26px' }} />
+              <div className="skeleton-shimmer" style={{ width: '180px', height: '16px' }} />
+            </div>
+          </div>
+          <div style={{ display: 'flex', gap: '10px' }}>
+            <div className="skeleton-shimmer" style={{ width: '120px', height: '40px', borderRadius: '10px' }} />
+            <div className="skeleton-shimmer" style={{ width: '120px', height: '40px', borderRadius: '10px' }} />
+          </div>
+        </div>
+
+        {/* Status Stepper */}
+        <div className="card" style={{ padding: '22px', borderRadius: '16px', border: '1px solid var(--border-light)', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))', gap: '14px' }}>
+          {Array.from({ length: 5 }).map((_, i) => (
+            <div key={i} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '8px' }}>
+              <div className="skeleton-shimmer" style={{ width: '36px', height: '36px', borderRadius: '50%' }} />
+              <div className="skeleton-shimmer" style={{ width: '80px', height: '14px' }} />
+            </div>
+          ))}
+        </div>
+
+        {/* 2-Column Summary */}
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))', gap: '18px' }}>
+          <div className="card" style={{ padding: '20px', borderRadius: '16px', border: '1px solid var(--border-light)', display: 'flex', flexDirection: 'column', gap: '10px' }}>
+            <div className="skeleton-shimmer" style={{ width: '150px', height: '20px' }} />
+            <div className="skeleton-shimmer" style={{ width: '90%', height: '14px' }} />
+            <div className="skeleton-shimmer" style={{ width: '75%', height: '14px' }} />
+            <div className="skeleton-shimmer" style={{ width: '60%', height: '14px' }} />
+          </div>
+          <div className="card" style={{ padding: '20px', borderRadius: '16px', border: '1px solid var(--border-light)', display: 'flex', flexDirection: 'column', gap: '10px' }}>
+            <div className="skeleton-shimmer" style={{ width: '150px', height: '20px' }} />
+            <div className="skeleton-shimmer" style={{ width: '85%', height: '14px' }} />
+            <div className="skeleton-shimmer" style={{ width: '70%', height: '14px' }} />
+            <div className="skeleton-shimmer" style={{ width: '55%', height: '22px' }} />
+          </div>
+        </div>
+
+        {/* Items Table */}
+        <div className="card" style={{ padding: '20px', borderRadius: '16px', border: '1px solid var(--border-light)', display: 'flex', flexDirection: 'column', gap: '14px' }}>
+          <div className="skeleton-shimmer" style={{ width: '180px', height: '22px' }} />
+          {Array.from({ length: 4 }).map((_, i) => (
+            <div key={i} style={{ display: 'grid', gridTemplateColumns: '2fr 1fr 1fr 1fr', gap: '14px', padding: '10px 0', borderBottom: i < 3 ? '1px solid var(--border-light)' : 'none' }}>
+              <div className="skeleton-shimmer" style={{ height: '18px', width: '80%' }} />
+              <div className="skeleton-shimmer" style={{ height: '16px', width: '60%' }} />
+              <div className="skeleton-shimmer" style={{ height: '16px', width: '60%' }} />
+              <div className="skeleton-shimmer" style={{ height: '18px', width: '70%', marginLeft: 'auto' }} />
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  // ==========================================
+  // 15. ADMIN CHEMIST KYC CARDS SKELETON
+  // ==========================================
+  if (variant === 'admin-chemist-cards') {
+    return (
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', width: '100%' }}>
+        {Array.from({ length: rows }).map((_, idx) => (
+          <div
+            key={idx}
+            className="card"
+            style={{
+              padding: '20px',
+              borderRadius: '14px',
+              border: '1px solid var(--border-light)',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '14px'
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '12px' }}>
+              <div style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
+                <div className="skeleton-shimmer" style={{ width: '44px', height: '44px', borderRadius: '10px', flexShrink: 0 }} />
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                  <div className="skeleton-shimmer" style={{ width: '190px', height: '20px' }} />
+                  <div className="skeleton-shimmer" style={{ width: '140px', height: '14px' }} />
+                </div>
+              </div>
+              <div style={{ display: 'flex', gap: '8px' }}>
+                <div className="skeleton-shimmer" style={{ width: '80px', height: '24px', borderRadius: '12px' }} />
+                <div className="skeleton-shimmer" style={{ width: '95px', height: '32px', borderRadius: '8px' }} />
+              </div>
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: '12px', paddingTop: '12px', borderTop: '1px solid var(--border-light)' }}>
+              <div className="skeleton-shimmer" style={{ height: '14px', width: '85%' }} />
+              <div className="skeleton-shimmer" style={{ height: '14px', width: '75%' }} />
+              <div className="skeleton-shimmer" style={{ height: '14px', width: '80%' }} />
+            </div>
+          </div>
+        ))}
+      </div>
+    );
+  }
+
+  // ==========================================
+  // 16. ADMIN LIVE TRAFFIC TELEMETRY SKELETON
+  // ==========================================
+  if (variant === 'admin-traffic') {
+    return (
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '20px', width: '100%' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '16px' }}>
+          {Array.from({ length: 4 }).map((_, i) => (
+            <div key={i} className="card" style={{ padding: '18px', borderRadius: '14px', border: '1px solid var(--border-light)', display: 'flex', flexDirection: 'column', gap: '10px' }}>
+              <div className="skeleton-shimmer" style={{ width: '110px', height: '14px' }} />
+              <div className="skeleton-shimmer" style={{ width: '80px', height: '28px' }} />
+              <div className="skeleton-shimmer" style={{ width: '65%', height: '12px' }} />
+            </div>
+          ))}
+        </div>
+        <div className="card" style={{ padding: '20px', borderRadius: '14px', border: '1px solid var(--border-light)', display: 'flex', flexDirection: 'column', gap: '14px' }}>
+          <div className="skeleton-shimmer" style={{ width: '200px', height: '20px' }} />
+          <div className="skeleton-shimmer" style={{ width: '100%', height: '220px', borderRadius: '10px' }} />
+        </div>
+      </div>
+    );
+  }
+
   // Default fallback block shimmer
   return <div className="skeleton-shimmer" style={{ width: '100%', height: '120px' }} />;
 }

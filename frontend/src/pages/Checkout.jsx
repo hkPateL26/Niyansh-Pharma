@@ -956,7 +956,9 @@ export default function Checkout({ cartItems = [], updateQuantity, removeFromCar
                     </p>
                   </div>
                 </div>
-                {!loadingLedger && (
+                {loadingLedger ? (
+                  <div className="skeleton-shimmer" style={{ width: '165px', height: '28px', borderRadius: '8px' }} />
+                ) : (
                   <div style={{ fontSize: '0.75rem', fontWeight: '700', padding: '5px 10px', borderRadius: '8px', backgroundColor: exceedsCredit ? '#fef2f2' : '#ecfdf5', color: exceedsCredit ? '#b91c1c' : '#047857', border: `1px solid ${exceedsCredit ? '#fecaca' : '#a7f3d0'}` }}>
                     Available Credit: {formatINR(availableCredit)}
                   </div>

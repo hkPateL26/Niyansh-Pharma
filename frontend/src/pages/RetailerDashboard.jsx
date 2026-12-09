@@ -553,6 +553,9 @@ export default function RetailerDashboard({ reorderToCart }) {
       <main className="retailer-dashboard-main container" style={{ paddingTop: '20px', paddingBottom: '24px' }}>
 
         {/* 4 Financial & Operational Metric Cards */}
+        {(loadingOrders || loadingLedger) && orders.length === 0 && (!ledger?.invoices || ledger.invoices.length === 0) ? (
+          <SkeletonLoader variant="metrics" />
+        ) : (
         <div className="dashboard-metrics-grid" style={{ marginBottom: '20px' }}>
           
           {/* Card 1: Outstanding Due Balance */}
@@ -871,11 +874,16 @@ export default function RetailerDashboard({ reorderToCart }) {
           </div>
 
         </div>
+        )}
 
         {/* Interactive 6-Month Order & Credit Analytics (Recharts) */}
+        {(loadingOrders || loadingLedger) && orders.length === 0 && (!ledger?.invoices || ledger.invoices.length === 0) ? (
+          <SkeletonLoader variant="analytics-panel" />
+        ) : (
         <ErrorBoundary fallback={null}>
           <RetailerAnalyticsPanel orders={orders} ledger={ledger} />
         </ErrorBoundary>
+        )}
 
         {/* Floating Segmented Pill Tab Switcher */}
         <div

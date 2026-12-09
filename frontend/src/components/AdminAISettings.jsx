@@ -3,6 +3,7 @@ import {
   Sparkles, Save, Plus, Trash2, RefreshCw, Globe, BarChart3,
   BookOpen, AlertCircle, CheckCircle2, MessageSquare, Mic, Camera
 } from 'lucide-react';
+import SkeletonLoader from './SkeletonLoader';
 
 export default function AdminAISettings({ token, showToast, showNotification }) {
   const notify = useCallback(
@@ -214,6 +215,13 @@ export default function AdminAISettings({ token, showToast, showNotification }) 
         </div>
       </div>
 
+      {loading ? (
+        <>
+          <SkeletonLoader variant="metrics" />
+          <SkeletonLoader variant="table" rows={4} />
+        </>
+      ) : (
+      <>
       {/* Analytics KPI Strip */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '14px' }}>
         <div className="card" style={{ padding: '16px', borderRadius: '12px' }}>
@@ -469,6 +477,8 @@ export default function AdminAISettings({ token, showToast, showNotification }) 
           )}
         </div>
       </div>
+      </>
+      )}
     </div>
   );
 }

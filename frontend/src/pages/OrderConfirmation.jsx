@@ -191,8 +191,8 @@ export default function OrderConfirmation() {
 
   if (loading) {
     return (
-      <div className="container" style={{ padding: '40px 16px' }}>
-        <SkeletonLoader variant="table" rows={5} />
+      <div style={{ backgroundColor: 'var(--bg-main)', minHeight: '100vh' }}>
+        <SkeletonLoader variant="order-confirmation" />
       </div>
     );
   }

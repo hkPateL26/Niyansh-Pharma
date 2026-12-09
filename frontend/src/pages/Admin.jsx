@@ -6390,8 +6390,27 @@ function Admin() {
             </div>
           </div>
 
-          {isLoading && (activeTab === 'products' ? products.length === 0 : activeTab === 'orders' ? orders.length === 0 : false) ? (
-            <SkeletonLoader variant="admin-table" rows={6} />
+          {((activeTab === 'overview' && isLoading && products.length === 0 && orders.length === 0) ||
+            (activeTab === 'traffic' && visitorLoading && visitorRecentLogs.length === 0 && visitorStats.totalVisits === 0) ||
+            (activeTab === 'sync' && isSyncStatusLoading && !syncStatusData) ||
+            (isLoading && (
+              (activeTab === 'products' && products.length === 0) ||
+              (activeTab === 'orders' && orders.length === 0) ||
+              (activeTab === 'ledgers' && ledgers.length === 0) ||
+              (activeTab === 'companies' && companies.length === 0) ||
+              (activeTab === 'enquiries' && enquiries.length === 0) ||
+              (activeTab === 'careers' && careers.length === 0)
+            ))) ? (
+            <SkeletonLoader
+              variant={
+                activeTab === 'overview'
+                  ? 'admin-overview'
+                  : activeTab === 'traffic'
+                  ? 'admin-traffic'
+                  : 'admin-table'
+              }
+              rows={6}
+            />
           ) : (
             <motion.div
               key={activeTab}
@@ -11782,9 +11801,8 @@ function Admin() {
                         <tbody>
                           {auditLoading ? (
                             <tr>
-                              <td colSpan="6" style={{ textAlign: 'center', padding: '36px', color: 'var(--text-medium)' }}>
-                                <RefreshCw size={24} className="animate-spin" style={{ margin: '0 auto 10px', color: '#0284c7' }} />
-                                <div>Loading secure audit trails...</div>
+                              <td colSpan="6" style={{ padding: '16px' }}>
+                                <SkeletonLoader variant="table" rows={6} />
                               </td>
                             </tr>
                           ) : auditLogs.length === 0 ? (
@@ -11959,10 +11977,7 @@ function Admin() {
                     {/* MOBILE CARDS */}
                     <div className="hide-desktop" style={{ display: 'flex', flexDirection: 'column', gap: '10px', padding: '12px' }}>
                       {auditLoading ? (
-                        <div style={{ textAlign: 'center', padding: '30px', color: 'var(--text-medium)' }}>
-                          <RefreshCw size={24} className="animate-spin" style={{ margin: '0 auto 10px', color: '#0284c7' }} />
-                          <div>Loading audit trails...</div>
-                        </div>
+                        <SkeletonLoader variant="cards" count={4} />
                       ) : auditLogs.length === 0 ? (
                         <div style={{ textAlign: 'center', padding: '30px', color: 'var(--text-medium)' }}>
                           No audit records found.
