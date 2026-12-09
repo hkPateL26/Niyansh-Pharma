@@ -9961,7 +9961,7 @@ function Admin() {
                       return (
                         <div className="card" style={{ padding: '16px 20px', border: '1px solid #bbf7d0', backgroundColor: '#f0fdf4', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px' }}>
                           <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                            <CheckCircle size={20} color="#15803d" />
+                            <CheckCircle2 size={20} color="#15803d" />
                             <div>
                               <strong style={{ color: '#166534', fontSize: '0.95rem' }}>0 Unmatched Prompt Items — Catalog 100% Synced!</strong>
                               <p style={{ margin: '2px 0 0 0', fontSize: '0.8rem', color: '#15803d' }}>
