@@ -4,8 +4,10 @@ import {
   BookOpen, AlertCircle, CheckCircle2, MessageSquare, Mic, Camera
 } from 'lucide-react';
 import SkeletonLoader from './SkeletonLoader';
+import { useLanguage } from '../context/LanguageContext';
 
 export default function AdminAISettings({ token, showToast, showNotification }) {
+  const { t } = useLanguage();
   const notify = useCallback(
     (msg, type = 'success') => {
       if (typeof showToast === 'function') showToast(msg, type);
@@ -263,7 +265,7 @@ export default function AdminAISettings({ token, showToast, showNotification }) 
               </span>
             ))}
             {(!analytics.languageBreakdown || analytics.languageBreakdown.length === 0) && (
-              <span style={{ fontSize: '0.82rem', color: '#64748b' }}>Auto-Mirror Ready</span>
+              <span style={{ fontSize: '0.82rem', color: '#64748b' }}>{t('admin.aiSettings.autoMirrorReady', 'Auto-Mirror Ready')}</span>
             )}
           </div>
         </div>
@@ -286,10 +288,10 @@ export default function AdminAISettings({ token, showToast, showNotification }) 
               onChange={(e) => setConfig({ ...config, responseLanguage: e.target.value })}
               style={{ width: '100%', padding: '9px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '0.88rem' }}
             >
-              <option value="auto">Auto-Mirror User Language & Script (Recommended — All Languages)</option>
-              <option value="en">Always Reply in English</option>
-              <option value="gu">Always Reply in Gujarati (ગુજરાતી)</option>
-              <option value="hi">Always Reply in Hindi (हिन्दी)</option>
+              <option value="auto">{t('admin.aiSettings.langAuto', 'Auto-Mirror User Language & Script (Recommended — All Languages)')}</option>
+              <option value="en">{t('admin.aiSettings.langEn', 'Always Reply in English')}</option>
+              <option value="gu">{t('admin.aiSettings.langGu', 'Always Reply in Gujarati (ગુજરાતી)')}</option>
+              <option value="hi">{t('admin.aiSettings.langHi', 'Always Reply in Hindi (हिन्दी)')}</option>
             </select>
           </div>
 
@@ -359,21 +361,21 @@ export default function AdminAISettings({ token, showToast, showNotification }) 
           <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', padding: '10px', borderRadius: '10px', backgroundColor: 'rgba(15, 23, 42, 0.03)', border: '1px solid #e2e8f0' }}>
             <input
               type="text"
-              placeholder="Topic Title (e.g. Return & Expiry Policy)"
+              placeholder={t('admin.aiSettings.topicPlaceholder', 'Topic Title (e.g. Return & Expiry Policy)')}
               value={newDoc.title}
               onChange={(e) => setNewDoc({ ...newDoc, title: e.target.value })}
               style={{ padding: '8px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.84rem' }}
             />
             <input
               type="text"
-              placeholder="Keywords (comma separated: return, expiry, damage, credit note)"
+              placeholder={t('admin.aiSettings.keywordsPlaceholder', 'Keywords (comma separated: return, expiry, damage, credit note)')}
               value={newDoc.keywords}
               onChange={(e) => setNewDoc({ ...newDoc, keywords: e.target.value })}
               style={{ padding: '8px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.84rem' }}
             />
             <textarea
               rows={2}
-              placeholder="Verified Policy / Answer..."
+              placeholder={t('admin.aiSettings.answerPlaceholder', 'Verified Policy / Answer...')}
               value={newDoc.content}
               onChange={(e) => setNewDoc({ ...newDoc, content: e.target.value })}
               style={{ padding: '8px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.84rem' }}
@@ -427,7 +429,7 @@ export default function AdminAISettings({ token, showToast, showNotification }) 
                       type="button"
                       onClick={() => handleRemoveDoc(doc.id)}
                       style={{ background: 'none', border: 'none', color: '#ef4444', cursor: 'pointer', padding: '3px' }}
-                      title="Delete doc"
+                      title={t('admin.aiSettings.deleteDocTitle', 'Delete doc')}
                     >
                       <Trash2 size={14} />
                     </button>
@@ -446,7 +448,7 @@ export default function AdminAISettings({ token, showToast, showNotification }) 
             Top Pharma Searches
           </h3>
           {(analytics.topQueries || []).length === 0 ? (
-            <p style={{ fontSize: '0.82rem', color: '#64748b' }}>No search logs recorded yet.</p>
+            <p style={{ fontSize: '0.82rem', color: '#64748b' }}>{t('admin.aiSettings.noLogs', 'No search logs recorded yet.')}</p>
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
               {analytics.topQueries.map((q, idx) => (

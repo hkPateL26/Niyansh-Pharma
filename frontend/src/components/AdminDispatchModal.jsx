@@ -27,6 +27,7 @@ import {
   buildOrderWhatsAppMessage,
   buildWhatsAppSendUrl,
 } from '../utils/whatsappTemplates';
+import { useLanguage } from '../context/LanguageContext';
 
 const MODE_ICONS = {
   in_person: UserCheck,
@@ -49,6 +50,7 @@ export default function AdminDispatchModal({
   onSubmitDispatch,
   onGenerateTrackingId,
 }) {
+  const { t } = useLanguage();
   const [mode, setMode] = useState('courier');
   const [dispatchDate, setDispatchDate] = useState(getTodayDateInput());
 
@@ -310,7 +312,7 @@ export default function AdminDispatchModal({
             type="button"
             onClick={onClose}
             disabled={isSubmitting}
-            aria-label="Close dispatch modal"
+            aria-label={t('admin.dispatchModal.closeAria', 'Close dispatch modal')}
             style={{
               background: 'transparent',
               border: 'none',
@@ -361,7 +363,7 @@ export default function AdminDispatchModal({
               onClick={handleGenerateOrderTrackId}
               className="btn btn-outline btn-sm"
               style={{ padding: '5px 10px', fontSize: '0.76rem', gap: '5px', display: 'inline-flex', alignItems: 'center' }}
-              title="Generate a fresh Tracking ID"
+              title={t('admin.dispatchModal.generateFreshTitle', 'Generate a fresh Tracking ID')}
             >
               <RefreshCw size={13} /> Regenerate
             </button>
@@ -482,7 +484,7 @@ export default function AdminDispatchModal({
                         type="text"
                         value={personName}
                         onChange={(e) => setPersonName(e.target.value)}
-                        placeholder="Enter delivery person or receiver name"
+                        placeholder={t('admin.dispatchModal.personNamePlaceholder', 'Enter delivery person or receiver name')}
                         required
                         style={{
                           width: '100%',
@@ -510,7 +512,7 @@ export default function AdminDispatchModal({
                         maxLength={14}
                         value={contact}
                         onChange={(e) => setContact(e.target.value)}
-                        placeholder="10-digit mobile number"
+                        placeholder={t('admin.dispatchModal.phonePlaceholder', '10-digit mobile number')}
                         required
                         style={{
                           width: '100%',
@@ -564,7 +566,7 @@ export default function AdminDispatchModal({
                       type="text"
                       value={courierName}
                       onChange={(e) => setCourierName(e.target.value)}
-                      placeholder="e.g. Shree Maruti Courier, Delhivery, or custom courier"
+                      placeholder={t('admin.dispatchModal.courierPlaceholder', 'e.g. Shree Maruti Courier, Delhivery, or custom courier')}
                       required
                       style={{
                         width: '100%',
@@ -650,7 +652,7 @@ export default function AdminDispatchModal({
                         type="text"
                         value={courierTrackingId}
                         onChange={(e) => setCourierTrackingId(e.target.value)}
-                        placeholder="Courier Tracking ID"
+                        placeholder={t('admin.dispatchModal.trackingIdPlaceholder', 'Courier Tracking ID')}
                         required
                         style={{
                           flex: 1,
@@ -668,7 +670,7 @@ export default function AdminDispatchModal({
                         onClick={handleGenerateCourierTrackId}
                         className="btn btn-outline btn-sm"
                         style={{ padding: '0 10px', fontSize: '0.74rem', whiteSpace: 'nowrap', gap: '4px', display: 'inline-flex', alignItems: 'center' }}
-                        title="Auto-generate Tracking ID"
+                        title={t('admin.dispatchModal.autoGenTitle', 'Auto-generate Tracking ID')}
                       >
                         <RefreshCw size={13} /> Auto
                       </button>
@@ -714,7 +716,7 @@ export default function AdminDispatchModal({
                       type="text"
                       value={transportName}
                       onChange={(e) => setTransportName(e.target.value)}
-                      placeholder="e.g. Mahasagar Transport, Patel Travels, VRL"
+                      placeholder={t('admin.dispatchModal.transportPlaceholder', 'e.g. Mahasagar Transport, Patel Travels, VRL')}
                       required
                       style={{
                         width: '100%',
@@ -740,7 +742,7 @@ export default function AdminDispatchModal({
                         type="text"
                         value={biltyNo}
                         onChange={(e) => setBiltyNo(e.target.value)}
-                        placeholder="Enter Bilty / LR Number"
+                        placeholder={t('admin.dispatchModal.biltyPlaceholder', 'Enter Bilty / LR Number')}
                         required
                         style={{
                           width: '100%',

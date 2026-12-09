@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useLanguage } from '../context/LanguageContext';
 import {
   Image as ImageIcon,
   Plus,
@@ -424,6 +425,7 @@ async function compressImageForAi(file, maxDim = 1280, initialQuality = 0.84) {
 }
 
 export default function AdminHeroSliderManager({ token, showToast }) {
+  const { t } = useLanguage();
   const [slides, setSlides] = useState([]);
   const [bannersMeta, setBannersMeta] = useState({});
   const [loading, setLoading] = useState(true);
@@ -1026,7 +1028,7 @@ export default function AdminHeroSliderManager({ token, showToast }) {
               backgroundColor: aiConfig.geminiConfigured ? 'transparent' : 'rgba(245, 158, 11, 0.1)',
               fontWeight: '700'
             }}
-            title="Configure Gemini Vision API Key for AI poster text extraction"
+            title={t('admin.heroSlider.apiKeyTitle', 'Configure Gemini Vision API Key for AI poster text extraction')}
           >
             <KeyRound size={15} />
             <span>{aiConfig.geminiConfigured ? 'AI Key' : 'Set AI Key'}</span>
@@ -1046,7 +1048,7 @@ export default function AdminHeroSliderManager({ token, showToast }) {
                 backgroundColor: 'rgba(2, 132, 199, 0.08)',
                 fontWeight: '700'
               }}
-              title="Re-generate all existing slides into exact 16:9 (1280x720) Home Hero Box fit"
+              title={t('admin.heroSlider.regenAllTitle', 'Re-generate all existing slides into exact 16:9 (1280x720) Home Hero Box fit')}
             >
               {isBulkFitting ? <RefreshCw size={15} className="animate-spin" /> : <Maximize2 size={15} />}
               <span>{isBulkFitting ? 'Fitting...' : 'Fit All to 16:9 Box'}</span>
@@ -1067,7 +1069,7 @@ export default function AdminHeroSliderManager({ token, showToast }) {
                 backgroundColor: 'rgba(15, 118, 110, 0.08)',
                 fontWeight: '700'
               }}
-              title="Run AI Vision on all slides that still have blank headlines or subtitles"
+              title={t('admin.heroSlider.aiVisionAllTitle', 'Run AI Vision on all slides that still have blank headlines or subtitles')}
             >
               {isBulkExtracting ? <RefreshCw size={15} className="animate-spin" /> : <Sparkles size={15} />}
               <span>
@@ -1141,7 +1143,7 @@ export default function AdminHeroSliderManager({ token, showToast }) {
               data-no-uppercase="true"
               value={geminiKeyInput}
               onChange={(e) => setGeminiKeyInput(e.target.value)}
-              placeholder="Paste Gemini API Key (AIza...)"
+              placeholder={t('admin.heroSlider.apiKeyPlaceholder', 'Paste Gemini API Key (AIza...)')}
               style={{
                 flex: 1,
                 minWidth: 0,
@@ -1194,7 +1196,7 @@ export default function AdminHeroSliderManager({ token, showToast }) {
       ) : slides.length === 0 ? (
         <div className="card" style={{ padding: '42px 20px', textAlign: 'center' }}>
           <ImageIcon size={40} style={{ color: 'var(--text-light)', marginBottom: '10px' }} />
-          <h3 style={{ margin: '0 0 6px', color: 'var(--text-dark)' }}>No Custom Slides Configured</h3>
+          <h3 style={{ margin: '0 0 6px', color: 'var(--text-dark)' }}>{t('admin.heroSlider.noSlides', 'No Custom Slides Configured')}</h3>
           <p style={{ margin: '0 0 16px', color: 'var(--text-medium)', fontSize: '0.88rem' }}>
             Click &quot;Add Slide&quot; to upload your first custom hero photo, then save.
           </p>
@@ -1230,7 +1232,7 @@ export default function AdminHeroSliderManager({ token, showToast }) {
                     type="button"
                     onClick={() => moveSlide(index, -1)}
                     disabled={index === 0}
-                    title="Move Up"
+                    title={t('admin.heroSlider.moveUp', 'Move Up')}
                     style={{ padding: '6px 8px', borderRadius: '8px', border: '1px solid var(--border-light)', background: 'var(--bg-surface-alt)', color: 'var(--text-dark)', opacity: index === 0 ? 0.4 : 1 }}
                   >
                     <ArrowUp size={15} />
@@ -1239,7 +1241,7 @@ export default function AdminHeroSliderManager({ token, showToast }) {
                     type="button"
                     onClick={() => moveSlide(index, 1)}
                     disabled={index === slides.length - 1}
-                    title="Move Down"
+                    title={t('admin.heroSlider.moveDown', 'Move Down')}
                     style={{ padding: '6px 8px', borderRadius: '8px', border: '1px solid var(--border-light)', background: 'var(--bg-surface-alt)', color: 'var(--text-dark)', opacity: index === slides.length - 1 ? 0.4 : 1 }}
                   >
                     <ArrowDown size={15} />
@@ -1247,7 +1249,7 @@ export default function AdminHeroSliderManager({ token, showToast }) {
                   <button
                     type="button"
                     onClick={() => updateSlide(slide.id, { enabled: !slide.enabled })}
-                    title={slide.enabled ? 'Hide slide' : 'Show slide'}
+                    title={slide.enabled ? t('admin.heroSlider.hideSlide', 'Hide slide') : t('admin.heroSlider.showSlide', 'Show slide')}
                     style={{ padding: '6px 10px', borderRadius: '8px', border: '1px solid var(--border-light)', background: 'var(--bg-surface-alt)', color: 'var(--text-dark)', display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '0.76rem', fontWeight: '700' }}
                   >
                     {slide.enabled ? <Eye size={14} /> : <EyeOff size={14} />}
@@ -1256,7 +1258,7 @@ export default function AdminHeroSliderManager({ token, showToast }) {
                   <button
                     type="button"
                     onClick={() => removeSlide(slide.id)}
-                    title="Delete Slide"
+                    title={t('admin.heroSlider.deleteSlide', 'Delete Slide')}
                     style={{ padding: '6px 9px', borderRadius: '8px', border: '1px solid #fecaca', background: '#fef2f2', color: '#dc2626' }}
                   >
                     <Trash2 size={15} />
@@ -1317,7 +1319,7 @@ export default function AdminHeroSliderManager({ token, showToast }) {
                         }}
                       >
                         <RefreshCw size={22} className="animate-spin" style={{ color: '#5eead4' }} />
-                        <span>Generating seamless 16:9 Hero Box...</span>
+                        <span>{t('admin.heroSlider.generating16x9', 'Generating seamless 16:9 Hero Box...')}</span>
                       </div>
                     )}
                     {(slide.badge || slide.title || slide.subtitle || slide.ctaText) && (
@@ -1366,7 +1368,7 @@ export default function AdminHeroSliderManager({ token, showToast }) {
                       }}
                     >
                       <Upload size={15} />
-                      <span>Upload Photo</span>
+                      <span>{t('admin.heroSlider.uploadPhoto', 'Upload Photo')}</span>
                       <input
                         type="file"
                         accept="image/*"
@@ -1389,7 +1391,7 @@ export default function AdminHeroSliderManager({ token, showToast }) {
                       }}
                     >
                       <option value="cover">16:9 Hero Box (Full Fit)</option>
-                      <option value="fit">Auto-Fit (No Crop)</option>
+                      <option value="fit">{t('admin.heroSlider.autoFit', 'Auto-Fit (No Crop)')}</option>
                     </select>
                   </div>
 
@@ -1422,7 +1424,7 @@ export default function AdminHeroSliderManager({ token, showToast }) {
                       type="button"
                       onClick={() => handleFitSlideToHeroBox(slide.id, slide.image)}
                       disabled={Boolean(fittingMap[slide.id]) || !slide.image}
-                      title="Re-generate this image to exact 1280x720 (16:9) Home Hero Box size"
+                      title={t('admin.heroSlider.regenSingleTitle', 'Re-generate this image to exact 1280x720 (16:9) Home Hero Box size')}
                       style={{
                         display: 'inline-flex',
                         alignItems: 'center',
@@ -1678,7 +1680,7 @@ export default function AdminHeroSliderManager({ token, showToast }) {
                             <button
                               type="button"
                               onClick={() => updateSlide(slide.id, { linkedProductId: '', linkedProductName: '' })}
-                              title="Unlink product"
+                              title={t('admin.heroSlider.unlinkProduct', 'Unlink product')}
                               style={{ background: 'none', border: 'none', color: '#0284c7', cursor: 'pointer', padding: 0, display: 'inline-flex' }}
                             >
                               <X size={13} />
@@ -1711,7 +1713,7 @@ export default function AdminHeroSliderManager({ token, showToast }) {
                               data-no-uppercase="true"
                               value={productQuery}
                               onChange={(e) => setProductQuery(e.target.value)}
-                              placeholder="Search catalog by brand name or salt..."
+                              placeholder={t('admin.heroSlider.searchCatalogPlaceholder', 'Search catalog by brand name or salt...')}
                               style={{ width: '100%', padding: '7px 10px 7px 32px', borderRadius: '7px', border: '1px solid var(--border-medium)', backgroundColor: 'var(--bg-input)', color: 'var(--text-dark)', fontSize: '0.82rem' }}
                             />
                           </div>

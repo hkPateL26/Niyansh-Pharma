@@ -315,7 +315,7 @@ function SmartCombobox({
 }
 
 function Admin() {
-  const { t, formatCurrency, formatDate, translateStatus, translatePaymentStatus } = useLanguage();
+  const { t, formatCurrency, formatNumber, formatDate, formatDateTime, translateStatus, translatePaymentStatus } = useLanguage();
   // Authentication & Role State (synchronous init prevents login page flash on hard refresh)
   const [isAuthenticated, setIsAuthenticated] = useState(() => {
     try {
@@ -6180,8 +6180,8 @@ function Admin() {
                     alignItems: 'center',
                     justifyContent: 'center'
                   }}
-                  title={showAdminLoginPassword ? 'Hide password' : 'Show password'}
-                  aria-label={showAdminLoginPassword ? 'Hide password' : 'Show password'}
+                  title={showAdminLoginPassword ? t('admin.login.hidePassword', 'Hide password') : t('admin.login.showPassword', 'Show password')}
+                  aria-label={showAdminLoginPassword ? t('admin.login.hidePassword', 'Hide password') : t('admin.login.showPassword', 'Show password')}
                 >
                   {showAdminLoginPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                 </button>
@@ -6193,7 +6193,7 @@ function Admin() {
               className="btn btn-primary" 
               style={{ width: '100%', height: '48px', marginTop: '10px', fontWeight: '700' }}
             >
-              Sign In to Admin Panel
+              {t('admin.login.signInBtn', 'Sign In to Admin Panel')}
             </button>
           </form>
         </div>
@@ -6206,50 +6206,50 @@ function Admin() {
 // NAVIGATION CONFIGURATION (Clean & Badge-Free)
   const NAV_SECTIONS = [
     {
-      title: 'DASHBOARDS & LIVE',
+      title: t('admin.navSections.dashboardsLive', 'DASHBOARDS & LIVE'),
       icon: Activity,
       items: [
-        { id: 'overview', label: 'Overview', icon: LayoutDashboard },
-        { id: 'traffic', label: 'Live Traffic', icon: Globe, onClick: () => { setActiveTab('traffic'); fetchVisitorAnalytics(); } }
+        { id: 'overview', label: t('admin.tabs.overview', 'Overview'), icon: LayoutDashboard },
+        { id: 'traffic', label: t('admin.tabs.traffic', 'Live Traffic'), icon: Globe, onClick: () => { setActiveTab('traffic'); fetchVisitorAnalytics(); } }
       ]
     },
     {
-      title: 'B2B OPERATIONS',
+      title: t('admin.navSections.b2bOps', 'B2B OPERATIONS'),
       icon: Building2,
       items: [
-        { id: 'chemists', label: 'Chemist Approvals', icon: Building2, visible: (isSuperAdmin || hasPermission('canManageEnquiries') || hasPermission('canManageOrders')) },
-        { id: 'orders', label: 'B2B Orders', icon: Package },
-        { id: 'ledgers', label: 'Outstanding Ledger', icon: CreditCard, visible: (isSuperAdmin || hasPermission('canManageLedgers')) }
+        { id: 'chemists', label: t('admin.tabs.chemists', 'Chemist Approvals'), icon: Building2, visible: (isSuperAdmin || hasPermission('canManageEnquiries') || hasPermission('canManageOrders')) },
+        { id: 'orders', label: t('admin.tabs.orders', 'B2B Orders'), icon: Package },
+        { id: 'ledgers', label: t('admin.tabs.ledgers', 'Outstanding Ledger'), icon: CreditCard, visible: (isSuperAdmin || hasPermission('canManageLedgers')) }
       ]
     },
     {
-      title: 'CATALOG & DEALS',
+      title: t('admin.navSections.catalogDeals', 'CATALOG & DEALS'),
       icon: ShoppingBag,
       items: [
-        { id: 'products', label: 'Products Catalog', icon: ShoppingBag },
-        { id: 'hero-slider', label: 'Hero Slider', icon: ImageIcon },
-        { id: 'shop-by-category', label: 'Shop By Category', icon: LayoutGrid },
-        { id: 'sync', label: 'ERP Sync & Logs', icon: Zap, onClick: () => { setActiveTab('sync'); fetchSyncStatus(); } }
+        { id: 'products', label: t('admin.tabs.products', 'Products Catalog'), icon: ShoppingBag },
+        { id: 'hero-slider', label: t('admin.tabs.heroSlider', 'Hero Slider'), icon: ImageIcon },
+        { id: 'shop-by-category', label: t('admin.tabs.shopByCategory', 'Shop By Category'), icon: LayoutGrid },
+        { id: 'sync', label: t('admin.tabs.sync', 'ERP Sync & Logs'), icon: Zap, onClick: () => { setActiveTab('sync'); fetchSyncStatus(); } }
       ]
     },
     {
-      title: 'SERVICES',
+      title: t('admin.navSections.services', 'SERVICES'),
       icon: Layers,
       items: [
-        { id: 'service-manufacturing', label: 'Contract Manufacturing', icon: Factory, visible: (isSuperAdmin || hasPermission('canManageEnquiries')) },
-        { id: 'service-partner', label: 'Distribution & Supply', icon: Handshake, visible: (isSuperAdmin || hasPermission('canManageEnquiries')) },
-        { id: 'service-supplier', label: 'Third Party Manufacturing', icon: Shield, visible: (isSuperAdmin || hasPermission('canManageEnquiries')) },
-        { id: 'service-career', label: 'Career With Us', icon: Briefcase }
+        { id: 'service-manufacturing', label: t('admin.tabs.serviceManufacturing', 'Contract Manufacturing'), icon: Factory, visible: (isSuperAdmin || hasPermission('canManageEnquiries')) },
+        { id: 'service-partner', label: t('admin.tabs.servicePartner', 'Distribution & Supply'), icon: Handshake, visible: (isSuperAdmin || hasPermission('canManageEnquiries')) },
+        { id: 'service-supplier', label: t('admin.tabs.serviceSupplier', 'Third Party Manufacturing'), icon: Shield, visible: (isSuperAdmin || hasPermission('canManageEnquiries')) },
+        { id: 'service-career', label: t('admin.tabs.serviceCareer', 'Career With Us'), icon: Briefcase }
       ]
     },
     {
-      title: 'GOVERNANCE & HUB',
+      title: t('admin.navSections.governanceHub', 'GOVERNANCE & HUB'),
       icon: Shield,
       items: [
-        { id: 'manage-admins', label: 'Manage Admins', icon: Users, visible: isSuperAdmin, onClick: () => { setActiveTab('manage-admins'); fetchAdmins(); } },
-        { id: 'audit', label: 'Security & Audit', icon: ShieldCheck, visible: isSuperAdmin, onClick: () => { setActiveTab('audit'); fetchAuditLogs(1); } },
-        { id: 'enquiries', label: 'Contact Enquiries', icon: MessageSquare, visible: (isSuperAdmin || hasPermission('canManageEnquiries')) },
-        { id: 'contact', label: 'Contact & Hub', icon: Phone }
+        { id: 'manage-admins', label: t('admin.tabs.manageAdmins', 'Manage Admins'), icon: Users, visible: isSuperAdmin, onClick: () => { setActiveTab('manage-admins'); fetchAdmins(); } },
+        { id: 'audit', label: t('admin.tabs.audit', 'Security & Audit'), icon: ShieldCheck, visible: isSuperAdmin, onClick: () => { setActiveTab('audit'); fetchAuditLogs(1); } },
+        { id: 'enquiries', label: t('admin.tabs.enquiries', 'Contact Enquiries'), icon: MessageSquare, visible: (isSuperAdmin || hasPermission('canManageEnquiries')) },
+        { id: 'contact', label: t('admin.tabs.contact', 'Contact & Hub'), icon: Phone }
       ]
     }
   ];
@@ -6664,7 +6664,7 @@ function Admin() {
                         </span>
                       </div>
                       <p style={{ color: 'var(--text-medium)', fontSize: '0.88rem', margin: '5px 0 0 0' }}>
-                        Niyansh Pharma Operations Command Center • {new Date().toLocaleDateString('en-IN', { weekday: 'long', year: 'numeric', month: 'short', day: 'numeric' })}
+                        {t('admin.overview.subtitlePrefix', 'Niyansh Pharma Operations Command Center •')} {formatDate(new Date(), { weekday: 'long', year: 'numeric', month: 'short', day: 'numeric' })}
                       </p>
                     </div>
 
@@ -6755,7 +6755,7 @@ function Admin() {
                             Catalog Formulations
                           </span>
                           <div className="tabular-nums" style={{ fontSize: '1.9rem', fontWeight: '800', color: 'var(--text-dark)', margin: '6px 0 4px 0' }}>
-                            {(productStats.totalProducts || products.length).toLocaleString()}
+                            {formatNumber(productStats.totalProducts || products.length)}
                           </div>
                           <div style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '0.78rem', color: '#0284c7', fontWeight: '700' }}>
                             <CheckCircle2 size={15} /> {(productStats.activeProducts ?? products.filter(p => p.isActive !== false).length).toLocaleString()} Live Formulations
@@ -6779,7 +6779,7 @@ function Admin() {
                             Outstanding Ledger
                           </span>
                           <div className="tabular-nums" style={{ fontSize: '1.9rem', fontWeight: '800', color: overdueLedgersCount > 0 ? '#ef4444' : 'var(--text-dark)', margin: '6px 0 4px 0' }}>
-                            {totalOutstandingDues > 0 ? '₹' + Math.round(totalOutstandingDues).toLocaleString('en-IN') : '₹0.00'}
+                            {totalOutstandingDues > 0 ? formatCurrency(Math.round(totalOutstandingDues), { minimumFractionDigits: 0, maximumFractionDigits: 0 }) : formatCurrency(0)}
                           </div>
                           <div style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '0.78rem', color: overdueLedgersCount > 0 ? '#ef4444' : '#f59e0b', fontWeight: '700' }}>
                             <CreditCard size={15} /> {overdueLedgersCount > 0 ? `${overdueLedgersCount} Overdue Invoices` : 'All Chemist Dues Clean'}
@@ -8320,7 +8320,7 @@ function Admin() {
                           <option value={25}>25 per page</option>
                           <option value={50}>50 per page</option>
                           <option value={100}>100 per page</option>
-                          <option value={99999}>Show All ({filteredProducts.length.toLocaleString()} • Virtual Scroll)</option>
+                          <option value={99999}>{t('admin.overview.showAllVirtual', { count: formatNumber(filteredProducts.length) })}</option>
                         </select>
                       </div>
                     </div>

@@ -29,8 +29,10 @@ import {
 } from 'lucide-react';
 import { useAutoAnimate } from '@formkit/auto-animate/react';
 import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
+import { useLanguage } from '../context/LanguageContext';
 
 export default function AdminChemistApprovals({ token, showNotification, onChemistsLoaded }) {
+  const { t, formatDateTime } = useLanguage();
   const [chemists, setChemists] = useState([]);
   const [loading, setLoading] = useState(true);
   const [fetchError, setFetchError] = useState(null);
@@ -762,7 +764,7 @@ export default function AdminChemistApprovals({ token, showNotification, onChemi
                       </div>
 
                       <div style={{ fontSize: '0.82rem', color: 'var(--text-medium)', marginTop: '4px' }}>
-                        Registered on: {new Date(c.createdAt).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}
+                        {t('admin.chemistApprovals.registeredOn', 'Registered on:')} {formatDateTime(c.createdAt)}
                       </div>
                     </div>
                   </div>

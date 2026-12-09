@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { getPaymentStatusMeta, getMethodLabel } from '../utils/paymentStatusBadge';
 import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
+import { useLanguage } from '../context/LanguageContext';
 
 export default function AdminPaymentVerificationQueue({
   items = [],
@@ -28,6 +29,7 @@ export default function AdminPaymentVerificationQueue({
   formatCurrency,
   formatDate
 }) {
+  const { t } = useLanguage();
   const [proofModalItem, setProofModalItem] = useState(null);
   const [actionModal, setActionModal] = useState(null); // { item, mode: 'bounce' | 'reject' }
   const [reasonInput, setReasonInput] = useState('');
@@ -139,13 +141,13 @@ export default function AdminPaymentVerificationQueue({
             <table className="admin-table" style={{ width: '100%', minWidth: '1040px' }}>
               <thead>
                 <tr>
-                  <th>Retailer &amp; Store</th>
-                  <th>Mode &amp; Status</th>
-                  <th>UTR / Bank Reference</th>
-                  <th>Submission / Transfer Date</th>
-                  <th style={{ textAlign: 'right' }}>Amount</th>
-                  <th>Proof</th>
-                  <th style={{ textAlign: 'center', minWidth: '240px' }}>Verification Action</th>
+                  <th>{t('admin.paymentQueue.colRetailer', 'Retailer & Store')}</th>
+                  <th>{t('admin.paymentQueue.colModeStatus', 'Mode & Status')}</th>
+                  <th>{t('admin.paymentQueue.colUtrRef', 'UTR / Bank Reference')}</th>
+                  <th>{t('admin.paymentQueue.colDates', 'Submission / Transfer Date')}</th>
+                  <th style={{ textAlign: 'right' }}>{t('admin.paymentQueue.colAmount', 'Amount')}</th>
+                  <th>{t('admin.paymentQueue.colProof', 'Proof')}</th>
+                  <th style={{ textAlign: 'center', minWidth: '240px' }}>{t('admin.paymentQueue.colAction', 'Verification Action')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -232,7 +234,7 @@ export default function AdminPaymentVerificationQueue({
                                 fontSize: '0.74rem', cursor: isBusy ? 'wait' : 'pointer',
                                 display: 'inline-flex', alignItems: 'center', gap: '4px'
                               }}
-                              title="Confirm money realized in bank & deduct FIFO"
+                              title={t('admin.paymentQueue.confirmBankTitle', 'Confirm money realized in bank & deduct FIFO')}
                             >
                               <Check size={13} /> Clear
                             </button>
@@ -246,7 +248,7 @@ export default function AdminPaymentVerificationQueue({
                                 backgroundColor: '#fef2f2', color: '#b91c1c', fontWeight: '800',
                                 fontSize: '0.74rem', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px'
                               }}
-                              title="Reject unmatched / unverified UTR"
+                              title={t('admin.paymentQueue.rejectUtrTitle', 'Reject unmatched / unverified UTR')}
                             >
                               <XCircle size={12} /> Reject
                             </button>

@@ -22,6 +22,7 @@ import {
   Building2,
 } from 'lucide-react';
 import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
+import { useLanguage } from '../context/LanguageContext';
 
 const SERVICE_META = {
   manufacturing: {
@@ -233,6 +234,7 @@ export default function AdminServicesHub({
   onDeleteCareerDirect,
   onRefreshData,
 }) {
+  const { t, formatDateTime } = useLanguage();
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('All');
   const [currentPage, setCurrentPage] = useState(1);
@@ -406,9 +408,7 @@ export default function AdminServicesHub({
 
   const formatIstDate = (val) => {
     if (!val) return '-';
-    const d = new Date(val);
-    if (isNaN(d.getTime())) return String(val);
-    return d.toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' });
+    return formatDateTime(val);
   };
 
   const getStatusBadgeStyle = (st) => {
