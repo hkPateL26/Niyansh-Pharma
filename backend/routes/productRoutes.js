@@ -223,13 +223,23 @@ router.get('/meta/filters', async (req, res) => {
       return false;
     };
 
+    const normalizeSpace = (v) => String(v || '').trim().replace(/\s+/g, ' ');
+    const isAllCapsName = (s) => s.length > 3 && s === s.toUpperCase() && /[A-Z]/.test(s);
+
     const cleanList = (arr) => {
       if (!Array.isArray(arr)) return [];
-      return [...new Set(
-        arr
-          .filter((item) => item !== null && item !== undefined && String(item).trim() !== '')
-          .map((item) => String(item).trim())
-      )].sort((a, b) => a.localeCompare(b));
+      const map = new Map();
+      arr.forEach((item) => {
+        if (item === null || item === undefined) return;
+        const clean = normalizeSpace(item);
+        if (!clean) return;
+        const key = clean.toLowerCase();
+        const prev = map.get(key);
+        if (!prev || (isAllCapsName(prev) && !isAllCapsName(clean))) {
+          map.set(key, clean);
+        }
+      });
+      return Array.from(map.values()).sort((a, b) => a.localeCompare(b));
     };
 
     const cleanPharmaBrands = (arr) => {
@@ -1038,39 +1048,59 @@ router.post('/', protect, adminOnly, checkPermission('canManageProducts'), async
     } = req.body;
 
     // Product creation - fields are flexible and optional as configured by Admin
-    const finalName = (name && name.trim()) || 'UNTITLED PRODUCT';
-    const finalCompany = (company && company.trim()) || 'DAXIA HEALTHCARE';
-    const finalCategory = (category && category.trim()) || 'Pharma Products';
-    const finalSku = (sku && sku.trim()) || ('SKU-' + Date.now().toString().slice(-6));
+    const normStr = (v) => String(v || '').trim().replace(/\s+/g, ' ');
+    const finalName = normStr(name) || 'UNTITLED PRODUCT';
+    let finalCompany = normStr(company) || 'Daxia Healthcare';
+    let finalCategory = normStr(category) || 'Pharma Products';
+    let finalForm = normStr(form) || 'Tablet';
+    const finalSku = normStr(sku) || ('SKU-' + Date.now().toString().slice(-6));
     const finalPrice = !isNaN(parseFloat(price)) ? parseFloat(price) : 0;
     const finalMrp = !isNaN(parseFloat(mrp)) ? parseFloat(mrp) : finalPrice;
     const finalStock = !isNaN(parseInt(stockQuantity, 10)) ? parseInt(stockQuantity, 10) : 0;
 
     // Check duplicate product name (case-insensitive) - DUPLICATION PREVENTION (Indexed lean query)
-    if (name && name.trim() !== '') {
-      const escapedName = name.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    if (name && normStr(name) !== '') {
+      const escapedName = normStr(name).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       const existingName = await Product.findOne({ name: { $regex: new RegExp(`^${escapedName}$`, 'i') } }).select('_id').lean();
       if (existingName) {
-        return res.status(400).json({ success: false, message: `Product "${name.trim()}" already exists in catalog. Duplicates are not allowed.` });
+        return res.status(400).json({ success: false, message: `Product "${normStr(name)}" already exists in catalog. Duplicates are not allowed.` });
       }
     }
 
     // Check unique SKU if provided (Indexed lean query)
-    if (sku && sku.trim() !== '') {
-      const existingSku = await Product.findOne({ sku: sku.trim() }).select('_id').lean();
+    if (sku && normStr(sku) !== '') {
+      const existingSku = await Product.findOne({ sku: normStr(sku) }).select('_id').lean();
       if (existingSku) {
-        return res.status(400).json({ success: false, message: `A product with SKU "${sku.trim()}" already exists` });
+        return res.status(400).json({ success: false, message: `A product with SKU "${normStr(sku)}" already exists` });
       }
     }
 
-    // Auto-ensure Company exists in Company collection so it shows up in public website directory
-    const targetComp = finalCompany;
+    // Canonicalize Category & Form against defaults and existing catalog values (prevent case duplicates)
     try {
-      const escapedComp = targetComp.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      const compExists = await Company.findOne({ name: { $regex: new RegExp(`^${escapedComp}$`, 'i') } }).select('_id').lean();
-      if (!compExists) {
+      const defaultCats = ['Pharma Products', 'OTC Products', 'Injectables', 'Surgical & Medical Supplies', 'Diagnostics & Formulations', 'Ophthalmology & Dermatology', 'Cardiovascular & CNS'];
+      const defaultForms = ['Tablet', 'Capsule', 'Injection', 'Syrup', 'Suspension', 'Drops', 'Cream', 'Ointment', 'Gel', 'Lotion', 'Soap', 'Spray', 'Powder', 'IV Fluid', 'Surgical & Device'];
+      const [existingCats, existingForms] = await Promise.all([
+        Product.distinct('category').catch(() => []),
+        Product.distinct('form').catch(() => []),
+      ]);
+      const catMatch = [...defaultCats, ...(Array.isArray(existingCats) ? existingCats : [])]
+        .map(normStr).find((c) => c && c.toLowerCase() === finalCategory.toLowerCase());
+      if (catMatch) finalCategory = catMatch;
+
+      const formMatch = [...defaultForms, ...(Array.isArray(existingForms) ? existingForms : [])]
+        .map(normStr).find((f) => f && f.toLowerCase() === finalForm.toLowerCase());
+      if (formMatch) finalForm = formMatch;
+    } catch (_) {}
+
+    // Auto-ensure Company exists in Company collection and snap to canonical casing
+    try {
+      const escapedComp = finalCompany.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const compExists = await Company.findOne({ name: { $regex: new RegExp(`^${escapedComp}$`, 'i') } }).select('_id name').lean();
+      if (compExists && compExists.name) {
+        finalCompany = normStr(compExists.name);
+      } else {
         await Company.create({
-          name: targetComp,
+          name: finalCompany,
           category: finalCategory,
           status: 'Published',
           isVerified: true
@@ -1113,8 +1143,8 @@ router.post('/', protect, adminOnly, checkPermission('canManageProducts'), async
       inStock: computedInStock,
       packing: (packing && packing.trim()) || '',
       composition: (composition && composition.trim()) || '',
-      form: (form && form.trim()) || 'Tablet',
-      manufacturer: resolvedManufacturer,
+      form: finalForm,
+      manufacturer: (manufacturer && normStr(manufacturer).toLowerCase() === finalCompany.toLowerCase()) ? finalCompany : resolvedManufacturer,
       imageUrl: mainImage,
       images: imagesArr,
       description: (description && description.trim()) || '',
@@ -1197,16 +1227,41 @@ router.put('/:id', protect, adminOnly, checkPermission('canManageProducts'), asy
       }
     }
 
-    // Auto-ensure Company exists in Company collection so it shows up in public website directory
-    if (req.body.company && req.body.company.trim()) {
-      const targetComp = req.body.company.trim();
+    // Canonicalize Category, Form & Company on update to prevent case/whitespace duplicates
+    const normUpd = (v) => String(v || '').trim().replace(/\s+/g, ' ');
+    if (typeof req.body.category === 'string' && normUpd(req.body.category)) {
+      const rawCat = normUpd(req.body.category);
+      const defaultCats = ['Pharma Products', 'OTC Products', 'Injectables', 'Surgical & Medical Supplies', 'Diagnostics & Formulations', 'Ophthalmology & Dermatology', 'Cardiovascular & CNS'];
+      const existingCats = await Product.distinct('category').catch(() => []);
+      const match = [...defaultCats, ...(Array.isArray(existingCats) ? existingCats : [])]
+        .map(normUpd).find((c) => c && c.toLowerCase() === rawCat.toLowerCase());
+      req.body.category = match || rawCat;
+    }
+    if (typeof req.body.form === 'string' && normUpd(req.body.form)) {
+      const rawForm = normUpd(req.body.form);
+      const defaultForms = ['Tablet', 'Capsule', 'Injection', 'Syrup', 'Suspension', 'Drops', 'Cream', 'Ointment', 'Gel', 'Lotion', 'Soap', 'Spray', 'Powder', 'IV Fluid', 'Surgical & Device'];
+      const existingForms = await Product.distinct('form').catch(() => []);
+      const match = [...defaultForms, ...(Array.isArray(existingForms) ? existingForms : [])]
+        .map(normUpd).find((f) => f && f.toLowerCase() === rawForm.toLowerCase());
+      req.body.form = match || rawForm;
+    }
+
+    // Auto-ensure Company exists in Company collection and snap to canonical casing
+    if (req.body.company && normUpd(req.body.company)) {
+      const targetComp = normUpd(req.body.company);
       try {
         const escapedComp = targetComp.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-        const compExists = await Company.findOne({ name: { $regex: new RegExp(`^${escapedComp}$`, 'i') } }).select('_id').lean();
-        if (!compExists) {
+        const compExists = await Company.findOne({ name: { $regex: new RegExp(`^${escapedComp}$`, 'i') } }).select('_id name').lean();
+        if (compExists && compExists.name) {
+          req.body.company = normUpd(compExists.name);
+          if (typeof req.body.manufacturer === 'string' && normUpd(req.body.manufacturer).toLowerCase() === targetComp.toLowerCase()) {
+            req.body.manufacturer = req.body.company;
+          }
+        } else {
+          req.body.company = targetComp;
           await Company.create({
             name: targetComp,
-            category: (req.body.category && req.body.category.trim()) || 'Pharmaceutical Formulations',
+            category: (req.body.category && normUpd(req.body.category)) || 'Pharmaceutical Formulations',
             status: 'Published',
             isVerified: true
           });
