@@ -8093,16 +8093,9 @@ function Admin() {
               {activeTab === 'products' && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
                   
-                  {/* Sticky Header, Stat Cards & Filter Toolbar */}
+                  {/* Header, Stat Cards & Filter Toolbar */}
                   <div
                     style={{
-                      position: 'sticky',
-                      top: 0,
-                      zIndex: 18,
-                      backgroundColor: 'var(--bg-main, #f8fafc)',
-                      paddingTop: '4px',
-                      paddingBottom: '12px',
-                      borderBottom: '1px solid var(--border-light, #e2e8f0)',
                       display: 'flex',
                       flexDirection: 'column',
                       gap: '14px',
