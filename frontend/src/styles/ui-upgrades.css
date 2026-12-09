@@ -1673,6 +1673,58 @@ body.dark-theme.standalone-pwa .np-ios-statusbar-cap {
     width: 44px;
     height: 44px;
   }
+
+  /* 5. Invisible 44x44 touch hit-area expansion without altering visible size or spacing */
+  .search-button,
+  .theme-toggle-single-btn,
+  .mobile-menu-btn,
+  .btn-sm,
+  .admin-main-scroll-pane button,
+  .retailer-dashboard-main button,
+  .quickorder-page-wrapper button,
+  .ledger-mobile-cards button {
+    position: relative;
+  }
+
+  .search-button {
+    position: absolute;
+  }
+
+  .search-button::after {
+    content: '';
+    position: absolute;
+    inset: -6px;
+  }
+
+  .theme-toggle-single-btn::after {
+    content: '';
+    position: absolute;
+    inset: -5px -2px -5px -6px;
+  }
+
+  .mobile-menu-btn::after {
+    content: '';
+    position: absolute;
+    inset: -5px -8px -5px -2px;
+  }
+
+  /* Keep focused inputs clear of sticky mobile headers & bottom bars when virtual keyboard opens */
+  input,
+  select,
+  textarea {
+    scroll-margin-top: 110px;
+    scroll-margin-bottom: 80px;
+  }
+
+  .btn-sm::after,
+  .admin-main-scroll-pane button::after,
+  .retailer-dashboard-main button::after,
+  .quickorder-page-wrapper button::after,
+  .ledger-mobile-cards button::after {
+    content: '';
+    position: absolute;
+    inset: -6px -2px;
+  }
 }
 
 /* 5. Short-height & mobile landscape viewport safeguards (e.g. 667x375, 844x390) */
