@@ -137,6 +137,30 @@ export function buildWholesaleInvoiceHtml({
       border-radius: 10px;
       padding: 22px;
       box-shadow: 0 4px 18px rgba(0, 0, 0, 0.06);
+      position: relative;
+      overflow: hidden;
+    }
+    .watermark {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+      z-index: 0;
+      user-select: none;
+    }
+    .watermark span {
+      font-size: clamp(32px, 8vw, 68px);
+      font-weight: 900;
+      letter-spacing: 8px;
+      color: rgba(12, 61, 108, 0.045);
+      transform: rotate(-28deg);
+      white-space: nowrap;
+    }
+    .sheet > *:not(.watermark) {
+      position: relative;
+      z-index: 1;
     }
     .toolbar {
       max-width: 960px;
@@ -212,7 +236,8 @@ export function buildWholesaleInvoiceHtml({
       text-transform: uppercase;
       letter-spacing: 0.4px;
     }
-    .table-wrap { width: 100%; overflow-x: auto; }
+    .table-wrap { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    .box { word-break: break-word; overflow-wrap: anywhere; }
     table.items-table {
       width: 100%;
       border-collapse: collapse;
@@ -279,9 +304,14 @@ export function buildWholesaleInvoiceHtml({
     }
     @media (max-width: 680px) {
       body { padding: 8px; }
-      .sheet { padding: 14px; }
-      .details, .bottom-grid { grid-template-columns: 1fr; }
-      .inv-meta { text-align: left; }
+      .sheet { padding: 12px; border-radius: 8px; }
+      .toolbar { gap: 8px; }
+      .toolbar > div { width: 100%; display: grid !important; grid-template-columns: 1fr 1fr; gap: 8px; }
+      .btn-print, .btn-close { width: 100%; padding: 9px 10px; font-size: 13px; }
+      .title { font-size: 18px; }
+      .details, .bottom-grid { grid-template-columns: 1fr; gap: 10px; }
+      .inv-meta { text-align: left; width: 100%; }
+      .footer { flex-direction: column; gap: 10px; }
     }
     @media print {
       body { background: #ffffff; padding: 0; }
@@ -300,6 +330,7 @@ export function buildWholesaleInvoiceHtml({
   </div>
 
   <div class="sheet">
+    <div class="watermark" aria-hidden="true"><span>NIYANSH PHARMA</span></div>
     <div class="header">
       <div>
         <div class="title">NIYANSH PHARMA</div>

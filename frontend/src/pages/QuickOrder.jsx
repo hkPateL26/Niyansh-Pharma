@@ -2738,32 +2738,6 @@ function QuickOrder() {
                   <CreditCard size={16} /> Proceed to Checkout →
                 </button>
 
-                {/* 1. Send Order on WhatsApp */}
-                <button
-                  onClick={handleWhatsAppBooking}
-                  disabled={isSubmitting || commercialBilling.totalSelectedItems === 0}
-                  style={{
-                    width: '100%',
-                    padding: '12px',
-                    borderRadius: '8px',
-                    fontSize: '0.92rem',
-                    fontWeight: '800',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: '8px',
-                    backgroundColor: '#16a34a',
-                    color: '#ffffff',
-                    border: 'none',
-                    cursor: commercialBilling.totalSelectedItems === 0 ? 'not-allowed' : 'pointer',
-                    opacity: commercialBilling.totalSelectedItems === 0 ? 0.6 : 1,
-                    boxShadow: '0 4px 12px rgba(22, 163, 74, 0.25)',
-                    transition: 'all 0.2s ease'
-                  }}
-                >
-                  <Send size={16} /> {t('quickOrder.sendOrderWhatsApp', 'Send Order on WhatsApp')}
-                </button>
-
                 {/* 2. Download CSV / Excel */}
                 <button
                   onClick={handleExportCSV}
@@ -2866,8 +2840,8 @@ function QuickOrder() {
                   ({commercialBilling.totalBoxes} Boxes)
                 </span>
               </div>
-              <div style={{ display: 'flex', alignItems: 'baseline', gap: '4px', marginTop: '2px' }}>
-                <span style={{ fontSize: isLoggedIn ? '1.15rem' : '0.85rem', fontWeight: '900', color: '#0c3d6c' }}>
+              <div style={{ display: 'flex', alignItems: 'baseline', gap: '5px', marginTop: '2px', flexWrap: 'wrap' }}>
+                <span style={{ fontSize: isLoggedIn ? '1.12rem' : '0.85rem', fontWeight: '900', color: '#0c3d6c', whiteSpace: 'nowrap' }}>
                   {isLoggedIn ? (
                     `₹${commercialBilling.grandTotal.toFixed(2)}`
                   ) : (
@@ -2876,50 +2850,34 @@ function QuickOrder() {
                     </button>
                   )}
                 </span>
-                <span style={{ fontSize: '0.68rem', color: '#16a34a', fontWeight: '700' }}>
+                <span style={{ fontSize: '0.68rem', color: '#16a34a', fontWeight: '700', whiteSpace: 'nowrap' }}>
                   inc. GST
                 </span>
               </div>
             </div>
 
-            <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+            <div style={{ display: 'flex', alignItems: 'center', flexShrink: 0 }}>
               <button
-                onClick={() => setIsMobileSummaryOpen(true)}
+                type="button"
+                onClick={() => navigate('/checkout')}
+                disabled={commercialBilling.totalSelectedItems === 0}
                 style={{
-                  padding: '8px 12px',
-                  borderRadius: '8px',
-                  backgroundColor: '#f1f5f9',
-                  color: '#0c3d6c',
-                  border: '1px solid #cbd5e1',
-                  fontWeight: '700',
-                  fontSize: '0.78rem',
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '4px'
-                }}
-              >
-                <ShoppingCart size={14} /> Bill
-              </button>
-              <button
-                onClick={handleWhatsAppBooking}
-                disabled={isSubmitting}
-                style={{
-                  padding: '9px 14px',
-                  borderRadius: '8px',
-                  backgroundColor: '#16a34a',
+                  padding: '10px 16px',
+                  borderRadius: '10px',
+                  backgroundColor: '#ea580c',
                   color: '#ffffff',
                   border: 'none',
                   fontWeight: '800',
                   fontSize: '0.82rem',
                   cursor: 'pointer',
-                  display: 'flex',
+                  display: 'inline-flex',
                   alignItems: 'center',
                   gap: '6px',
-                  boxShadow: '0 3px 10px rgba(22, 163, 74, 0.3)'
+                  whiteSpace: 'nowrap',
+                  boxShadow: '0 4px 12px rgba(234, 88, 12, 0.28)'
                 }}
               >
-                <Send size={14} /> WhatsApp Order
+                <CreditCard size={15} /> Proceed to Checkout →
               </button>
             </div>
           </div>
@@ -2943,7 +2901,7 @@ function QuickOrder() {
                 <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: '800', color: '#0c3d6c' }}>
                   Commercial Order Summary
                 </h3>
-                <span style={{ fontSize: '0.72rem', backgroundColor: '#e0f2fe', color: '#0369a1', fontWeight: '800', padding: '2px 8px', borderRadius: '10px' }}>
+                <span style={{ fontSize: '0.72rem', backgroundColor: '#e0f2fe', color: '#0369a1', fontWeight: '800', padding: '2px 8px', borderRadius: '10px', whiteSpace: 'nowrap', flexShrink: 0 }}>
                   {commercialBilling.totalSelectedItems} Items
                 </span>
               </div>
@@ -3094,32 +3052,6 @@ function QuickOrder() {
                   }}
                 >
                   <CreditCard size={16} /> Proceed to Checkout →
-                </button>
-
-                <button
-                  onClick={() => {
-                    handleWhatsAppBooking();
-                    setIsMobileSummaryOpen(false);
-                  }}
-                  disabled={isSubmitting || commercialBilling.totalSelectedItems === 0}
-                  style={{
-                    width: '100%',
-                    padding: '12px',
-                    borderRadius: '8px',
-                    backgroundColor: '#16a34a',
-                    color: '#ffffff',
-                    border: 'none',
-                    fontWeight: '800',
-                    fontSize: '0.9rem',
-                    cursor: 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: '8px',
-                    boxShadow: '0 4px 12px rgba(22, 163, 74, 0.25)'
-                  }}
-                >
-                  <Send size={16} /> Confirm & Send WhatsApp Order
                 </button>
 
                 <div className="np-responsive-2col" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>

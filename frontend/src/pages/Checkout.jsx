@@ -1,5 +1,6 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { toast } from 'sonner';
 import {
   ArrowLeft,
   ShieldCheck,
@@ -12,41 +13,55 @@ import {
   Plus,
   Minus,
   Trash2,
+  Edit2,
   AlertCircle,
   AlertTriangle,
   CheckCircle2,
   Gift,
   Lock,
   Building2,
-  Zap
+  Zap,
+  Navigation,
+  Bookmark,
+  ExternalLink
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import PaymentGatewayModal from '../components/PaymentGatewayModal';
 import WatermarkedImage from '../components/WatermarkedImage';
+import MapLocationPicker from '../components/MapLocationPicker';
 import { computeCartSummary } from '../utils/cartPricing';
 
 const DISPATCH_OPTIONS = [
   {
     id: 'Cold-Chain Wholesale Dispatch',
-    title: 'Cold-Chain Wholesale Dispatch',
-    eta: '24–48 Hrs (Saurashtra & Gujarat Route Van)',
+    adminMode: 'transport',
+    title: 'Cold-Chain / Transport Route Dispatch',
+    eta: '24–48 Hrs (Gujarat / Saurashtra Route Van & Transport)',
     badge: 'Recommended',
-    desc: 'Temperature-monitored 2°C–8°C & ambient pharma transport across Gujarat.'
+    baseCharge: 150,
+    freeAbove: 10000,
+    desc: 'Temperature-monitored 2°C–8°C & ambient pharma road transport across Gujarat.'
   },
   {
-    id: 'Express Same-Day (Rajkot City)',
-    title: 'Express Same-Day Dispatch (Rajkot)',
-    eta: 'Same-Day (Within 4–6 Hours)',
+    id: 'Express Courier Dispatch',
+    adminMode: 'courier',
+    title: 'Express Courier / Same-Day Dispatch',
+    eta: 'Same-Day (Rajkot) / 24–48 Hrs (Gujarat)',
     badge: 'Fastest',
-    desc: 'Priority local van delivery for Rajkot city & surrounding medical stores.'
+    baseCharge: 120,
+    freeAbove: 7500,
+    desc: 'Priority courier / local van delivery via Shree Maruti, BlueDart, or DTDC.'
   },
   {
     id: 'Rajkot Hub Self-Pickup',
+    adminMode: 'in_person',
     title: 'Rajkot Central Hub Self-Pickup',
     eta: 'Ready in ~2 Hours',
-    badge: 'Zero Freight',
-    desc: 'Pick up directly from Panchayat Nagar-3, University Rd, Rajkot.'
+    badge: 'Zero Freight (₹0)',
+    baseCharge: 0,
+    freeAbove: 0,
+    desc: 'Pick up directly from Panchayat Nagar-3, University Rd, Rajkot — ₹0 delivery charge.'
   }
 ];
 
@@ -61,14 +76,25 @@ export default function Checkout({ cartItems = [], updateQuantity, removeFromCar
   const [mobile, setMobile] = useState('');
   const [email, setEmail] = useState('');
   const [gstin, setGstin] = useState('');
+  const [panNumber, setPanNumber] = useState('');
   const [drugLicense, setDrugLicense] = useState('');
+  const [drugLicense2, setDrugLicense2] = useState('');
   const [deliveryAddress, setDeliveryAddress] = useState('');
   const [city, setCity] = useState('Rajkot');
   const [pincode, setPincode] = useState('');
   const [orderNotes, setOrderNotes] = useState('');
+  const [locationPin, setLocationPin] = useState(null); // { lat, lng, mapUrl }
+  const [showMapPicker, setShowMapPicker] = useState(false);
+  const [savedAddresses, setSavedAddresses] = useState([]);
+  const [editingAddressId, setEditingAddressId] = useState(null);
+  const [dispatchTermsError, setDispatchTermsError] = useState('');
+
+  const dispatchTermsRef = useRef(null);
+  const addressSectionRef = useRef(null);
 
   // Dispatch & Payment states
   const [deliveryMethod, setDeliveryMethod] = useState('Cold-Chain Wholesale Dispatch');
+  const [dispatchTermsAccepted, setDispatchTermsAccepted] = useState(true);
   const [paymentOption, setPaymentOption] = useState('credit'); // 'credit' | 'online' | 'cod'
 
   // Live Ledger / Credit Line state
@@ -90,15 +116,25 @@ export default function Checkout({ cartItems = [], updateQuantity, removeFromCar
     }
 
     if (user) {
+      const mob = (savedAddr.mobile || user.phone || user.mobile || '').replace(/\D/g, '').slice(-10);
       setShopName(savedAddr.shopName || user.companyName || user.name || '');
       setContactName(savedAddr.contactName || user.name || '');
-      setMobile((savedAddr.mobile || user.phone || user.mobile || '').replace(/\D/g, '').slice(-10));
+      setMobile(mob);
       setEmail(savedAddr.email || user.email || '');
       setGstin((savedAddr.gstin || user.gstin || '').toUpperCase());
+      setPanNumber((savedAddr.panNumber || user.panNumber || user.pan || '').toUpperCase());
       setDrugLicense((savedAddr.drugLicense || user.drugLicense1 || user.drugLicense || '').toUpperCase());
-      setDeliveryAddress(savedAddr.deliveryAddress || '');
-      setCity(savedAddr.city || 'Rajkot');
-      setPincode(savedAddr.pincode || '');
+      setDrugLicense2((savedAddr.drugLicense2 || user.drugLicense2 || '').toUpperCase());
+      setDeliveryAddress(savedAddr.deliveryAddress || user.address || '');
+      setCity(savedAddr.city || user.city || 'Rajkot');
+      setPincode(savedAddr.pincode || user.pincode || '');
+      if (savedAddr.locationPin?.lat && savedAddr.locationPin?.lng) {
+        setLocationPin(savedAddr.locationPin);
+      }
+      try {
+        const list = JSON.parse(localStorage.getItem(`niyansh_saved_addresses_${mob || 'guest'}`) || '[]');
+        if (Array.isArray(list)) setSavedAddresses(list);
+      } catch (_) {}
     }
   }, [user]);
 
@@ -133,44 +169,150 @@ export default function Checkout({ cartItems = [], updateQuantity, removeFromCar
 
   const summary = useMemo(() => computeCartSummary(cartItems, user), [cartItems, user]);
 
+  // Real-time freight / delivery charge calculation (Self-Pickup = ₹0)
+  const selectedDispatchOption = useMemo(
+    () => DISPATCH_OPTIONS.find((d) => d.id === deliveryMethod) || DISPATCH_OPTIONS[0],
+    [deliveryMethod]
+  );
+
+  const deliveryCharge = useMemo(() => {
+    if (!selectedDispatchOption || selectedDispatchOption.baseCharge === 0) return 0;
+    if (selectedDispatchOption.freeAbove > 0 && summary.grandTotal >= selectedDispatchOption.freeAbove) {
+      return 0;
+    }
+    return selectedDispatchOption.baseCharge;
+  }, [selectedDispatchOption, summary.grandTotal]);
+
+  const finalOrderTotal = useMemo(
+    () => Math.round((summary.grandTotal + deliveryCharge) * 100) / 100,
+    [summary.grandTotal, deliveryCharge]
+  );
+
   const creditLimit = ledgerInfo?.creditLimit || 100000;
   const outstandingBalance = ledgerInfo?.outstandingBalance || 0;
   const availableCredit = Math.max(0, creditLimit - outstandingBalance);
-  const exceedsCredit = summary.grandTotal > availableCredit;
+  const exceedsCredit = finalOrderTotal > availableCredit;
   const isBillingHold = Boolean(ledgerInfo?.isBillingHold);
+
+  const handleMapLocationSelected = ({ lat, lng, mapUrl, formattedAddress, city: revCity, pincode: revPin }) => {
+    setLocationPin({ lat, lng, mapUrl });
+    if (formattedAddress) setDeliveryAddress(formattedAddress);
+    if (revCity) setCity(revCity);
+    if (revPin) setPincode(revPin);
+  };
+
+  const handleSaveAddressForReuse = () => {
+    if (!deliveryAddress.trim() || !city.trim()) {
+      toast.error('Please enter delivery address and city before saving.');
+      addressSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return;
+    }
+    const cleanMob = mobile.replace(/\D/g, '').slice(-10) || 'guest';
+    const key = `niyansh_saved_addresses_${cleanMob}`;
+    const entry = {
+      id: editingAddressId || `addr_${Date.now()}`,
+      shopName: shopName.trim(),
+      deliveryAddress: deliveryAddress.trim(),
+      city: city.trim(),
+      pincode: pincode.replace(/\D/g, '').slice(0, 6),
+      locationPin: locationPin || null,
+      savedAt: new Date().toISOString()
+    };
+    const next = editingAddressId
+      ? savedAddresses.map((a) => (a.id === editingAddressId ? entry : a))
+      : [
+          entry,
+          ...savedAddresses.filter(
+            (a) => !(a.deliveryAddress === entry.deliveryAddress && a.pincode === entry.pincode)
+          )
+        ].slice(0, 6);
+    setSavedAddresses(next);
+    setEditingAddressId(null);
+    try {
+      localStorage.setItem(key, JSON.stringify(next));
+    } catch (_) {}
+    persistCheckoutAddress();
+    toast.success(editingAddressId ? 'Saved address updated!' : 'Delivery address & map pin saved!');
+  };
+
+  const handleEditSavedAddress = (addr) => {
+    setEditingAddressId(addr.id);
+    if (addr.shopName) setShopName(addr.shopName);
+    if (addr.deliveryAddress) setDeliveryAddress(addr.deliveryAddress);
+    if (addr.city) setCity(addr.city);
+    if (addr.pincode) setPincode(addr.pincode);
+    setLocationPin(addr.locationPin || null);
+    setShowMapPicker(true);
+    toast.info('Editing saved address — update details or map pin and click Save.');
+  };
+
+  const handleDeleteSavedAddress = (addrId) => {
+    const cleanMob = mobile.replace(/\D/g, '').slice(-10) || 'guest';
+    const key = `niyansh_saved_addresses_${cleanMob}`;
+    const next = savedAddresses.filter((a) => a.id !== addrId);
+    setSavedAddresses(next);
+    if (editingAddressId === addrId) setEditingAddressId(null);
+    try {
+      localStorage.setItem(key, JSON.stringify(next));
+    } catch (_) {}
+    toast.success('Saved address removed.');
+  };
+
+  const handleApplySavedAddress = (addr) => {
+    setEditingAddressId(null);
+    if (addr.shopName) setShopName(addr.shopName);
+    if (addr.deliveryAddress) setDeliveryAddress(addr.deliveryAddress);
+    if (addr.city) setCity(addr.city);
+    if (addr.pincode) setPincode(addr.pincode);
+    setLocationPin(addr.locationPin || null);
+    toast.success(`Selected address: ${addr.city}${addr.pincode ? ` - ${addr.pincode}` : ''}`);
+  };
 
   const formatINR = (val) => `₹${(Number(val) || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
   const validateCheckoutForm = () => {
     setErrorMsg('');
+    setDispatchTermsError('');
     if (!isLoggedIn && !user) {
       if (openAuth) openAuth();
       return false;
     }
     if (cartItems.length === 0) {
-      setErrorMsg('Your wholesale cart is empty.');
+      toast.error('Your wholesale cart is empty.');
       return false;
     }
     if (!shopName.trim()) {
-      setErrorMsg('Please enter your Medical Store / Pharmacy Name.');
+      toast.error('Please enter your Medical Store / Pharmacy Name.');
+      addressSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
       return false;
     }
     const cleanMob = mobile.replace(/\D/g, '');
     if (cleanMob.length !== 10) {
-      setErrorMsg('Please enter a valid 10-digit mobile number.');
+      toast.error('Please enter a valid 10-digit mobile number.');
+      addressSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
       return false;
     }
     if (!deliveryAddress.trim()) {
-      setErrorMsg('Please enter your complete shop / hospital delivery address.');
+      toast.error('Please enter or pin your complete delivery address.');
+      addressSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
       return false;
     }
     if (!city.trim()) {
-      setErrorMsg('Please enter your city or town.');
+      toast.error('Please enter your city or town.');
+      addressSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
       return false;
     }
     const cleanPin = pincode.replace(/\D/g, '');
     if (cleanPin.length !== 6) {
-      setErrorMsg('Please enter a valid 6-digit delivery pincode.');
+      toast.error('Please enter a valid 6-digit delivery pincode.');
+      addressSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return false;
+    }
+    if (!dispatchTermsAccepted) {
+      const msg = 'Please accept the dispatch terms confirming that dispatch mode cannot be changed once confirmed.';
+      setDispatchTermsError(msg);
+      toast.error(msg);
+      dispatchTermsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
       return false;
     }
     return true;
@@ -186,10 +328,13 @@ export default function Checkout({ cartItems = [], updateQuantity, removeFromCar
           mobile: mobile.replace(/\D/g, '').slice(-10),
           email: email.trim().toLowerCase(),
           gstin: gstin.trim().toUpperCase(),
+          panNumber: panNumber.trim().toUpperCase(),
           drugLicense: drugLicense.trim().toUpperCase(),
+          drugLicense2: drugLicense2.trim().toUpperCase(),
           deliveryAddress: deliveryAddress.trim(),
           city: city.trim(),
-          pincode: pincode.replace(/\D/g, '').slice(0, 6)
+          pincode: pincode.replace(/\D/g, '').slice(0, 6),
+          locationPin: locationPin || null
         })
       );
     } catch (_) {}
@@ -201,21 +346,25 @@ export default function Checkout({ cartItems = [], updateQuantity, removeFromCar
     persistCheckoutAddress();
 
     const cleanMob = mobile.replace(/\D/g, '').slice(-10);
+    const combinedDl = [drugLicense.trim().toUpperCase(), drugLicense2.trim().toUpperCase()].filter(Boolean).join(' / ');
+    const pinNote = locationPin?.mapUrl ? ` | Map Pin: ${locationPin.mapUrl}` : '';
+    const panNote = panNumber.trim() ? ` | PAN: ${panNumber.trim().toUpperCase()}` : '';
     const payload = {
       shopName: shopName.trim(),
       retailerMobile: cleanMob,
       retailerEmail: email.trim().toLowerCase(),
       gstin: gstin.trim().toUpperCase(),
-      drugLicense: drugLicense.trim().toUpperCase(),
+      drugLicense: combinedDl,
       deliveryAddress: deliveryAddress.trim(),
       city: city.trim(),
       pincode: pincode.replace(/\D/g, '').slice(0, 6),
       deliveryMethod,
+      deliveryCharge,
       paymentMethod,
       paymentRef,
       paidAmount,
       ...(paymentProof ? { paymentProof } : {}),
-      orderNotes: orderNotes.trim(),
+      orderNotes: `${orderNotes.trim()}${panNote}${pinNote}`.trim(),
       paymentStatus,
       orderStatus: 'Booked',
       discountAmount: 0,
@@ -251,12 +400,15 @@ export default function Checkout({ cartItems = [], updateQuantity, removeFromCar
       const data = await res.json().catch(() => ({}));
 
       if (!res.ok || !data?.order) {
-        setErrorMsg(data.message || 'Unable to place wholesale order. Please try again.');
+        const errMsg = data.error ? `${data.message || 'Unable to place order'}: ${data.error}` : (data.message || 'Unable to place wholesale order. Please try again.');
+        setErrorMsg(errMsg);
+        toast.error(errMsg);
         setIsSubmitting(false);
         return;
       }
 
       if (clearCart) clearCart();
+      toast.success(`Order ${data.order.orderNumber || ''} confirmed!`);
 
       navigate(`/order-confirmation/${encodeURIComponent(data.order.orderNumber || data.order._id)}`, {
         replace: true,
@@ -268,7 +420,9 @@ export default function Checkout({ cartItems = [], updateQuantity, removeFromCar
       });
     } catch (err) {
       console.error('Checkout order placement error:', err);
-      setErrorMsg('Network connection error while placing order. Please retry.');
+      const netMsg = 'Network connection error while placing order. Please retry.';
+      setErrorMsg(netMsg);
+      toast.error(netMsg);
     } finally {
       setIsSubmitting(false);
     }
@@ -304,15 +458,13 @@ export default function Checkout({ cartItems = [], updateQuantity, removeFromCar
       paymentStatus: nextPayStatus,
       paymentMethod: receipt?.method || 'UPI',
       paymentRef: receipt?.transactionRef || receipt?.paymentId || '',
-      paidAmount: isActuallyCleared ? (receipt?.amount || summary.grandTotal) : 0,
+      paidAmount: isActuallyCleared ? (receipt?.amount || finalOrderTotal) : 0,
       paymentProof: {
         paymentId: receipt?.paymentId || '',
         bankName: receipt?.bankName || '',
         ifscCode: receipt?.ifscCode || '',
-        chequeDate: receipt?.chequeDate || null,
-        isPdc: Boolean(receipt?.isPdc),
         proofUrl: receipt?.proofUrl || '',
-        submittedAmount: receipt?.amount || summary.grandTotal
+        submittedAmount: receipt?.amount || finalOrderTotal
       }
     });
   };
@@ -356,8 +508,8 @@ export default function Checkout({ cartItems = [], updateQuantity, removeFromCar
       <div className="np-page-hero" style={{ padding: '22px 0' }}>
         <div className="container" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px', position: 'relative', zIndex: 2 }}>
           <div>
-            <Link to="/products" style={{ color: '#bae6fd', fontSize: '0.82rem', fontWeight: '700', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '5px', marginBottom: '6px' }}>
-              <ArrowLeft size={14} /> Continue Adding Medicines
+            <Link to={isLoggedIn ? '/quick-order' : '/products'} style={{ color: '#bae6fd', fontSize: '0.82rem', fontWeight: '700', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '5px', marginBottom: '6px' }}>
+              <ArrowLeft size={14} /> {isLoggedIn ? 'Back to Quick Order Pad' : 'Continue Adding Medicines'}
             </Link>
             <h1 style={{ margin: 0, fontSize: '1.55rem', fontWeight: '900', color: '#ffffff' }}>
               {t('checkout.title', 'B2B Wholesale Checkout')}
@@ -400,7 +552,7 @@ export default function Checkout({ cartItems = [], updateQuantity, removeFromCar
           {/* LEFT COLUMN: Store Info, Delivery Address, Dispatch Method, Payment Mode */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: '18px', minWidth: 0 }}>
             {/* Section 1: Chemist Store & Delivery Address */}
-            <div style={{ backgroundColor: 'var(--bg-card)', borderRadius: '14px', border: '1px solid var(--border-light)', padding: '20px', boxShadow: '0 2px 10px rgba(0,0,0,0.03)' }}>
+            <div ref={addressSectionRef} style={{ backgroundColor: 'var(--bg-card)', borderRadius: '14px', border: '1px solid var(--border-light)', padding: 'clamp(14px, 3vw, 20px)', boxShadow: '0 2px 10px rgba(0,0,0,0.03)' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '16px', paddingBottom: '10px', borderBottom: '1px solid var(--border-light)' }}>
                 <div style={{ width: '34px', height: '34px', borderRadius: '9px', backgroundColor: '#eff6ff', color: 'var(--primary-blue)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                   <MapPin size={18} />
@@ -474,7 +626,7 @@ export default function Checkout({ cartItems = [], updateQuantity, removeFromCar
 
                 <div>
                   <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: '700', color: 'var(--text-medium)', marginBottom: '4px' }}>
-                    GSTIN Number (Optional)
+                    GSTIN Number
                   </label>
                   <input
                     type="text"
@@ -489,30 +641,149 @@ export default function Checkout({ cartItems = [], updateQuantity, removeFromCar
 
                 <div>
                   <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: '700', color: 'var(--text-medium)', marginBottom: '4px' }}>
-                    Drug License No. (20B / 21B)
+                    PAN Number
+                  </label>
+                  <input
+                    type="text"
+                    data-uppercase="true"
+                    value={panNumber}
+                    onChange={(e) => setPanNumber(e.target.value.toUpperCase())}
+                    placeholder="e.g. ABCDE1234F"
+                    maxLength={10}
+                    style={{ width: '100%', padding: '10px 12px', borderRadius: '8px', border: '1px solid var(--border-light)', fontSize: '0.9rem', textTransform: 'uppercase', backgroundColor: 'var(--bg-surface)' }}
+                  />
+                </div>
+
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: '700', color: 'var(--text-medium)', marginBottom: '4px' }}>
+                    Drug License 1 (Form 20B)
                   </label>
                   <input
                     type="text"
                     data-uppercase="true"
                     value={drugLicense}
                     onChange={(e) => setDrugLicense(e.target.value.toUpperCase())}
-                    placeholder="e.g. GJ-RJT-123456"
+                    placeholder="e.g. GJ-RJT-264618"
                     style={{ width: '100%', padding: '10px 12px', borderRadius: '8px', border: '1px solid var(--border-light)', fontSize: '0.9rem', textTransform: 'uppercase', backgroundColor: 'var(--bg-surface)' }}
                   />
                 </div>
 
-                <div style={{ gridColumn: '1 / -1' }}>
+                <div>
                   <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: '700', color: 'var(--text-medium)', marginBottom: '4px' }}>
-                    Complete Shop / Hospital Delivery Address <span className="required-star">*</span>
+                    Drug License 2 (Form 21B)
                   </label>
+                  <input
+                    type="text"
+                    data-uppercase="true"
+                    value={drugLicense2}
+                    onChange={(e) => setDrugLicense2(e.target.value.toUpperCase())}
+                    placeholder="e.g. GJ-RJT-264619"
+                    style={{ width: '100%', padding: '10px 12px', borderRadius: '8px', border: '1px solid var(--border-light)', fontSize: '0.9rem', textTransform: 'uppercase', backgroundColor: 'var(--bg-surface)' }}
+                  />
+                </div>
+
+                {savedAddresses.length > 0 && (
+                  <div style={{ gridColumn: '1 / -1', backgroundColor: 'var(--bg-surface-alt)', border: '1px solid var(--border-light)', borderRadius: '10px', padding: '10px 12px' }}>
+                    <div style={{ fontSize: '0.75rem', fontWeight: '800', color: 'var(--primary-blue)', marginBottom: '8px', display: 'flex', alignItems: 'center', gap: '5px' }}>
+                      <Bookmark size={13} /> Saved Delivery Addresses &amp; Pinned Locations ({savedAddresses.length})
+                    </div>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(210px, 1fr))', gap: '8px' }}>
+                      {savedAddresses.map((addr) => (
+                        <div
+                          key={addr.id}
+                          style={{
+                            padding: '8px 10px',
+                            borderRadius: '8px',
+                            border: editingAddressId === addr.id ? '1.5px solid #ea580c' : '1px solid var(--border-medium)',
+                            backgroundColor: 'var(--bg-card)',
+                            fontSize: '0.76rem',
+                            color: 'var(--text-dark)',
+                            display: 'flex',
+                            flexDirection: 'column',
+                            justifyContent: 'space-between',
+                            gap: '6px'
+                          }}
+                        >
+                          <button
+                            type="button"
+                            onClick={() => handleApplySavedAddress(addr)}
+                            style={{ textAlign: 'left', background: 'none', border: 'none', padding: 0, cursor: 'pointer', color: 'inherit', width: '100%' }}
+                          >
+                            <strong>{addr.city}{addr.pincode ? ` - ${addr.pincode}` : ''}</strong>
+                            <span style={{ display: 'block', color: 'var(--text-medium)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', marginTop: '2px' }}>
+                              {addr.deliveryAddress}
+                            </span>
+                            {addr.locationPin?.lat && (
+                              <span style={{ fontSize: '0.7rem', color: '#0f766e', fontWeight: '700' }}>📍 Map Pinned</span>
+                            )}
+                          </button>
+                          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '6px', borderTop: '1px dashed var(--border-light)', paddingTop: '5px' }}>
+                            <button
+                              type="button"
+                              onClick={() => handleEditSavedAddress(addr)}
+                              style={{ padding: '2px 7px', borderRadius: '5px', border: '1px solid var(--border-light)', backgroundColor: '#eff6ff', color: '#0c3d6c', fontSize: '0.7rem', fontWeight: '700', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '3px' }}
+                            >
+                              <Edit2 size={10} /> Edit
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteSavedAddress(addr.id)}
+                              style={{ padding: '2px 7px', borderRadius: '5px', border: '1px solid #fecaca', backgroundColor: '#fef2f2', color: '#dc2626', fontSize: '0.7rem', fontWeight: '700', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '3px' }}
+                            >
+                              <Trash2 size={10} /> Delete
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                <div style={{ gridColumn: '1 / -1' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px', marginBottom: '6px' }}>
+                    <label style={{ fontSize: '0.78rem', fontWeight: '700', color: 'var(--text-medium)', margin: 0 }}>
+                      Complete Shop / Hospital Delivery Address <span className="required-star">*</span>
+                    </label>
+                    <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                      <button
+                        type="button"
+                        onClick={() => setShowMapPicker((p) => !p)}
+                        style={{ padding: '4px 10px', borderRadius: '6px', border: '1px solid #0f766e', backgroundColor: showMapPicker ? '#0f766e' : '#f0fdfa', color: showMapPicker ? '#ffffff' : '#0f766e', fontSize: '0.74rem', fontWeight: '700', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
+                      >
+                        <MapPin size={12} /> {showMapPicker ? 'Hide Map Picker' : 'Pick on Map (GPS Pin)'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleSaveAddressForReuse}
+                        style={{ padding: '4px 10px', borderRadius: '6px', border: '1px solid var(--primary-blue)', backgroundColor: '#eff6ff', color: 'var(--primary-blue)', fontSize: '0.74rem', fontWeight: '700', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
+                      >
+                        <Bookmark size={12} /> {editingAddressId ? 'Update Saved Address' : 'Save Address & Pin'}
+                      </button>
+                    </div>
+                  </div>
                   <textarea
                     rows={2}
                     required
                     value={deliveryAddress}
                     onChange={(e) => setDeliveryAddress(e.target.value)}
-                    placeholder="Shop No, Complex, Main Road, Landmark..."
+                    placeholder="Shop No, Complex, Main Road, Landmark (or click Pick on Map)..."
                     style={{ width: '100%', padding: '10px 12px', borderRadius: '8px', border: '1px solid var(--border-light)', fontSize: '0.9rem', resize: 'vertical', backgroundColor: 'var(--bg-surface)' }}
                   />
+                  {showMapPicker && (
+                    <MapLocationPicker
+                      value={locationPin}
+                      onSelectLocation={handleMapLocationSelected}
+                      onNotify={(kind, msg) => (kind === 'error' ? toast.error(msg) : toast.success(msg))}
+                    />
+                  )}
+                  {locationPin?.lat && (
+                    <div style={{ marginTop: '6px', display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', fontSize: '0.75rem', color: '#0f766e', fontWeight: '700' }}>
+                      <span>📍 Pinned Coordinates: {locationPin.lat}, {locationPin.lng}</span>
+                      <a href={locationPin.mapUrl} target="_blank" rel="noopener noreferrer" style={{ color: '#0c3d6c', textDecoration: 'underline', display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
+                        View on Map <ExternalLink size={11} />
+                      </a>
+                    </div>
+                  )}
                 </div>
 
                 <div>
@@ -561,7 +832,7 @@ export default function Checkout({ cartItems = [], updateQuantity, removeFromCar
             </div>
 
             {/* Section 2: Dispatch & Cold-Chain Mode */}
-            <div style={{ backgroundColor: 'var(--bg-card)', borderRadius: '14px', border: '1px solid var(--border-light)', padding: '20px', boxShadow: '0 2px 10px rgba(0,0,0,0.03)' }}>
+            <div ref={addressSectionRef} style={{ backgroundColor: 'var(--bg-card)', borderRadius: '14px', border: '1px solid var(--border-light)', padding: '20px', boxShadow: '0 2px 10px rgba(0,0,0,0.03)' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '14px', paddingBottom: '10px', borderBottom: '1px solid var(--border-light)' }}>
                 <div style={{ width: '34px', height: '34px', borderRadius: '9px', backgroundColor: '#f0fdf4', color: '#16a34a', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                   <Truck size={18} />
@@ -579,6 +850,7 @@ export default function Checkout({ cartItems = [], updateQuantity, removeFromCar
               <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
                 {DISPATCH_OPTIONS.map((opt) => {
                   const selected = deliveryMethod === opt.id;
+                  const optCharge = opt.baseCharge === 0 ? 0 : (opt.freeAbove > 0 && summary.grandTotal >= opt.freeAbove ? 0 : opt.baseCharge);
                   return (
                     <label
                       key={opt.id}
@@ -604,21 +876,72 @@ export default function Checkout({ cartItems = [], updateQuantity, removeFromCar
                       <div style={{ flex: 1 }}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '6px' }}>
                           <span style={{ fontWeight: '800', fontSize: '0.9rem', color: 'var(--text-dark)' }}>{opt.title}</span>
-                          <span style={{ fontSize: '0.7rem', fontWeight: '800', padding: '2px 8px', borderRadius: '12px', backgroundColor: selected ? 'var(--primary-blue)' : 'var(--bg-surface-alt)', color: selected ? '#ffffff' : 'var(--text-medium)' }}>
-                            {opt.badge}
-                          </span>
+                          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                            <span style={{ fontSize: '0.72rem', fontWeight: '800', color: optCharge === 0 ? '#059669' : '#0c3d6c' }}>
+                              {optCharge === 0 ? 'FREE (₹0)' : `+${formatINR(optCharge)}`}
+                            </span>
+                            <span style={{ fontSize: '0.7rem', fontWeight: '800', padding: '2px 8px', borderRadius: '12px', backgroundColor: selected ? 'var(--primary-blue)' : 'var(--bg-surface-alt)', color: selected ? '#ffffff' : 'var(--text-medium)' }}>
+                              {opt.badge}
+                            </span>
+                          </div>
                         </div>
                         <div style={{ fontSize: '0.78rem', fontWeight: '700', color: '#059669', marginTop: '2px' }}>{opt.eta}</div>
                         <div style={{ fontSize: '0.76rem', color: 'var(--text-medium)', marginTop: '2px' }}>{opt.desc}</div>
+                        {opt.freeAbove > 0 && optCharge > 0 && (
+                          <div style={{ fontSize: '0.71rem', color: '#0369a1', fontWeight: '700', marginTop: '3px' }}>
+                            Free freight on orders above {formatINR(opt.freeAbove)}
+                          </div>
+                        )}
                       </div>
                     </label>
                   );
                 })}
               </div>
+
+              {/* Dispatch Terms & Conditions Lock Notice */}
+              <div
+                ref={dispatchTermsRef}
+                style={{
+                  marginTop: '12px',
+                  padding: '11px 13px',
+                  borderRadius: '9px',
+                  backgroundColor: dispatchTermsError ? '#fef2f2' : '#fffbeb',
+                  border: dispatchTermsError ? '1.5px solid #ef4444' : '1px solid #fde68a',
+                  fontSize: '0.77rem',
+                  color: dispatchTermsError ? '#991b1b' : '#92400e',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '6px'
+                }}
+              >
+                <div style={{ fontWeight: '800', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                  <AlertTriangle size={14} color={dispatchTermsError ? '#dc2626' : '#d97706'} /> Dispatch Terms &amp; Conditions
+                </div>
+                <div>
+                  Once a dispatch mode is selected and your order is confirmed, the dispatch mode cannot be changed or switched later. Self-Pickup orders carry zero (₹0) freight charge.
+                </div>
+                <label style={{ display: 'flex', alignItems: 'center', gap: '7px', fontWeight: '700', cursor: 'pointer', color: dispatchTermsError ? '#b91c1c' : '#78350f' }}>
+                  <input
+                    type="checkbox"
+                    checked={dispatchTermsAccepted}
+                    onChange={(e) => {
+                      setDispatchTermsAccepted(e.target.checked);
+                      if (e.target.checked) setDispatchTermsError('');
+                    }}
+                    style={{ accentColor: '#0c3d6c' }}
+                  />
+                  <span>I understand &amp; accept that the selected dispatch option cannot be changed after order confirmation.</span>
+                </label>
+                {dispatchTermsError && (
+                  <div style={{ fontSize: '0.75rem', fontWeight: '800', color: '#dc2626', display: 'flex', alignItems: 'center', gap: '5px' }}>
+                    <AlertCircle size={13} /> {dispatchTermsError}
+                  </div>
+                )}
+              </div>
             </div>
 
             {/* Section 3: Payment Mode */}
-            <div style={{ backgroundColor: 'var(--bg-card)', borderRadius: '14px', border: '1px solid var(--border-light)', padding: '20px', boxShadow: '0 2px 10px rgba(0,0,0,0.03)' }}>
+            <div ref={addressSectionRef} style={{ backgroundColor: 'var(--bg-card)', borderRadius: '14px', border: '1px solid var(--border-light)', padding: '20px', boxShadow: '0 2px 10px rgba(0,0,0,0.03)' }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px', marginBottom: '14px', paddingBottom: '10px', borderBottom: '1px solid var(--border-light)' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                   <div style={{ width: '34px', height: '34px', borderRadius: '9px', backgroundColor: '#fff7ed', color: '#ea580c', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
@@ -629,7 +952,7 @@ export default function Checkout({ cartItems = [], updateQuantity, removeFromCar
                       3. Wholesale Payment Method
                     </h2>
                     <p style={{ margin: 0, fontSize: '0.76rem', color: 'var(--text-light)' }}>
-                      Book on your 21-day credit line or settle immediately via UPI / Card / Bank
+                      Book on your 21-day credit line or settle immediately via UPI / NEFT / RTGS
                     </p>
                   </div>
                 </div>
@@ -721,7 +1044,7 @@ export default function Checkout({ cartItems = [], updateQuantity, removeFromCar
                   </div>
                 </label>
 
-                {/* Option 3: Cash / Cheque on Delivery */}
+                {/* Option 3: Pay on Delivery (Cash / UPI) */}
                 <label
                   style={{
                     display: 'flex',
@@ -744,11 +1067,11 @@ export default function Checkout({ cartItems = [], updateQuantity, removeFromCar
                   <div style={{ flex: 1 }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                       <span style={{ fontWeight: '800', fontSize: '0.92rem', color: 'var(--text-dark)', display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-                        <Wallet size={15} color="#475569" /> Pay on Delivery (Cash / Cheque to Route Driver)
+                        <Wallet size={15} color="#475569" /> Pay on Delivery (Cash / UPI to Route Driver)
                       </span>
                     </div>
                     <p style={{ margin: '4px 0 0', fontSize: '0.78rem', color: 'var(--text-medium)' }}>
-                      Hand over cash or crossed cheque upon physical verification of sealed medicine boxes.
+                      Hand over cash or pay via route driver UPI QR upon physical verification of sealed medicine boxes.
                     </p>
                   </div>
                 </label>
@@ -762,9 +1085,12 @@ export default function Checkout({ cartItems = [], updateQuantity, removeFromCar
               <h2 style={{ margin: 0, fontSize: '1.08rem', fontWeight: '800', color: 'var(--text-dark)' }}>
                 Order Review ({summary.totalItems})
               </h2>
-              <span style={{ fontSize: '0.78rem', fontWeight: '700', color: 'var(--primary-blue)' }}>
-                {summary.totalQty} Box/Pack(s)
-              </span>
+              <Link
+                to={isLoggedIn ? '/quick-order' : '/products'}
+                style={{ fontSize: '0.76rem', fontWeight: '800', color: '#ea580c', textDecoration: 'none' }}
+              >
+                + Add / Edit Items
+              </Link>
             </div>
 
             {/* MOQ Warning with 1-Click Fix */}
@@ -858,9 +1184,9 @@ export default function Checkout({ cartItems = [], updateQuantity, removeFromCar
                 <span>CGST + SGST</span>
                 <span className="tabular-nums">+{formatINR(summary.totalGstAmount)}</span>
               </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8rem', color: summary.freeDeliveryUnlocked || deliveryMethod === 'Rajkot Hub Self-Pickup' ? '#15803d' : 'var(--text-light)', fontWeight: '700' }}>
-                <span>Cold-Chain Dispatch</span>
-                <span>{summary.freeDeliveryUnlocked || deliveryMethod === 'Rajkot Hub Self-Pickup' ? 'FREE' : 'Standard Freight'}</span>
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8rem', color: deliveryCharge === 0 ? '#15803d' : 'var(--text-dark)', fontWeight: '700' }}>
+                <span>{deliveryMethod === 'Rajkot Hub Self-Pickup' ? 'Self-Pickup Charge' : 'Delivery / Freight Charge'}</span>
+                <span className="tabular-nums">{deliveryCharge === 0 ? 'FREE (₹0)' : `+${formatINR(deliveryCharge)}`}</span>
               </div>
               {summary.totalBonusUnits > 0 && (
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8rem', color: '#0f766e', fontWeight: '700' }}>
@@ -876,7 +1202,7 @@ export default function Checkout({ cartItems = [], updateQuantity, removeFromCar
               )}
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: '8px', borderTop: '1px dashed var(--border-medium)', fontSize: '1.1rem', fontWeight: '900', color: 'var(--primary-blue)' }}>
                 <span>Grand Total</span>
-                <span className="tabular-nums">{formatINR(summary.grandTotal)}</span>
+                <span className="tabular-nums">{formatINR(finalOrderTotal)}</span>
               </div>
             </div>
 
@@ -904,7 +1230,7 @@ export default function Checkout({ cartItems = [], updateQuantity, removeFromCar
                 'Placing Wholesale Order...'
               ) : paymentOption === 'online' ? (
                 <>
-                  <Lock size={17} /> Pay {formatINR(summary.grandTotal)} &amp; Place Order
+                  <Lock size={17} /> Pay {formatINR(finalOrderTotal)} &amp; Place Order
                 </>
               ) : (
                 <>
@@ -930,7 +1256,7 @@ export default function Checkout({ cartItems = [], updateQuantity, removeFromCar
           retailerMobile: mobile.replace(/\D/g, '').slice(-10) || user?.phone || '',
           gstin: gstin.trim()
         }}
-        dueAmount={summary.grandTotal}
+        dueAmount={finalOrderTotal}
         checkoutMode={true}
         onPaymentSuccess={handleGatewaySuccess}
       />

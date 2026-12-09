@@ -581,9 +581,11 @@ function AuthModal({ isOpen, onClose, onSuccess }) {
       data-modal-lock="true"
       onClick={(e) => { if (e.target === e.currentTarget) handleModalClose(); }}
       style={{
-        position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, width: '100%', height: '100%',
+        position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, width: '100%', height: '100dvh',
         backgroundColor: 'rgba(15, 23, 42, 0.78)', backdropFilter: 'blur(6px)',
-        zIndex: 10050, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px',
+        WebkitBackdropFilter: 'blur(6px)',
+        zIndex: 10050, display: 'flex', alignItems: 'center', justifyContent: 'center',
+        padding: 'max(10px, env(safe-area-inset-top, 10px)) 10px max(10px, env(safe-area-inset-bottom, 10px))',
         overflow: 'hidden', overscrollBehavior: 'contain'
       }}
     >
@@ -598,20 +600,21 @@ function AuthModal({ isOpen, onClose, onSuccess }) {
             ? 'Chemist Wholesale Registration' 
             : 'Reset Account Password'
         }
-        className="card animate-fade-in np-modal-shell" 
+        className="card animate-fade-in np-modal-shell np-auth-card" 
         style={{
           width: '100%', 
           maxWidth: isRegister ? '640px' : '440px', 
-          padding: '24px 26px',
+          padding: 'clamp(16px, 4vw, 26px)',
           position: 'relative', 
           backgroundColor: 'var(--bg-card, #ffffff)', 
-          maxHeight: 'min(92dvh, calc(100% - 16px))', 
+          maxHeight: 'min(92dvh, calc(100dvh - 20px))', 
           overflowY: 'auto',
           overflowX: 'hidden',
           WebkitOverflowScrolling: 'touch',
           borderRadius: '18px',
           boxShadow: '0 25px 50px -12px rgba(12, 61, 108, 0.25)',
-          overscrollBehavior: 'contain'
+          overscrollBehavior: 'contain',
+          boxSizing: 'border-box'
         }}
       >
         {/* Close Button */}
@@ -781,9 +784,11 @@ function AuthModal({ isOpen, onClose, onSuccess }) {
         {isRegister && (
           <div style={{
             display: 'flex',
+            flexWrap: 'wrap',
             alignItems: 'center',
             justifyContent: 'space-between',
-            marginBottom: '16px',
+            gap: '8px',
+            marginBottom: '14px',
             paddingBottom: '10px',
             borderBottom: '1px solid var(--border-light, #e2e8f0)',
             paddingRight: '36px'
@@ -878,12 +883,16 @@ function AuthModal({ isOpen, onClose, onSuccess }) {
                   type="email" 
                   name="email" 
                   required 
+                  autoComplete="email"
+                  inputMode="email"
+                  autoCapitalize="none"
+                  autoCorrect="off"
                   className="login-input"
                   data-no-uppercase="true"
                   value={formData.email || ''} 
                   onChange={handleChange}
                   placeholder={t('auth.emailPlaceholder', 'example@mail.com')}
-                  style={{ width: '100%', padding: '10px 10px 10px 38px', borderRadius: '8px', border: '1px solid var(--border-light)', fontSize: '0.9rem' }}
+                  style={{ width: '100%', minHeight: '44px', padding: '10px 12px 10px 38px', borderRadius: '8px', border: '1px solid var(--border-light)', fontSize: '16px', boxSizing: 'border-box' }}
                 />
               </div>
             </div>
@@ -898,12 +907,13 @@ function AuthModal({ isOpen, onClose, onSuccess }) {
                   type={showLoginPassword ? 'text' : 'password'} 
                   name="password" 
                   required 
+                  autoComplete="current-password"
                   className="login-input"
                   data-no-uppercase="true"
                   value={formData.password || ''} 
                   onChange={handleChange}
                   placeholder="••••••••"
-                  style={{ width: '100%', padding: '10px 40px 10px 38px', borderRadius: '8px', border: '1px solid var(--border-light)', fontSize: '0.9rem' }}
+                  style={{ width: '100%', minHeight: '44px', padding: '10px 44px 10px 38px', borderRadius: '8px', border: '1px solid var(--border-light)', fontSize: '16px', boxSizing: 'border-box' }}
                 />
                 <button
                   type="button"
@@ -995,8 +1005,10 @@ function AuthModal({ isOpen, onClose, onSuccess }) {
             {/* Step Progress Stepper Header */}
             <div style={{
               display: 'flex',
+              flexWrap: 'wrap',
               alignItems: 'center',
               justifyContent: 'space-between',
+              gap: '8px',
               marginBottom: '10px',
               paddingBottom: '12px',
               borderBottom: '1px solid var(--border-light, #e2e8f0)'

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { m } from 'framer-motion';
 import { useAutoAnimate } from '@formkit/auto-animate/react';
@@ -95,6 +95,7 @@ export default function RetailerDashboard({ reorderToCart }) {
   const [payAmount, setPayAmount] = useState(0);
   const [payInvoiceNumber, setPayInvoiceNumber] = useState('');
   const [trackingOrder, setTrackingOrder] = useState(null);
+  const ordersSectionRef = useRef(null);
 
   // Toast / notification via Sonner
   const showToast = (msg) => {
@@ -150,32 +151,32 @@ export default function RetailerDashboard({ reorderToCart }) {
   }, [fetchOrders]);
 
   // 2. Fetch Ledger & Outstanding Balance with safety timeout
+  const fetchLedger = useCallback(async (isSilent = false) => {
+    if (!isSilent) setLoadingLedger(true);
+    try {
+      const target = cleanMobile || '9974442291';
+      const res = await fetch(`/api/ledger/${target}?shopName=${encodeURIComponent(shopName)}`, {
+        headers: {
+          'x-silent-request': 'true',
+          ...(token ? { 'Authorization': `Bearer ${token}` } : {})
+        }
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (data.success && data.ledger) {
+          setLedger(data.ledger);
+        }
+      }
+    } catch (err) {
+      console.error('Error fetching retailer ledger:', err);
+    } finally {
+      if (!isSilent) setLoadingLedger(false);
+    }
+  }, [cleanMobile, shopName, token]);
+
   useEffect(() => {
     let isMounted = true;
-    const fetchLedger = async () => {
-      setLoadingLedger(true);
-      try {
-        const target = cleanMobile || '9974442291';
-        const res = await fetch(`/api/ledger/${target}?shopName=${encodeURIComponent(shopName)}`, {
-          headers: {
-            'x-silent-request': 'true',
-            ...(token ? { 'Authorization': `Bearer ${token}` } : {})
-          }
-        });
-        if (res.ok) {
-          const data = await res.json();
-          if (isMounted && data.success && data.ledger) {
-            setLedger(data.ledger);
-          }
-        }
-      } catch (err) {
-        console.error('Error fetching retailer ledger:', err);
-      } finally {
-        if (isMounted) setLoadingLedger(false);
-      }
-    };
-
-    fetchLedger();
+    fetchLedger(false);
 
     const timer = setTimeout(() => {
       if (isMounted) setLoadingLedger(false);
@@ -185,7 +186,29 @@ export default function RetailerDashboard({ reorderToCart }) {
       isMounted = false;
       clearTimeout(timer);
     };
-  }, [cleanMobile, shopName]);
+  }, [fetchLedger]);
+
+  // Automatic Real-Time Sync: Poll orders & ledger silently every 10s + on focus/visibility
+  useEffect(() => {
+    const syncAll = () => {
+      if (typeof document === 'undefined' || document.visibilityState === 'visible') {
+        fetchOrders(true);
+        fetchLedger(true);
+      }
+    };
+    const pollId = setInterval(syncAll, 10000);
+    const onFocus = () => {
+      fetchOrders(true);
+      fetchLedger(true);
+    };
+    window.addEventListener('focus', onFocus);
+    document.addEventListener('visibilitychange', syncAll);
+    return () => {
+      clearInterval(pollId);
+      window.removeEventListener('focus', onFocus);
+      document.removeEventListener('visibilitychange', syncAll);
+    };
+  }, [fetchOrders, fetchLedger]);
 
   // 3. Fetch Featured High-Margin Schemes & Products
   const fetchSchemes = useCallback(async (isSilent = false) => {
@@ -314,8 +337,8 @@ export default function RetailerDashboard({ reorderToCart }) {
   // If not logged in, show verified chemist access barrier
   if (!isLoggedIn && !user) {
     return (
-      <div style={{ minHeight: '80vh', backgroundColor: 'var(--bg-main)', padding: '40px 16px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-        <div style={{ maxWidth: '520px', width: '100%', backgroundColor: 'var(--bg-card)', borderRadius: '16px', border: '1px solid #e2e8f0', boxShadow: '0 20px 40px -15px rgba(0,0,0,0.07)', padding: '36px 24px', textAlign: 'center' }}>
+      <div style={{ minHeight: 'calc(100dvh - 80px)', backgroundColor: 'var(--bg-main)', padding: '20px 12px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+        <div style={{ maxWidth: '520px', width: '100%', backgroundColor: 'var(--bg-card)', borderRadius: '16px', border: '1px solid var(--border-light, #e2e8f0)', boxShadow: '0 20px 40px -15px rgba(0,0,0,0.07)', padding: 'clamp(20px, 4vw, 36px) clamp(16px, 4vw, 24px)', textAlign: 'center', boxSizing: 'border-box' }}>
           <div style={{ width: '64px', height: '64px', borderRadius: '50%', backgroundColor: '#eff6ff', color: 'var(--primary-blue)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', marginBottom: '16px' }}>
             <Lock size={32} />
           </div>
@@ -383,8 +406,33 @@ export default function RetailerDashboard({ reorderToCart }) {
       {/* Chemist Identity Banner - Clinical Navy Enterprise Header */}
       <section className="retailer-hero-banner np-page-hero" style={{ 
         padding: '24px 0', 
-        borderBottom: '1px solid rgba(255, 255, 255, 0.1)'
+        borderBottom: '1px solid rgba(255, 255, 255, 0.1)',
+        position: 'relative',
+        overflow: 'hidden'
       }}>
+        {/* Subtle Brand Watermark */}
+        <div
+          aria-hidden="true"
+          style={{
+            position: 'absolute',
+            right: 'clamp(16px, 6vw, 80px)',
+            top: '50%',
+            transform: 'translateY(-50%) rotate(-8deg)',
+            pointerEvents: 'none',
+            userSelect: 'none',
+            zIndex: 1,
+            textAlign: 'right',
+            opacity: 0.065
+          }}
+        >
+          <div style={{ fontSize: 'clamp(2rem, 4.2vw, 3.6rem)', fontWeight: 900, letterSpacing: '0.14em', color: '#ffffff', lineHeight: 1 }}>
+            NIYANSH
+          </div>
+          <div style={{ fontSize: 'clamp(0.85rem, 1.4vw, 1.15rem)', fontWeight: 800, letterSpacing: '0.45em', color: '#5eead4', marginTop: '4px' }}>
+            PHARMA
+          </div>
+        </div>
+
         <div className="container" style={{ position: 'relative', zIndex: 2 }}>
           <div className="retailer-hero-inner" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '16px' }}>
             
@@ -426,18 +474,24 @@ export default function RetailerDashboard({ reorderToCart }) {
                   <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', backgroundColor: 'rgba(56, 189, 248, 0.15)', color: '#bae6fd', padding: '4px 8px', borderRadius: '8px', fontWeight: '700', fontSize: '0.74rem', border: '1px solid rgba(56, 189, 248, 0.25)', maxWidth: '100%', wordBreak: 'break-all' }}>
                     GST: {user.gstin}
                   </span>
-                ) : user?.pan ? (
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', backgroundColor: 'rgba(56, 189, 248, 0.15)', color: '#bae6fd', padding: '4px 8px', borderRadius: '8px', fontWeight: '700', fontSize: '0.74rem', border: '1px solid rgba(56, 189, 248, 0.25)', maxWidth: '100%', wordBreak: 'break-all' }}>
-                    PAN: {user.pan}
-                  </span>
                 ) : (
                   <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', backgroundColor: 'rgba(56, 189, 248, 0.15)', color: '#bae6fd', padding: '4px 8px', borderRadius: '8px', fontWeight: '700', fontSize: '0.74rem', border: '1px solid rgba(56, 189, 248, 0.25)' }}>
                     GST: Exempted
                   </span>
                 )}
+                {(user?.pan || user?.panNumber) && (
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', backgroundColor: 'rgba(245, 158, 11, 0.16)', color: '#fde68a', padding: '4px 8px', borderRadius: '8px', fontWeight: '700', fontSize: '0.74rem', border: '1px solid rgba(245, 158, 11, 0.3)', maxWidth: '100%', wordBreak: 'break-all' }}>
+                    PAN: {user.pan || user.panNumber}
+                  </span>
+                )}
                 <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', backgroundColor: 'rgba(16, 185, 129, 0.15)', color: '#a7f3d0', padding: '4px 8px', borderRadius: '8px', fontWeight: '700', fontSize: '0.74rem', border: '1px solid rgba(16, 185, 129, 0.25)', maxWidth: '100%', wordBreak: 'break-all' }}>
-                  DL: {user?.drugLicense1 || user?.drugLicense || '20B/21B Verified'}
+                  DL 20B: {user?.drugLicense1 || user?.drugLicense || 'Verified'}
                 </span>
+                {user?.drugLicense2 && (
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', backgroundColor: 'rgba(16, 185, 129, 0.15)', color: '#a7f3d0', padding: '4px 8px', borderRadius: '8px', fontWeight: '700', fontSize: '0.74rem', border: '1px solid rgba(16, 185, 129, 0.25)', maxWidth: '100%', wordBreak: 'break-all' }}>
+                    DL 21B: {user.drugLicense2}
+                  </span>
+                )}
               </div>
             </div>
 
@@ -446,9 +500,9 @@ export default function RetailerDashboard({ reorderToCart }) {
               <Link
                 to="/quick-order"
                 style={{
-                  backgroundColor: '#ea580c',
+                  background: 'linear-gradient(135deg, #ea580c 0%, #f97316 100%)',
                   color: '#ffffff',
-                  padding: '10px 16px',
+                  padding: '10px 18px',
                   borderRadius: '10px',
                   textDecoration: 'none',
                   fontWeight: '800',
@@ -456,9 +510,10 @@ export default function RetailerDashboard({ reorderToCart }) {
                   display: 'inline-flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  gap: '6px',
-                  boxShadow: '0 4px 14px rgba(234, 88, 12, 0.35)',
-                  transition: 'all 0.15s ease',
+                  gap: '7px',
+                  border: '1px solid rgba(255, 255, 255, 0.18)',
+                  boxShadow: '0 6px 18px rgba(234, 88, 12, 0.35)',
+                  transition: 'transform 0.16s ease, box-shadow 0.16s ease',
                   whiteSpace: 'nowrap'
                 }}
               >
@@ -468,10 +523,10 @@ export default function RetailerDashboard({ reorderToCart }) {
               <button
                 onClick={handleShareStatement}
                 style={{
-                  backgroundColor: 'rgba(255, 255, 255, 0.08)',
-                  color: '#ffffff',
-                  border: '1px solid rgba(255, 255, 255, 0.2)',
-                  padding: '10px 14px',
+                  backgroundColor: 'rgba(16, 185, 129, 0.14)',
+                  color: '#ecfdf5',
+                  border: '1px solid rgba(52, 211, 153, 0.35)',
+                  padding: '10px 16px',
                   borderRadius: '10px',
                   cursor: 'pointer',
                   fontWeight: '700',
@@ -479,9 +534,10 @@ export default function RetailerDashboard({ reorderToCart }) {
                   display: 'inline-flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  gap: '6px',
-                  transition: 'all 0.15s ease',
-                  whiteSpace: 'nowrap'
+                  gap: '7px',
+                  transition: 'transform 0.16s ease, background-color 0.16s ease',
+                  whiteSpace: 'nowrap',
+                  backdropFilter: 'blur(6px)'
                 }}
                 title="Send ledger statement to WhatsApp"
               >
@@ -715,7 +771,13 @@ export default function RetailerDashboard({ reorderToCart }) {
 
             <div style={{ marginTop: '16px' }}>
               <button
-                onClick={() => handleTabChange('orders')}
+                type="button"
+                onClick={() => {
+                  handleTabChange('orders');
+                  setTimeout(() => {
+                    ordersSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                  }, 60);
+                }}
                 style={{
                   width: '100%',
                   backgroundColor: 'var(--bg-surface-alt)',
@@ -776,11 +838,11 @@ export default function RetailerDashboard({ reorderToCart }) {
                 </div>
               </div>
 
-              <div style={{ fontSize: '1.75rem', fontWeight: '900', color: '#ea580c', marginBottom: '4px', letterSpacing: '-0.02em' }}>
-                10+1 & 15+2
+              <div style={{ fontSize: '1.75rem', fontWeight: '900', color: '#ea580c', marginBottom: '4px', letterSpacing: '-0.02em' }} className="tabular-nums">
+                {schemes.length > 0 ? `${schemes.length} Active` : 'Live PTR'}
               </div>
               <div style={{ fontSize: '0.74rem', color: '#059669', fontWeight: '800' }}>
-                Up to 40% Chemist Margin
+                {schemes.length > 0 ? 'Live Wholesale Schemes & Bonus Packs' : 'Direct Manufacturer Wholesale Rates'}
               </div>
             </div>
 
@@ -817,6 +879,7 @@ export default function RetailerDashboard({ reorderToCart }) {
 
         {/* Floating Segmented Pill Tab Switcher */}
         <div
+          ref={ordersSectionRef}
           className="retailer-tabs-bar touch-scroll-row no-scrollbar"
           style={{
             display: 'flex',

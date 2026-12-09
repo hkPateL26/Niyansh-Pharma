@@ -348,25 +348,15 @@ const initDefaults = async () => {
         }
       }
 
-      // 2. Ensure News / Schemes
-      const newsCount = await NewsUpdate.countDocuments();
-      if (newsCount === 0) {
-        await NewsUpdate.insertMany(sampleNews);
-        console.log('✅ Default news & schemes seeded');
-      }
+      // 2. Remove legacy News / Schemes items from DB
+      try {
+        await NewsUpdate.deleteMany({});
+      } catch (nErr) {}
 
-      // 3. Ensure Demo Ledgers (Shanti Medico & Patel Pharmacy)
-      for (const demo of demoLedgers) {
-        const existing = await Ledger.findOne({ retailerMobile: demo.retailerMobile });
-        if (!existing || existing.invoices.length === 0) {
-          await Ledger.findOneAndUpdate(
-            { retailerMobile: demo.retailerMobile },
-            { $set: demo },
-            { upsert: true, new: true }
-          );
-          console.log(`✅ Demo ledger seeded: ${demo.shopName} (${demo.retailerMobile})`);
-        }
-      }
+      // 3. Remove static demo Ledgers (Shanti Medico & Patel Pharmacy) if present
+      try {
+        await Ledger.deleteMany({ retailerMobile: { $in: ['9825012345', '9876543210'] } });
+      } catch (lErr) {}
 
       // 4. Ensure Hita user profile has mobile number 8668139528 attached
       try {

@@ -422,17 +422,21 @@ async function buildOrderCreatedEmails(order) {
     { label: 'Grand Total', value: formatInr(order?.grandTotal), bold: true, color: '#0c3d6c' },
   ];
 
+  const isConfirmedPaid = String(order?.paymentStatus || '').toLowerCase() === 'paid' || String(order?.orderStatus || '').toLowerCase() === 'confirmed';
+
   const userMail = order?.retailerEmail
     ? {
         to: order.retailerEmail,
-        subject: `Order Confirmed: ${order.orderNumber} (${formatInr(order.grandTotal)}) — Niyansh Pharma`,
+        subject: `${isConfirmedPaid ? 'Order Confirmed' : 'Order Booked'}: ${order.orderNumber} (${formatInr(order.grandTotal)}) — Niyansh Pharma`,
         html: await renderBrandedEmail({
-          previewText: `Order ${order.orderNumber} booked for ${order.shopName} (${formatInr(order.grandTotal)})`,
-          headerSubtitle: 'Niyansh Pharma • B2B Order Confirmation',
-          bannerText: `ORDER BOOKED: ${order.orderNumber}`,
+          previewText: `Order ${order.orderNumber} ${isConfirmedPaid ? 'confirmed' : 'booked'} for ${order.shopName} (${formatInr(order.grandTotal)})`,
+          headerSubtitle: isConfirmedPaid ? 'Niyansh Pharma • B2B Order Confirmation' : 'Niyansh Pharma • B2B Order Booked',
+          bannerText: `${isConfirmedPaid ? 'ORDER CONFIRMED' : 'ORDER BOOKED'}: ${order.orderNumber}`,
           bannerTone: 'teal',
           greeting: `Thank you, ${order.shopName}!`,
-          introHtml: `Your wholesale order <strong>${escapeHtml(order.orderNumber)}</strong> has been received and logged in our dispatch queue.`,
+          introHtml: isConfirmedPaid
+            ? `Your wholesale order <strong>${escapeHtml(order.orderNumber)}</strong> is confirmed and queued for dispatch.`
+            : `Your wholesale order <strong>${escapeHtml(order.orderNumber)}</strong> has been booked and logged for verification &amp; dispatch.`,
           detailsRows,
           gridSectionTitle: `Order Line Items (${items.length})`,
           gridTable: {
@@ -441,9 +445,9 @@ async function buildOrderCreatedEmails(order) {
             alignRightCols: [2, 3, 4],
           },
           calloutTitle: 'Dispatch & Tracking Note',
-          calloutHtml: 'Once our warehouse packs & dispatches your consignment, you will receive a dedicated dispatch email with your live courier/transport tracking details.',
+          calloutHtml: 'Once your order is confirmed and our warehouse dispatches your consignment, you will receive a dedicated dispatch email with your live courier/transport tracking details.',
           calloutTone: 'blue',
-          ctaText: 'View Order Confirmation & Track',
+          ctaText: 'View Order Status & Track',
           ctaUrl: confirmUrl,
         }),
       }

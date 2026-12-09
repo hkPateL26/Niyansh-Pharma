@@ -30,7 +30,7 @@ const {
   formatDeterministicToolReply,
 } = require('../utils/aiAgentTools');
 
-const GEMINI_MODELS = ['gemini-2.5-flash', 'gemini-3-flash-preview', 'gemini-2.0-flash', 'gemini-3.5-flash-lite', 'gemini-3.5-flash'];
+const GEMINI_MODELS = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-2.5-flash-lite'];
 
 const ALLOWED_IMAGE_MIMES = new Set(['image/jpeg', 'image/jpg', 'image/png', 'image/webp']);
 const MAX_IMAGE_BASE64_LEN = 6 * 1024 * 1024; // ~4.5MB binary
@@ -158,6 +158,9 @@ async function callGemini({
         if (responseMimeType && !useSearch) {
           payload.generationConfig.responseMimeType = responseMimeType;
         }
+        if (model.startsWith('gemini-2.5') && !functionDeclarations && responseMimeType === 'application/json') {
+          payload.generationConfig.thinkingConfig = { thinkingBudget: 0 };
+        }
 
         if (systemInstruction) {
           payload.systemInstruction = {
@@ -172,7 +175,7 @@ async function callGemini({
         }
 
         const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), 22000);
+        const timeoutId = setTimeout(() => controller.abort(), 14000);
 
         const res = await fetch(url, {
           method: 'POST',
@@ -1438,7 +1441,7 @@ router.post('/extract-hero-slide', protect, adminOnly, async (req, res) => {
           ],
         },
       ],
-      maxOutputTokens: 700,
+      maxOutputTokens: 1400,
       temperature: 0.15,
       enableWebSearch: false,
       responseMimeType: 'application/json',

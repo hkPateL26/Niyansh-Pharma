@@ -276,7 +276,9 @@ export const en = {
     "emptyDesc": "Add medicines, surgical supplies, or trade scheme packs from the catalog before proceeding to checkout."
   },
   "orderConfirm": {
-    "badge": "Wholesale Order Confirmed"
+    "badge": "Wholesale Order Confirmed",
+    "badgeConfirmed": "Wholesale Order Confirmed",
+    "badgeBooked": "Wholesale Order Booked"
   },
   "auth": {
     "loginTitle": "Chemist & Hospital Login",

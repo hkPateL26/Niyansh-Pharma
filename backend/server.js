@@ -1,5 +1,7 @@
 const express = require('express');
 const cors = require('cors');
+const helmet = require('helmet');
+const rateLimit = require('express-rate-limit');
 const path = require('path');
 const fs = require('fs');
 const dotenv = require('dotenv');
@@ -17,8 +19,62 @@ connectDB()
 
 const app = express();
 
+// Trust first proxy (Cloudflare / GoDaddy Passenger / Apache) for accurate client IPs
+app.set('trust proxy', 1);
+app.disable('x-powered-by');
+
+// Security headers (Helmet)
+app.use(
+  helmet({
+    contentSecurityPolicy: false,
+    crossOriginResourcePolicy: { policy: 'cross-origin' },
+  })
+);
+
+// Strict CORS origin whitelist
+const allowedOrigins = new Set([
+  'https://niyanshpharma.com',
+  'https://www.niyanshpharma.com',
+  'http://niyanshpharma.com',
+  'http://www.niyanshpharma.com',
+  'http://localhost:5173',
+  'http://127.0.0.1:5173',
+  'http://localhost:5001',
+  'http://127.0.0.1:5001',
+  ...(process.env.ALLOWED_ORIGINS
+    ? process.env.ALLOWED_ORIGINS.split(',').map((o) => o.trim()).filter(Boolean)
+    : []),
+]);
+
+const isAllowedOrigin = (origin) => {
+  if (!origin) return true;
+  if (allowedOrigins.has(origin)) return true;
+  try {
+    const parsed = new URL(origin);
+    if (parsed.hostname === 'niyanshpharma.com' || parsed.hostname.endsWith('.niyanshpharma.com')) {
+      return true;
+    }
+    if (
+      process.env.NODE_ENV !== 'production' &&
+      (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1')
+    ) {
+      return true;
+    }
+  } catch {
+    return false;
+  }
+  return false;
+};
+
 // Middlewares
-app.use(cors());
+app.use(
+  cors({
+    origin: (origin, callback) => callback(null, isAllowedOrigin(origin)),
+    credentials: true,
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization', 'x-sync-api-key', 'X-Requested-With'],
+  })
+);
 app.use(express.json({ limit: '50mb' }));
 app.use(express.urlencoded({ extended: true, limit: '50mb' }));
 
@@ -36,6 +92,58 @@ app.use('/api/uploads', express.static(uploadDir));
 
 // Centralized API router (supports both /api/* and root /* if Passenger strips PassengerBaseURI "/api")
 const apiRouter = express.Router();
+
+const shouldSkipRateLimit = () => process.env.NODE_ENV === 'test';
+
+const getClientIpKey = (req) => {
+  const cfIp = req.headers['cf-connecting-ip'];
+  if (cfIp && typeof cfIp === 'string') return cfIp.trim();
+  const xff = req.headers['x-forwarded-for'];
+  if (xff && typeof xff === 'string') return xff.split(',')[0].trim();
+  return req.ip || req.socket?.remoteAddress || 'unknown';
+};
+
+const apiLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 500,
+  standardHeaders: true,
+  legacyHeaders: false,
+  validate: false,
+  keyGenerator: getClientIpKey,
+  skip: shouldSkipRateLimit,
+  message: { message: 'Too many requests from this IP, please try again shortly.' },
+});
+
+const authLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 30,
+  skipSuccessfulRequests: true,
+  standardHeaders: true,
+  legacyHeaders: false,
+  validate: false,
+  keyGenerator: getClientIpKey,
+  skip: shouldSkipRateLimit,
+  message: { message: 'Too many failed authentication attempts. Please wait 15 minutes and try again.' },
+});
+
+const publicFormLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 25,
+  standardHeaders: true,
+  legacyHeaders: false,
+  validate: false,
+  keyGenerator: getClientIpKey,
+  skip: (req) => shouldSkipRateLimit() || req.method === 'GET' || req.method === 'OPTIONS',
+  message: { message: 'Too many submissions from this IP. Please try again in a few minutes.' },
+});
+
+apiRouter.use(apiLimiter);
+apiRouter.use('/users/login', authLimiter);
+apiRouter.use('/users/forgot-password', authLimiter);
+apiRouter.use('/users/reset-password', authLimiter);
+apiRouter.use('/users/verify-otp', authLimiter);
+apiRouter.use('/enquiries', publicFormLimiter);
+apiRouter.use('/careers', publicFormLimiter);
 
 // Database readiness & cache-busting middleware for all API routes
 let isDefaultsInitialized = false;
@@ -67,7 +175,7 @@ apiRouter.use('/products', require('./routes/productRoutes'));
 apiRouter.use('/companies', require('./routes/companyRoutes'));
 apiRouter.use('/orders', require('./routes/orderRoutes'));
 apiRouter.use('/ledger', require('./routes/ledgerRoutes'));
-apiRouter.use('/news', require('./routes/newsRoutes'));
+apiRouter.get('/news', (req, res) => res.json({ success: true, news: [], data: [] }));
 apiRouter.use('/enquiries', require('./routes/enquiryRoutes'));
 apiRouter.use('/careers', require('./routes/careerRoutes'));
 apiRouter.use('/users', require('./routes/userRoutes'));

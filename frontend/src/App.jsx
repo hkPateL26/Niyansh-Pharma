@@ -73,7 +73,6 @@ const Career = lazyWithRetry(() => import('./pages/Career'));
 const Partner = lazyWithRetry(() => import('./pages/Partner'));
 const Supplier = lazyWithRetry(() => import('./pages/Supplier'));
 const Manufacturing = lazyWithRetry(() => import('./pages/Manufacturing'));
-const NewsFeed = lazyWithRetry(() => import('./pages/NewsFeed'));
 const QuickOrder = lazyWithRetry(() => import('./pages/QuickOrder'));
 const OutstandingLedger = lazyWithRetry(() => import('./pages/OutstandingLedger'));
 const RetailerDashboard = lazyWithRetry(() => import('./pages/RetailerDashboard'));
@@ -681,8 +680,8 @@ function AppContent() {
               <Route path="/companies/:id" element={<CompanyDetail addToCart={addToCart} />} />
               <Route path="/manufacturers" element={<Navigate to="/companies" replace />} />
               <Route path="/brands" element={<Navigate to="/companies" replace />} />
-              <Route path="/news" element={<NewsFeed />} />
-              <Route path="/schemes" element={<NewsFeed />} />
+              <Route path="/news" element={<Navigate to="/" replace />} />
+              <Route path="/schemes" element={<Navigate to="/" replace />} />
               <Route path="/dashboard" element={<ProtectedRoute><RetailerDashboard reorderToCart={reorderItemsToCart} /></ProtectedRoute>} />
               <Route path="/my-orders" element={<ProtectedRoute><RetailerDashboard reorderToCart={reorderItemsToCart} /></ProtectedRoute>} />
               <Route path="/portal" element={<ProtectedRoute><RetailerDashboard reorderToCart={reorderItemsToCart} /></ProtectedRoute>} />

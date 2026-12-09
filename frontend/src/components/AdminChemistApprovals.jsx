@@ -537,24 +537,6 @@ export default function AdminChemistApprovals({ token, showNotification, onChemi
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
-          <button
-            type="button"
-            onClick={() => setShowEmailGateway((prev) => !prev)}
-            className="btn btn-outline"
-            style={{
-              padding: '8px 14px',
-              fontSize: '0.84rem',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '6px',
-              borderColor: emailWarningBanner ? '#f59e0b' : undefined,
-              color: emailWarningBanner ? '#b45309' : undefined,
-            }}
-          >
-            <Mail size={15} />
-            <span>Email Gateway</span>
-          </button>
-
           <button 
             onClick={fetchChemists}
             className="btn btn-outline"
@@ -565,131 +547,6 @@ export default function AdminChemistApprovals({ token, showNotification, onChemi
           </button>
         </div>
       </div>
-
-      {(emailWarningBanner || showEmailGateway) && (
-        <div
-          className="card"
-          style={{
-            padding: '18px 20px',
-            border: emailWarningBanner ? '1.5px solid rgba(245, 158, 11, 0.55)' : '1px solid var(--border-light, #e2e8f0)',
-            backgroundColor: emailWarningBanner ? 'rgba(245, 158, 11, 0.06)' : undefined,
-          }}
-        >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '12px', flexWrap: 'wrap' }}>
-            <div>
-              <div style={{ fontWeight: '800', fontSize: '0.96rem', color: 'var(--text-dark)', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <Mail size={16} color={emailWarningBanner ? '#d97706' : '#0f766e'} />
-                <span>Transactional Email Delivery Gateway (Registration, Approval &amp; Rejection Mails)</span>
-              </div>
-              {emailWarningBanner ? (
-                <div style={{ fontSize: '0.82rem', color: '#b45309', marginTop: '4px', fontWeight: '600' }}>
-                  Last server mail error: {emailWarningBanner}. GoDaddy Node.js containers block SMTP Port 465 (`EACCES`) — configure an HTTPS API key below (Brevo or Resend over Port 443) or HTTPS Relay URL so every email delivers reliably.
-                </div>
-              ) : (
-                <div style={{ fontSize: '0.82rem', color: 'var(--text-medium)', marginTop: '4px' }}>
-                  {emailConfig.diagnostics?.lastSuccessAt
-                    ? `Last delivered via ${emailConfig.diagnostics.lastMethod} at ${new Date(emailConfig.diagnostics.lastSuccessAt).toLocaleString('en-IN')}`
-                    : 'Configure Brevo, Resend, or an HTTPS Mail Relay (Port 443) for guaranteed email delivery.'}
-                </div>
-              )}
-            </div>
-            <button
-              type="button"
-              onClick={() => setShowEmailGateway((prev) => !prev)}
-              className="btn btn-outline btn-sm"
-            >
-              {showEmailGateway ? 'Hide Setup' : 'Configure Gateway'}
-            </button>
-          </div>
-
-          {showEmailGateway && (
-            <form onSubmit={handleSaveEmailConfig} style={{ marginTop: '14px', paddingTop: '14px', borderTop: '1px solid var(--border-light, #e2e8f0)', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '12px' }}>
-              <div>
-                <label style={{ display: 'block', fontSize: '0.76rem', fontWeight: '700', marginBottom: '4px', color: 'var(--text-medium)' }}>Delivery Mode</label>
-                <select
-                  value={emailConfig.provider}
-                  onChange={(e) => setEmailConfig((p) => ({ ...p, provider: e.target.value }))}
-                  style={{ width: '100%', padding: '8px 10px', borderRadius: '8px', border: '1px solid var(--border-medium)', backgroundColor: 'var(--bg-input)', color: 'var(--text-dark)', fontSize: '0.85rem' }}
-                >
-                  <option value="auto">Auto (HTTPS API first, SMTP fallback)</option>
-                  <option value="brevo">Brevo HTTPS API (Port 443)</option>
-                  <option value="resend">Resend HTTPS API (Port 443)</option>
-                  <option value="relay">HTTPS Relay / Webhook URL</option>
-                  <option value="smtp">SMTP Only</option>
-                </select>
-              </div>
-
-              <div>
-                <label style={{ display: 'block', fontSize: '0.76rem', fontWeight: '700', marginBottom: '4px', color: 'var(--text-medium)' }}>
-                  Brevo API Key {emailConfig.hasBrevoKey ? `(${emailConfig.brevoKeyMasked})` : '(Recommended)'}
-                </label>
-                <input
-                  type="password"
-                  placeholder={emailConfig.hasBrevoKey ? 'Saved (paste to replace)' : 'xkeysib-...'}
-                  value={emailConfig.brevoApiKey}
-                  onChange={(e) => setEmailConfig((p) => ({ ...p, brevoApiKey: e.target.value }))}
-                  style={{ width: '100%', padding: '8px 10px', borderRadius: '8px', border: '1px solid var(--border-medium)', backgroundColor: 'var(--bg-input)', color: 'var(--text-dark)', fontSize: '0.85rem' }}
-                />
-              </div>
-
-              <div>
-                <label style={{ display: 'block', fontSize: '0.76rem', fontWeight: '700', marginBottom: '4px', color: 'var(--text-medium)' }}>
-                  Resend API Key {emailConfig.hasResendKey ? `(${emailConfig.resendKeyMasked})` : '(Optional)'}
-                </label>
-                <input
-                  type="password"
-                  placeholder={emailConfig.hasResendKey ? 'Saved (paste to replace)' : 're_...'}
-                  value={emailConfig.resendApiKey}
-                  onChange={(e) => setEmailConfig((p) => ({ ...p, resendApiKey: e.target.value }))}
-                  style={{ width: '100%', padding: '8px 10px', borderRadius: '8px', border: '1px solid var(--border-medium)', backgroundColor: 'var(--bg-input)', color: 'var(--text-dark)', fontSize: '0.85rem' }}
-                />
-              </div>
-
-              <div>
-                <label style={{ display: 'block', fontSize: '0.76rem', fontWeight: '700', marginBottom: '4px', color: 'var(--text-medium)' }}>HTTPS Relay / Apps Script URL</label>
-                <input
-                  type="url"
-                  placeholder="https://script.google.com/macros/s/.../exec"
-                  value={emailConfig.relayUrl || ''}
-                  onChange={(e) => setEmailConfig((p) => ({ ...p, relayUrl: e.target.value }))}
-                  style={{ width: '100%', padding: '8px 10px', borderRadius: '8px', border: '1px solid var(--border-medium)', backgroundColor: 'var(--bg-input)', color: 'var(--text-dark)', fontSize: '0.85rem' }}
-                />
-              </div>
-
-              <div>
-                <label style={{ display: 'block', fontSize: '0.76rem', fontWeight: '700', marginBottom: '4px', color: 'var(--text-medium)' }}>Admin Alert Email (Info Inbox)</label>
-                <input
-                  type="email"
-                  value={emailConfig.superAdminEmail || ''}
-                  onChange={(e) => setEmailConfig((p) => ({ ...p, superAdminEmail: e.target.value }))}
-                  style={{ width: '100%', padding: '8px 10px', borderRadius: '8px', border: '1px solid var(--border-medium)', backgroundColor: 'var(--bg-input)', color: 'var(--text-dark)', fontSize: '0.85rem' }}
-                />
-              </div>
-
-              <div>
-                <label style={{ display: 'block', fontSize: '0.76rem', fontWeight: '700', marginBottom: '4px', color: 'var(--text-medium)' }}>Test Recipient Email</label>
-                <input
-                  type="email"
-                  placeholder="haripatel267998@gmail.com"
-                  value={testEmailTo}
-                  onChange={(e) => setTestEmailTo(e.target.value)}
-                  style={{ width: '100%', padding: '8px 10px', borderRadius: '8px', border: '1px solid var(--border-medium)', backgroundColor: 'var(--bg-input)', color: 'var(--text-dark)', fontSize: '0.85rem' }}
-                />
-              </div>
-
-              <div style={{ gridColumn: '1 / -1', display: 'flex', gap: '10px', flexWrap: 'wrap', alignItems: 'center', marginTop: '4px' }}>
-                <button type="submit" disabled={savingEmailConfig} className="btn btn-primary" style={{ padding: '8px 18px', fontSize: '0.84rem', fontWeight: '700' }}>
-                  {savingEmailConfig ? 'Saving...' : 'Save Gateway Settings'}
-                </button>
-                <button type="button" onClick={handleTestEmail} disabled={testingEmail} className="btn btn-outline" style={{ padding: '8px 16px', fontSize: '0.84rem', fontWeight: '700', display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-                  <Send size={14} className={testingEmail ? 'animate-spin' : ''} />
-                  {testingEmail ? 'Testing...' : 'Send Test Email'}
-                </button>
-              </div>
-            </form>
-          )}
-        </div>
-      )}
 
       {/* KPI Stats Cards */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 210px), 1fr))', gap: '14px' }}>
@@ -797,7 +654,7 @@ export default function AdminChemistApprovals({ token, showNotification, onChemi
       )}
 
       {/* Chemist Registrations Roster */}
-      <div ref={rosterAnimRef} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+      <div ref={rosterAnimRef} style={{ display: 'flex', flexDirection: 'column', gap: '16px', maxHeight: '620px', overflowY: 'auto', paddingRight: '4px' }}>
         {loading ? (
           <div className="card" style={{ padding: '60px 20px', textAlign: 'center', color: 'var(--text-medium)' }}>
             <RefreshCw size={28} className="animate-spin" style={{ margin: '0 auto 12px', display: 'block', color: 'var(--primary-blue)' }} />

@@ -5113,21 +5113,14 @@ html[lang="gu"] .nav-link, html[lang="hi"] .nav-link {
   }
 }
 
-/* Adaptive Dashboard Metrics Grid */
+/* Adaptive Dashboard Metrics Grid (1 full-width column on phones, 2 on tablets, 4 on desktop) */
 .dashboard-metrics-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
+  grid-template-columns: 1fr;
+  gap: 12px;
 }
 
-@media (max-width: 340px) {
-  .dashboard-metrics-grid {
-    grid-template-columns: 1fr;
-    gap: 10px;
-  }
-}
-
-@media (min-width: 540px) {
+@media (min-width: 580px) {
   .dashboard-metrics-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 14px;
@@ -5325,7 +5318,6 @@ html[lang="gu"] .nav-link, html[lang="hi"] .nav-link {
     width: calc(100vw - 16px) !important;
     max-width: calc(100vw - 16px) !important;
     margin: 0 auto !important;
-    padding: 0 !important;
     border-radius: 14px !important;
   }
 
@@ -5671,7 +5663,7 @@ html[lang="gu"] .nav-link, html[lang="hi"] .nav-link {
 /* CARDS GRID VIEW */
 .admin-cards-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
   gap: 16px;
   width: 100%;
 }
@@ -7548,5 +7540,130 @@ html, body {
   .np-spec-bar,
   .np-metric-bar {
     transform: scaleX(1) !important;
+  }
+}
+
+/* ============================================================
+   GLOBAL ANDROID & iPHONE PWA NATIVE RESPONSIVE LAYER
+   ============================================================ */
+html,
+body,
+#root {
+  max-width: 100%;
+  overflow-x: clip;
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  overscroll-behavior-y: contain;
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+}
+
+button,
+a,
+[role="button"],
+.tappable {
+  touch-action: manipulation;
+}
+
+button,
+[role="button"] {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* Prevent iOS Safari auto-zoom on input focus without breaking accessibility zoom */
+@media (pointer: coarse) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+}
+
+/* Tactile press feedback on touch & prevent sticky hover */
+@media (hover: none) and (pointer: coarse) {
+  button:active:not(:disabled),
+  a:active,
+  [role="button"]:active {
+    transform: scale(0.985);
+    transition: transform 0.1s ease-out;
+  }
+}
+
+@media (max-width: 560px) {
+  .np-auth-card {
+    padding: 18px 16px !important;
+    border-radius: 16px !important;
+    max-height: min(92dvh, calc(100dvh - 16px)) !important;
+  }
+
+  .admin-login-card {
+    padding: 22px 18px !important;
+    border-radius: 16px !important;
+  }
+
+  .retailer-hero-banner {
+    padding: 18px 0 !important;
+  }
+
+  .retailer-hero-actions {
+    width: 100%;
+  }
+
+  .retailer-hero-actions > a,
+  .retailer-hero-actions > button {
+    flex: 1 1 140px;
+  }
+
+  .retailer-tabs-bar {
+    width: 100% !important;
+  }
+
+  /* Ensure tables & wide containers scroll smoothly inside cards instead of breaking page width */
+  .card,
+  .admin-card,
+  .dashboard-kpi-card {
+    max-width: 100%;
+    min-width: 0;
+  }
+}
+
+/* Clean Rock-Solid Slide-Over Mobile Drawer (No Vaul Transform Drift) */
+.np-clean-side-drawer {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: min(86vw, 340px);
+  max-width: 100vw;
+  height: 100dvh;
+  background: var(--bg-card, #ffffff);
+  color: var(--text-dark, #0f172a);
+  border-left: 1px solid var(--border-light, #e2e8f0);
+  box-shadow: -10px 0 40px rgba(8, 17, 31, 0.28);
+  padding: max(14px, env(safe-area-inset-top, 14px)) max(14px, env(safe-area-inset-right, 14px)) calc(24px + env(safe-area-inset-bottom, 12px)) 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  box-sizing: border-box;
+  z-index: 10070;
+  animation: npSlideInRight 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes npSlideInRight {
+  from { transform: translateX(100%); }
+  to { transform: translateX(0); }
+}
+
+@media (max-width: 900px) {
+  .checkout-grid {
+    grid-template-columns: 1fr !important;
+    gap: 16px !important;
   }
 }

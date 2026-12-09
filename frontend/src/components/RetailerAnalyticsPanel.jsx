@@ -38,6 +38,7 @@ export default function RetailerAnalyticsPanel({ orders = [], ledger = {} }) {
     const safeOrders = Array.isArray(orders) ? orders : [];
     safeOrders.forEach((order) => {
       if (!order || typeof order !== 'object') return;
+      if (String(order.orderStatus || '').toLowerCase() === 'cancelled') return;
       const rawDate = order.createdAt || order.orderDate || order.date;
       if (!rawDate) return;
       const d = new Date(rawDate);
@@ -59,7 +60,13 @@ export default function RetailerAnalyticsPanel({ orders = [], ledger = {} }) {
     const creditLimit = Math.max(1, Number(ledger?.creditLimit) || 100000);
     const available = Math.max(0, creditLimit - outstanding);
     const safePayments = Array.isArray(ledger?.payments) ? ledger.payments : [];
-    const totalPaid = safePayments.reduce((sum, p) => sum + (Number(p?.amount) || 0), 0);
+    const totalPaid = safePayments.reduce((sum, p) => {
+      const st = String(p?.status || 'Cleared');
+      if (st === 'Cleared' || st === 'Paid') {
+        return sum + (Number(p?.amount) || 0);
+      }
+      return sum;
+    }, 0);
 
     return [
       { name: 'Available Credit', value: available },

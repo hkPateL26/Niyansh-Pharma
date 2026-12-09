@@ -1597,3 +1597,105 @@ body.dark-theme.standalone-pwa .np-ios-statusbar-cap {
   font-weight: 700;
   cursor: pointer;
 }
+
+/* Mobile responsiveness pass */
+@media (max-width: 768px) {
+  /* 1. Prevent fixed-minimum inline grids from overflowing 320px-360px screens */
+  .new-launch-spotlight-section > .container > div:last-child,
+  .admin-main-scroll-pane [style*="minmax(320px"],
+  .admin-main-scroll-pane [style*="minmax(280px"],
+  .admin-modal-card [style*="minmax(280px"],
+  .admin-modal-card [style*="minmax(260px"],
+  .container [style*="minmax(280px"] {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+
+  /* 2. Prevent flex/grid children & long strings (emails, GSTIN, batch IDs) from forcing horizontal scroll */
+  .card > *,
+  .admin-card > *,
+  .dashboard-kpi-card > *,
+  .np-analytics-card > *,
+  .np-modal-shell > *,
+  .checkout-grid > *,
+  .detail-layout > *,
+  .contact-layout > *,
+  .responsive-split-layout > *,
+  .leaflet-container {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .card p,
+  .card h1,
+  .card h2,
+  .card h3,
+  .card h4,
+  .np-modal-shell p,
+  .np-modal-shell td,
+  .np-modal-shell th {
+    overflow-wrap: anywhere;
+  }
+
+  /* 3. ProductDetail sticky buybar safe-area & PWA/floating-widget clearance */
+  .np-sticky-buybar {
+    left: max(12px, env(safe-area-inset-left, 12px));
+    right: max(12px, env(safe-area-inset-right, 12px));
+    bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+    padding: 10px 12px;
+  }
+
+  body.standalone-pwa .np-sticky-buybar {
+    bottom: calc(74px + env(safe-area-inset-bottom, 0px));
+  }
+
+  body:has(.np-sticky-buybar.is-visible) .ai-smart-trigger-btn,
+  body:has(.np-sticky-buybar.is-visible) .floating-b2b-widget {
+    bottom: calc(88px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+
+  body.standalone-pwa:has(.np-sticky-buybar.is-visible) .ai-smart-trigger-btn,
+  body.standalone-pwa:has(.np-sticky-buybar.is-visible) .floating-b2b-widget {
+    bottom: calc(146px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+
+  /* 4. Primary PWA subheader touch targets >= 44px */
+  .np-pwa-subbar {
+    min-height: 48px;
+    height: auto;
+  }
+
+  .np-pwa-back-btn,
+  .np-pwa-icon-btn {
+    min-height: 44px;
+  }
+
+  .np-pwa-icon-btn {
+    width: 44px;
+    height: 44px;
+  }
+}
+
+/* 5. Short-height & mobile landscape viewport safeguards (e.g. 667x375, 844x390) */
+@media (max-width: 900px) and (max-height: 500px) {
+  .np-modal-shell,
+  .modal-dialog,
+  .admin-modal-card {
+    max-height: calc(100dvh - 16px) !important;
+    overflow-y: auto;
+  }
+
+  .ai-chat-window {
+    height: calc(100dvh - 20px) !important;
+    max-height: calc(100dvh - 20px) !important;
+  }
+
+  .np-vaul-drawer,
+  .np-filter-vaul-drawer,
+  .quickorder-bottom-sheet-panel {
+    max-height: 92dvh !important;
+  }
+
+  .mobile-bottom-nav {
+    height: calc(50px + env(safe-area-inset-bottom, 0px));
+  }
+}

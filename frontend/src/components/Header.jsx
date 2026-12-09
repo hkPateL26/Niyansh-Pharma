@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
-import { Drawer } from 'vaul';
 import { 
   ShoppingBag, Search, Phone, Mail, ChevronDown, ChevronRight, Menu, X, User, LogOut, LogIn, ShieldCheck, FileText, Zap,
   Package, Flame, CreditCard, Factory, Handshake, Users, PhoneCall, Shield,
@@ -53,25 +53,28 @@ function Header({
   // Dedicated Admin Header Profile & Control States
   const [adminUser, setAdminUser] = useState(() => {
     try {
+      const token = localStorage.getItem('niyansh_admin_token');
       const saved = localStorage.getItem('niyansh_admin_user');
-      return saved ? JSON.parse(saved) : null;
+      return token && saved ? JSON.parse(saved) : null;
     } catch (_) {
       return null;
     }
   });
   const [isAdminProfileOpen, setIsAdminProfileOpen] = useState(false);
-  const [isAdminRefreshing, setIsAdminRefreshing] = useState(false);
   const adminDropdownRef = useRef(null);
 
   useEffect(() => {
     const handleAdminUserUpdate = (e) => {
-      if (e && e.detail) {
-        setAdminUser(e.detail);
+      if (e && 'detail' in e) {
+        setAdminUser(e.detail || null);
       } else {
         try {
+          const token = localStorage.getItem('niyansh_admin_token');
           const saved = localStorage.getItem('niyansh_admin_user');
-          setAdminUser(saved ? JSON.parse(saved) : null);
-        } catch (_) {}
+          setAdminUser(token && saved ? JSON.parse(saved) : null);
+        } catch (_) {
+          setAdminUser(null);
+        }
       }
     };
     window.addEventListener('admin:user-updated', handleAdminUserUpdate);
@@ -250,70 +253,27 @@ function Header({
         borderBottom: '1px solid var(--border-light, #e2e8f0)' 
       }}>
         <div className="np-ios-statusbar-cap" aria-hidden="true" />
-        <div className="container" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '6px 16px', minHeight: '58px', gap: '16px' }}>
-          {/* Brand Logo & Compliance Badges */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
-            <Link to="/admin" aria-label="Niyansh Pharma Admin Console" style={{ display: 'flex', alignItems: 'center', textDecoration: 'none' }}>
+        <div className="main-header" style={{ borderBottom: 'none' }}>
+          <div className="container main-header-content" style={{ gap: '16px' }}>
+            {/* Brand Logo */}
+            <Link to="/admin" className="logo-container" aria-label="Niyansh Pharma Admin Console" style={{ textDecoration: 'none' }}>
               <img 
                 src={headerLogo} 
                 alt="Niyansh Pharma" 
                 className="header-brand-logo"
-                style={{ height: '56px', width: 'auto', maxWidth: '180px', display: 'block', objectFit: 'contain' }} 
               />
             </Link>
-            <div className="admin-header-licenses" style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.72rem', color: 'var(--text-medium)' }}>
-              <span style={{ backgroundColor: 'rgba(12, 61, 108, 0.05)', border: '1px solid var(--border-light)', padding: '3px 8px', borderRadius: '6px', fontWeight: '600' }} title="Drug License: 20B GJ-RJT-264618, 21B GJ-RJT-264619">
-                D.L.: 20B / 21B
-              </span>
-              <span style={{ backgroundColor: 'rgba(12, 61, 108, 0.05)', border: '1px solid var(--border-light)', padding: '3px 8px', borderRadius: '6px', fontWeight: '600' }} title="GSTIN: 24BVXPP6108F2Z7">
-                GSTIN: 24BVXPP6108F2Z7
-              </span>
-              <span style={{ backgroundColor: 'rgba(12, 61, 108, 0.05)', border: '1px solid var(--border-light)', padding: '3px 8px', borderRadius: '6px', fontWeight: '600' }} title="Food Safety License: 20726030000567">
-                FSSAI: 20726030000567
-              </span>
-            </div>
-          </div>
 
-          {/* Right Action Controls: Refresh (Icon Only), Language, Theme & Admin Profile Dropdown */}
+            {/* Right Action Controls: Language, Theme & Admin Profile Dropdown */}
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-            {/* Header Refresh Button - Strictly ICON ONLY */}
-            <button
-              type="button"
-              onClick={() => {
-                setIsAdminRefreshing(true);
-                window.dispatchEvent(new CustomEvent('admin:refresh-data'));
-                setTimeout(() => setIsAdminRefreshing(false), 800);
-              }}
-              title="Refresh Live Data"
-              aria-label="Refresh Live Data"
-              style={{
-                width: '38px',
-                height: '38px',
-                borderRadius: '50%',
-                border: '1px solid var(--border-light, #e2e8f0)',
-                backgroundColor: 'var(--bg-surface, #ffffff)',
-                color: 'var(--text-dark, #1e293b)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                cursor: 'pointer',
-                transition: 'all 0.2s ease',
-                boxShadow: '0 1px 3px rgba(0,0,0,0.04)'
-              }}
-            >
-              <RefreshCw size={17} className={isAdminRefreshing ? 'animate-spin' : ''} />
-            </button>
-
             <LanguageSelector />
             <ThemeToggle />
 
-            {/* Admin Profile Pill & Hover Dropdown */}
+            {/* Admin Profile Pill & Click Dropdown */}
             {adminUser && (
               <div 
                 ref={adminDropdownRef} 
                 style={{ position: 'relative' }}
-                onMouseEnter={() => setIsAdminProfileOpen(true)}
-                onMouseLeave={() => setIsAdminProfileOpen(false)}
               >
                 <button
                   type="button"
@@ -351,7 +311,7 @@ function Header({
                     }}
                   />
                   <div className="admin-header-profile-text" style={{ textAlign: 'left', display: 'flex', flexDirection: 'column' }}>
-                    <span style={{ fontSize: '0.82rem', fontWeight: '700', color: isDark ? '#f8fafc' : '#1e293b', lineHeight: 1.1, maxWidth: '120px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    <span style={{ fontSize: '0.82rem', fontWeight: '700', color: isDark ? '#f8fafc' : '#1e293b', lineHeight: 1.1, maxWidth: '220px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                       {adminUser?.name || ((adminUser?.role === 'superadmin' || adminUser?.email === 'info@niyanshpharma.com') ? 'Super Admin' : 'Admin')}
                     </span>
                     <span style={{
@@ -481,6 +441,7 @@ function Header({
               </div>
             )}
           </div>
+          </div>
         </div>
       </header>
     );
@@ -496,8 +457,8 @@ function Header({
         <div className="np-ios-statusbar-cap" aria-hidden="true" />
         
         {/* Main Workstation Header Bar - STRICT SINGLE LINE ENTERPRISE B2B BAR */}
-        <div style={{ backgroundColor: 'var(--bg-surface)', borderBottom: '1px solid var(--border-light)', padding: '6px 16px' }}>
-          <div className="container np-b2b-header-row" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', flexWrap: 'nowrap', minHeight: '56px' }}>
+        <div className="main-header">
+          <div className="container main-header-content np-b2b-header-row" style={{ gap: '12px', flexWrap: 'nowrap' }}>
             
             {/* Top Row on Mobile: Logo (Left) + Cart, Theme, Hamburger (Right) */}
             <div className="hide-desktop" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%', gap: '8px' }}>
@@ -510,38 +471,13 @@ function Header({
                 />
               </Link>
 
-              {/* Mobile Action Controls: Cart Pill, Theme Toggle & Hamburger */}
+              {/* Mobile Action Controls: Theme Toggle & Hamburger */}
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
-                <button
-                  type="button"
-                  onClick={onOpenCart}
-                  aria-label={`Open Wholesale Cart (${cartCount} items)`}
-                  style={{
-                    height: '38px',
-                    padding: cartCount > 0 ? '0 10px' : '0 9px',
-                    boxSizing: 'border-box',
-                    borderRadius: '10px',
-                    border: cartCount > 0 ? '1.5px solid #ea580c' : '1.5px solid var(--border-light)',
-                    backgroundColor: cartCount > 0 ? '#ea580c' : 'var(--bg-surface-alt)',
-                    color: cartCount > 0 ? '#ffffff' : 'var(--text-dark)',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: '5px',
-                    fontSize: '0.78rem',
-                    fontWeight: '800',
-                    cursor: 'pointer'
-                  }}
-                >
-                  <ShoppingBag size={16} />
-                  <span>{cartCount}</span>
-                </button>
-
                 <ThemeToggle />
 
                 <button 
                   className="mobile-menu-btn" 
-                  onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
+                  onClick={(e) => { e.currentTarget.blur(); setIsMobileMenuOpen(!isMobileMenuOpen); }}
                   aria-label={isMobileMenuOpen ? "Close menu" : "Open menu"}
                   aria-expanded={isMobileMenuOpen}
                   style={{ 
@@ -565,12 +501,11 @@ function Header({
 
             {/* Left: Brand Logo on Desktop */}
             <div className="hide-mobile" style={{ display: 'flex', alignItems: 'center', flexShrink: 0 }}>
-              <Link to="/dashboard" aria-label="Niyansh Pharma B2B Dashboard" style={{ display: 'flex', alignItems: 'center', textDecoration: 'none' }}>
+              <Link to="/dashboard" className="logo-container" aria-label="Niyansh Pharma B2B Dashboard" style={{ textDecoration: 'none' }}>
                 <img 
                   src={headerLogo} 
                   alt="Niyansh Pharma" 
                   className="header-brand-logo"
-                  style={{ height: '56px', width: 'auto', maxWidth: '180px', display: 'block', objectFit: 'contain' }} 
                 />
               </Link>
             </div>
@@ -803,32 +738,6 @@ function Header({
                 <span>Credit: ₹1.00L</span>
               </div>
 
-              {/* Wholesale Cart Button */}
-              <button 
-                onClick={onOpenCart}
-                style={{
-                  height: '38px',
-                  boxSizing: 'border-box',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '6px',
-                  backgroundColor: cartCount > 0 ? '#ea580c' : 'var(--bg-surface-alt, #f8fafc)',
-                  color: cartCount > 0 ? '#ffffff' : 'var(--text-dark)',
-                  border: cartCount > 0 ? '1.5px solid #ea580c' : '1.5px solid var(--border-light, #e2e8f0)',
-                  borderRadius: '8px',
-                  padding: '0 14px',
-                  cursor: 'pointer',
-                  fontWeight: '700',
-                  fontSize: '0.80rem',
-                  whiteSpace: 'nowrap',
-                  transition: 'transform 0.16s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.18s ease'
-                }}
-                title={`Wholesale Cart (${cartCount} items)`}
-              >
-                <ShoppingBag size={15} />
-                <span>Cart ({cartCount})</span>
-              </button>
-
               {/* Single Theme Toggle Button (Light ☀️ / Dark 🌙 Only) */}
               <ThemeToggle />
 
@@ -923,14 +832,6 @@ function Header({
                       style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '10px 16px', fontSize: '0.85rem', color: 'var(--text-dark)', textDecoration: 'none', fontWeight: '600', borderBottom: '1px solid var(--border-light, #f1f5f9)' }}
                     >
                       <Package size={16} color="#6366f1" /> <span>{t('nav.wholesaleCatalog', 'Wholesale Catalog & PTR')}</span>
-                    </Link>
-
-                    <Link 
-                      to="/news" 
-                      onClick={() => setIsUserMenuOpen(false)}
-                      style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '10px 16px', fontSize: '0.85rem', color: 'var(--text-dark)', textDecoration: 'none', fontWeight: '600', borderBottom: '1px solid var(--border-light, #f1f5f9)' }}
-                    >
-                      <Tag size={16} color="#f59e0b" /> <span>{t('nav.marginSchemes', 'Schemes & Deals (10+1 & 15+2)')}</span>
                     </Link>
 
                     <a 
@@ -1031,7 +932,7 @@ function Header({
                 type="text"
                 className="no-uppercase header-search-input"
                 data-no-uppercase="true"
-                placeholder="Search medicines, compositions... (Ctrl+K)"
+                placeholder="Search medicines & salts..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 style={{
@@ -1082,25 +983,21 @@ function Header({
           </div>
         </div>
 
-        {/* Chemist Mobile Drawer (Native Swipeable Vaul Sheet) */}
-        <Drawer.Root
-          direction="right"
-          open={isMobileMenuOpen}
-          onOpenChange={setIsMobileMenuOpen}
-          shouldScaleBackground={false}
-        >
-          <Drawer.Portal>
-            <Drawer.Overlay className="np-vaul-overlay np-vaul-side-overlay" />
-            <Drawer.Content
+        {/* Chemist Mobile Drawer (Rock-Solid Portal Slide-Over) */}
+        {isMobileMenuOpen && typeof document !== 'undefined' && createPortal(
+          <div
+            className="np-vaul-overlay np-vaul-side-overlay"
+            style={{ position: 'fixed', inset: 0, zIndex: 10065, backgroundColor: 'rgba(15, 23, 42, 0.55)', backdropFilter: 'blur(3px)' }}
+            onClick={() => setIsMobileMenuOpen(false)}
+          >
+            <aside
               data-lenis-prevent
-              className="mobile-nav-drawer np-vaul-side-drawer"
+              role="dialog"
+              aria-modal="true"
               aria-label="B2B Workstation Navigation Menu"
+              className="mobile-nav-drawer np-clean-side-drawer"
+              onClick={(e) => e.stopPropagation()}
             >
-              <Drawer.Title className="np-sr-only">B2B Workstation Navigation</Drawer.Title>
-              <Drawer.Description className="np-sr-only">
-                Chemist portal links, wholesale ordering, ledger, and account controls
-              </Drawer.Description>
-
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingBottom: '14px', borderBottom: '1px solid var(--border-light)' }}>
                 <span style={{ fontWeight: '800', color: 'var(--primary-blue)', fontSize: '1rem' }}>{t('nav.b2bWorkstation', 'B2B Workstation')}</span>
                 <button type="button" onClick={() => setIsMobileMenuOpen(false)} style={{ width: '40px', height: '40px', borderRadius: '50%', border: '1px solid var(--border-light)', background: 'var(--bg-main)', color: 'var(--text-dark)', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }} aria-label="Close menu"><X size={20} /></button>
@@ -1113,56 +1010,6 @@ function Header({
                 <div style={{ fontSize: '0.78rem', color: 'var(--text-medium)', marginTop: '2px', display: 'flex', alignItems: 'center', gap: '5px' }}>
                   <User size={13} /> {user?.name || 'Verified Partner'}
                 </div>
-              </div>
-
-              {/* Quick Cart & Command Search Buttons inside Drawer */}
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsMobileMenuOpen(false);
-                    onOpenCart?.();
-                  }}
-                  style={{
-                    padding: '10px 10px',
-                    borderRadius: '10px',
-                    border: '1px solid rgba(234, 88, 12, 0.35)',
-                    background: cartCount > 0 ? '#ea580c' : 'var(--bg-surface-alt)',
-                    color: cartCount > 0 ? '#ffffff' : 'var(--text-dark)',
-                    fontWeight: 700,
-                    fontSize: '0.82rem',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: '6px',
-                    cursor: 'pointer'
-                  }}
-                >
-                  <ShoppingBag size={16} /> Cart ({cartCount})
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsMobileMenuOpen(false);
-                    openCommandPalette();
-                  }}
-                  style={{
-                    padding: '10px 10px',
-                    borderRadius: '10px',
-                    border: '1px solid var(--border-light)',
-                    background: 'var(--bg-surface-alt)',
-                    color: 'var(--text-dark)',
-                    fontWeight: 700,
-                    fontSize: '0.82rem',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: '6px',
-                    cursor: 'pointer'
-                  }}
-                >
-                  <Search size={16} /> Quick Search
-                </button>
               </div>
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
@@ -1180,9 +1027,6 @@ function Header({
                 </Link>
                 <Link to="/companies" onClick={() => setIsMobileMenuOpen(false)} style={{ padding: '10px', borderRadius: '8px', fontWeight: '600', color: 'var(--text-medium)', textDecoration: 'none', display: 'flex', alignItems: 'center', gap: '8px' }}>
                   <Building2 size={18} /> {t('nav.companies', 'Companies & Brands')}
-                </Link>
-                <Link to="/news" onClick={() => setIsMobileMenuOpen(false)} style={{ padding: '10px', borderRadius: '8px', fontWeight: '600', color: 'var(--text-medium)', textDecoration: 'none', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <Tag size={18} color="#ea580c" /> {t('nav.marginSchemes', 'Margin Schemes')}
                 </Link>
                 {canInstall && (
                   <button
@@ -1210,9 +1054,10 @@ function Header({
                   <LogOut size={16} /> {t('nav.logout', 'Sign Out')}
                 </button>
               </div>
-            </Drawer.Content>
-          </Drawer.Portal>
-        </Drawer.Root>
+            </aside>
+          </div>,
+          document.body
+        )}
 
         <MobileSubHeader isStandalone={isStandalone} cartCount={cartCount} onOpenCart={onOpenCart} />
       </header>
@@ -1245,7 +1090,7 @@ function Header({
                 type="text"
                 className="no-uppercase header-search-input"
                 data-no-uppercase="true"
-                placeholder="Search medicines, compositions... (Ctrl+K)"
+                placeholder="Search medicines & salts..."
                 value={searchTerm}
                 onChange={(e) => {
                   setSearchTerm(e.target.value);
@@ -1381,36 +1226,6 @@ function Header({
           <div className="header-actions">
             {/* Language Selector (English | ગુજરાતી | हिन्दी) */}
             <LanguageSelector />
-
-            {/* Mobile & Desktop Quick Cart Button when logged in or items in cart */}
-            {(user || cartCount > 0) && (
-              <button
-                type="button"
-                onClick={onOpenCart}
-                className="header-cart-pill"
-                aria-label={`Open Wholesale Cart (${cartCount} items)`}
-                style={{
-                  height: '36px',
-                  padding: '0 10px',
-                  boxSizing: 'border-box',
-                  borderRadius: '18px',
-                  border: cartCount > 0 ? '1.5px solid #ea580c' : '1.5px solid var(--border-light)',
-                  backgroundColor: cartCount > 0 ? '#ea580c' : 'var(--bg-surface-alt)',
-                  color: cartCount > 0 ? '#ffffff' : 'var(--text-dark)',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: '5px',
-                  fontSize: '0.78rem',
-                  fontWeight: '800',
-                  cursor: 'pointer',
-                  flexShrink: 0
-                }}
-              >
-                <ShoppingBag size={15} />
-                <span>{cartCount}</span>
-              </button>
-            )}
 
             {/* Dark / Light Mode Toggle */}
             <ThemeToggle />
@@ -1676,7 +1491,7 @@ function Header({
 
             <button 
               className="mobile-menu-btn" 
-              onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
+              onClick={(e) => { e.currentTarget.blur(); setIsMobileMenuOpen(!isMobileMenuOpen); }}
               aria-label={isMobileMenuOpen ? "Close navigation menu" : "Open navigation menu"}
               aria-expanded={isMobileMenuOpen}
             >
@@ -1773,25 +1588,21 @@ function Header({
         </div>
       </nav>
 
-      {/* Mobile Drawer Menu (Native Swipeable Vaul Sheet) */}
-      <Drawer.Root
-        direction="right"
-        open={isMobileMenuOpen}
-        onOpenChange={setIsMobileMenuOpen}
-        shouldScaleBackground={false}
-      >
-        <Drawer.Portal>
-          <Drawer.Overlay className="np-vaul-overlay np-vaul-side-overlay" />
-          <Drawer.Content
+      {/* Mobile Drawer Menu (Rock-Solid Portal Slide-Over) */}
+      {isMobileMenuOpen && typeof document !== 'undefined' && createPortal(
+        <div
+          className="np-vaul-overlay np-vaul-side-overlay"
+          style={{ position: 'fixed', inset: 0, zIndex: 10065, backgroundColor: 'rgba(15, 23, 42, 0.55)', backdropFilter: 'blur(3px)' }}
+          onClick={() => setIsMobileMenuOpen(false)}
+        >
+          <aside
             data-lenis-prevent
-            className="mobile-nav-drawer np-vaul-side-drawer"
+            role="dialog"
+            aria-modal="true"
             aria-label="Mobile Navigation Menu"
+            className="mobile-nav-drawer np-clean-side-drawer"
+            onClick={(e) => e.stopPropagation()}
           >
-            <Drawer.Title className="np-sr-only">Mobile Navigation Menu</Drawer.Title>
-            <Drawer.Description className="np-sr-only">
-              Navigate Niyansh Pharma catalog, chemist login, services, and WhatsApp wholesale desk
-            </Drawer.Description>
-
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingBottom: '14px', borderBottom: '1px solid var(--border-light)' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                 <img src={headerLogo} alt="Niyansh Pharma" className="header-brand-logo" style={{ height: '44px', width: 'auto', maxWidth: '150px', borderRadius: '4px', objectFit: 'contain' }} />
@@ -1919,56 +1730,6 @@ function Header({
               </button>
             )}
 
-            {/* Quick Cart & Quick Search Row */}
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
-              <button
-                type="button"
-                onClick={() => {
-                  setIsMobileMenuOpen(false);
-                  onOpenCart?.();
-                }}
-                style={{
-                  padding: '10px',
-                  borderRadius: '10px',
-                  border: '1px solid rgba(234, 88, 12, 0.35)',
-                  background: cartCount > 0 ? '#ea580c' : 'var(--bg-surface-alt)',
-                  color: cartCount > 0 ? '#ffffff' : 'var(--text-dark)',
-                  fontWeight: 700,
-                  fontSize: '0.82rem',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: '6px',
-                  cursor: 'pointer'
-                }}
-              >
-                <ShoppingBag size={16} /> Cart ({cartCount})
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setIsMobileMenuOpen(false);
-                  openCommandPalette();
-                }}
-                style={{
-                  padding: '10px',
-                  borderRadius: '10px',
-                  border: '1px solid var(--border-light)',
-                  background: 'var(--bg-surface-alt)',
-                  color: 'var(--text-dark)',
-                  fontWeight: 700,
-                  fontSize: '0.82rem',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: '6px',
-                  cursor: 'pointer'
-                }}
-              >
-                <Search size={16} /> Quick Search
-              </button>
-            </div>
-
             {canInstall && (
               <button
                 type="button"
@@ -2032,9 +1793,6 @@ function Header({
                 <Link to="/career" onClick={() => setIsMobileMenuOpen(false)} style={{ padding: '7px 10px', borderRadius: '8px', fontWeight: '600', color: 'var(--text-dark)', textDecoration: 'none', display: 'flex', alignItems: 'center', gap: '10px', fontSize: '0.86rem' }}>
                   <Users size={15} color="#0f766e" /> {t('nav.career', 'Career With Us')}
                 </Link>
-                <Link to="/news" onClick={() => setIsMobileMenuOpen(false)} style={{ padding: '7px 10px', borderRadius: '8px', fontWeight: '600', color: 'var(--text-dark)', textDecoration: 'none', display: 'flex', alignItems: 'center', gap: '10px', fontSize: '0.86rem' }}>
-                  <Tag size={15} color="#ea580c" /> {t('nav.marginSchemes', 'Margin Schemes & Bulletins')}
-                </Link>
               </div>
 
               <Link to="/contact" onClick={() => setIsMobileMenuOpen(false)} style={{ padding: '8px 10px', borderRadius: '8px', fontWeight: '600', color: 'var(--text-dark)', textDecoration: 'none', display: 'flex', alignItems: 'center', gap: '10px', marginTop: '4px', borderTop: '1px solid var(--border-light)', fontSize: '0.88rem' }}>
@@ -2073,9 +1831,10 @@ function Header({
             <div style={{ marginTop: 'auto', paddingTop: '15px', borderTop: '1px solid var(--border-light)', textAlign: 'center', fontSize: '0.78rem', color: 'var(--text-light)' }}>
               <span>© {new Date().getFullYear()} Niyansh Pharma B2B</span>
             </div>
-          </Drawer.Content>
-        </Drawer.Portal>
-      </Drawer.Root>
+          </aside>
+        </div>,
+        document.body
+      )}
 
       <MobileSubHeader isStandalone={isStandalone} cartCount={cartCount} onOpenCart={onOpenCart} />
     </header>
