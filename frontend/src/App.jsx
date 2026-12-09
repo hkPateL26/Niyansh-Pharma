@@ -654,13 +654,7 @@ function AppContent() {
               <Route path="/about-us" element={<About />} />
               <Route 
                 path="/our-products" 
-                element={
-                  <OurProducts 
-                    addToCart={addToCart} 
-                    searchTerm={searchTerm} 
-                    setSearchTerm={setSearchTerm} 
-                  />
-                } 
+                element={<Navigate to="/products" replace />} 
               />
               <Route 
                 path="/products" 

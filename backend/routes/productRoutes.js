@@ -514,8 +514,8 @@ router.post('/upload', protect, adminOnly, (req, res) => {
       } catch (cloudErr) {
         console.warn('Cloudinary upload warning, using persistent fallback:', cloudErr.message);
 
-        // Fallback 1: Persistent Base64 Data URL for compressed/normal images (<= 2 MB)
-        if (file.buffer.length <= 2 * 1024 * 1024) {
+        // Fallback 1: Persistent Base64 Data URL stored in MySQL (<= 5 MB) so redeploys never wipe images
+        if (file.buffer.length <= 5 * 1024 * 1024) {
           const mime = getMimeFromFile(file);
           urls.push(`data:${mime};base64,${file.buffer.toString('base64')}`);
           storagesUsed.add('data_url');

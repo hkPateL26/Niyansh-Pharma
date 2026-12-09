@@ -123,13 +123,17 @@ function ProductCard({ product, addToCart }) {
   const marginPercent = getMarginPercent(product);
   const hasMargin = marginPercent > 0;
 
+  const candidateImage = (
+    product.imageUrl && typeof product.imageUrl === 'string' && product.imageUrl.trim() !== ''
+  )
+    ? product.imageUrl.trim()
+    : (Array.isArray(product.images) ? product.images.find((u) => typeof u === 'string' && u.trim() !== '') : '');
+
   const hasValidImage = Boolean(
-    product.imageUrl && 
-    typeof product.imageUrl === 'string' &&
-    product.imageUrl.trim() !== '' && 
-    product.imageUrl !== '/pharma-products.jpg' &&
-    !product.imageUrl.includes('unsplash.com') &&
-    !product.imageUrl.includes('placeholder.com')
+    candidateImage &&
+    candidateImage !== '/pharma-products.jpg' &&
+    !candidateImage.includes('unsplash.com') &&
+    !candidateImage.includes('placeholder.com')
   );
 
   const validCategory = cleanPharmaText(product.category, 'Pharma Products');
@@ -178,7 +182,7 @@ function ProductCard({ product, addToCart }) {
       >
         {hasValidImage && !imgError ? (
           <WatermarkedImage
-            src={product.imageUrl}
+            src={candidateImage}
             alt={product.name}
             loading="lazy"
             onError={() => {
