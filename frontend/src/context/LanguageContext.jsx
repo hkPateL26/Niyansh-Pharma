@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useRef, useCallback } from 'react';
+import React, { createContext, useContext, useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react';
 import { useLocation } from 'react-router-dom';
 import { Globe, Check, ChevronDown } from 'lucide-react';
 import enCommon from '../locales/en/common.json';
@@ -259,6 +259,13 @@ export function LanguageProvider({ children }) {
   const [language, setLanguageState] = useState(initialLang);
   const [, setLocaleTick] = useState(0);
   const [isReady, setIsReady] = useState(() => initialLang === 'en');
+
+  // Sync SEO tags synchronously in the same tick when locale is already cached
+  useLayoutEffect(() => {
+    if (loadedFlags[language]?.has('common')) {
+      syncSeoTags(language, location.pathname);
+    }
+  }, [language, location.pathname]);
 
   // Load required namespaces for active language and route without flashing raw keys
   useEffect(() => {
