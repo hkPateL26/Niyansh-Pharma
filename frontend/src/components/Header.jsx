@@ -1528,6 +1528,12 @@ function Header({
                 {t('nav.companies', 'Companies')}
               </Link>
             </li>
+            <li className="nav-item">
+              <Link to="/our-products" className={`nav-link ${isActive('/our-products') ? 'active' : ''}`} style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                {t('nav.ourProducts', 'Our Products')}
+                <span style={{ fontSize: '0.70rem', backgroundColor: '#dcfce7', color: '#15803d', fontWeight: '800', padding: '1px 6px', borderRadius: '10px' }}>Exclusive</span>
+              </Link>
+            </li>
           </ul>
 
           {/* Right Corporate Links */}
@@ -1763,6 +1769,12 @@ function Header({
             <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
               <Link to="/" onClick={() => setIsMobileMenuOpen(false)} style={{ padding: '8px 10px', borderRadius: '8px', fontWeight: '600', color: 'var(--text-dark)', textDecoration: 'none', display: 'flex', alignItems: 'center', gap: '10px', fontSize: '0.9rem' }}>
                 <Store size={16} color="var(--primary-blue)" /> {t('nav.home', 'Home')}
+              </Link>
+              <Link to="/our-products" onClick={() => setIsMobileMenuOpen(false)} style={{ padding: '8px 10px', borderRadius: '8px', fontWeight: '700', color: 'var(--primary-color)', textDecoration: 'none', display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '0.9rem' }}>
+                <span style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                  <Tag size={16} color="#0f766e" /> {t('nav.ourProducts', 'Our Products')}
+                </span>
+                <span style={{ fontSize: '0.66rem', backgroundColor: '#dcfce7', color: '#15803d', fontWeight: '800', padding: '1px 6px', borderRadius: '10px' }}>Exclusive</span>
               </Link>
               <Link to="/products" onClick={() => setIsMobileMenuOpen(false)} style={{ padding: '8px 10px', borderRadius: '8px', fontWeight: '600', color: 'var(--text-dark)', textDecoration: 'none', display: 'flex', alignItems: 'center', gap: '10px', fontSize: '0.9rem' }}>
                 <Package size={16} color="var(--primary-blue)" /> {t('nav.products', 'All Products Catalog')}
