@@ -18,7 +18,8 @@ import {
 } from 'lucide-react';
 import {
   DISPATCH_MODES,
-  POPULAR_COURIERS,
+  getCourierOptions,
+  upsertCourierOption,
   generateTrackingId,
   getTodayDateInput,
 } from '../utils/dispatchUtils';
@@ -58,6 +59,7 @@ export default function AdminDispatchModal({
   // Option 2: Courier
   const [courierName, setCourierName] = useState('');
   const [courierTrackingId, setCourierTrackingId] = useState('');
+  const [courierOptions, setCourierOptions] = useState(() => getCourierOptions());
 
   // Option 3: Transport
   const [transportName, setTransportName] = useState('');
@@ -83,6 +85,7 @@ export default function AdminDispatchModal({
     setPersonName(dd.personName || '');
     setContact(dd.contact || '');
     setCourierName(dd.courierName || '');
+    setCourierOptions(getCourierOptions());
     setCourierTrackingId(dd.trackingId || initialOrderTrk);
     setTransportName(dd.transportName || '');
     setBiltyNo(dd.biltyNo || '');
@@ -176,6 +179,7 @@ export default function AdminDispatchModal({
       }
       dispatchDetails.courierName = trimmedCourier;
       dispatchDetails.trackingId = finalTrackId;
+      setCourierOptions(upsertCourierOption(trimmedCourier));
     } else if (mode === 'transport') {
       const trimmedTransport = transportName.trim();
       const trimmedBilty = biltyNo.trim();
@@ -560,7 +564,7 @@ export default function AdminDispatchModal({
                       type="text"
                       value={courierName}
                       onChange={(e) => setCourierName(e.target.value)}
-                      placeholder="e.g. Shree Maruti Courier, BlueDart, DTDC"
+                      placeholder="e.g. Shree Maruti Courier, Delhivery, or custom courier"
                       required
                       style={{
                         width: '100%',
@@ -573,27 +577,67 @@ export default function AdminDispatchModal({
                       }}
                     />
                   </div>
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginTop: '8px' }}>
-                    {POPULAR_COURIERS.map((cName) => (
-                      <button
-                        key={cName}
-                        type="button"
-                        onClick={() => setCourierName(cName)}
-                        style={{
-                          padding: '4px 9px',
-                          borderRadius: '6px',
-                          fontSize: '0.72rem',
-                          fontWeight: '600',
-                          border: `1px solid ${courierName === cName ? '#0f766e' : 'var(--border-light, #cbd5e1)'}`,
-                          backgroundColor: courierName === cName ? 'rgba(15, 118, 110, 0.14)' : 'var(--bg-card, #ffffff)',
-                          color: courierName === cName ? 'var(--secondary-green, #0f766e)' : 'var(--text-medium, #475569)',
-                          cursor: 'pointer',
-                        }}
-                      >
-                        {cName}
-                      </button>
-                    ))}
-                  </div>
+                  {(() => {
+                    const q = courierName.trim().toLowerCase();
+                    const orderedCouriers = q
+                      ? [
+                          ...courierOptions.filter((c) => c.toLowerCase().includes(q)),
+                          ...courierOptions.filter((c) => !c.toLowerCase().includes(q)),
+                        ]
+                      : courierOptions;
+                    const exactExists = q && courierOptions.some((c) => c.toLowerCase() === q);
+                    return (
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginTop: '8px' }}>
+                        {q && !exactExists && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const trimmed = courierName.trim();
+                              setCourierOptions(upsertCourierOption(trimmed));
+                              setCourierName(trimmed);
+                            }}
+                            style={{
+                              padding: '4px 9px',
+                              borderRadius: '6px',
+                              fontSize: '0.72rem',
+                              fontWeight: '700',
+                              border: '1px dashed #0f766e',
+                              backgroundColor: 'rgba(15, 118, 110, 0.1)',
+                              color: '#0f766e',
+                              cursor: 'pointer',
+                            }}
+                          >
+                            + Add "{courierName.trim()}"
+                          </button>
+                        )}
+                        {orderedCouriers.map((cName) => {
+                          const isSelected = courierName.trim().toLowerCase() === cName.toLowerCase();
+                          return (
+                            <button
+                              key={cName}
+                              type="button"
+                              onClick={() => {
+                                setCourierName(cName);
+                                setCourierOptions(upsertCourierOption(cName));
+                              }}
+                              style={{
+                                padding: '4px 9px',
+                                borderRadius: '6px',
+                                fontSize: '0.72rem',
+                                fontWeight: '600',
+                                border: `1px solid ${isSelected ? '#0f766e' : 'var(--border-light, #cbd5e1)'}`,
+                                backgroundColor: isSelected ? 'rgba(15, 118, 110, 0.14)' : 'var(--bg-card, #ffffff)',
+                                color: isSelected ? 'var(--secondary-green, #0f766e)' : 'var(--text-medium, #475569)',
+                                cursor: 'pointer',
+                              }}
+                            >
+                              {cName}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    );
+                  })()}
                 </div>
 
                 <div className="admin-form-grid-2" style={{ gap: '12px' }}>

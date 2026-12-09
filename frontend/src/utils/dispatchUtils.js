@@ -18,7 +18,7 @@ export const DISPATCH_MODES = [
   {
     key: 'courier',
     label: 'Courier',
-    shortDesc: 'Maruti, BlueDart, DTDC, Delhivery',
+    shortDesc: 'Maruti, Delhivery, Anjani, Custom',
     accent: '#0f766e',
     bg: 'rgba(15, 118, 110, 0.08)',
     border: 'rgba(15, 118, 110, 0.35)',
@@ -35,12 +35,58 @@ export const DISPATCH_MODES = [
 
 export const POPULAR_COURIERS = [
   'Shree Maruti Courier',
-  'BlueDart',
-  'DTDC',
   'Delhivery',
   'Shree Anjani Courier',
   'Trackon',
 ];
+
+const CUSTOM_COURIERS_STORAGE_KEY = 'niyansh_custom_couriers';
+const REMOVED_DEFAULT_COURIERS = new Set(['bluedart', 'dtdc']);
+
+/**
+ * Returns courier quick-select options with saved custom/recent couriers first,
+ * merged with default couriers without case-insensitive duplicates.
+ */
+export function getCourierOptions() {
+  let saved = [];
+  try {
+    const raw = typeof window !== 'undefined' ? window.localStorage.getItem(CUSTOM_COURIERS_STORAGE_KEY) : null;
+    const parsed = raw ? JSON.parse(raw) : [];
+    if (Array.isArray(parsed)) saved = parsed;
+  } catch (_) {
+    saved = [];
+  }
+
+  const seen = new Set();
+  const merged = [];
+  for (const item of [...saved, ...POPULAR_COURIERS]) {
+    const trimmed = String(item || '').trim();
+    if (!trimmed) continue;
+    const key = trimmed.toLowerCase();
+    if (REMOVED_DEFAULT_COURIERS.has(key) || seen.has(key)) continue;
+    seen.add(key);
+    merged.push(trimmed);
+  }
+  return merged;
+}
+
+/**
+ * Adds a new courier or moves an existing courier to the top of the list.
+ */
+export function upsertCourierOption(name) {
+  const trimmed = String(name || '').trim();
+  const current = getCourierOptions();
+  if (!trimmed) return current;
+
+  const key = trimmed.toLowerCase();
+  const updated = [trimmed, ...current.filter((item) => item.toLowerCase() !== key)];
+  try {
+    if (typeof window !== 'undefined') {
+      window.localStorage.setItem(CUSTOM_COURIERS_STORAGE_KEY, JSON.stringify(updated));
+    }
+  } catch (_) {}
+  return updated;
+}
 
 /**
  * Generates a local Tracking ID candidate matching backend format (NP-TRK-XXXXXX-XXXX).
