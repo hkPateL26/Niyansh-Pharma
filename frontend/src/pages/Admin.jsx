@@ -5808,7 +5808,7 @@ function Admin() {
 
   useEffect(() => { setOrderPage(1); }, [orderSearch, orderStatusFilter, paymentStatusFilter, orderPageSize]);
   useEffect(() => { setEnquiryPage(1); }, [enquiryFilter, enquiryPageSize]);
-  useEffect(() => { setAdminPage(1); }, [adminSearch, adminRoleFilter, adminStatusFilter, adminPageSize]);
+  useEffect(() => { setAdminPage(1); }, [adminSearch, adminRoleFilter, adminPageSize]);
 
   const orderTotalPages = Math.max(1, Math.ceil(filteredOrders.length / orderPageSize));
   const safeOrderPage = Math.min(orderPage, orderTotalPages);
