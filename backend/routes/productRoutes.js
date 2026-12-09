@@ -1229,6 +1229,41 @@ router.post('/cloudinary-assign', protect, adminOnly, async (req, res) => {
   }
 });
 
+// @desc    Permanently delete unwanted unlinked photo(s) from Cloudinary
+// @route   POST /api/products/cloudinary-delete
+// @access  Private / Admin
+router.post('/cloudinary-delete', protect, adminOnly, async (req, res) => {
+  try {
+    const { public_id, public_ids } = req.body || {};
+    const targets = Array.isArray(public_ids) ? public_ids : (public_id ? [public_id] : []);
+    if (targets.length === 0) {
+      return res.status(400).json({ success: false, message: 'public_id is required.' });
+    }
+
+    let deletedCount = 0;
+    for (const pid of targets) {
+      if (!pid || !String(pid).startsWith('niyansh_pharma/')) continue;
+      try {
+        const result = await cloudinary.uploader.destroy(String(pid));
+        if (result && (result.result === 'ok' || result.result === 'not found')) {
+          deletedCount += 1;
+        }
+      } catch (e) {
+        console.warn('Cloudinary destroy notice:', e.message);
+      }
+    }
+
+    return res.json({
+      success: true,
+      message: `Deleted ${deletedCount} unwanted photo(s) from Cloudinary.`,
+      deletedCount
+    });
+  } catch (err) {
+    console.error('Cloudinary delete error:', err);
+    return res.status(500).json({ success: false, message: 'Delete failed: ' + err.message });
+  }
+});
+
 // @desc    Use Gemini Vision to read medicine names on unlinked Cloudinary photos & match catalog
 // @route   POST /api/products/cloudinary-ai-match
 // @access  Private / Admin

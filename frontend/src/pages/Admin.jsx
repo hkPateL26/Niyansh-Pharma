@@ -560,6 +560,9 @@ function Admin() {
   const [assigningPhotoUrl, setAssigningPhotoUrl] = useState(null);
   const [cloudPageIdx, setCloudPageIdx] = useState(0);
   const [cloudPerPage, setCloudPerPage] = useState(50);
+  const [previewCloudPhoto, setPreviewCloudPhoto] = useState(null);
+  const [confirmDeleteCloudPhoto, setConfirmDeleteCloudPhoto] = useState(null);
+  const [deletingPhotoId, setDeletingPhotoId] = useState(null);
   const lastKnownSyncIdRef = useRef(null);
   const lastKnownCatalogMetaRef = useRef(null);
   const rateLimitBackoffUntilRef = useRef(0);
@@ -1521,6 +1524,40 @@ function Admin() {
       showToast('Error assigning photo: ' + err.message, 'error');
     } finally {
       setAssigningPhotoUrl(null);
+    }
+  };
+
+  const handleDeleteCloudPhoto = async (item) => {
+    if (!item?.public_id) return;
+    setDeletingPhotoId(item.public_id);
+    try {
+      const res = await fetch('/api/products/cloudinary-delete', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
+        body: JSON.stringify({ public_id: item.public_id })
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        showToast(data.message || 'Photo deleted from Cloudinary!', 'success');
+        setCloudRecoveryData((prev) => {
+          if (!prev) return prev;
+          const remaining = (prev.unlinked || []).filter((u) => u.public_id !== item.public_id);
+          return {
+            ...prev,
+            totalCloudinary: Math.max(0, (prev.totalCloudinary || 1) - 1),
+            unlinkedCount: remaining.length,
+            unlinked: remaining
+          };
+        });
+        setConfirmDeleteCloudPhoto(null);
+        if (previewCloudPhoto?.public_id === item.public_id) setPreviewCloudPhoto(null);
+      } else {
+        showToast(data.message || 'Delete failed', 'error');
+      }
+    } catch (err) {
+      showToast('Delete error: ' + err.message, 'error');
+    } finally {
+      setDeletingPhotoId(null);
     }
   };
 
@@ -15218,7 +15255,15 @@ function Admin() {
 
             <div data-lenis-prevent style={{ padding: '16px 20px', flex: 1, minHeight: 0, overflowY: 'auto', WebkitOverflowScrolling: 'touch' }}>
               {isLoadingCloudPhotos ? (
-                <p style={{ textAlign: 'center', padding: '40px 0', color: 'var(--text-medium)' }}>Loading Cloudinary photos...</p>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(290px, 1fr))', gap: '14px' }}>
+                  {Array.from({ length: 9 }).map((_, sIdx) => (
+                    <div key={sIdx} className="card" style={{ padding: '12px', border: '1px solid #e2e8f0', display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                      <div className="skeleton-shimmer" style={{ height: '140px', borderRadius: '8px', backgroundColor: '#e2e8f0' }} />
+                      <div className="skeleton-shimmer" style={{ height: '14px', width: '55%', borderRadius: '6px', backgroundColor: '#e2e8f0' }} />
+                      <div className="skeleton-shimmer" style={{ height: '32px', width: '100%', borderRadius: '6px', backgroundColor: '#e2e8f0' }} />
+                    </div>
+                  ))}
+                </div>
               ) : (cloudRecoveryData?.unlinked || []).length === 0 ? (
                 <p style={{ textAlign: 'center', padding: '40px 0', color: '#15803d', fontWeight: '700' }}>All Cloudinary photos are linked to products!</p>
               ) : (
@@ -15231,8 +15276,30 @@ function Admin() {
                       : (aiRes?.topCandidates || []);
                     return (
                       <div key={item.public_id} className="card" style={{ padding: '12px', border: '1px solid #e2e8f0', display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                        <div style={{ height: '140px', backgroundColor: '#f8fafc', borderRadius: '8px', overflow: 'hidden', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                        <div
+                          onClick={() => setPreviewCloudPhoto(item)}
+                          title="Click to view full size"
+                          style={{ position: 'relative', height: '140px', backgroundColor: '#f8fafc', borderRadius: '8px', overflow: 'hidden', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'zoom-in' }}
+                        >
                           <img src={item.url.replace('/upload/', '/upload/w_400,q_auto/')} alt="Unlinked" style={{ maxHeight: '100%', maxWidth: '100%', objectFit: 'contain' }} loading="lazy" />
+                          <div style={{ position: 'absolute', top: '6px', right: '6px', display: 'flex', gap: '5px' }} onClick={(e) => e.stopPropagation()}>
+                            <button
+                              type="button"
+                              onClick={() => setPreviewCloudPhoto(item)}
+                              title="View Large Size"
+                              style={{ width: '28px', height: '28px', borderRadius: '6px', border: '1px solid #cbd5e1', backgroundColor: 'rgba(255,255,255,0.92)', color: '#0a365c', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}
+                            >
+                              <Maximize2 size={14} />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setConfirmDeleteCloudPhoto(item)}
+                              title="Delete Unwanted Photo"
+                              style={{ width: '28px', height: '28px', borderRadius: '6px', border: '1px solid #fecaca', backgroundColor: 'rgba(254,242,242,0.95)', color: '#dc2626', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}
+                            >
+                              <Trash2 size={14} />
+                            </button>
+                          </div>
                         </div>
                         <div style={{ fontSize: '0.73rem', color: 'var(--text-light)' }}>
                           Uploaded: {new Date(item.created_at).toLocaleDateString()}
@@ -15319,6 +15386,89 @@ function Admin() {
               </button>
             </div>
           </div>
+
+          {/* Full-Size Lightbox Preview */}
+          {previewCloudPhoto && (
+            <div
+              onClick={() => setPreviewCloudPhoto(null)}
+              style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(15, 23, 42, 0.85)', zIndex: 10075, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px' }}
+            >
+              <div
+                onClick={(e) => e.stopPropagation()}
+                style={{ backgroundColor: '#ffffff', borderRadius: '14px', padding: '16px', maxWidth: '92vw', maxHeight: '90vh', display: 'flex', flexDirection: 'column', gap: '12px', boxShadow: '0 25px 60px rgba(0,0,0,0.45)' }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px' }}>
+                  <span style={{ fontSize: '0.85rem', fontWeight: '700', color: '#0a365c' }}>
+                    Full Size Photo Preview ({new Date(previewCloudPhoto.created_at).toLocaleString()})
+                  </span>
+                  <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                    <button
+                      type="button"
+                      onClick={() => setConfirmDeleteCloudPhoto(previewCloudPhoto)}
+                      className="btn btn-sm"
+                      style={{ backgroundColor: '#fee2e2', color: '#b91c1c', border: '1px solid #fecaca', fontWeight: '700', gap: '5px', display: 'inline-flex', alignItems: 'center' }}
+                    >
+                      <Trash2 size={14} /> Delete Photo
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPreviewCloudPhoto(null)}
+                      className="btn btn-secondary btn-sm"
+                    >
+                      Close
+                    </button>
+                  </div>
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', backgroundColor: '#f8fafc', borderRadius: '10px', padding: '10px', maxHeight: '76vh', overflow: 'auto' }}>
+                  <img src={previewCloudPhoto.url} alt="Full Size Preview" style={{ maxWidth: '84vw', maxHeight: '72vh', objectFit: 'contain' }} />
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Delete Confirmation Modal */}
+          {confirmDeleteCloudPhoto && (
+            <div
+              onClick={() => !deletingPhotoId && setConfirmDeleteCloudPhoto(null)}
+              style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(15, 23, 42, 0.72)', zIndex: 10085, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px' }}
+            >
+              <div
+                onClick={(e) => e.stopPropagation()}
+                className="card"
+                style={{ width: '100%', maxWidth: '420px', padding: '20px', backgroundColor: '#ffffff', borderRadius: '12px', boxShadow: '0 20px 45px rgba(0,0,0,0.35)' }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: '10px', color: '#b91c1c', marginBottom: '10px' }}>
+                  <AlertTriangle size={22} />
+                  <h4 style={{ margin: 0, fontSize: '1.05rem', fontWeight: '800' }}>Delete Unwanted Photo?</h4>
+                </div>
+                <p style={{ fontSize: '0.85rem', color: 'var(--text-medium)', margin: '0 0 12px 0' }}>
+                  Are you sure you want to permanently delete this photo from Cloudinary? This action cannot be undone.
+                </p>
+                <div style={{ height: '100px', backgroundColor: '#f8fafc', borderRadius: '8px', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: '14px', border: '1px solid #e2e8f0' }}>
+                  <img src={confirmDeleteCloudPhoto.url.replace('/upload/', '/upload/w_300,q_auto/')} alt="Confirm Delete" style={{ maxHeight: '90px', maxWidth: '100%', objectFit: 'contain' }} />
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
+                  <button
+                    type="button"
+                    disabled={Boolean(deletingPhotoId)}
+                    onClick={() => setConfirmDeleteCloudPhoto(null)}
+                    className="btn btn-secondary btn-sm"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    disabled={Boolean(deletingPhotoId)}
+                    onClick={() => handleDeleteCloudPhoto(confirmDeleteCloudPhoto)}
+                    className="btn btn-sm"
+                    style={{ backgroundColor: '#dc2626', color: '#ffffff', borderColor: '#dc2626', fontWeight: '700' }}
+                  >
+                    {deletingPhotoId ? 'Deleting...' : 'Yes, Delete Permanently'}
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
         </div>,
         document.body
       )}
