@@ -89,6 +89,49 @@ export function AuthProvider({ children }) {
 
   // Real-time instant logout on account deletion or deactivation across all tabs & windows
   useEffect(() => {
+    const isAdminContext = () => {
+      const currentUser = userRef.current;
+      return (
+        currentUser?.role === 'admin' ||
+        currentUser?.role === 'superadmin' ||
+        (typeof window !== 'undefined' && window.location.pathname.startsWith('/admin')) ||
+        localStorage.getItem('niyansh_admin_session') === 'active'
+      );
+    };
+
+    const handleTerminatedAccountEvent = (payload) => {
+      const currentUser = userRef.current;
+      if (currentUser?.role === 'admin' || currentUser?.role === 'superadmin') return;
+
+      const targetEmail = payload?.email?.toLowerCase()?.trim();
+      const targetId = payload?.userId;
+      const currentEmail = currentUser?.email?.toLowerCase()?.trim();
+      const currentId = currentUser?._id || currentUser?.id;
+
+      const isMatch =
+        (targetEmail && currentEmail && targetEmail === currentEmail) ||
+        (targetId && currentId && String(targetId) === String(currentId));
+
+      if (!isMatch) return;
+
+      // Never log out or redirect an active SuperAdmin/Admin console when deleting a chemist
+      if (isAdminContext()) {
+        setUser(null);
+        setToken('');
+        try {
+          localStorage.removeItem('niyansh_user');
+          localStorage.removeItem('niyansh_token');
+        } catch (_) {}
+        window.dispatchEvent(new CustomEvent('auth-change', { detail: null }));
+        return;
+      }
+
+      console.warn('[Session] Real-time termination received. Auto-logging out.');
+      logout();
+      alert('Your account has been deactivated or removed by administration. You have been logged out.');
+      window.location.replace('/');
+    };
+
     let channel = null;
     try {
       if (typeof window !== 'undefined' && 'BroadcastChannel' in window) {
@@ -96,23 +139,7 @@ export function AuthProvider({ children }) {
         channel.onmessage = (event) => {
           const data = event?.data;
           if (data?.type === 'ACCOUNT_TERMINATED' || data?.type === 'USER_DELETED') {
-            const currentUser = userRef.current;
-            if (currentUser?.role === 'admin' || currentUser?.role === 'superadmin') return;
-
-            const targetEmail = data?.email?.toLowerCase()?.trim();
-            const targetId = data?.userId;
-            const currentEmail = currentUser?.email?.toLowerCase()?.trim();
-            const currentId = currentUser?._id || currentUser?.id;
-
-            if (
-              (targetEmail && currentEmail && targetEmail === currentEmail) ||
-              (targetId && currentId && String(targetId) === String(currentId))
-            ) {
-              console.warn('[Session] Real-time termination broadcast received. Auto-logging out.');
-              logout();
-              alert('Your account has been deactivated or removed by administration. You have been logged out.');
-              window.location.replace('/');
-            }
+            handleTerminatedAccountEvent(data);
           }
         };
       }
@@ -124,23 +151,7 @@ export function AuthProvider({ children }) {
       if (e.key === 'niyansh_terminated_user' && e.newValue) {
         try {
           const parsed = JSON.parse(e.newValue);
-          const currentUser = userRef.current;
-          if (currentUser?.role === 'admin' || currentUser?.role === 'superadmin') return;
-
-          const targetEmail = parsed?.email?.toLowerCase()?.trim();
-          const targetId = parsed?.userId;
-          const currentEmail = currentUser?.email?.toLowerCase()?.trim();
-          const currentId = currentUser?._id || currentUser?.id;
-
-          if (
-            (targetEmail && currentEmail && targetEmail === currentEmail) ||
-            (targetId && currentId && String(targetId) === String(currentId))
-          ) {
-            console.warn('[Session] Storage termination event received. Auto-logging out.');
-            logout();
-            alert('Your account has been deactivated or removed by administration. You have been logged out.');
-            window.location.replace('/');
-          }
+          handleTerminatedAccountEvent(parsed);
         } catch (_) {}
       }
     };
@@ -165,7 +176,12 @@ export function AuthProvider({ children }) {
       if (!currentToken || !currentUser) return;
 
       // SuperAdmin and Admin sessions should never be interrupted by background heartbeat checks
-      if (currentUser?.role === 'admin' || currentUser?.role === 'superadmin') return;
+      if (
+        currentUser?.role === 'admin' ||
+        currentUser?.role === 'superadmin' ||
+        (typeof window !== 'undefined' && window.location.pathname.startsWith('/admin')) ||
+        localStorage.getItem('niyansh_admin_session') === 'active'
+      ) return;
 
       try {
         const res = await fetch('/api/users/validate-session', {
