@@ -926,27 +926,22 @@ function Home({ addToCart }) {
                     height: '100%', border: '1px solid var(--border-light)'
                   }}
                 >
-                  <ScrollScrubParallax
-                    scaleFrom={1.1}
-                    scaleTo={1}
-                    yFrom={0}
-                    yTo={0}
-                    once={true}
-                    style={{ height: '160px', backgroundColor: 'var(--bg-surface-alt)' }}
+                  <div
+                    style={{ height: '160px', backgroundColor: 'var(--bg-surface-alt)', overflow: 'hidden' }}
                   >
                     <img 
                       src={cat.image || '/pharma-products.jpg'} 
                       alt={cat.title} 
                       loading="lazy"
+                      decoding="async"
+                      className="category-card-img"
                       onError={(e) => {
                         e.target.onerror = null;
                         e.target.src = '/pharma-products.jpg';
                       }}
-                      style={{ width: '100%', height: '160px', objectFit: 'cover', transition: 'transform 0.25s ease', display: 'block' }}
-                      onMouseOver={(e) => e.currentTarget.style.transform = 'scale(1.03)'}
-                      onMouseOut={(e) => e.currentTarget.style.transform = 'scale(1)'}
+                      style={{ width: '100%', height: '160px', objectFit: 'cover', display: 'block' }}
                     />
-                  </ScrollScrubParallax>
+                  </div>
                   <div style={{ padding: '20px', flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
                     <div>
                       <h3 style={{ fontSize: '1.1rem', fontWeight: '700', marginBottom: '8px', minHeight: '2.6rem', lineHeight: '1.35', color: 'var(--text-dark)' }}>{cat.title}</h3>
