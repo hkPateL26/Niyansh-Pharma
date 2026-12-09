@@ -1598,136 +1598,7 @@ body.dark-theme.standalone-pwa .np-ios-statusbar-cap {
   cursor: pointer;
 }
 
-/* Mobile responsiveness pass */
-@media (max-width: 768px) {
-  /* 1. Prevent fixed-minimum inline grids from overflowing 320px-360px screens */
-  .new-launch-spotlight-section > .container > div:last-child,
-  .admin-main-scroll-pane [style*="minmax(320px"],
-  .admin-main-scroll-pane [style*="minmax(280px"],
-  .admin-modal-card [style*="minmax(280px"],
-  .admin-modal-card [style*="minmax(260px"],
-  .container [style*="minmax(280px"] {
-    grid-template-columns: minmax(0, 1fr) !important;
-  }
-
-  /* 2. Prevent flex/grid children & long strings (emails, GSTIN, batch IDs) from forcing horizontal scroll */
-  .card > *,
-  .admin-card > *,
-  .dashboard-kpi-card > *,
-  .np-analytics-card > *,
-  .np-modal-shell > *,
-  .checkout-grid > *,
-  .detail-layout > *,
-  .contact-layout > *,
-  .responsive-split-layout > *,
-  .leaflet-container {
-    min-width: 0;
-    max-width: 100%;
-  }
-
-  .card p,
-  .card h1,
-  .card h2,
-  .card h3,
-  .card h4,
-  .np-modal-shell p,
-  .np-modal-shell td,
-  .np-modal-shell th {
-    overflow-wrap: anywhere;
-  }
-
-  /* 3. ProductDetail sticky buybar safe-area & PWA/floating-widget clearance */
-  .np-sticky-buybar {
-    left: max(12px, env(safe-area-inset-left, 12px));
-    right: max(12px, env(safe-area-inset-right, 12px));
-    bottom: calc(14px + env(safe-area-inset-bottom, 0px));
-    padding: 10px 12px;
-  }
-
-  body.standalone-pwa .np-sticky-buybar {
-    bottom: calc(74px + env(safe-area-inset-bottom, 0px));
-  }
-
-  body:has(.np-sticky-buybar.is-visible) .ai-smart-trigger-btn,
-  body:has(.np-sticky-buybar.is-visible) .floating-b2b-widget {
-    bottom: calc(88px + env(safe-area-inset-bottom, 0px)) !important;
-  }
-
-  body.standalone-pwa:has(.np-sticky-buybar.is-visible) .ai-smart-trigger-btn,
-  body.standalone-pwa:has(.np-sticky-buybar.is-visible) .floating-b2b-widget {
-    bottom: calc(146px + env(safe-area-inset-bottom, 0px)) !important;
-  }
-
-  /* 4. Primary PWA subheader touch targets >= 44px */
-  .np-pwa-subbar {
-    min-height: 48px;
-    height: auto;
-  }
-
-  .np-pwa-back-btn,
-  .np-pwa-icon-btn {
-    min-height: 44px;
-  }
-
-  .np-pwa-icon-btn {
-    width: 44px;
-    height: 44px;
-  }
-
-  /* 5. Invisible 44x44 touch hit-area expansion without altering visible size or spacing */
-  .search-button,
-  .theme-toggle-single-btn,
-  .mobile-menu-btn,
-  .btn-sm,
-  .admin-main-scroll-pane button,
-  .retailer-dashboard-main button,
-  .quickorder-page-wrapper button,
-  .ledger-mobile-cards button {
-    position: relative;
-  }
-
-  .search-button {
-    position: absolute;
-  }
-
-  .search-button::after {
-    content: '';
-    position: absolute;
-    inset: -6px;
-  }
-
-  .theme-toggle-single-btn::after {
-    content: '';
-    position: absolute;
-    inset: -5px -2px -5px -6px;
-  }
-
-  .mobile-menu-btn::after {
-    content: '';
-    position: absolute;
-    inset: -5px -8px -5px -2px;
-  }
-
-  /* Keep focused inputs clear of sticky mobile headers & bottom bars when virtual keyboard opens */
-  input,
-  select,
-  textarea {
-    scroll-margin-top: 110px;
-    scroll-margin-bottom: 80px;
-  }
-
-  .btn-sm::after,
-  .admin-main-scroll-pane button::after,
-  .retailer-dashboard-main button::after,
-  .quickorder-page-wrapper button::after,
-  .ledger-mobile-cards button::after {
-    content: '';
-    position: absolute;
-    inset: -6px -2px;
-  }
-}
-
-/* 5. Short-height & mobile landscape viewport safeguards (e.g. 667x375, 844x390) */
+/* Short-height & mobile landscape viewport safeguards (e.g. 667x375, 844x390) */
 @media (max-width: 900px) and (max-height: 500px) {
   .np-modal-shell,
   .modal-dialog,
@@ -1749,5 +1620,213 @@ body.dark-theme.standalone-pwa .np-ios-statusbar-cap {
 
   .mobile-bottom-nav {
     height: calc(50px + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+/* Mobile layout system (B2B + Admin) */
+@media (max-width: 768px) {
+  /* 1. Horizontal page padding (12-16px) & long-text wrapping */
+  .container,
+  .admin-workspace-container,
+  .retailer-dashboard-main,
+  .quickorder-page-wrapper,
+  .printable-ledger {
+    padding-left: 12px;
+    padding-right: 12px;
+    box-sizing: border-box;
+  }
+
+  .admin-main-scroll-pane,
+  .retailer-dashboard-main,
+  .quickorder-page-wrapper,
+  .printable-ledger,
+  main {
+    padding-bottom: 96px;
+  }
+
+  .card,
+  .admin-glass-card,
+  .dashboard-kpi-card,
+  .admin-stat-glass-card,
+  .np-modal-shell {
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+
+  .card h1,
+  .card h2,
+  .card h3,
+  .card h4,
+  .card p,
+  .admin-glass-card h1,
+  .admin-glass-card h2,
+  .admin-glass-card h3,
+  .admin-glass-card p,
+  .np-modal-shell p,
+  .np-modal-shell td,
+  .np-modal-shell th {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  /* 2. Admin top bars merged into one compact row */
+  .admin-mobile-tabs-bar {
+    display: none !important; /* overrides index.css !important at <=1024px */
+  }
+
+  .admin-header-shell .main-header-content {
+    padding: 8px 12px;
+    gap: 8px;
+  }
+
+  .admin-header-shell .admin-header-profile-text {
+    display: none !important; /* overrides inline display: flex on desktop profile text */
+  }
+
+  .admin-header-menu-btn {
+    min-width: 40px;
+    min-height: 40px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  /* 3. Page title block (icon left fixed, text block flex:1 min-width:0, badges wrap cleanly) */
+  .np-page-title-block {
+    display: flex !important; /* overrides inline flex-center alignment */
+    align-items: flex-start !important;
+    gap: 12px;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .np-page-title-block > :first-child {
+    flex: none;
+  }
+
+  .np-page-title-block > :not(:first-child) {
+    flex: 1 1 0%;
+    min-width: 0;
+  }
+
+  .np-title-inline-badges {
+    flex-wrap: wrap !important; /* overrides inline nowrap flex row */
+    align-items: flex-start !important;
+    gap: 6px;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .np-title-inline-badges h1,
+  .np-title-inline-badges h2 {
+    flex-wrap: wrap;
+    max-width: 100%;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  /* 4. Card header with actions: stack to column, actions full width below */
+  .np-card-header-actions {
+    display: flex !important; /* overrides inline row flex */
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 12px;
+  }
+
+  .np-card-header-actions > :last-child {
+    width: 100%;
+  }
+
+  /* 5. Button groups: uniform 2-column grid, equal heights, lone last button spans full width */
+  .np-btn-group {
+    display: grid !important; /* overrides inline flex / 3-col grid */
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 8px;
+    width: 100%;
+  }
+
+  .np-btn-group > button,
+  .np-btn-group > a,
+  .np-btn-group > div {
+    width: 100%;
+    min-height: 40px;
+    box-sizing: border-box;
+    justify-content: center;
+  }
+
+  .np-btn-group > :last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+
+  /* 6. Stat / KPI cards: 1 column (compact tiles for numeric summaries) */
+  .dashboard-metrics-grid,
+  .admin-stats-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* 7. Filter / search bars & form rows: stack cleanly, 16px font, 44px height */
+  .np-filter-bar,
+  .admin-filter-bar,
+  .retailer-order-filter-bar {
+    display: flex !important;
+    flex-direction: column;
+    align-items: stretch !important;
+    gap: 8px;
+    width: 100%;
+  }
+
+  .np-filter-bar > select,
+  .np-filter-bar > input,
+  .admin-filter-bar input,
+  .admin-filter-bar select,
+  .retailer-order-filter-bar input,
+  .retailer-order-filter-bar select,
+  .np-form-row input,
+  .np-form-row select,
+  .np-form-row textarea {
+    width: 100%;
+    max-width: 100%;
+    font-size: 16px;
+    min-height: 44px;
+    box-sizing: border-box;
+  }
+
+  .np-form-row {
+    grid-template-columns: minmax(0, 1fr) !important; /* overrides inline 1fr 1fr */
+    gap: 12px;
+  }
+
+  .retailer-status-pills,
+  .admin-main-scroll-pane nav,
+  .retailer-dashboard-main .touch-scroll-row {
+    flex-wrap: wrap !important;
+    overflow-x: visible !important;
+  }
+
+  /* 8. Tables: horizontal scroll inside their own wrapper, never scroll page */
+  .table-responsive {
+    overflow-x: auto;
+    max-width: 100%;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  /* 9. Modals & sticky buybar safe-area + keyboard scroll-margin */
+  .np-sticky-buybar {
+    left: max(12px, env(safe-area-inset-left, 12px));
+    right: max(12px, env(safe-area-inset-right, 12px));
+    bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+    padding: 10px 12px;
+  }
+
+  body.standalone-pwa .np-sticky-buybar {
+    bottom: calc(74px + env(safe-area-inset-bottom, 0px));
+  }
+
+  input,
+  select,
+  textarea {
+    scroll-margin-top: 110px;
+    scroll-margin-bottom: 80px;
   }
 }

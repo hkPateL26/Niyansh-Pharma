@@ -523,7 +523,7 @@ Rajkot, Gujarat`);
               <span>/</span>
               <span style={{ color: '#0f172a', fontWeight: 700 }}>{t('ledger.title', 'Retailer Ledger & Statement of Account')}</span>
             </div>
-            <h1 style={{ margin: 0, fontSize: '1.8rem', color: '#0c3d6c', display: 'flex', alignItems: 'center', gap: '10px' }}>
+            <h1 className="np-title-inline-badges" style={{ margin: 0, fontSize: '1.8rem', color: '#0c3d6c', display: 'flex', alignItems: 'center', gap: '10px' }}>
               <span>{t('ledger.title', 'Retailer Outstanding Ledger')}</span>
               <span style={{ fontSize: '0.78rem', backgroundColor: '#f0fdfa', color: '#0f766e', border: '1px solid #99f6e4', padding: '3px 10px', borderRadius: '6px', fontWeight: 700 }}>
                 Live Chemist Portal
@@ -919,7 +919,7 @@ Rajkot, Gujarat`);
             <span style={{ fontWeight: 700, fontSize: '0.9rem', color: '#0c3d6c' }}>Quick Ledger Actions:</span>
           </div>
 
-          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '10px' }}>
+          <div className="np-btn-group" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '10px' }}>
             {/* Pay Outstanding Button */}
             <button
               onClick={() => openPaymentModal(ledgerData.outstandingBalance, '')}

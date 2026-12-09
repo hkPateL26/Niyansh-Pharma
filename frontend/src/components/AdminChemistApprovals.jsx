@@ -743,7 +743,7 @@ export default function AdminChemistApprovals({ token, showNotification, onChemi
                   </div>
 
                   {/* Actions Header */}
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                  <div className="np-btn-group" style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                     {isPending && (
                       <>
                         {confirmApproveId === c._id ? (

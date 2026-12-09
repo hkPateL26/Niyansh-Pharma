@@ -80,9 +80,14 @@ export function getCachedHomeContent() {
 export function setCachedHomeContent(content) {
   if (typeof window === 'undefined' || !content || typeof content !== 'object') return;
   try {
-    localStorage.setItem(
-      HOME_CONTENT_CACHE_KEY,
-      JSON.stringify({ ...content, cachedAt: Date.now() })
-    );
+    const existing = getCachedHomeContent() || {};
+    const merged = { ...existing };
+    Object.keys(content).forEach((k) => {
+      if (content[k] !== undefined) {
+        merged[k] = content[k];
+      }
+    });
+    merged.cachedAt = Date.now();
+    localStorage.setItem(HOME_CONTENT_CACHE_KEY, JSON.stringify(merged));
   } catch (_) {}
 }

@@ -188,6 +188,11 @@ function Home({ addToCart }) {
           'Lupin', 'Macleods', 'Mankind', 'Sun Pharma', 'Torrent', 'Troikaa Pharmaceuticals', 'Zydus Cadila'
         ]
   );
+  const [categorySection, setCategorySection] = useState(
+    initialHome?.categorySection && typeof initialHome.categorySection === 'object'
+      ? initialHome.categorySection
+      : { enabled: true, title: '', subtitle: '', buttonText: '' }
+  );
   const [dynamicCategories, setDynamicCategories] = useState(
     Array.isArray(initialHome?.categories) && initialHome.categories.length > 0
       ? initialHome.categories
@@ -252,7 +257,7 @@ function Home({ addToCart }) {
 
     // 2. Fetch dynamic home brands & categories from settings + filters + companies + total count
     Promise.allSettled([
-      fetch('/api/settings/home-content').then(r => r.json()),
+      fetch('/api/settings/home-content', { cache: 'no-store' }).then(r => r.json()),
       fetch('/api/products/meta/filters').then(r => r.json()),
       fetch('/api/companies').then(r => r.json()),
       fetch('/api/products?limit=1').then(r => r.json())
@@ -306,8 +311,11 @@ function Home({ addToCart }) {
         if (Array.isArray(settingsRes.value.brands)) {
           settingsRes.value.brands.forEach(addBrand);
         }
-        if (Array.isArray(settingsRes.value.categories) && settingsRes.value.categories.length > 0) {
+        if (Array.isArray(settingsRes.value.categories)) {
           setDynamicCategories(settingsRes.value.categories);
+        }
+        if (settingsRes.value.categorySection && typeof settingsRes.value.categorySection === 'object') {
+          setCategorySection(settingsRes.value.categorySection);
         }
       }
 
@@ -338,8 +346,11 @@ function Home({ addToCart }) {
         setBrandsList(mergedBrands);
       }
 
-      const nextCategories = (settingsRes.status === 'fulfilled' && settingsRes.value.success && Array.isArray(settingsRes.value.categories) && settingsRes.value.categories.length > 0)
+      const nextCategories = (settingsRes.status === 'fulfilled' && settingsRes.value.success && Array.isArray(settingsRes.value.categories))
         ? settingsRes.value.categories
+        : undefined;
+      const nextCategorySection = (settingsRes.status === 'fulfilled' && settingsRes.value.success && settingsRes.value.categorySection && typeof settingsRes.value.categorySection === 'object')
+        ? settingsRes.value.categorySection
         : undefined;
       const nextProdCount = (countRes.status === 'fulfilled' && countRes.value.success && typeof countRes.value.total === 'number')
         ? countRes.value.total
@@ -348,10 +359,11 @@ function Home({ addToCart }) {
         ? filtersRes.value.companies.length
         : undefined;
 
-      if (mergedBrands.length > 0 || nextCategories || nextProdCount || nextCompCount) {
+      if (mergedBrands.length > 0 || nextCategories || nextCategorySection || nextProdCount || nextCompCount) {
         setCachedHomeContent({
           brands: mergedBrands.length > 0 ? mergedBrands : undefined,
           categories: nextCategories,
+          categorySection: nextCategorySection,
           liveProductsCount: nextProdCount,
           liveCompaniesCount: nextCompCount
         });
@@ -416,7 +428,15 @@ function Home({ addToCart }) {
     }
   };
 
-  const categories = dynamicCategories;
+  const categories = useMemo(
+    () => (Array.isArray(dynamicCategories) ? dynamicCategories.filter((c) => c && c.enabled !== false) : []),
+    [dynamicCategories]
+  );
+  const categorySectionTitle = categorySection?.title?.trim() || t('categories.title', 'Shop By Category');
+  const categorySectionSubtitle = categorySection?.subtitle !== undefined && categorySection?.subtitle !== ''
+    ? categorySection.subtitle
+    : t('categories.subtitle', 'We distribute a comprehensive portfolio of pharmaceutical and clinical supplies.');
+  const defaultCategoryBtnText = categorySection?.buttonText?.trim() || t('categories.viewProducts', 'Explore Category');
 
   const features = [
     {
@@ -882,16 +902,23 @@ function Home({ addToCart }) {
       </section>
 
       {/* Shop By Category Section */}
+      {categorySection?.enabled !== false && categories.length > 0 && (
       <section className="section" style={{ backgroundColor: 'var(--bg-surface)' }}>
         <div className="container">
           <EnterpriseReveal>
-            <SplitWordReveal text={t('categories.title', 'Shop By Category')} className="section-title" />
-            <p className="section-subtitle">{t('categories.subtitle', 'We distribute a comprehensive portfolio of pharmaceutical and clinical supplies.')}</p>
+            <SplitWordReveal key={categorySectionTitle} text={categorySectionTitle} className="section-title" />
+            {categorySectionSubtitle && (
+              <p className="section-subtitle">{categorySectionSubtitle}</p>
+            )}
           </EnterpriseReveal>
           
           <div className="grid-4">
-            {categories.map((cat, i) => (
-              <EnterpriseStaggerItem key={i} index={i}>
+            {categories.map((cat, i) => {
+              const cardLink = String(cat.link || '/products').trim() || '/products';
+              const isExternalLink = /^https?:\/\//i.test(cardLink);
+              const btnLabel = String(cat.buttonText || '').trim() || defaultCategoryBtnText;
+              return (
+              <EnterpriseStaggerItem key={cat.id || i} index={i}>
                 <div 
                   className="card category-card-hover card-hover-pharma" 
                   style={{
@@ -908,7 +935,7 @@ function Home({ addToCart }) {
                     style={{ height: '160px', backgroundColor: 'var(--bg-surface-alt)' }}
                   >
                     <img 
-                      src={cat.image} 
+                      src={cat.image || '/pharma-products.jpg'} 
                       alt={cat.title} 
                       loading="lazy"
                       onError={(e) => {
@@ -925,17 +952,26 @@ function Home({ addToCart }) {
                       <h3 style={{ fontSize: '1.1rem', fontWeight: '700', marginBottom: '8px', minHeight: '2.6rem', lineHeight: '1.35', color: 'var(--text-dark)' }}>{cat.title}</h3>
                       <p style={{ fontSize: '0.86rem', color: 'var(--text-medium)', marginBottom: '16px', minHeight: '3.6rem', lineHeight: '1.5' }}>{cat.desc}</p>
                     </div>
-                    <Link to={cat.link} className="btn btn-outline btn-sm" style={{ width: '100%', textAlign: 'center', marginTop: 'auto', minHeight: '38px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}>
-                      <span>{t('categories.viewProducts', 'View Products')}</span>
-                      <ChevronRight size={15} />
-                    </Link>
+                    {isExternalLink ? (
+                      <a href={cardLink} target="_blank" rel="noopener noreferrer" className="btn btn-outline btn-sm" style={{ width: '100%', textAlign: 'center', marginTop: 'auto', minHeight: '38px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}>
+                        <span>{btnLabel}</span>
+                        <ChevronRight size={15} />
+                      </a>
+                    ) : (
+                      <Link to={cardLink} className="btn btn-outline btn-sm" style={{ width: '100%', textAlign: 'center', marginTop: 'auto', minHeight: '38px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}>
+                        <span>{btnLabel}</span>
+                        <ChevronRight size={15} />
+                      </Link>
+                    )}
                   </div>
                 </div>
               </EnterpriseStaggerItem>
-            ))}
+              );
+            })}
           </div>
         </div>
       </section>
+      )}
 
       {/* Distribution Architecture & Quality Specifications (3x2 Hairline Matrix) */}
       <section className="section" style={{ backgroundColor: 'var(--bg-main)' }}>

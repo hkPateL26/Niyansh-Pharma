@@ -1012,7 +1012,7 @@ export default function AdminHeroSliderManager({ token, showToast }) {
           </p>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+        <div className="np-btn-group" style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
           <button
             type="button"
             onClick={() => setShowKeyConfig((v) => !v)}

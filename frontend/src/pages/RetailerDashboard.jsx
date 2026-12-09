@@ -611,7 +611,7 @@ export default function RetailerDashboard({ reorderToCart }) {
               </div>
             </div>
 
-            <div style={{ marginTop: '12px', display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+            <div className="np-btn-group" style={{ marginTop: '12px', display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
               <button
                 onClick={() => handleOpenPayment(outstandingBal)}
                 disabled={outstandingBal <= 0}
@@ -1258,7 +1258,7 @@ export default function RetailerDashboard({ reorderToCart }) {
                             </div>
                           </div>
 
-                          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                          <div className="np-btn-group" style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
                             <button
                               type="button"
                               onClick={() => setTrackingOrder(order)}

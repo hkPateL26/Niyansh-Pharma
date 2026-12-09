@@ -89,6 +89,29 @@ const SyncLog = {
       });
     return logs.slice(0, Math.max(1, Number(limit) || 50));
   },
+
+  async findBySyncId(syncId) {
+    if (!syncId) return null;
+    await ensureSyncLogsTable();
+    const pool = getPool();
+    const [rows] = await pool.query('SELECT `_id`, `data` FROM `synclogs`');
+    for (const r of rows) {
+      const h = hydrateSyncRow(r);
+      if (h && h.syncId === syncId) return h;
+    }
+    return null;
+  },
+
+  async updateById(id, payload) {
+    if (!id) return null;
+    await ensureSyncLogsTable();
+    const pool = getPool();
+    await pool.query(
+      'UPDATE `synclogs` SET `data` = ? WHERE `_id` = ?',
+      [JSON.stringify({ ...payload, _id: id }), id]
+    );
+    return { ...payload, _id: id };
+  },
 };
 
 module.exports = SyncLog;

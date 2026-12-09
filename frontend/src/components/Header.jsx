@@ -440,6 +440,16 @@ function Header({
                 )}
               </div>
             )}
+
+            <button
+              type="button"
+              className="mobile-menu-btn hide-desktop admin-header-menu-btn"
+              onClick={() => window.dispatchEvent(new CustomEvent('niyansh:open-admin-drawer'))}
+              aria-label="Open Admin Menu"
+              title="Open Admin Menu"
+            >
+              <Menu size={20} />
+            </button>
           </div>
           </div>
         </div>

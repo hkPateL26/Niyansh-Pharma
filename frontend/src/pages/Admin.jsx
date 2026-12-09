@@ -13,13 +13,14 @@ import {
   FileSpreadsheet, ArrowLeft, ArrowRight, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Layers,
   Copy, CheckCheck, MapPin, Mail, Save, EyeOff, Shield, Users, Key, Crown, UserCheck, UserX, Camera, UserPlus,
   Zap, Activity, Cpu, Server, Terminal, Play, Globe, Volume2, VolumeX, Bell, Maximize2, Minimize2,
-  ArrowUpRight, ArrowDownRight, Menu, Pin, Factory, Handshake, MoreVertical
+  ArrowUpRight, ArrowDownRight, Menu, Pin, Factory, Handshake, MoreVertical, LayoutGrid
 } from 'lucide-react';
 import { broadcastLiveEvent, SYNC_EVENTS } from '../utils/liveSync';
 import { useLanguage } from '../context/LanguageContext';
 import SkeletonLoader from '../components/SkeletonLoader';
 import AdminChemistApprovals from '../components/AdminChemistApprovals';
 import AdminHeroSliderManager from '../components/AdminHeroSliderManager';
+import AdminShopByCategoryManager from '../components/AdminShopByCategoryManager';
 import AdminPaymentVerificationQueue from '../components/AdminPaymentVerificationQueue';
 import AdminDispatchModal from '../components/AdminDispatchModal';
 import AdminAISettings from '../components/AdminAISettings';
@@ -443,6 +444,7 @@ function Admin() {
   const [isManualSyncRunning, setIsManualSyncRunning] = useState(false);
   const [selectedSyncLog, setSelectedSyncLog] = useState(null);
   const [syncDetailTab, setSyncDetailTab] = useState('changes'); // 'changes' | 'duplicates' | 'unmatched'
+  const [syncChangeFilter, setSyncChangeFilter] = useState('all'); // 'all' | 'DECREASE' | 'INCREASE'
   const lastKnownSyncIdRef = useRef(null);
 
   // Form Fields for Add/Edit Company
@@ -1040,6 +1042,7 @@ function Admin() {
             const dec = latestLog.stockDecreasedCount || 0;
             showToast(`Live Prompt ERP Sync Complete. Updated ${latestLog.updated} items (${inc > 0 ? `+${inc} increased ` : ''}${dec > 0 ? `-${dec} reduced` : ''})`, 'success');
             fetchDashboardData(false);
+            broadcastLiveEvent(SYNC_EVENTS.PRODUCT_BULK_IMPORTED, { source: 'prompt-erp-sync', syncId: latestLog.syncId });
           }
           if (latestLog) {
             lastKnownSyncIdRef.current = latestLog.syncId;
@@ -5626,15 +5629,18 @@ function Admin() {
     const handleAdminRefresh = () => fetchDashboardDataRef.current?.();
     const handleAdminOpenProfile = () => handleOpenProfileModalRef.current?.();
     const handleAdminLogout = () => handleLogoutRef.current?.();
+    const handleOpenAdminDrawer = () => setIsMobileNavOpen(true);
 
     window.addEventListener('admin:refresh-data', handleAdminRefresh);
     window.addEventListener('admin:open-profile', handleAdminOpenProfile);
     window.addEventListener('admin:logout', handleAdminLogout);
+    window.addEventListener('niyansh:open-admin-drawer', handleOpenAdminDrawer);
 
     return () => {
       window.removeEventListener('admin:refresh-data', handleAdminRefresh);
       window.removeEventListener('admin:open-profile', handleAdminOpenProfile);
       window.removeEventListener('admin:logout', handleAdminLogout);
+      window.removeEventListener('niyansh:open-admin-drawer', handleOpenAdminDrawer);
     };
   }, []);
 
@@ -5765,6 +5771,7 @@ function Admin() {
       items: [
         { id: 'products', label: 'Products Catalog', icon: ShoppingBag },
         { id: 'hero-slider', label: 'Hero Slider', icon: ImageIcon },
+        { id: 'shop-by-category', label: 'Shop By Category', icon: LayoutGrid },
         { id: 'sync', label: 'ERP Sync & Logs', icon: Zap, onClick: () => { setActiveTab('sync'); fetchSyncStatus(); } }
       ]
     },
@@ -6315,7 +6322,7 @@ function Admin() {
                     
                     {/* Live Order Velocity Pipeline */}
                     <div className="admin-glass-card" style={{ padding: '22px' }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '18px' }}>
+                      <div className="np-card-header-actions" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '18px' }}>
                         <div>
                           <h3 style={{ fontSize: '1.1rem', fontWeight: '800', color: 'var(--text-dark)', margin: 0 }}>
                             Live Order Pipeline Velocity
@@ -6670,7 +6677,7 @@ function Admin() {
                     </div>
                   )}
 
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '15px' }}>
+                  <div className="np-card-header-actions" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '15px' }}>
                     <div>
                       <h2 style={{ fontSize: '1.6rem', color: 'var(--primary-blue)', margin: 0 }}>Wholesale B2B Orders</h2>
                       <p style={{ color: 'var(--text-medium)', fontSize: '0.9rem', marginTop: '4px' }}>
@@ -6678,7 +6685,7 @@ function Admin() {
                       </p>
                     </div>
                     
-                    <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
+                    <div className="np-btn-group" style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
                       {/* Live Audio Chime Toggle */}
                       <button
                         type="button"
@@ -7553,7 +7560,7 @@ function Admin() {
                               </div>
 
                               {/* 3 Touch-Friendly Action Buttons */}
-                              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1.2fr', gap: '8px', paddingTop: '8px', borderTop: '1px solid var(--border-light)' }}>
+                              <div className="np-btn-group" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1.2fr', gap: '8px', paddingTop: '8px', borderTop: '1px solid var(--border-light)' }}>
                                 <button
                                   type="button"
                                   onClick={() => setSelectedLedger(ledger)}
@@ -7715,7 +7722,7 @@ function Admin() {
                         )}
                       </div>
 
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                      <div className="np-filter-bar" style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                         {/* View Switcher: Table / Grid */}
                         <div style={{ display: 'inline-flex', borderRadius: '8px', border: '1px solid #cbd5e1', overflow: 'hidden' }}>
                           <button
@@ -9157,9 +9164,9 @@ function Admin() {
               {activeTab === 'contact' && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '22px' }}>
                   {/* Header */}
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '15px' }}>
+                  <div className="np-card-header-actions" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '15px' }}>
                     <div>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '6px' }}>
+                      <div className="np-title-inline-badges" style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '6px' }}>
                         <h2 style={{ fontSize: '1.6rem', color: 'var(--primary-blue)', margin: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
                           <Phone size={24} /> Contact & Wholesale Hub Management
                         </h2>
@@ -9271,7 +9278,7 @@ function Admin() {
                       </div>
 
                       {/* 4. Business Hours & Working Days */}
-                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px' }}>
+                      <div className="np-form-row" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px' }}>
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
                           <label htmlFor="working-hours" style={{ fontSize: '0.88rem', fontWeight: '600', color: 'var(--text-dark)' }}>
                             Business Working Hours <span style={{ color: '#ef4444', fontWeight: 'bold' }}>*</span>
@@ -9304,7 +9311,7 @@ function Admin() {
                       </div>
 
                       {/* 5. Sunday Holiday Status & Lunch Break */}
-                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px' }}>
+                      <div className="np-form-row" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px' }}>
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
                           <label htmlFor="sunday-status" style={{ fontSize: '0.88rem', fontWeight: '600', color: 'var(--text-dark)' }}>
                             Sunday Status Badge (Next Line) <span style={{ color: '#ef4444', fontWeight: 'bold' }}>*</span>
@@ -9491,15 +9498,21 @@ function Admin() {
                 </ErrorBoundary>
               )}
 
+              {activeTab === 'shop-by-category' && (
+                <ErrorBoundary title="Shop By Category Manager">
+                  <AdminShopByCategoryManager token={adminToken} showToast={showToast} />
+                </ErrorBoundary>
+              )}
+
               {/* ==========================================
                   TAB: PROMPT ERP LIVE SYNC & AUDIT HUB
                   ========================================== */}
               {activeTab === 'sync' && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '22px' }}>
                   {/* Header */}
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '15px' }}>
+                  <div className="np-card-header-actions" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '15px' }}>
                     <div>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '6px' }}>
+                      <div className="np-title-inline-badges" style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '6px' }}>
                         <h2 style={{ fontSize: '1.6rem', color: 'var(--primary-blue)', margin: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
                           <Zap size={26} color="#d97706" /> Prompt ERP ↔ Cloud Live Sync Hub
                         </h2>
@@ -9512,7 +9525,7 @@ function Admin() {
                       </p>
                     </div>
 
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+                    <div className="np-btn-group" style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
                       <button 
                         type="button"
                         onClick={fetchSyncStatus}
@@ -9664,7 +9677,7 @@ function Admin() {
                               <td style={{ padding: '10px 12px', textAlign: 'center' }}>
                                 <div style={{ display: 'inline-flex', gap: '6px', alignItems: 'center' }}>
                                   <span style={{ fontSize: '0.75rem', backgroundColor: '#dcfce7', color: '#15803d', padding: '2px 7px', borderRadius: '8px', fontWeight: '700' }}>
-                                    +{log.stockIncreasedCount || log.updated || 0}
+                                    +{log.stockIncreasedCount ?? log.updated ?? 0}
                                   </span>
                                   {(log.stockDecreasedCount > 0) && (
                                     <span style={{ fontSize: '0.75rem', backgroundColor: '#fee2e2', color: '#b91c1c', padding: '2px 7px', borderRadius: '8px', fontWeight: '700' }}>
@@ -9741,7 +9754,7 @@ function Admin() {
                               <TrendingUp size={15} /> Stock Increased (+)
                             </div>
                             <div style={{ fontSize: '1.25rem', fontWeight: '800', color: '#166534', marginTop: '4px' }}>
-                              +{selectedSyncLog.stockIncreasedCount || selectedSyncLog.updated || 0}
+                              +{selectedSyncLog.stockIncreasedCount ?? selectedSyncLog.updated ?? 0}
                               <span style={{ fontSize: '0.75rem', fontWeight: '500', color: '#15803d', marginLeft: '6px' }}>
                                 (+{selectedSyncLog.totalStockAdded || 0} units)
                               </span>
@@ -9842,51 +9855,80 @@ function Admin() {
                           {syncDetailTab === 'changes' && (
                             <div>
                               {(selectedSyncLog.stockChanges?.length || selectedSyncLog.matchedSample?.length) ? (
-                                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.83rem' }}>
-                                  <thead>
-                                    <tr style={{ backgroundColor: '#f8fafc', borderBottom: '1px solid #e2e8f0' }}>
-                                      <th style={{ padding: '8px 10px', textAlign: 'left', color: 'var(--text-dark)' }}>Product Name</th>
-                                      <th style={{ padding: '8px 10px', textAlign: 'center', color: 'var(--text-dark)' }}>Previous Stock</th>
-                                      <th style={{ padding: '8px 10px', textAlign: 'center', color: 'var(--text-dark)' }}>New Live Stock</th>
-                                      <th style={{ padding: '8px 10px', textAlign: 'center', color: 'var(--text-dark)' }}>Delta (+ / -)</th>
-                                      <th style={{ padding: '8px 10px', textAlign: 'right', color: 'var(--text-dark)' }}>Live Rate</th>
-                                    </tr>
-                                  </thead>
-                                  <tbody>
-                                    {(selectedSyncLog.stockChanges || selectedSyncLog.matchedSample || []).map((ch, cidx) => (
-                                      <tr key={cidx} style={{ borderBottom: '1px solid #f1f5f9' }}>
-                                        <td style={{ padding: '8px 10px', fontWeight: '600', color: 'var(--text-dark)' }}>
-                                          {ch.name}
-                                          {ch.packing && <span style={{ fontSize: '0.75rem', color: 'var(--text-medium)', marginLeft: '6px' }}>({ch.packing})</span>}
-                                        </td>
-                                        <td style={{ padding: '8px 10px', textAlign: 'center', color: 'var(--text-medium)' }}>
-                                          {ch.oldStock ?? 0}
-                                        </td>
-                                        <td style={{ padding: '8px 10px', textAlign: 'center', fontWeight: '700', color: 'var(--text-dark)' }}>
-                                          {ch.newStock ?? ch.stock ?? 0}
-                                        </td>
-                                        <td style={{ padding: '8px 10px', textAlign: 'center' }}>
-                                          {(ch.delta > 0) ? (
-                                            <span style={{ fontSize: '0.75rem', backgroundColor: '#dcfce7', color: '#15803d', padding: '2px 8px', borderRadius: '10px', fontWeight: '800' }}>
-                                              +{ch.delta} Stock Added
-                                            </span>
-                                          ) : (ch.delta < 0) ? (
-                                            <span style={{ fontSize: '0.75rem', backgroundColor: '#fee2e2', color: '#b91c1c', padding: '2px 8px', borderRadius: '10px', fontWeight: '800' }}>
-                                              {ch.delta} Stock Reduced
-                                            </span>
-                                          ) : (
-                                            <span style={{ fontSize: '0.75rem', backgroundColor: '#f1f5f9', color: 'var(--text-medium)', padding: '2px 8px', borderRadius: '10px', fontWeight: '600' }}>
-                                              Unchanged ({ch.newStock})
-                                            </span>
-                                          )}
-                                        </td>
-                                        <td style={{ padding: '8px 10px', textAlign: 'right', fontWeight: '700', color: 'var(--primary-blue)' }}>
-                                          ₹{(ch.newRate || ch.rate || 0).toFixed(2)}
-                                        </td>
-                                      </tr>
+                                <>
+                                  <div style={{ display: 'flex', gap: '8px', marginBottom: '12px', flexWrap: 'wrap' }}>
+                                    {[
+                                      { key: 'all', label: 'All Items' },
+                                      { key: 'DECREASE', label: `Stock Reduced (-${selectedSyncLog.stockDecreasedCount || 0})` },
+                                      { key: 'INCREASE', label: `Stock Increased (+${selectedSyncLog.stockIncreasedCount ?? 0})` },
+                                    ].map((f) => (
+                                      <button
+                                        key={f.key}
+                                        type="button"
+                                        onClick={() => setSyncChangeFilter(f.key)}
+                                        style={{
+                                          padding: '5px 12px',
+                                          borderRadius: '16px',
+                                          fontSize: '0.78rem',
+                                          fontWeight: '700',
+                                          cursor: 'pointer',
+                                          border: syncChangeFilter === f.key ? '1px solid var(--primary-blue)' : '1px solid #cbd5e1',
+                                          backgroundColor: syncChangeFilter === f.key ? '#eff6ff' : '#ffffff',
+                                          color: syncChangeFilter === f.key ? 'var(--primary-blue)' : 'var(--text-medium)',
+                                        }}
+                                      >
+                                        {f.label}
+                                      </button>
                                     ))}
-                                  </tbody>
-                                </table>
+                                  </div>
+                                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.83rem' }}>
+                                    <thead>
+                                      <tr style={{ backgroundColor: '#f8fafc', borderBottom: '1px solid #e2e8f0' }}>
+                                        <th style={{ padding: '8px 10px', textAlign: 'left', color: 'var(--text-dark)' }}>Product Name</th>
+                                        <th style={{ padding: '8px 10px', textAlign: 'center', color: 'var(--text-dark)' }}>Previous Stock</th>
+                                        <th style={{ padding: '8px 10px', textAlign: 'center', color: 'var(--text-dark)' }}>New Live Stock</th>
+                                        <th style={{ padding: '8px 10px', textAlign: 'center', color: 'var(--text-dark)' }}>Delta (+ / -)</th>
+                                        <th style={{ padding: '8px 10px', textAlign: 'right', color: 'var(--text-dark)' }}>Live Rate</th>
+                                      </tr>
+                                    </thead>
+                                    <tbody>
+                                      {(selectedSyncLog.stockChanges || selectedSyncLog.matchedSample || [])
+                                        .filter((ch) => syncChangeFilter === 'all' || ch.type === syncChangeFilter)
+                                        .map((ch, cidx) => (
+                                        <tr key={cidx} style={{ borderBottom: '1px solid #f1f5f9' }}>
+                                          <td style={{ padding: '8px 10px', fontWeight: '600', color: 'var(--text-dark)' }}>
+                                            {ch.name}
+                                            {ch.packing && <span style={{ fontSize: '0.75rem', color: 'var(--text-medium)', marginLeft: '6px' }}>({ch.packing})</span>}
+                                          </td>
+                                          <td style={{ padding: '8px 10px', textAlign: 'center', color: 'var(--text-medium)' }}>
+                                            {ch.oldStock ?? 0}
+                                          </td>
+                                          <td style={{ padding: '8px 10px', textAlign: 'center', fontWeight: '700', color: 'var(--text-dark)' }}>
+                                            {ch.newStock ?? ch.stock ?? 0}
+                                          </td>
+                                          <td style={{ padding: '8px 10px', textAlign: 'center' }}>
+                                            {(ch.delta > 0) ? (
+                                              <span style={{ fontSize: '0.75rem', backgroundColor: '#dcfce7', color: '#15803d', padding: '2px 8px', borderRadius: '10px', fontWeight: '800' }}>
+                                                +{ch.delta} Stock Added
+                                              </span>
+                                            ) : (ch.delta < 0) ? (
+                                              <span style={{ fontSize: '0.75rem', backgroundColor: '#fee2e2', color: '#b91c1c', padding: '2px 8px', borderRadius: '10px', fontWeight: '800' }}>
+                                                {ch.delta} Stock Reduced
+                                              </span>
+                                            ) : (
+                                              <span style={{ fontSize: '0.75rem', backgroundColor: '#f1f5f9', color: 'var(--text-medium)', padding: '2px 8px', borderRadius: '10px', fontWeight: '600' }}>
+                                                Unchanged ({ch.newStock})
+                                              </span>
+                                            )}
+                                          </td>
+                                          <td style={{ padding: '8px 10px', textAlign: 'right', fontWeight: '700', color: 'var(--primary-blue)' }}>
+                                            ₹{(ch.newRate || ch.rate || 0).toFixed(2)}
+                                          </td>
+                                        </tr>
+                                      ))}
+                                    </tbody>
+                                  </table>
+                                </>
                               ) : (
                                 <p style={{ textAlign: 'center', color: 'var(--text-medium)', padding: '30px 0', fontSize: '0.9rem' }}>
                                   No individual product delta recorded for this run.
@@ -10972,7 +11014,7 @@ function Admin() {
                     boxShadow: '0 2px 8px rgba(0,0,0,0.03)'
                   }}>
                     <div>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                      <div className="np-title-inline-badges" style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                         <h2 style={{ fontSize: '1.25rem', fontWeight: '800', color: 'var(--text-dark)', margin: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
                           <ShieldCheck size={22} style={{ color: '#0284c7' }} />
                           Enterprise Security Audit Log & Real-time Access Trail
@@ -10989,7 +11031,7 @@ function Admin() {
                       </p>
                     </div>
 
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+                    <div className="np-btn-group" style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
                       <button
                         type="button"
                         onClick={handleCleanAuditLogs}
@@ -11630,8 +11672,8 @@ function Admin() {
                 <div className="admin-traffic-section animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
                   {/* Top Bar Banner */}
                   <div className="card" style={{ padding: '20px', borderRadius: '12px', background: 'linear-gradient(135deg, rgba(16, 185, 129, 0.12) 0%, rgba(5, 150, 105, 0.05) 100%)', border: '1px solid rgba(16, 185, 129, 0.3)' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '15px' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                    <div className="np-card-header-actions" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '15px' }}>
+                      <div className="np-page-title-block" style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
                         <div style={{ width: '44px', height: '44px', borderRadius: '10px', backgroundColor: '#10b981', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', boxShadow: '0 4px 12px rgba(16, 185, 129, 0.3)', flexShrink: 0 }}>
                           <Globe size={24} />
                         </div>
@@ -11654,7 +11696,7 @@ function Admin() {
                       </div>
 
                       {/* Header Actions */}
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+                      <div className="np-btn-group" style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
                         {/* Auto-Refresh Toggle */}
                         <button
                           type="button"

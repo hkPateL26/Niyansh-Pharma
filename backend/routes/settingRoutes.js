@@ -115,32 +115,84 @@ const DEFAULT_BRANDS = [
   'Lupin', 'Aristo', 'Macleods', 'Ipca'
 ];
 
+const DEFAULT_CATEGORY_SECTION = {
+  enabled: true,
+  title: 'Shop By Category',
+  subtitle: 'We distribute a comprehensive portfolio of pharmaceutical and clinical supplies.',
+  buttonText: 'Explore Category'
+};
+
 const DEFAULT_CATEGORIES = [
   {
+    id: 'cat-pharma-products',
     title: 'Pharma Products',
     desc: 'Extensive range of generic and branded prescription drugs and formulations.',
     image: '/pharma-products.jpg',
-    link: '/products?category=Pharma Products'
+    link: '/products?category=Pharma Products',
+    buttonText: '',
+    enabled: true
   },
   {
+    id: 'cat-injectables',
     title: 'Injectables & Critical Care',
     desc: 'Critical care and emergency hospital injectables in sterile ampoules.',
     image: '/injectables.jpg',
-    link: '/products?category=Injectables'
+    link: '/products?category=Injectables',
+    buttonText: '',
+    enabled: true
   },
   {
+    id: 'cat-otc-products',
     title: 'OTC Products',
     desc: 'Over-the-counter wellness essentials, supplements, and vitamins.',
     image: '/otc-products.jpg',
-    link: '/products?category=OTC Products'
+    link: '/products?category=OTC Products',
+    buttonText: '',
+    enabled: true
   },
   {
+    id: 'cat-surgical-supplies',
     title: 'Surgical & Medical Supplies',
     desc: 'Clinical disposables, diagnostic kits, and medical surgical equipment.',
     image: '/surgical-supplies.jpg',
-    link: '/products?category=Surgical %26 Medical Supplies'
+    link: '/products?category=Surgical %26 Medical Supplies',
+    buttonText: '',
+    enabled: true
   }
 ];
+
+const sanitizeCategorySection = (raw = {}) => {
+  const src = raw && typeof raw === 'object' ? raw : {};
+  return {
+    enabled: src.enabled !== false,
+    title: typeof src.title === 'string' && src.title.trim() ? src.title.trim().slice(0, 100) : DEFAULT_CATEGORY_SECTION.title,
+    subtitle: typeof src.subtitle === 'string' ? src.subtitle.trim().slice(0, 240) : DEFAULT_CATEGORY_SECTION.subtitle,
+    buttonText: typeof src.buttonText === 'string' && src.buttonText.trim() ? src.buttonText.trim().slice(0, 40) : DEFAULT_CATEGORY_SECTION.buttonText
+  };
+};
+
+const normalizeCategoryLink = (rawLink) => {
+  const trimmed = typeof rawLink === 'string' ? rawLink.trim().slice(0, 260) : '';
+  if (!trimmed) return '/products';
+  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  return trimmed.startsWith('/') ? trimmed : `/${trimmed}`;
+};
+
+const sanitizeCategories = (categories) => {
+  if (!Array.isArray(categories)) return DEFAULT_CATEGORIES;
+  return categories
+    .filter((c) => c && typeof c === 'object' && typeof c.title === 'string' && c.title.trim().length > 0)
+    .slice(0, 24)
+    .map((c, idx) => ({
+      id: String(c.id || `cat-${Date.now()}-${idx}`),
+      title: c.title.trim().slice(0, 90),
+      desc: typeof c.desc === 'string' ? c.desc.trim().slice(0, 240) : '',
+      image: typeof c.image === 'string' && c.image.trim() ? c.image.trim() : '/pharma-products.jpg',
+      link: normalizeCategoryLink(c.link),
+      buttonText: typeof c.buttonText === 'string' ? c.buttonText.trim().slice(0, 40) : '',
+      enabled: c.enabled !== false
+    }));
+};
 
 // Helper: Read local fallback settings
 const readLocalSettings = () => {
@@ -389,55 +441,86 @@ router.put('/banners', protect, adminOnly, async (req, res) => {
 // 4. BRANDS & CATEGORIES (HOME CONTENT)
 // ==========================================
 router.get('/home-content', async (req, res) => {
+  const buildHomeContentResponse = (raw = {}) => ({
+    success: true,
+    brands: Array.isArray(raw?.brands) && raw.brands.length > 0 ? raw.brands : DEFAULT_BRANDS,
+    categories: Array.isArray(raw?.categories) ? sanitizeCategories(raw.categories) : DEFAULT_CATEGORIES,
+    categorySection: sanitizeCategorySection(raw?.categorySection)
+  });
+
   try {
     const setting = await SiteSetting.findOne({ key: 'home_content' });
     if (setting && setting.value) {
-      return res.json({
-        success: true,
-        brands: setting.value.brands || DEFAULT_BRANDS,
-        categories: setting.value.categories || DEFAULT_CATEGORIES
-      });
+      return res.json(buildHomeContentResponse(setting.value));
     }
     const local = readLocalSettings();
-    return res.json({
-      success: true,
-      brands: local?.brands || DEFAULT_BRANDS,
-      categories: local?.categories || DEFAULT_CATEGORIES
-    });
+    return res.json(buildHomeContentResponse(local));
   } catch (err) {
     console.warn('DB error fetching home content, using fallback:', err.message);
     const local = readLocalSettings();
-    return res.json({
-      success: true,
-      brands: local?.brands || DEFAULT_BRANDS,
-      categories: local?.categories || DEFAULT_CATEGORIES
-    });
+    return res.json(buildHomeContentResponse(local));
   }
 });
 
 router.put('/home-content', protect, adminOnly, async (req, res) => {
   try {
-    const { brands, categories } = req.body;
+    const payload = req.body && typeof req.body === 'object' ? req.body : {};
+
+    let existingContent = {};
+    try {
+      const existingSetting = await SiteSetting.findOne({ key: 'home_content' });
+      if (existingSetting && existingSetting.value && typeof existingSetting.value === 'object') {
+        existingContent = existingSetting.value;
+      }
+    } catch (_) {
+      const local = readLocalSettings();
+      existingContent = {
+        brands: local?.brands,
+        categories: local?.categories,
+        categorySection: local?.categorySection
+      };
+    }
 
     const updatedContent = {
-      brands: Array.isArray(brands) && brands.length > 0 ? brands : DEFAULT_BRANDS,
-      categories: Array.isArray(categories) && categories.length > 0 ? categories : DEFAULT_CATEGORIES
+      brands: Array.isArray(payload.brands) && payload.brands.length > 0
+        ? payload.brands
+        : (Array.isArray(existingContent.brands) && existingContent.brands.length > 0 ? existingContent.brands : DEFAULT_BRANDS),
+      categories: Array.isArray(payload.categories)
+        ? sanitizeCategories(payload.categories)
+        : (Array.isArray(existingContent.categories) ? sanitizeCategories(existingContent.categories) : DEFAULT_CATEGORIES),
+      categorySection: payload.categorySection !== undefined
+        ? sanitizeCategorySection(payload.categorySection)
+        : sanitizeCategorySection(existingContent.categorySection)
     };
 
+    let dbSaved = false;
     try {
       await SiteSetting.findOneAndUpdate(
         { key: 'home_content' },
         { value: updatedContent },
         { upsert: true, new: true, setDefaultsOnInsert: true }
       );
+      dbSaved = true;
     } catch (dbErr) {
       console.warn('Could not save home content to MongoDB, saving locally:', dbErr.message);
     }
 
-    const currentLocal = readLocalSettings();
-    currentLocal.brands = updatedContent.brands;
-    currentLocal.categories = updatedContent.categories;
-    writeLocalSettings(currentLocal);
+    let localSaved = false;
+    try {
+      const currentLocal = readLocalSettings();
+      currentLocal.brands = updatedContent.brands;
+      currentLocal.categories = updatedContent.categories;
+      currentLocal.categorySection = updatedContent.categorySection;
+      writeLocalSettings(currentLocal);
+      localSaved = fs.existsSync(SETTINGS_FILE);
+    } catch (_) {}
+
+    if (!dbSaved && !localSaved) {
+      return res.status(500).json({
+        success: false,
+        message: 'Could not persist Shop By Category settings to database or local storage'
+      });
+    }
 
     return res.json({ success: true, message: 'Home content updated successfully', ...updatedContent });
   } catch (err) {

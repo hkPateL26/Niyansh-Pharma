@@ -192,7 +192,6 @@ router.post('/prompt-stock', async (req, res) => {
     // Smart Duplicate Row Detection within the incoming export
     const seenNamesInExport = new Map();
     const duplicateRowsInExport = [];
-    const uniqueItemsToProcess = [];
 
     for (const itm of items) {
       const rawName = (itm.itemName || itm.name || '').toString().trim();
@@ -211,9 +210,10 @@ router.post('/prompt-stock', async (req, res) => {
         seenNamesInExport.set(key, itm);
       } else {
         seenNamesInExport.set(key, itm);
-        uniqueItemsToProcess.push(itm);
       }
     }
+
+    const uniqueItemsToProcess = Array.from(seenNamesInExport.values());
 
     const bulkOps = [];
     const matchedList = [];
@@ -240,6 +240,7 @@ router.post('/prompt-stock', async (req, res) => {
       const expiry = (itm.expiry || itm.expDate || '').toString().trim();
       const packing = (itm.packing || itm.pack || '').toString().trim();
       const scheme = (itm.scheme || itm.offer || '').toString().trim();
+      const company = (itm.company || itm.manufacturer || '').toString().trim();
 
       // Check if product exists in catalog
       let matched = null;
@@ -316,12 +317,19 @@ router.post('/prompt-stock', async (req, res) => {
           }
         });
       } else {
-        // UNMATCHED: STRICTLY DO NOT INSERT! Report for admin visibility
+        // UNMATCHED: STRICTLY DO NOT AUTO-INSERT! Report full details so Admin can add selectively
         unmatchedList.push({
           name: rawName,
-          pack: packing,
+          itemCode: rawCode,
+          company: company || 'Niyansh Pharma',
+          pack: packing || 'Standard',
           stockQty: stock,
-          rate: rate
+          rate: rate,
+          mrp: mrp,
+          batchNo: batchNo && batchNo !== 'REGULAR' ? batchNo : '',
+          expiry: expiry,
+          scheme: scheme,
+          addedToCatalog: false
         });
       }
     }
@@ -334,6 +342,15 @@ router.post('/prompt-stock', async (req, res) => {
 
     const duration = Date.now() - startTime;
     const syncId = `SYNC-PRM-${Date.now().toString().slice(-6)}`;
+
+    // Keep ALL actual stock/rate changes (DECREASE & INCREASE first) so nothing is missed, plus sample of unchanged
+    const changedItems = [
+      ...stockChanges.filter((c) => c.type === 'DECREASE'),
+      ...stockChanges.filter((c) => c.type === 'INCREASE'),
+      ...stockChanges.filter((c) => c.type === 'UNCHANGED' && c.rateChanged),
+    ];
+    const unchangedSample = stockChanges.filter((c) => c.type === 'UNCHANGED' && !c.rateChanged).slice(0, 100);
+    const prioritizedChanges = [...changedItems, ...unchangedSample];
 
     const logEntry = {
       syncId,
@@ -349,11 +366,11 @@ router.post('/prompt-stock', async (req, res) => {
       totalStockReduced,
       duplicateRowsDetected: duplicateRowsInExport.length,
       duplicatesPrevented: items.length,
-      duplicateItems: duplicateRowsInExport.slice(0, 50),
+      duplicateItems: duplicateRowsInExport.slice(0, 100),
       unmatchedCount: unmatchedList.length,
-      unmatchedSample: unmatchedList.slice(0, 100),
-      matchedSample: matchedList.slice(0, 50),
-      stockChanges: stockChanges.slice(0, 150),
+      unmatchedSample: unmatchedList.slice(0, 2000),
+      matchedSample: matchedList.slice(0, 100),
+      stockChanges: prioritizedChanges,
       failed: 0,
       successRate: '100%',
       durationMs: duration,
@@ -362,7 +379,7 @@ router.post('/prompt-stock', async (req, res) => {
       triggeredBy: req.body.triggeredBy || 'Prompt ERP Desktop Bridge'
     };
 
-    // Save persistent log to MongoDB
+    // Save persistent log to MySQL
     await saveSyncLog(logEntry);
 
     return res.json({
@@ -380,10 +397,10 @@ router.post('/prompt-stock', async (req, res) => {
         totalStockAdded,
         totalStockReduced,
         duplicateRowsDetected: duplicateRowsInExport.length,
-        duplicateItems: duplicateRowsInExport.slice(0, 50),
+        duplicateItems: duplicateRowsInExport.slice(0, 100),
         unmatchedCount: unmatchedList.length,
-        unmatchedItems: unmatchedList.slice(0, 100),
-        stockChanges: stockChanges.slice(0, 150),
+        unmatchedItems: unmatchedList.slice(0, 2000),
+        stockChanges: prioritizedChanges,
         matchedItems: matchedList,
         zeroDuplicatesGuaranteed: true,
         durationMs: duration
@@ -445,6 +462,118 @@ router.post('/trigger-manual', protect, adminOnly, async (req, res) => {
   } catch (err) {
     console.error('Manual sync trigger error:', err);
     return res.status(500).json({ success: false, message: 'Manual sync trigger failed: ' + err.message });
+  }
+});
+
+// @desc    Add unmatched ERP item(s) directly into live Product Catalog
+// @route   POST /api/sync/add-unmatched-to-catalog
+// @access  Private / Admin
+router.post('/add-unmatched-to-catalog', protect, adminOnly, async (req, res) => {
+  try {
+    const { item, items, syncId } = req.body || {};
+    const targetList = Array.isArray(items) ? items : (item ? [item] : []);
+
+    if (targetList.length === 0) {
+      return res.status(400).json({ success: false, message: 'No item provided to add to catalog.' });
+    }
+
+    const normalize = (str) => (str || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+    const existingProducts = await Product.find({}, '_id name sku');
+    const existingNormNames = new Set();
+    const existingSkus = new Set();
+    existingProducts.forEach((p) => {
+      if (p.name) existingNormNames.add(normalize(p.name));
+      if (p.sku) existingSkus.add(p.sku.toLowerCase().trim());
+    });
+
+    const existingCompanies = await Company.find({}, '_id name');
+    const companyNames = new Set(existingCompanies.map((c) => (c.name || '').toLowerCase().trim()));
+
+    const added = [];
+    const skipped = [];
+
+    for (let i = 0; i < targetList.length; i++) {
+      const raw = targetList[i] || {};
+      const name = (raw.name || raw.itemName || '').toString().trim();
+      if (!name) continue;
+
+      const norm = normalize(name);
+      const skuRaw = (raw.itemCode || raw.sku || '').toString().trim();
+      if (existingNormNames.has(norm) || (skuRaw && existingSkus.has(skuRaw.toLowerCase()))) {
+        skipped.push({ name, reason: 'Already exists in catalog' });
+        continue;
+      }
+
+      const companyName = (raw.company || 'Niyansh Pharma').toString().trim() || 'Niyansh Pharma';
+      if (!companyNames.has(companyName.toLowerCase())) {
+        try {
+          await Company.create({
+            name: companyName,
+            category: 'Pharma Products',
+            status: 'Published',
+            isVerified: true
+          });
+          companyNames.add(companyName.toLowerCase());
+        } catch (_) {}
+      }
+
+      const rateVal = parseFloat(raw.rate || raw.price) || 0;
+      const mrpVal = parseFloat(raw.mrp) || rateVal;
+      const stockVal = parseInt(raw.stockQty ?? raw.stock ?? 0, 10) || 0;
+      const finalSku = skuRaw || `PRM-${Date.now().toString().slice(-6)}-${i + 1}`;
+
+      const created = await Product.create({
+        name,
+        company: companyName,
+        brand: companyName,
+        manufacturer: companyName,
+        category: 'Pharma Products',
+        sku: finalSku,
+        packing: (raw.pack || raw.packing || 'Standard').toString().trim(),
+        price: rateVal,
+        rate: rateVal,
+        mrp: mrpVal,
+        stockQuantity: stockVal,
+        stock: stockVal,
+        inStock: stockVal > 0,
+        isAvailable: stockVal > 0,
+        isActive: true,
+        batchNumber: (raw.batchNo || '').toString().trim(),
+        expiryDate: (raw.expiry || '').toString().trim(),
+        scheme: (raw.scheme || '').toString().trim(),
+        lastSyncedAt: new Date()
+      });
+
+      existingNormNames.add(norm);
+      existingSkus.add(finalSku.toLowerCase());
+      added.push({ _id: created._id, name: created.name, sku: created.sku, stockQuantity: stockVal, rate: rateVal });
+    }
+
+    // Update sync log unmatchedSample to mark added items
+    if (syncId && added.length > 0) {
+      try {
+        const log = await SyncLog.findBySyncId(syncId);
+        if (log && Array.isArray(log.unmatchedSample)) {
+          const addedNorms = new Set(added.map((a) => normalize(a.name)));
+          log.unmatchedSample = log.unmatchedSample.map((u) =>
+            addedNorms.has(normalize(u.name)) ? { ...u, addedToCatalog: true } : u
+          );
+          await SyncLog.updateById(log._id, log);
+        }
+      } catch (logErr) {
+        console.warn('Could not update sync log after catalog add:', logErr.message);
+      }
+    }
+
+    return res.json({
+      success: true,
+      message: `${added.length} item(s) added to live Product Catalog.${skipped.length > 0 ? ` ${skipped.length} already existed.` : ''}`,
+      added,
+      skipped
+    });
+  } catch (err) {
+    console.error('Add unmatched to catalog error:', err);
+    return res.status(500).json({ success: false, message: 'Failed to add unmatched item(s): ' + err.message });
   }
 });
 
