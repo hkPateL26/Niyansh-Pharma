@@ -212,10 +212,10 @@ router.get('/meta/filters', async (req, res) => {
       Product.distinct('category').catch(() => []),
     ]);
 
-    const isMedicineOrProduct = (name) => {
+    const isMedicineOrProduct = (name, maxLen = 40) => {
       if (!name || typeof name !== 'string') return true;
       const clean = name.trim();
-      if (clean.length < 2 || clean.length > 32) return true;
+      if (clean.length < 2 || clean.length > maxLen) return true;
       if (/\b(tab|tablets?|cap|capsules?|inj|injection|syp|syrup|drop|drops|cream|gel|soap|susp|lotion|solution|powder|spray|wash|vial|amp|mouthwash|pads?|diaper|bandage|ointment|oint)\b/i.test(clean)) return true;
       if (/\b\d+\s*(ml|gm|mg|mcg|iu|dt|sr|er|cr|pr|xl|ds|od|md)\b/i.test(clean)) return true;
       if (/\d+\/\d+|\(\d+/i.test(clean)) return true;
@@ -242,13 +242,13 @@ router.get('/meta/filters', async (req, res) => {
       return Array.from(map.values()).sort((a, b) => a.localeCompare(b));
     };
 
-    const cleanPharmaBrands = (arr) => {
+    const cleanPharmaBrands = (arr, maxLen = 40) => {
       if (!Array.isArray(arr)) return [];
       const map = new Map();
       arr.forEach((item) => {
         if (item === null || item === undefined) return;
         const clean = String(item).trim();
-        if (isMedicineOrProduct(clean)) return;
+        if (isMedicineOrProduct(clean, maxLen)) return;
         
         const lower = clean.toLowerCase();
         if (!map.has(lower)) {
@@ -266,8 +266,8 @@ router.get('/meta/filters', async (req, res) => {
       return Array.from(map.values()).sort((a, b) => a.localeCompare(b));
     };
 
-    const companies = cleanPharmaBrands(companiesRaw);
-    const brands = cleanPharmaBrands(brandsRaw);
+    const companies = cleanPharmaBrands(companiesRaw, 80);
+    const brands = cleanPharmaBrands(brandsRaw, 48);
     const forms = cleanList(formsRaw);
     const categories = cleanList(categoriesRaw);
 
@@ -605,39 +605,91 @@ router.get('/', async (req, res) => {
       ];
     }
 
+    // Helper to append $or conditions without clobbering existing $or (e.g. search)
+    const addAndCondition = (cond) => {
+      if (!cond) return;
+      if (query.$or) {
+        query.$and = query.$and || [];
+        query.$and.push({ $or: query.$or }, cond);
+        delete query.$or;
+      } else if (query.$and) {
+        query.$and.push(cond);
+      } else {
+        Object.assign(query, cond);
+      }
+    };
+
     // Company filter (supports comma-separated list)
     if (company && company.trim() !== '') {
-      if (company.includes(',')) {
-        query.company = { $in: company.split(',').map((c) => new RegExp(`^${escapeRegex(c.trim())}$`, 'i')) };
-      } else {
-        query.company = { $regex: `^${escapeRegex(company.trim())}$`, $options: 'i' };
+      const companyList = company.split(',').map((c) => c.trim()).filter(Boolean);
+      if (companyList.length > 1) {
+        query.company = { $in: companyList.map((c) => new RegExp(`^${escapeRegex(c)}$`, 'i')) };
+      } else if (companyList.length === 1) {
+        query.company = { $regex: `^${escapeRegex(companyList[0])}$`, $options: 'i' };
       }
     }
 
-    // Category filter (supports comma-separated list)
+    // Category filter (supports comma-separated list & broad Home-page category aliases)
     if (category && category.trim() !== '') {
-      if (category.includes(',')) {
-        query.category = { $in: category.split(',').map((c) => new RegExp(`^${escapeRegex(c.trim())}$`, 'i')) };
-      } else {
-        query.category = { $regex: `^${escapeRegex(category.trim())}$`, $options: 'i' };
+      const categoryList = category.split(',').map((c) => c.trim()).filter(Boolean);
+      const buildCategoryClause = (catName) => {
+        const lower = catName.toLowerCase();
+        if (lower === 'pharma products') {
+          return {
+            category: {
+              $regex: 'Pharmaceutical|Formulations|Antibiotics|Cardiovascular|Gastroenterology|Respiratory|Biosimilars|Critical Care|Hospital Care|Pain Management|Generics|Biologics|Diagnostics|Ophthalmology|Anti-infectives|NDDS|Pharma Products',
+              $options: 'i',
+            },
+          };
+        }
+        if (lower === 'otc products') {
+          return {
+            $or: [
+              { category: { $regex: 'Consumer Health|Cosmeceuticals|Ayurveda|Topicals|OTC Products', $options: 'i' } },
+              { form: { $regex: '^(Cream|Ointment|Soap|Lotion|Oil|Gel|Drops|Spray|Powder)$', $options: 'i' } },
+            ],
+          };
+        }
+        if (lower === 'injectables') {
+          return {
+            $or: [
+              { category: { $regex: 'Injectables|IV Fluids|Critical Care', $options: 'i' } },
+              { form: { $regex: '^(Injection|IV Fluid)$', $options: 'i' } },
+            ],
+          };
+        }
+        return { category: { $regex: `^${escapeRegex(catName)}$`, $options: 'i' } };
+      };
+
+      if (categoryList.length === 1) {
+        addAndCondition(buildCategoryClause(categoryList[0]));
+      } else if (categoryList.length > 1) {
+        const allExact = categoryList.every((c) => !['pharma products', 'otc products', 'injectables'].includes(c.toLowerCase()));
+        if (allExact) {
+          query.category = { $in: categoryList.map((c) => new RegExp(`^${escapeRegex(c)}$`, 'i')) };
+        } else {
+          addAndCondition({ $or: categoryList.map(buildCategoryClause) });
+        }
       }
     }
 
     // Brand filter (supports comma-separated list)
     if (brand && brand.trim() !== '') {
-      if (brand.includes(',')) {
-        query.brand = { $in: brand.split(',').map((b) => new RegExp(`^${escapeRegex(b.trim())}$`, 'i')) };
-      } else {
-        query.brand = { $regex: `^${escapeRegex(brand.trim())}$`, $options: 'i' };
+      const brandList = brand.split(',').map((b) => b.trim()).filter(Boolean);
+      if (brandList.length > 1) {
+        query.brand = { $in: brandList.map((b) => new RegExp(`^${escapeRegex(b)}$`, 'i')) };
+      } else if (brandList.length === 1) {
+        query.brand = { $regex: `^${escapeRegex(brandList[0])}$`, $options: 'i' };
       }
     }
 
     // Form filter (supports comma-separated list)
     if (form && form.trim() !== '') {
-      if (form.includes(',')) {
-        query.form = { $in: form.split(',').map((f) => new RegExp(`^${escapeRegex(f.trim())}$`, 'i')) };
-      } else {
-        query.form = { $regex: `^${escapeRegex(form.trim())}$`, $options: 'i' };
+      const formList = form.split(',').map((f) => f.trim()).filter(Boolean);
+      if (formList.length > 1) {
+        query.form = { $in: formList.map((f) => new RegExp(`^${escapeRegex(f)}$`, 'i')) };
+      } else if (formList.length === 1) {
+        query.form = { $regex: `^${escapeRegex(formList[0])}$`, $options: 'i' };
       }
     }
 
@@ -664,7 +716,8 @@ router.get('/', async (req, res) => {
     } else if (sort === 'nameDesc') {
       sortOptions.name = -1;
     } else if (sort === 'popular') {
-      sortOptions.minReorderQty = -1;
+      sortOptions.featured = -1;
+      sortOptions.createdAt = -1;
     } else {
       sortOptions.createdAt = -1; // Default: newest first
     }

@@ -481,27 +481,29 @@ router.post('/', optionalProtect, async (req, res) => {
     const whatsappMessage = generateWhatsAppOrderMessage(createdOrder);
     const whatsappUrl = buildWhatsAppUrl(destinationWhatsApp, whatsappMessage);
 
-    // Dispatch responsive order confirmation to chemist + new order alert to info@niyanshpharma.com
-    let emailStatus = { userSent: false, adminAlertSent: false };
-    try {
-      let recipientEmail = createdOrder.retailerEmail || req.user?.email || '';
-      if (!recipientEmail && createdOrder.retailerMobile) {
-        const linkedLedger = await Ledger.findOne({ retailerMobile: createdOrder.retailerMobile });
-        recipientEmail = linkedLedger?.email || '';
-      }
-      const orderForEmail = { ...createdOrder, retailerEmail: recipientEmail };
-      const { userMail, adminMail } = await buildOrderCreatedEmails(orderForEmail);
-      emailStatus = await dispatchUserAndAdminEmails({ userMail, adminMail });
-    } catch (mailErr) {
-      console.warn('[Order] Confirmation email notice:', mailErr.message);
-    }
-
     res.status(201).json({
       success: true,
       order: createdOrder,
-      emailStatus,
+      emailStatus: { queued: true },
       whatsappMessage,
       whatsappUrl,
+    });
+
+    // Dispatch responsive order confirmation to chemist + new order alert in background
+    const fallbackUserEmail = req.user?.email || '';
+    setImmediate(async () => {
+      try {
+        let recipientEmail = createdOrder.retailerEmail || fallbackUserEmail || '';
+        if (!recipientEmail && createdOrder.retailerMobile) {
+          const linkedLedger = await Ledger.findOne({ retailerMobile: createdOrder.retailerMobile });
+          recipientEmail = linkedLedger?.email || '';
+        }
+        const orderForEmail = { ...createdOrder, retailerEmail: recipientEmail };
+        const { userMail, adminMail } = await buildOrderCreatedEmails(orderForEmail);
+        await dispatchUserAndAdminEmails({ userMail, adminMail });
+      } catch (mailErr) {
+        console.warn('[Order] Background confirmation email notice:', mailErr.message);
+      }
     });
   } catch (error) {
     console.error('Order creation error:', error);

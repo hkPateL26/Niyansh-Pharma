@@ -145,28 +145,29 @@ router.post('/', handleUpload, async (req, res) => {
     const career = new Career(careerData);
     const savedCareer = await career.save();
 
-    let emailStatus = { userSent: false, adminAlertSent: false };
-    try {
-      const setting = await SiteSetting.findOne({ key: 'services_email_routing' }).catch(() => null);
-      const careerRule = setting?.value?.career || null;
-      const { userMail, adminMail } = await buildCareerEmails(savedCareer);
-      if (careerRule?.notifyEmail && adminMail) {
-        adminMail.to = careerRule.notifyEmail;
-      }
-      const allowUserAck = careerRule ? careerRule.autoAckUser !== false : true;
-      emailStatus = await dispatchUserAndAdminEmails({
-        userMail: allowUserAck ? userMail : null,
-        adminMail,
-      });
-    } catch (mailErr) {
-      console.warn('[Career] Email dispatch notice:', mailErr.message);
-    }
-
     res.status(201).json({
       success: true,
       message: 'Application submitted successfully!',
-      emailStatus,
+      emailStatus: { queued: true },
       career: savedCareer,
+    });
+
+    setImmediate(async () => {
+      try {
+        const setting = await SiteSetting.findOne({ key: 'services_email_routing' }).catch(() => null);
+        const careerRule = setting?.value?.career || null;
+        const { userMail, adminMail } = await buildCareerEmails(savedCareer);
+        if (adminMail) {
+          adminMail.to = careerRule?.notifyEmail || 'career@niyanshpharma.com';
+        }
+        const allowUserAck = careerRule ? careerRule.autoAckUser !== false : true;
+        await dispatchUserAndAdminEmails({
+          userMail: allowUserAck ? userMail : null,
+          adminMail,
+        });
+      } catch (mailErr) {
+        console.warn('[Career] Background email dispatch notice:', mailErr.message);
+      }
     });
   } catch (error) {
     res.status(500).json({ message: 'Server error', error: error.message });

@@ -206,8 +206,8 @@ function Manufacturing() {
                 {language === 'gu' ? 'સત્તાવાર સંપર્ક ડેસ્ક' : language === 'hi' ? 'आधिकारिक संपर्क डेस्क' : 'Official Contact Desk'}
               </div>
               <div style={{ fontSize: '1.08rem', fontWeight: '700', marginTop: '3px' }}>
-                <a href="mailto:info@niyanshpharma.com" style={{ color: 'var(--primary-blue)', textDecoration: 'none' }}>
-                  info@niyanshpharma.com
+                <a href="mailto:production@niyanshpharma.com" style={{ color: 'var(--primary-blue)', textDecoration: 'none' }}>
+                  production@niyanshpharma.com
                 </a>
               </div>
               <div style={{ fontSize: '0.82rem', color: 'var(--text-medium)', marginTop: '3px' }}>
@@ -384,8 +384,8 @@ function Manufacturing() {
 
                 <div style={{ textAlign: 'center', marginTop: '14px', fontSize: '0.82rem', color: 'var(--text-medium)' }}>
                   {language === 'gu' ? 'અથવા સીધો ઇમેઇલ કરો:' : language === 'hi' ? 'या सीधे ईमेल करें:' : 'Or email directly:'}{' '}
-                  <a href="mailto:info@niyanshpharma.com" style={{ color: 'var(--primary-blue)', fontWeight: '700' }}>
-                    info@niyanshpharma.com
+                  <a href="mailto:production@niyanshpharma.com" style={{ color: 'var(--primary-blue)', fontWeight: '700' }}>
+                    production@niyanshpharma.com
                   </a>
                 </div>
               </form>

@@ -557,24 +557,9 @@ router.post('/payment', optionalProtect, async (req, res) => {
 
     const serializedLedger = serializeLedger(updatedLedger);
 
-    // Send responsive payment submission/receipt email to chemist + alert to info@niyanshpharma.com
-    let emailStatus = { userSent: false, adminAlertSent: false };
-    try {
-      const recipientEmail = await resolveLedgerEmail(updatedLedger, req.user, req.body?.email || '');
-      const ledgerForMail = { ...updatedLedger, email: recipientEmail };
-      const { userMail, adminMail } = await buildPaymentSubmittedEmails({
-        ledger: ledgerForMail,
-        payment: newPayment,
-        serializedLedger,
-      });
-      emailStatus = await dispatchUserAndAdminEmails({ userMail, adminMail });
-    } catch (mailErr) {
-      console.warn('[Ledger Payment] Email notice:', mailErr.message);
-    }
-
     res.json({
       success: true,
-      emailStatus,
+      emailStatus: { queued: true },
       message:
         initialStatus === 'Cleared'
           ? 'Payment cleared and applied to ledger successfully'
@@ -600,6 +585,24 @@ router.post('/payment', optionalProtect, async (req, res) => {
         shopName: serializedLedger.shopName,
       },
       ledger: serializedLedger,
+    });
+
+    // Send responsive payment submission/receipt email to chemist + alert in background
+    const reqUserSnapshot = req.user;
+    const reqBodyEmail = req.body?.email || '';
+    setImmediate(async () => {
+      try {
+        const recipientEmail = await resolveLedgerEmail(updatedLedger, reqUserSnapshot, reqBodyEmail);
+        const ledgerForMail = { ...updatedLedger, email: recipientEmail };
+        const { userMail, adminMail } = await buildPaymentSubmittedEmails({
+          ledger: ledgerForMail,
+          payment: newPayment,
+          serializedLedger,
+        });
+        await dispatchUserAndAdminEmails({ userMail, adminMail });
+      } catch (mailErr) {
+        console.warn('[Ledger Payment] Background email notice:', mailErr.message);
+      }
     });
   } catch (error) {
     console.error('Payment recording error:', error);

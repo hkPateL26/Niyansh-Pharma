@@ -150,6 +150,53 @@ function hydrateRow(row) {
   return doc;
 }
 
+function unescapeSimpleRegexLiteral(str) {
+  return str.replace(/\\([.*+?^${}()|[\]\\/])/g, '$1');
+}
+
+function hasUnescapedRegexMeta(str) {
+  // Strip escaped pairs first, then check if any regex metacharacters remain
+  const stripped = str.replace(/\\./g, '');
+  return /[.*+?^${}()|[\]]/.test(stripped);
+}
+
+function escapeSqlLike(str) {
+  return str.replace(/\\/g, '\\\\').replace(/%/g, '\\%').replace(/_/g, '\\_');
+}
+
+function buildRegexCondition(col, rawPattern, params) {
+  const pattern = rawPattern instanceof RegExp ? rawPattern.source : String(rawPattern ?? '');
+  if (!pattern) {
+    return '1 = 1';
+  }
+
+  // Exact anchored match: ^...$ where inner content has no unescaped regex operators
+  if (pattern.startsWith('^') && pattern.endsWith('$')) {
+    const inner = pattern.slice(1, -1);
+    if (!hasUnescapedRegexMeta(inner)) {
+      params.push(unescapeSimpleRegexLiteral(inner).trim());
+      return `LOWER(TRIM(${col})) = LOWER(?)`;
+    }
+  }
+
+  // Plain substring match (e.g. from escapeRegex(search))
+  if (!hasUnescapedRegexMeta(pattern)) {
+    const literal = unescapeSimpleRegexLiteral(pattern);
+    params.push(`%${escapeSqlLike(literal)}%`);
+    return `LOWER(COALESCE(${col}, '')) LIKE LOWER(?) ESCAPE '\\\\'`;
+  }
+
+  // General regex fallback using MySQL REGEXP
+  params.push(pattern);
+  return `LOWER(COALESCE(${col}, '')) REGEXP LOWER(?)`;
+}
+
+function stringifyQueryForCache(obj) {
+  return JSON.stringify(obj, (_, v) =>
+    v instanceof RegExp ? { __regex: v.source, flags: v.flags } : v
+  );
+}
+
 function buildWhereClause(query = {}, tableName = '') {
   const conditions = [];
   const params = [];
@@ -219,8 +266,7 @@ function buildWhereClause(query = {}, tableName = '') {
     if (val === null) {
       conditions.push(`${col} IS NULL`);
     } else if (val instanceof RegExp) {
-      conditions.push(`${col} LIKE ?`);
-      params.push(`%${val.source}%`);
+      conditions.push(buildRegexCondition(col, val, params));
     } else if (typeof val === 'object' && !Array.isArray(val) && !(val instanceof Date)) {
       if (val.$exists !== undefined) {
         if (val.$exists) {
@@ -230,18 +276,13 @@ function buildWhereClause(query = {}, tableName = '') {
         }
       }
       if (val.$regex !== undefined) {
-        const pattern = val.$regex instanceof RegExp ? val.$regex.source : String(val.$regex);
-        conditions.push(`${col} LIKE ?`);
-        params.push(`%${pattern}%`);
+        conditions.push(buildRegexCondition(col, val.$regex, params));
       }
       if (val.$not !== undefined) {
         if (val.$not instanceof RegExp) {
-          conditions.push(`(${col} IS NULL OR ${col} NOT LIKE ?)`);
-          params.push(`%${val.$not.source}%`);
+          conditions.push(`(${col} IS NULL OR NOT (${buildRegexCondition(col, val.$not, params)}))`);
         } else if (val.$not && typeof val.$not === 'object' && val.$not.$regex !== undefined) {
-          const pattern = val.$not.$regex instanceof RegExp ? val.$not.$regex.source : String(val.$not.$regex);
-          conditions.push(`(${col} IS NULL OR ${col} NOT LIKE ?)`);
-          params.push(`%${pattern}%`);
+          conditions.push(`(${col} IS NULL OR NOT (${buildRegexCondition(col, val.$not.$regex, params)}))`);
         } else if (val.$not !== null) {
           conditions.push(`(${col} IS NULL OR ${col} != ?)`);
           params.push(serializeValue(val.$not));
@@ -250,6 +291,15 @@ function buildWhereClause(query = {}, tableName = '') {
       if (val.$in !== undefined && Array.isArray(val.$in)) {
         if (val.$in.length === 0) {
           conditions.push('1 = 0');
+        } else if (val.$in.some((item) => item instanceof RegExp)) {
+          const inParts = val.$in.map((item) => {
+            if (item instanceof RegExp) {
+              return buildRegexCondition(col, item, params);
+            }
+            params.push(serializeValue(item));
+            return `${col} = ?`;
+          });
+          conditions.push(`(${inParts.join(' OR ')})`);
         } else {
           conditions.push(`${col} IN (${val.$in.map(() => '?').join(', ')})`);
           params.push(...val.$in.map(serializeValue));
@@ -393,7 +443,7 @@ function createMySQLModel(tableName, defaults = {}) {
 
   Model.find = (query = {}) => {
     return new QueryBuilder(async ({ sort, limit, skip, select }) => {
-      const cacheKey = `find:${JSON.stringify({ query, sort, limit, skip })}`;
+      const cacheKey = `find:${stringifyQueryForCache({ query, sort, limit, skip })}`;
       const cached = getCached(tableName, cacheKey);
       if (cached !== undefined) {
         return cached.map((r) => attachMethods(applySelectProjection({ ...r }, select)));

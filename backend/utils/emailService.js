@@ -7,6 +7,11 @@ let cachedEmailConfig = null;
 let cachedEmailConfigAt = 0;
 const EMAIL_CONFIG_TTL_MS = 30 * 1000;
 
+const transporterPool = new Map();
+let cachedWorkingMethod = null;
+let cachedWorkingMethodAt = 0;
+const WORKING_METHOD_TTL_MS = 10 * 60 * 1000;
+
 const lastDiagnostics = {
   lastAttemptAt: null,
   lastSuccessAt: null,
@@ -17,6 +22,12 @@ const lastDiagnostics = {
 function invalidateEmailConfigCache() {
   cachedEmailConfig = null;
   cachedEmailConfigAt = 0;
+  cachedWorkingMethod = null;
+  cachedWorkingMethodAt = 0;
+  for (const t of transporterPool.values()) {
+    try { t.close(); } catch (_) {}
+  }
+  transporterPool.clear();
 }
 
 function getEmailDiagnostics() {
@@ -87,22 +98,42 @@ function getTransporter(overrides = {}) {
     return null;
   }
 
-  return nodemailer.createTransport({
+  const poolKey = `${host}|${port}|${isSecure}|${user}|${pass}`;
+  if (transporterPool.has(poolKey)) {
+    return transporterPool.get(poolKey);
+  }
+
+  const transporter = nodemailer.createTransport({
     host,
     port,
     secure: isSecure,
+    pool: true,
+    maxConnections: 5,
+    maxMessages: 100,
     auth: { user, pass },
     tls: {
       rejectUnauthorized: false
     },
-    connectionTimeout: 8000,
-    greetingTimeout: 8000,
-    socketTimeout: 12000
+    connectionTimeout: 4500,
+    greetingTimeout: 4500,
+    socketTimeout: 8000
   });
+  transporterPool.set(poolKey, transporter);
+  return transporter;
+}
+
+async function fetchWithTimeout(url, options = {}, timeoutMs = 5000) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...options, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 async function sendViaResend({ apiKey, from, to, subject, html, text }) {
-  const res = await fetch('https://api.resend.com/emails', {
+  const res = await fetchWithTimeout('https://api.resend.com/emails', {
     method: 'POST',
     headers: {
       Authorization: `Bearer ${apiKey}`,
@@ -126,7 +157,7 @@ async function sendViaResend({ apiKey, from, to, subject, html, text }) {
 async function sendViaBrevo({ apiKey, from, to, subject, html, text }) {
   const sender = parseSenderAddress(from);
   const recipients = (Array.isArray(to) ? to : [to]).map((addr) => ({ email: String(addr).trim() }));
-  const res = await fetch('https://api.brevo.com/v3/smtp/email', {
+  const res = await fetchWithTimeout('https://api.brevo.com/v3/smtp/email', {
     method: 'POST',
     headers: {
       'api-key': apiKey,
@@ -149,7 +180,7 @@ async function sendViaBrevo({ apiKey, from, to, subject, html, text }) {
 }
 
 async function sendViaRelay({ relayUrl, relaySecret, from, to, subject, html, text, relayPayload = {} }) {
-  const res = await fetch(relayUrl, {
+  const res = await fetchWithTimeout(relayUrl, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -184,6 +215,81 @@ async function dispatchEmail({ to, subject, html, text, from, relayPayload = {} 
   const cfg = await getResolvedEmailConfig();
   const fromAddress = from || cfg.fromEmail;
   const errors = [];
+  const triedMethods = new Set();
+
+  const recordSuccess = (result) => {
+    lastDiagnostics.lastSuccessAt = new Date().toISOString();
+    lastDiagnostics.lastMethod = result.method;
+    lastDiagnostics.lastError = null;
+    cachedWorkingMethod = result.method;
+    cachedWorkingMethodAt = Date.now();
+    return result;
+  };
+
+  const sendSmtpPort = async (port) => {
+    const secure = port === 465 || port === 993;
+    const transporter = getTransporter({
+      host: cfg.smtpHost,
+      port,
+      secure,
+      user: cfg.smtpUser,
+      pass: cfg.smtpPass,
+    });
+    if (!transporter) {
+      throw new Error('SMTP password not configured');
+    }
+    const info = await transporter.sendMail({
+      from: fromAddress,
+      to,
+      subject,
+      ...(text ? { text } : {}),
+      html,
+    });
+    return {
+      success: true,
+      method: `SMTP_${port}`,
+      messageId: info.messageId,
+    };
+  };
+
+  // Fast-path: try the last known working transport first to avoid wasted timeouts
+  if (
+    cfg.provider === 'auto' &&
+    cachedWorkingMethod &&
+    Date.now() - cachedWorkingMethodAt < WORKING_METHOD_TTL_MS
+  ) {
+    try {
+      triedMethods.add(cachedWorkingMethod);
+      if (cachedWorkingMethod === 'HTTPS_BREVO' && cfg.brevoApiKey) {
+        return recordSuccess(await sendViaBrevo({ apiKey: cfg.brevoApiKey, from: fromAddress, to, subject, html, text }));
+      }
+      if (cachedWorkingMethod === 'HTTPS_RESEND' && cfg.resendApiKey) {
+        return recordSuccess(await sendViaResend({ apiKey: cfg.resendApiKey, from: fromAddress, to, subject, html, text }));
+      }
+      if (cachedWorkingMethod === 'HTTPS_RELAY' && cfg.relayUrl) {
+        return recordSuccess(await sendViaRelay({
+          relayUrl: cfg.relayUrl,
+          relaySecret: cfg.relaySecret,
+          from: fromAddress,
+          to,
+          subject,
+          html,
+          text,
+          relayPayload,
+        }));
+      }
+      if (cachedWorkingMethod.startsWith('SMTP_')) {
+        const cachedPort = Number(cachedWorkingMethod.replace('SMTP_', ''));
+        if (cachedPort) {
+          return recordSuccess(await sendSmtpPort(cachedPort));
+        }
+      }
+    } catch (fastErr) {
+      errors.push(`${cachedWorkingMethod}: ${fastErr.message}`);
+      cachedWorkingMethod = null;
+      cachedWorkingMethodAt = 0;
+    }
+  }
 
   const tryHttpsProviders = async () => {
     const order = [];
@@ -197,6 +303,9 @@ async function dispatchEmail({ to, subject, html, text, from, relayPayload = {} 
     }
 
     for (const p of order) {
+      const methodTag = `HTTPS_${p.toUpperCase()}`;
+      if (triedMethods.has(methodTag)) continue;
+      triedMethods.add(methodTag);
       try {
         let result;
         if (p === 'resend') {
@@ -215,10 +324,7 @@ async function dispatchEmail({ to, subject, html, text, from, relayPayload = {} 
             relayPayload,
           });
         }
-        lastDiagnostics.lastSuccessAt = new Date().toISOString();
-        lastDiagnostics.lastMethod = result.method;
-        lastDiagnostics.lastError = null;
-        return result;
+        return recordSuccess(result);
       } catch (err) {
         errors.push(`${p.toUpperCase()}: ${err.message}`);
       }
@@ -234,41 +340,18 @@ async function dispatchEmail({ to, subject, html, text, from, relayPayload = {} 
   // SMTP cascade (tries configured port, then 587 STARTTLS, then 2525 if blocked/refused)
   const portCandidates = [];
   const primaryPort = cfg.smtpPort || 465;
-  portCandidates.push({ port: primaryPort, secure: primaryPort === 465 || primaryPort === 993 });
-  if (primaryPort !== 587) portCandidates.push({ port: 587, secure: false });
-  if (primaryPort !== 2525) portCandidates.push({ port: 2525, secure: false });
+  portCandidates.push(primaryPort);
+  if (primaryPort !== 587) portCandidates.push(587);
+  if (primaryPort !== 2525) portCandidates.push(2525);
 
-  for (const candidate of portCandidates) {
-    const transporter = getTransporter({
-      host: cfg.smtpHost,
-      port: candidate.port,
-      secure: candidate.secure,
-      user: cfg.smtpUser,
-      pass: cfg.smtpPass,
-    });
-    if (!transporter) {
-      errors.push('SMTP: password not configured');
-      break;
-    }
-
+  for (const port of portCandidates) {
+    const methodTag = `SMTP_${port}`;
+    if (triedMethods.has(methodTag)) continue;
+    triedMethods.add(methodTag);
     try {
-      const info = await transporter.sendMail({
-        from: fromAddress,
-        to,
-        subject,
-        ...(text ? { text } : {}),
-        html,
-      });
-      lastDiagnostics.lastSuccessAt = new Date().toISOString();
-      lastDiagnostics.lastMethod = `SMTP_${candidate.port}`;
-      lastDiagnostics.lastError = null;
-      return {
-        success: true,
-        method: `SMTP_${candidate.port}`,
-        messageId: info.messageId,
-      };
+      return recordSuccess(await sendSmtpPort(port));
     } catch (smtpErr) {
-      errors.push(`SMTP:${candidate.port}: ${smtpErr.message}`);
+      errors.push(`SMTP:${port}: ${smtpErr.message}`);
       const isSocketBlock = /EACCES|ECONNREFUSED|ETIMEDOUT|ENETUNREACH/i.test(smtpErr.message || '');
       if (!isSocketBlock) break;
     }

@@ -220,8 +220,8 @@ function Career() {
                 {language === 'gu' ? 'એચઆર અને ભરતી ડેસ્ક' : language === 'hi' ? 'एचआर एवं भर्ती डेस्क' : 'HR & Recruitment Desk'}
               </div>
               <div style={{ fontSize: '1.08rem', fontWeight: '700', marginTop: '3px' }}>
-                <a href="mailto:info@niyanshpharma.com" style={{ color: 'var(--primary-blue)', textDecoration: 'none' }}>
-                  info@niyanshpharma.com
+                <a href="mailto:career@niyanshpharma.com" style={{ color: 'var(--primary-blue)', textDecoration: 'none' }}>
+                  career@niyanshpharma.com
                 </a>
               </div>
               <div style={{ fontSize: '0.82rem', color: 'var(--text-medium)', marginTop: '3px' }}>
@@ -415,8 +415,8 @@ function Career() {
 
                 <div style={{ textAlign: 'center', marginTop: '14px', fontSize: '0.82rem', color: 'var(--text-medium)' }}>
                   {language === 'gu' ? 'અથવા રેઝ્યુમે સીધો ઇમેઇલ કરો:' : language === 'hi' ? 'या बायोडाटा सीधे ईमेल करें:' : 'Or email resume directly:'}{' '}
-                  <a href="mailto:info@niyanshpharma.com" style={{ color: 'var(--primary-blue)', fontWeight: '700' }}>
-                    info@niyanshpharma.com
+                  <a href="mailto:career@niyanshpharma.com" style={{ color: 'var(--primary-blue)', fontWeight: '700' }}>
+                    career@niyanshpharma.com
                   </a>
                 </div>
               </form>

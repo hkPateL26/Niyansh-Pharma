@@ -27,7 +27,6 @@ import PwaManager from './components/PwaManager';
 import PullToRefreshShell from './components/PullToRefreshShell';
 import SecurityVerification from './components/SecurityVerification';
 import ErrorBoundary from './components/ErrorBoundary';
-import SkeletonLoader from './components/SkeletonLoader';
 import CommandPalette from './components/CommandPalette';
 import { usePwaInstall } from './hooks/usePwaInstall';
 
@@ -86,9 +85,7 @@ const Admin = lazyWithRetry(() => import('./pages/Admin'));
 
 function RoutePageFallback() {
   return (
-    <div className="np-route-fallback" aria-busy="true" aria-label="Loading page">
-      <SkeletonLoader variant="product-grid" count={4} />
-    </div>
+    <div className="np-route-fallback" aria-busy="true" aria-label="Loading page" />
   );
 }
 

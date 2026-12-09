@@ -685,7 +685,7 @@ router.post('/email-test', protect, adminOnly, async (req, res) => {
 const DEFAULT_SERVICES_EMAIL_ROUTING = {
   manufacturing: {
     label: 'Contract Manufacturing',
-    notifyEmail: 'info@niyanshpharma.com',
+    notifyEmail: 'production@niyanshpharma.com',
     autoAckUser: true,
   },
   partner: {
@@ -695,12 +695,12 @@ const DEFAULT_SERVICES_EMAIL_ROUTING = {
   },
   supplier: {
     label: 'Third Party Manufacturing',
-    notifyEmail: 'info@niyanshpharma.com',
+    notifyEmail: 'sales@niyanshpharma.com',
     autoAckUser: true,
   },
   career: {
     label: 'Career With Us',
-    notifyEmail: 'info@niyanshpharma.com',
+    notifyEmail: 'career@niyanshpharma.com',
     autoAckUser: true,
   },
 };
@@ -718,7 +718,7 @@ router.get('/services-email-routing', protect, adminOnly, async (req, res) => {
       const cur = saved[key] && typeof saved[key] === 'object' ? saved[key] : {};
       merged[key] = {
         label: def.label,
-        notifyEmail: String(cur.notifyEmail || fallbackEmail).trim(),
+        notifyEmail: String(cur.notifyEmail || def.notifyEmail || fallbackEmail).trim(),
         autoAckUser: cur.autoAckUser !== false,
       };
     }

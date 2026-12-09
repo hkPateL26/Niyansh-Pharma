@@ -308,12 +308,34 @@ router.post('/register', async (req, res) => {
     }
 
     if (user) {
-      // 1. Dispatch acknowledgment email to chemist + alert email to info@niyanshpharma.com
-      let chemistMailResult = null;
-      let adminMailResult = null;
-      try {
-        const settled = await Promise.race([
-          Promise.allSettled([
+      const emailStatus = { queued: true };
+
+      logAuditEvent({
+        req,
+        user,
+        action: 'CHEMIST_REGISTERED',
+        category: 'AUTH',
+        targetId: String(user._id),
+        targetName: user.companyName,
+        details: `Chemist registered: ${user.companyName} (${user.email}). Status: Pending verification. Emails queued.`
+      });
+
+      res.status(201).json({
+        success: true,
+        isApproved: false,
+        status: 'pending',
+        emailStatus,
+        message: 'Registration submitted successfully! Your Drug Licenses (Form 20 & 21) and KYC documents are under review. Approval will be granted within 24 hours and credentials sent to your registered email.',
+        _id: user._id,
+        name: user.name,
+        email: user.email,
+        companyName: user.companyName,
+        phone: user.phone
+      });
+
+      setImmediate(async () => {
+        try {
+          await Promise.allSettled([
             sendChemistRegistrationPendingEmail({
               to: user.email,
               name: user.name,
@@ -336,46 +358,12 @@ router.post('/register', async (req, res) => {
               gstin: user.gstin,
               registeredAt: user.createdAt
             })
-          ]),
-          new Promise((resolve) => setTimeout(() => resolve(null), 8000))
-        ]);
-        if (Array.isArray(settled)) {
-          chemistMailResult = settled[0]?.status === 'fulfilled' ? settled[0].value : { success: false, error: settled[0]?.reason?.message };
-          adminMailResult = settled[1]?.status === 'fulfilled' ? settled[1].value : { success: false, error: settled[1]?.reason?.message };
+          ]);
+        } catch (mailErr) {
+          console.warn('[Register] Background email dispatch notice:', mailErr.message);
         }
-      } catch (mailErr) {
-        console.warn('[Register] Email dispatch notice:', mailErr.message);
-      }
-
-      const emailStatus = {
-        chemistSent: Boolean(chemistMailResult?.success),
-        adminAlertSent: Boolean(adminMailResult?.success),
-        method: chemistMailResult?.method || adminMailResult?.method || null,
-        error: (!chemistMailResult?.success ? chemistMailResult?.error : null) || (!adminMailResult?.success ? adminMailResult?.error : null) || null,
-      };
-
-      logAuditEvent({
-        req,
-        user,
-        action: 'CHEMIST_REGISTERED',
-        category: 'AUTH',
-        targetId: String(user._id),
-        targetName: user.companyName,
-        details: `Chemist registered: ${user.companyName} (${user.email}). Status: Pending verification. Email dispatched: ${emailStatus.chemistSent} / Admin alert: ${emailStatus.adminAlertSent}`
       });
-
-      return res.status(201).json({
-        success: true,
-        isApproved: false,
-        status: 'pending',
-        emailStatus,
-        message: 'Registration submitted successfully! Your Drug Licenses (Form 20 & 21) and KYC documents are under review. Approval will be granted within 24 hours and credentials sent to your registered email.',
-        _id: user._id,
-        name: user.name,
-        email: user.email,
-        companyName: user.companyName,
-        phone: user.phone
-      });
+      return;
     } else {
       return res.status(400).json({ message: 'Invalid user data' });
     }

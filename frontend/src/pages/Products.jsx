@@ -55,11 +55,25 @@ function Products({ addToCart, searchTerm, setSearchTerm }) {
 
   const activeFilterCount = selectedCategories.length + selectedBrands.length + selectedCompanies.length + selectedForms.length + (maxPrice < MAX_PRICE_LIMIT ? 1 : 0);
 
-  const categories = [
-    'Pharma Products',
-    'OTC Products',
-    'Injectables',
-    'Surgical & Medical Supplies'
+  const defaultCategories = [
+    'Pharmaceutical Formulations',
+    'Diagnostics & Formulations',
+    'Cardiovascular & Biologicals',
+    'IV Fluids & Antibiotics',
+    'Formulations & Cosmeceuticals',
+    'Pharmaceuticals & Ayurveda',
+    'Respiratory & Multi-Specialty',
+    'Biosimilars & Critical Care',
+    'Hospital Care & Generics',
+    'NDDS & Pain Management',
+    'Critical Care & Injectables',
+    'Ophthalmology & Dermatology',
+    'Pain Management & Anesthesia',
+    'Surgical & Medical Supplies',
+  ];
+
+  const defaultForms = [
+    'Tablet', 'Capsule', 'Injection', 'Syrup', 'Suspension', 'Drops', 'IV Fluid', 'Cream', 'Ointment', 'Gel', 'Powder', 'Lotion', 'Spray', 'Soap', 'Surgical'
   ];
 
   // Default brands sorted strictly in alphabetical order (A to Z)
@@ -81,10 +95,12 @@ function Products({ addToCart, searchTerm, setSearchTerm }) {
     'Zydus'
   ];
 
+  const [availableCategories, setAvailableCategories] = useState(defaultCategories);
   const [availableBrands, setAvailableBrands] = useState(defaultBrands);
   const [availableCompanies, setAvailableCompanies] = useState([]);
+  const [availableForms, setAvailableForms] = useState(defaultForms);
 
-  // Fetch dynamic brands & companies from backend
+  // Fetch dynamic categories, brands, companies & forms from backend
   useEffect(() => {
     let isCancelled = false;
     const fetchMetaFilters = async () => {
@@ -96,10 +112,10 @@ function Products({ addToCart, searchTerm, setSearchTerm }) {
           const data = await res.json();
           if (!isCancelled) {
             const brandMap = new Map();
-            const isMedicineOrProduct = (name) => {
+            const isMedicineOrProduct = (name, maxLen = 48) => {
               if (!name || typeof name !== 'string') return true;
               const clean = name.trim();
-              if (clean.length < 2 || clean.length > 32) return true;
+              if (clean.length < 2 || clean.length > maxLen) return true;
               if (/\b(tab|tablets?|cap|capsules?|inj|injection|syp|syrup|drop|drops|cream|gel|soap|susp|lotion|solution|powder|spray|wash|vial|amp|mouthwash|pads?|diaper|bandage)\b/i.test(clean)) return true;
               if (/\b\d+\s*(ml|gm|mg|mcg|iu|dt|sr|er|cr|pr|xl|ds|od|md)\b/i.test(clean)) return true;
               if (/\d+\/\d+|\(\d+/i.test(clean)) return true;
@@ -108,7 +124,7 @@ function Products({ addToCart, searchTerm, setSearchTerm }) {
             };
 
             const sanitizeBrand = (name) => {
-              if (isMedicineOrProduct(name)) return;
+              if (isMedicineOrProduct(name, 48)) return;
               const clean = name.trim();
               const lower = clean.toLowerCase();
               if (!brandMap.has(lower)) {
@@ -125,17 +141,29 @@ function Products({ addToCart, searchTerm, setSearchTerm }) {
             const merged = Array.from(brandMap.values()).sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }));
             setAvailableBrands(merged);
 
-            if (data.companies && data.companies.length > 0) {
+            if (Array.isArray(data.companies) && data.companies.length > 0) {
               const compMap = new Map();
               data.companies.forEach(c => {
                 if (c && typeof c === 'string' && c.trim().length >= 2) {
                   const clean = c.trim();
-                  if (!isMedicineOrProduct(clean)) {
+                  if (!isMedicineOrProduct(clean, 80)) {
                     compMap.set(clean.toLowerCase(), clean);
                   }
                 }
               });
               setAvailableCompanies(Array.from(compMap.values()).sort((a, b) => a.localeCompare(b)));
+            }
+
+            if (Array.isArray(data.categories) && data.categories.length > 0) {
+              const cleanCats = [...new Set(data.categories.map((c) => String(c || '').trim()).filter(Boolean))]
+                .sort((a, b) => a.localeCompare(b));
+              if (cleanCats.length > 0) setAvailableCategories(cleanCats);
+            }
+
+            if (Array.isArray(data.forms) && data.forms.length > 0) {
+              const cleanForms = [...new Set(data.forms.map((f) => String(f || '').trim()).filter(Boolean))]
+                .sort((a, b) => a.localeCompare(b));
+              if (cleanForms.length > 0) setAvailableForms(cleanForms);
             }
           }
         }
@@ -146,6 +174,11 @@ function Products({ addToCart, searchTerm, setSearchTerm }) {
     fetchMetaFilters();
     return () => { isCancelled = true; };
   }, []);
+
+  const categories = useMemo(() => {
+    const merged = new Set([...availableCategories, ...selectedCategories]);
+    return Array.from(merged).sort((a, b) => a.localeCompare(b));
+  }, [availableCategories, selectedCategories]);
 
   const brands = useMemo(() => {
     return [...availableBrands].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }));
@@ -162,15 +195,19 @@ function Products({ addToCart, searchTerm, setSearchTerm }) {
   }, [brands, brandSearchTerm, selectedBrands]);
 
   const filteredCompaniesList = useMemo(() => {
-    if (!companySearchTerm.trim()) return availableCompanies.slice(0, 50);
-    return availableCompanies
-      .filter(c => c.toLowerCase().includes(companySearchTerm.toLowerCase().trim()))
-      .slice(0, 50);
-  }, [availableCompanies, companySearchTerm]);
+    const checked = availableCompanies.filter(c => selectedCompanies.includes(c));
+    const term = companySearchTerm.toLowerCase().trim();
+    const remaining = availableCompanies.filter(c => !selectedCompanies.includes(c));
+    const matches = term
+      ? remaining.filter(c => c.toLowerCase().includes(term))
+      : remaining;
+    return [...checked, ...matches].slice(0, 60);
+  }, [availableCompanies, companySearchTerm, selectedCompanies]);
 
-  const forms = [
-    'Tablet', 'Capsule', 'Injection', 'Powder', 'IV Fluid', 'Syrup', 'Gloves', 'Syringe'
-  ];
+  const forms = useMemo(() => {
+    const merged = new Set([...availableForms, ...selectedForms]);
+    return Array.from(merged).sort((a, b) => a.localeCompare(b));
+  }, [availableForms, selectedForms]);
 
   // Sync state with search params on load or URL change
   useEffect(() => {
@@ -454,15 +491,18 @@ function Products({ addToCart, searchTerm, setSearchTerm }) {
     <>
       {/* Categories filter */}
       <div style={{ marginBottom: '22px', borderBottom: '1px solid var(--border-light)', paddingBottom: '18px' }}>
-        <h4 style={{ fontSize: '0.92rem', marginBottom: '10px', color: 'var(--text-dark)', fontWeight: '700' }}>{t('nav.categories', 'Categories')}</h4>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '10px' }}>
+          <h4 style={{ fontSize: '0.92rem', margin: 0, color: 'var(--text-dark)', fontWeight: '700' }}>{t('nav.categories', 'Categories')}</h4>
+          <span style={{ fontSize: '0.75rem', color: 'var(--text-light)' }}>({categories.length})</span>
+        </div>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', maxHeight: '190px', overflowY: 'auto', paddingRight: '5px' }}>
           {categories.map((cat, i) => (
-            <label key={i} style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.88rem', cursor: 'pointer', color: selectedCategories.includes(cat) ? 'var(--primary-blue)' : 'var(--text-dark)', fontWeight: selectedCategories.includes(cat) ? '600' : '400' }}>
+            <label key={cat} style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.86rem', cursor: 'pointer', color: selectedCategories.includes(cat) ? 'var(--primary-blue)' : 'var(--text-dark)', fontWeight: selectedCategories.includes(cat) ? '600' : '400' }}>
               <input
                 type="checkbox"
                 checked={selectedCategories.includes(cat)}
                 onChange={() => handleCheckboxChange('category', selectedCategories, setSelectedCategories, cat)}
-                style={{ accentColor: 'var(--primary-blue)', width: '16px', height: '16px', cursor: 'pointer' }}
+                style={{ accentColor: 'var(--primary-blue)', width: '16px', height: '16px', flexShrink: 0, cursor: 'pointer' }}
               />
               <span>{translateCategory(cat)}</span>
             </label>
@@ -524,7 +564,7 @@ function Products({ addToCart, searchTerm, setSearchTerm }) {
         </h4>
         <input 
           type="range" 
-          min="5" 
+          min="0" 
           max="2000" 
           step="10"
           value={maxPrice}
@@ -533,7 +573,7 @@ function Products({ addToCart, searchTerm, setSearchTerm }) {
           aria-label="Price range filter"
         />
         <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.75rem', color: 'var(--text-light)', marginTop: '4px' }}>
-          <span>₹5</span>
+          <span>₹0</span>
           <span>₹2,000</span>
         </div>
       </div>
@@ -736,40 +776,41 @@ function Products({ addToCart, searchTerm, setSearchTerm }) {
               {searchParams.get('search') && (
                 <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', backgroundColor: '#e0f2fe', color: '#0369a1', padding: '3px 8px', borderRadius: '14px', fontSize: '0.78rem', fontWeight: '500' }}>
                   {t('common.search', 'Search')}: &ldquo;{searchParams.get('search')}&rdquo;
-                  <button onClick={() => removeFilterTag('search')} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#0369a1', display: 'flex', alignItems: 'center' }}><X size={12} /></button>
+                  <button type="button" onClick={() => removeFilterTag('search')} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#0369a1', display: 'flex', alignItems: 'center' }}><X size={12} /></button>
                 </span>
               )}
               {selectedCompanies.map((comp) => (
                 <span key={comp} style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', backgroundColor: '#e0f2fe', color: 'var(--primary-blue)', padding: '3px 8px', borderRadius: '14px', fontSize: '0.78rem', fontWeight: '600' }}>
                   <Building2 size={11} /> {comp}
-                  <button onClick={() => removeFilterTag('company', comp)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--primary-blue)', display: 'flex', alignItems: 'center' }}><X size={12} /></button>
+                  <button type="button" onClick={() => removeFilterTag('company', comp)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--primary-blue)', display: 'flex', alignItems: 'center' }}><X size={12} /></button>
                 </span>
               ))}
               {selectedCategories.map((cat) => (
                 <span key={cat} style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', backgroundColor: '#eff6ff', color: 'var(--primary-blue)', padding: '3px 8px', borderRadius: '14px', fontSize: '0.78rem', fontWeight: '500' }}>
                   {translateCategory(cat)}
-                  <button onClick={() => removeFilterTag('category', cat)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--primary-blue)', display: 'flex', alignItems: 'center' }}><X size={12} /></button>
+                  <button type="button" onClick={() => removeFilterTag('category', cat)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--primary-blue)', display: 'flex', alignItems: 'center' }}><X size={12} /></button>
                 </span>
               ))}
               {selectedBrands.map((brand) => (
                 <span key={brand} style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', backgroundColor: '#f0fdf4', color: 'var(--secondary-green)', padding: '3px 8px', borderRadius: '14px', fontSize: '0.78rem', fontWeight: '500' }}>
                   {brand}
-                  <button onClick={() => removeFilterTag('brand', brand)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--secondary-green)', display: 'flex', alignItems: 'center' }}><X size={12} /></button>
+                  <button type="button" onClick={() => removeFilterTag('brand', brand)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--secondary-green)', display: 'flex', alignItems: 'center' }}><X size={12} /></button>
                 </span>
               ))}
               {selectedForms.map((form) => (
                 <span key={form} style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', backgroundColor: '#fef3c7', color: '#b45309', padding: '3px 8px', borderRadius: '14px', fontSize: '0.78rem', fontWeight: '500' }}>
                   {translateDosageForm(form)}
-                  <button onClick={() => removeFilterTag('form', form)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#b45309', display: 'flex', alignItems: 'center' }}><X size={12} /></button>
+                  <button type="button" onClick={() => removeFilterTag('form', form)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#b45309', display: 'flex', alignItems: 'center' }}><X size={12} /></button>
                 </span>
               ))}
               {maxPrice < MAX_PRICE_LIMIT && (
                 <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', backgroundColor: '#f1f5f9', color: '#475569', padding: '3px 8px', borderRadius: '14px', fontSize: '0.78rem', fontWeight: '500' }}>
                   ≤ ₹{maxPrice}
-                  <button onClick={() => removeFilterTag('price')} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#475569', display: 'flex', alignItems: 'center' }}><X size={12} /></button>
+                  <button type="button" onClick={() => removeFilterTag('price')} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#475569', display: 'flex', alignItems: 'center' }}><X size={12} /></button>
                 </span>
               )}
               <button 
+                type="button"
                 onClick={handleResetFilters}
                 style={{ fontSize: '0.78rem', color: '#dc2626', background: 'none', border: 'none', cursor: 'pointer', textDecoration: 'underline' }}
               >

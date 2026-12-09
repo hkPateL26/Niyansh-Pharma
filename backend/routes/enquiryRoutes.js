@@ -16,6 +16,12 @@ const SERVICE_ROUTING_MAP = {
   Supplier: 'supplier',
 };
 
+const DEFAULT_SERVICE_NOTIFY_EMAIL = {
+  manufacturing: 'production@niyanshpharma.com',
+  partner: 'info@niyanshpharma.com',
+  supplier: 'sales@niyanshpharma.com',
+};
+
 // @desc    Submit a new enquiry (general message, partner, supplier, or quote cart)
 // @route   POST /api/enquiries
 // @access  Public (Optional auth, required for Cart Quote purchases)
@@ -87,40 +93,42 @@ router.post('/', async (req, res) => {
     // We populate the products in the response for verification
     const populatedEnquiry = await Enquiry.findById(createdEnquiry._id).populate('items.product');
 
-    // Dispatch responsive MJML confirmation to user + per-service lead alert email
-    let emailStatus = { userSent: false, adminAlertSent: false };
-    try {
-      const targetEnquiry = populatedEnquiry || createdEnquiry;
-      if (!targetEnquiry.email && user?.email) {
-        targetEnquiry.email = user.email;
-      }
-
-      const routeKey = SERVICE_ROUTING_MAP[targetEnquiry.type];
-      let serviceRule = null;
-      if (routeKey) {
-        const setting = await SiteSetting.findOne({ key: 'services_email_routing' }).catch(() => null);
-        serviceRule = setting?.value?.[routeKey] || null;
-      }
-
-      const { userMail, adminMail } = await buildEnquiryEmails(targetEnquiry);
-      if (serviceRule?.notifyEmail && adminMail) {
-        adminMail.to = serviceRule.notifyEmail;
-      }
-      const allowUserAck = serviceRule ? serviceRule.autoAckUser !== false : true;
-
-      emailStatus = await dispatchUserAndAdminEmails({
-        userMail: allowUserAck ? userMail : null,
-        adminMail,
-      });
-    } catch (mailErr) {
-      console.warn('[Enquiry] Email dispatch notice:', mailErr.message);
-    }
-
     res.status(201).json({
       success: true,
       message: 'Enquiry submitted successfully',
-      emailStatus,
+      emailStatus: { queued: true },
       enquiry: populatedEnquiry,
+    });
+
+    // Dispatch responsive MJML confirmation to user + per-service lead alert email in background
+    const targetEnquiry = populatedEnquiry || createdEnquiry;
+    const fallbackUserEmail = user?.email || '';
+    setImmediate(async () => {
+      try {
+        if (!targetEnquiry.email && fallbackUserEmail) {
+          targetEnquiry.email = fallbackUserEmail;
+        }
+
+        const routeKey = SERVICE_ROUTING_MAP[targetEnquiry.type];
+        let serviceRule = null;
+        if (routeKey) {
+          const setting = await SiteSetting.findOne({ key: 'services_email_routing' }).catch(() => null);
+          serviceRule = setting?.value?.[routeKey] || null;
+        }
+
+        const { userMail, adminMail } = await buildEnquiryEmails(targetEnquiry);
+        if (adminMail && routeKey) {
+          adminMail.to = serviceRule?.notifyEmail || DEFAULT_SERVICE_NOTIFY_EMAIL[routeKey];
+        }
+        const allowUserAck = serviceRule ? serviceRule.autoAckUser !== false : true;
+
+        await dispatchUserAndAdminEmails({
+          userMail: allowUserAck ? userMail : null,
+          adminMail,
+        });
+      } catch (mailErr) {
+        console.warn('[Enquiry] Background email dispatch notice:', mailErr.message);
+      }
     });
   } catch (error) {
     res.status(500).json({ message: 'Server error', error: error.message });

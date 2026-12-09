@@ -316,8 +316,14 @@ function SmartCombobox({
 
 function Admin() {
   const { t, formatCurrency, formatDate, translateStatus, translatePaymentStatus } = useLanguage();
-  // Authentication & Role State
-  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  // Authentication & Role State (synchronous init prevents login page flash on hard refresh)
+  const [isAuthenticated, setIsAuthenticated] = useState(() => {
+    try {
+      return Boolean(localStorage.getItem('niyansh_admin_token'));
+    } catch (_) {
+      return false;
+    }
+  });
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showAdminLoginPassword, setShowAdminLoginPassword] = useState(false);
