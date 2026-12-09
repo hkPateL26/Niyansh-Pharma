@@ -23,6 +23,7 @@ import AdminHeroSliderManager from '../components/AdminHeroSliderManager';
 import AdminPaymentVerificationQueue from '../components/AdminPaymentVerificationQueue';
 import AdminDispatchModal from '../components/AdminDispatchModal';
 import AdminAISettings from '../components/AdminAISettings';
+import AdminProductAIReview from '../components/AdminProductAIReview';
 import AdminServicesHub from '../components/AdminServicesHub';
 import { OrderTrackingModal } from '../components/AnimatedOrderTracker';
 import WhatsAppTemplateModal from '../components/WhatsAppTemplateModal';
@@ -683,6 +684,27 @@ function Admin() {
   useEffect(() => { prodImagesRef.current = prodImages; }, [prodImages]);
   useEffect(() => { prodImageUrlRef.current = prodImageUrl; }, [prodImageUrl]);
   const [prodDescription, setProdDescription] = useState('');
+
+  // AI-Powered Product Recognition, Medical Intelligence, Variants & SEO States
+  const [prodStrength, setProdStrength] = useState('');
+  const [prodTherapeuticCategory, setProdTherapeuticCategory] = useState('');
+  const [prodUses, setProdUses] = useState([]);
+  const [prodKeyFeatures, setProdKeyFeatures] = useState([]);
+  const [prodVariants, setProdVariants] = useState([]);
+  const [prodPackagingInfo, setProdPackagingInfo] = useState('');
+  const [prodStorageInstructions, setProdStorageInstructions] = useState('');
+  const [prodWarnings, setProdWarnings] = useState([]);
+  const [prodPrescriptionRequired, setProdPrescriptionRequired] = useState(false);
+  const [prodScheduleCategory, setProdScheduleCategory] = useState('');
+  const [prodSeoTitle, setProdSeoTitle] = useState('');
+  const [prodSeoDescription, setProdSeoDescription] = useState('');
+  const [prodExtractedOcrText, setProdExtractedOcrText] = useState('');
+  const [prodImageHashes, setProdImageHashes] = useState([]);
+  const [autoAnalyzeOnUpload, setAutoAnalyzeOnUpload] = useState(true);
+  const [isAnalyzingProductImage, setIsAnalyzingProductImage] = useState(false);
+  const [aiProductAnalysis, setAiProductAnalysis] = useState(null);
+  const [aiApprovalStatus, setAiApprovalStatus] = useState('none'); // 'none' | 'pending_review' | 'approved' | 'rejected'
+  const lastUnwatermarkedPhotoRef = useRef(null);
 
   // Fixed Pharma Inventory & Tax Fields
   const [prodRackId, setProdRackId] = useState('');
@@ -3037,6 +3059,37 @@ function Admin() {
       setProdImageUrl(initialMain);
       setProdImages(initialImages);
       setProdDescription(product.description || '');
+      setProdStrength(product.strength || '');
+      setProdTherapeuticCategory(product.therapeuticCategory || '');
+      setProdUses(Array.isArray(product.uses) ? product.uses : []);
+      setProdKeyFeatures(Array.isArray(product.keyFeatures) ? product.keyFeatures : []);
+      setProdVariants(Array.isArray(product.variants) ? product.variants : []);
+      setProdPackagingInfo(product.packagingInfo || product.packing || '');
+      setProdStorageInstructions(product.storageInstructions || '');
+      setProdWarnings(Array.isArray(product.warnings) ? product.warnings : []);
+      setProdPrescriptionRequired(Boolean(product.prescriptionRequired));
+      setProdScheduleCategory(product.scheduleCategory || '');
+      setProdSeoTitle(product.seoTitle || '');
+      setProdSeoDescription(product.seoDescription || '');
+      setProdExtractedOcrText(product.extractedOcrText || '');
+      setProdImageHashes(Array.isArray(product.imageHashes) ? product.imageHashes : []);
+      const existingAiVerif = product.aiVerification && typeof product.aiVerification === 'object' ? product.aiVerification : null;
+      setAiApprovalStatus(existingAiVerif?.approvalStatus || (product.verificationStatus === 'pending_review' ? 'pending_review' : 'none'));
+      setAiProductAnalysis(
+        existingAiVerif
+          ? {
+              verified: existingAiVerif.approvalStatus === 'approved',
+              lowConfidence: existingAiVerif.confidence === 'low',
+              overallConfidence: existingAiVerif.confidence || '',
+              confidenceScore: existingAiVerif.confidenceScore ?? null,
+              uncertainFields: Array.isArray(existingAiVerif.uncertainFields) ? existingAiVerif.uncertainFields : [],
+              missingFields: Array.isArray(existingAiVerif.missingFields) ? existingAiVerif.missingFields : [],
+              groundingSources: Array.isArray(existingAiVerif.groundingSources) ? existingAiVerif.groundingSources : [],
+              duplicateCandidates: [],
+            }
+          : null
+      );
+      lastUnwatermarkedPhotoRef.current = null;
     } else {
       setEditingProduct(null);
       setProdName('');
@@ -3071,7 +3124,25 @@ function Admin() {
       setProdImageUrl('');
       setProdImages([]);
       setProdDescription('');
+      setProdStrength('');
+      setProdTherapeuticCategory('');
+      setProdUses([]);
+      setProdKeyFeatures([]);
+      setProdVariants([]);
+      setProdPackagingInfo('');
+      setProdStorageInstructions('');
+      setProdWarnings([]);
+      setProdPrescriptionRequired(false);
+      setProdScheduleCategory('');
+      setProdSeoTitle('');
+      setProdSeoDescription('');
+      setProdExtractedOcrText('');
+      setProdImageHashes([]);
+      setAiApprovalStatus('none');
+      setAiProductAnalysis(null);
+      lastUnwatermarkedPhotoRef.current = null;
     }
+    setIsAnalyzingProductImage(false);
     setNewImageUrlInput('');
     setWebImageResults([]);
     setPhotoDragActive(false);
@@ -3249,6 +3320,244 @@ function Admin() {
     return false;
   };
 
+  // Prepare a clean unwatermarked JPEG/WebP base64 payload for sharp OCR & Vision AI recognition
+  const prepareUnwatermarkedForAI = (file) => {
+    return new Promise((resolve) => {
+      if (!file) return resolve(null);
+      const objectUrl = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => {
+        try {
+          const maxDim = 1400;
+          let width = img.naturalWidth || img.width || 900;
+          let height = img.naturalHeight || img.height || 900;
+          if (width > maxDim || height > maxDim) {
+            if (width >= height) {
+              height = Math.round((height * maxDim) / width);
+              width = maxDim;
+            } else {
+              width = Math.round((width * maxDim) / height);
+              height = maxDim;
+            }
+          }
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.max(1, width);
+          canvas.height = Math.max(1, height);
+          const ctx = canvas.getContext('2d');
+          if (!ctx) {
+            URL.revokeObjectURL(objectUrl);
+            return resolve(null);
+          }
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          const dataUrl = canvas.toDataURL('image/jpeg', 0.9);
+          URL.revokeObjectURL(objectUrl);
+          resolve({ imageBase64: dataUrl, imageMimeType: 'image/jpeg' });
+        } catch (_) {
+          URL.revokeObjectURL(objectUrl);
+          resolve(null);
+        }
+      };
+      img.onerror = () => {
+        URL.revokeObjectURL(objectUrl);
+        resolve(null);
+      };
+      img.src = objectUrl;
+    });
+  };
+
+  // Analyze uploaded medicine image via backend AI Vision + OCR + Grounded Medical Verification
+  const analyzeProductImageWithAI = async ({ imageBase64 = '', imageMimeType = '', imageUrl = '' } = {}) => {
+    const cleanUrl = imageUrl
+      ? String(imageUrl).replace(/#npwm$/i, '').replace(/([?&])npwm=1(&|$)/, '$1').replace(/[?&]$/, '')
+      : '';
+    if (!imageBase64 && !cleanUrl) {
+      showToast('Please upload or select a product photo first to analyze with AI.', 'warning');
+      return;
+    }
+
+    setIsAnalyzingProductImage(true);
+    try {
+      const res = await fetch('/api/ai/analyze-product-image', {
+        method: 'POST',
+        headers: getAuthHeaders(),
+        body: JSON.stringify({
+          ...(imageBase64 ? { imageBase64, imageMimeType } : { imageUrl: cleanUrl }),
+          currentProductId: editingProduct?._id || '',
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+
+      if (!res.ok) {
+        const isAuthErr = res.status === 401 || res.status === 403;
+        const fallbackMsg = isAuthErr
+          ? (data.message || 'Admin session expired or missing permissions. Please sign in again.')
+          : (data.verificationMessage || data.message || 'Product information could not be verified. Please enter or verify the details manually.');
+        setAiProductAnalysis({
+          verified: false,
+          lowConfidence: true,
+          code: data.code || (isAuthErr ? 'AUTH_ERROR' : 'HTTP_ERROR'),
+          verificationMessage: 'Product information could not be verified. Please enter or verify the details manually.',
+          failureReason: data.message || `HTTP ${res.status}`,
+          fieldConfidence: {},
+          missingFields: [],
+          uncertainFields: [],
+          duplicateCandidates: [],
+          groundingSources: [],
+        });
+        setAiApprovalStatus('pending_review');
+        setProdIsActive(false);
+        showToast(fallbackMsg, 'warning');
+        return;
+      }
+
+      setAiProductAnalysis(data);
+      if (data.imageHash) {
+        setProdImageHashes((prev) => [...new Set([...(Array.isArray(prev) ? prev : []), data.imageHash])]);
+      }
+      if (data.extractedText) {
+        setProdExtractedOcrText(data.extractedText);
+      }
+
+      const p = data.product || {};
+      if (p.name) setProdName(p.name);
+      if (p.brand) setProdBrand(p.brand);
+      if (p.company) setProdCompany(p.company);
+      if (p.manufacturer) {
+        setProdManufacturer(p.manufacturer);
+        setProdIsOurProduct(/niyansh/i.test(p.manufacturer));
+      } else if (p.company) {
+        setProdManufacturer(p.company);
+        setProdIsOurProduct(/niyansh/i.test(p.company));
+      }
+      if (p.category) setProdCategory(p.category);
+      if (p.subCategory !== undefined) setProdSubCategory(p.subCategory);
+      if (p.composition) setProdComposition(p.composition);
+      if (p.form) setProdForm(p.form);
+      if (p.packing) setProdPacking(p.packing);
+      if (p.mrp && !prodMrp) setProdMrp(String(p.mrp));
+      if (p.batchNumber && !prodBatchNumber) setProdBatchNumber(p.batchNumber);
+      if (p.expiryDate && !prodExpiryDate) setProdExpiryDate(p.expiryDate);
+      if (p.hsnCode) setProdHsnCode(p.hsnCode);
+      if (p.description) setProdDescription(p.description);
+
+      setProdStrength(p.strength || '');
+      setProdTherapeuticCategory(p.therapeuticCategory || '');
+      setProdUses(Array.isArray(p.uses) ? p.uses : []);
+      setProdKeyFeatures(Array.isArray(p.keyFeatures) ? p.keyFeatures : []);
+      setProdVariants(Array.isArray(p.variants) ? p.variants : []);
+      setProdPackagingInfo(p.packagingInfo || p.packing || '');
+      setProdStorageInstructions(p.storageInstructions || '');
+      setProdWarnings(Array.isArray(p.warnings) ? p.warnings : []);
+      setProdPrescriptionRequired(Boolean(p.prescriptionRequired));
+      setProdScheduleCategory(p.scheduleCategory || '');
+      setProdSeoTitle(p.seoTitle || '');
+      setProdSeoDescription(p.seoDescription || '');
+
+      // Enforce review & approval before publishing unverified medical info
+      setAiApprovalStatus('pending_review');
+      setProdIsActive(false);
+
+      if (data.lowConfidence || !data.verified) {
+        showToast(data.verificationMessage || 'Product information could not be verified. Please enter or verify the details manually.', 'warning');
+      } else {
+        showToast('AI extracted medicine details & verified medical info! Please review and approve before publishing.', 'success');
+      }
+    } catch (err) {
+      setAiProductAnalysis({
+        verified: false,
+        lowConfidence: true,
+        verificationMessage: 'Product information could not be verified. Please enter or verify the details manually.',
+        failureReason: err.message || 'Network failure during AI analysis',
+        fieldConfidence: {},
+        missingFields: [],
+        uncertainFields: [],
+        duplicateCandidates: [],
+        groundingSources: [],
+      });
+      setAiApprovalStatus('pending_review');
+      setProdIsActive(false);
+      showToast('Product information could not be verified. Please enter or verify the details manually.', 'error');
+    } finally {
+      setIsAnalyzingProductImage(false);
+    }
+  };
+
+  const handleTriggerManualAiAnalyze = () => {
+    if (lastUnwatermarkedPhotoRef.current?.imageBase64) {
+      analyzeProductImageWithAI(lastUnwatermarkedPhotoRef.current);
+      return;
+    }
+    const primaryUrl = prodImageUrlRef.current || (prodImagesRef.current && prodImagesRef.current[0]) || '';
+    if (primaryUrl) {
+      analyzeProductImageWithAI({ imageUrl: primaryUrl });
+      return;
+    }
+    showToast('Please upload or add a product photo first.', 'warning');
+  };
+
+  const handleSaveGeminiKeyFromProductModal = async (rawKey) => {
+    try {
+      const res = await fetch('/api/ai/config', {
+        method: 'PUT',
+        headers: getAuthHeaders(),
+        body: JSON.stringify({ geminiApiKey: rawKey }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.success) {
+        showToast(data.message || 'Failed to save Gemini API key', 'error');
+        return false;
+      }
+      showToast('Gemini API key saved! Re-analyzing product photo...', 'success');
+      handleTriggerManualAiAnalyze();
+      return true;
+    } catch (err) {
+      showToast('Error saving Gemini API key: ' + err.message, 'error');
+      return false;
+    }
+  };
+
+  const handleApproveAiProductContent = () => {
+    setAiApprovalStatus('approved');
+    setProdIsActive(true);
+    showToast('AI product content approved! You can now save & publish live.', 'success');
+  };
+
+  const handleRejectAiProductContent = () => {
+    setAiApprovalStatus('rejected');
+    setAiProductAnalysis(null);
+    setProdTherapeuticCategory('');
+    setProdUses([]);
+    setProdKeyFeatures([]);
+    setProdVariants([]);
+    setProdStorageInstructions('');
+    setProdWarnings([]);
+    setProdPrescriptionRequired(false);
+    setProdScheduleCategory('');
+    setProdSeoTitle('');
+    setProdSeoDescription('');
+    showToast('AI-generated medical & SEO content cleared. You can enter or verify details manually.', 'info');
+  };
+
+  const handleSelectDuplicateFromAi = async (dup) => {
+    if (!dup?._id) return;
+    const localFound = products.find((item) => String(item._id) === String(dup._id));
+    if (localFound) {
+      handleOpenProductModal(localFound);
+      showToast(`Loaded existing product "${localFound.name}" for editing.`, 'info');
+      return;
+    }
+    try {
+      const res = await fetch(`/api/products/${dup._id}`, { headers: getAuthHeaders() });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data?.product) {
+        handleOpenProductModal(data.product);
+        showToast(`Loaded existing product "${data.product.name}" for editing.`, 'info');
+      }
+    } catch (_) {
+      showToast('Could not load existing duplicate product.', 'error');
+    }
+  };
+
   // Upload image files (Used by file input, drag-and-drop, and clipboard paste)
   const uploadImageFiles = async (rawFiles, source = 'upload') => {
     if (!rawFiles || rawFiles.length === 0) return;
@@ -3275,9 +3584,21 @@ function Admin() {
 
     setIsUploadingPhotos(true);
     try {
+      // Capture crisp unwatermarked first image for AI Vision/OCR before applying gallery watermark
+      const aiPreparedPromise = filesToUpload[0] ? prepareUnwatermarkedForAI(filesToUpload[0]) : Promise.resolve(null);
+
       const preparedFiles = await Promise.all(
         filesToUpload.map((file, idx) => compressImageForUpload(file, idx))
       );
+      const aiPrepared = await aiPreparedPromise;
+      let startedParallelAi = false;
+      if (aiPrepared?.imageBase64) {
+        lastUnwatermarkedPhotoRef.current = aiPrepared;
+        if (autoAnalyzeOnUpload && (!editingProduct || !prodName.trim())) {
+          startedParallelAi = true;
+          analyzeProductImageWithAI(aiPrepared);
+        }
+      }
 
       const totalBytes = preparedFiles.reduce((sum, f) => sum + (f?.size || 0), 0);
       if (totalBytes > 4.2 * 1024 * 1024) {
@@ -3334,6 +3655,15 @@ function Admin() {
 
         const actionVerb = source === 'paste' ? 'Pasted & attached' : 'Uploaded';
         showToast(`${actionVerb} ${data.urls.length} photo(s) successfully!`);
+
+        // Auto-analyze uploaded medicine image if not already started in parallel above
+        if (!startedParallelAi && autoAnalyzeOnUpload && (!editingProduct || !prodName.trim())) {
+          if (lastUnwatermarkedPhotoRef.current?.imageBase64) {
+            analyzeProductImageWithAI(lastUnwatermarkedPhotoRef.current);
+          } else if (combined[0]) {
+            analyzeProductImageWithAI({ imageUrl: combined[0] });
+          }
+        }
       } else {
         showToast(data.message || `Image upload failed (HTTP ${res.status})`, 'error');
       }
@@ -3469,6 +3799,9 @@ function Admin() {
     }
     setNewImageUrlInput('');
     showToast('Image URL added to gallery');
+    if (autoAnalyzeOnUpload && (!editingProduct || !prodName.trim()) && !aiProductAnalysis) {
+      analyzeProductImageWithAI({ imageUrl: normalized });
+    }
   };
 
   const handleSearchGoogleImages = () => {
@@ -3555,6 +3888,11 @@ function Admin() {
 
   const handleSaveProduct = async (e) => {
     e.preventDefault();
+
+    if (isAnalyzingProductImage) {
+      showToast('AI is still analyzing the uploaded medicine photo. Please wait a few seconds before saving.', 'warning');
+      return;
+    }
 
     // Check each field ONLY if it is set as Required by the Admin toggle:
     if (productFieldRequirements.name && !prodName.trim()) {
@@ -3682,6 +4020,12 @@ function Admin() {
       setNewImageUrlInput('');
     }
 
+    // Enforce Admin Review & Approval Gate before publishing AI-generated content
+    if (aiApprovalStatus === 'pending_review' && prodIsActive) {
+      showToast('Please click "Approve AI Content" (or Reject it) before publishing this product live.', 'warning');
+      return;
+    }
+
     // Open verification confirmation modal before actually saving!
     setShowSaveConfirm(true);
   };
@@ -3717,6 +4061,9 @@ function Admin() {
     const actualName = prodName.trim() || 'UNTITLED PRODUCT';
     const fallbackSku = prodSku.trim() || ('SKU-' + Date.now().toString().slice(-6));
 
+    const hasAiContentFlag = aiApprovalStatus === 'pending_review' || aiApprovalStatus === 'approved' || aiApprovalStatus === 'rejected';
+    const effectiveIsActive = aiApprovalStatus === 'pending_review' ? false : prodIsActive;
+
     const payload = {
       name: actualName.toUpperCase(),
       brand: (prodBrand.trim() || actualName).toUpperCase(), // Brand name unified with Product Name
@@ -3742,10 +4089,34 @@ function Admin() {
       customFields: customFieldsArr,
       imageUrl: finalMainImage,
       images: finalImages,
-      description: (prodDescription.trim() || `${actualName} FORMULATION BY ${assignedCompany}.`).toUpperCase(),
+      description: prodDescription.trim() || `${actualName} formulation by ${assignedCompany}.`,
       featured: prodFeatured,
       isOurProduct: prodIsOurProduct,
-      isActive: prodIsActive,
+      isActive: effectiveIsActive,
+      strength: prodStrength.trim(),
+      therapeuticCategory: prodTherapeuticCategory.trim(),
+      uses: Array.isArray(prodUses) ? prodUses : [],
+      keyFeatures: Array.isArray(prodKeyFeatures) ? prodKeyFeatures : [],
+      variants: Array.isArray(prodVariants) ? prodVariants : [],
+      packagingInfo: prodPackagingInfo.trim(),
+      storageInstructions: prodStorageInstructions.trim(),
+      warnings: Array.isArray(prodWarnings) ? prodWarnings : [],
+      prescriptionRequired: Boolean(prodPrescriptionRequired),
+      scheduleCategory: prodScheduleCategory.trim(),
+      seoTitle: prodSeoTitle.trim(),
+      seoDescription: prodSeoDescription.trim(),
+      extractedOcrText: prodExtractedOcrText,
+      imageHashes: Array.isArray(prodImageHashes) ? prodImageHashes : [],
+      aiVerification: {
+        hasAiContent: hasAiContentFlag,
+        approvalStatus: aiApprovalStatus,
+        confidence: aiProductAnalysis?.overallConfidence || '',
+        confidenceScore: aiProductAnalysis?.confidenceScore ?? null,
+        uncertainFields: Array.isArray(aiProductAnalysis?.uncertainFields) ? aiProductAnalysis.uncertainFields : [],
+        missingFields: Array.isArray(aiProductAnalysis?.missingFields) ? aiProductAnalysis.missingFields : [],
+        groundingSources: Array.isArray(aiProductAnalysis?.groundingSources) ? aiProductAnalysis.groundingSources : [],
+        analyzedAt: aiProductAnalysis ? new Date().toISOString() : undefined,
+      },
     };
 
     setIsSavingProduct(true);
@@ -7597,6 +7968,16 @@ function Admin() {
                                             {Boolean(p.isOurProduct) && /niyansh/i.test(p.manufacturer || '') && (
                                               <span style={{ backgroundColor: '#dcfce7', color: '#15803d', fontSize: '0.68rem', fontWeight: '700', padding: '1px 6px', borderRadius: '4px' }}>
                                                 ★ Our Brand
+                                              </span>
+                                            )}
+                                            {p.verificationStatus === 'pending_review' && (
+                                              <span style={{ backgroundColor: '#fef3c7', color: '#b45309', fontSize: '0.68rem', fontWeight: '700', padding: '1px 6px', borderRadius: '4px', border: '1px solid #fde68a' }}>
+                                                AI Pending Review
+                                              </span>
+                                            )}
+                                            {p.prescriptionRequired && (
+                                              <span style={{ backgroundColor: '#fee2e2', color: '#b91c1c', fontSize: '0.66rem', fontWeight: '800', padding: '1px 5px', borderRadius: '4px' }}>
+                                                Rx
                                               </span>
                                             )}
                                           </div>
@@ -12825,6 +13206,54 @@ function Admin() {
                       </button>
                     </div>
 
+                    {/* AI Auto-Detect Toggle & Manual Trigger */}
+                    <div style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: '8px',
+                      marginBottom: '10px',
+                      padding: '8px 10px',
+                      backgroundColor: '#eff6ff',
+                      border: '1px solid #bfdbfe',
+                      borderRadius: '8px',
+                      flexWrap: 'wrap'
+                    }}>
+                      <label style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '0.78rem', fontWeight: '700', color: '#1e3a8a', cursor: 'pointer' }}>
+                        <input
+                          type="checkbox"
+                          checked={autoAnalyzeOnUpload}
+                          onChange={(e) => setAutoAnalyzeOnUpload(e.target.checked)}
+                          style={{ accentColor: '#2563eb' }}
+                        />
+                        <Sparkles size={13} color="#2563eb" />
+                        Auto-Detect Medicine Info on Upload
+                      </label>
+                      {prodImages.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={handleTriggerManualAiAnalyze}
+                          disabled={isAnalyzingProductImage}
+                          style={{
+                            padding: '4px 10px',
+                            borderRadius: '6px',
+                            border: 'none',
+                            backgroundColor: '#1d4ed8',
+                            color: '#ffffff',
+                            fontSize: '0.74rem',
+                            fontWeight: '700',
+                            cursor: isAnalyzingProductImage ? 'not-allowed' : 'pointer',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '4px',
+                          }}
+                        >
+                          <Sparkles size={12} />
+                          {isAnalyzingProductImage ? 'Analyzing...' : 'AI Analyze Photo'}
+                        </button>
+                      )}
+                    </div>
+
                     {/* Instant In-Modal Photo Picker Grid (Click any photo to attach instantly) */}
                     {webImageResults.length > 0 && (
                       <div style={{
@@ -13118,7 +13547,7 @@ function Admin() {
                       />
                     </label>
 
-                    <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', cursor: 'pointer', fontSize: '0.88rem', fontWeight: '600', gap: '8px' }}>
+                    <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', cursor: aiApprovalStatus === 'pending_review' ? 'not-allowed' : 'pointer', fontSize: '0.88rem', fontWeight: '600', gap: '8px', opacity: aiApprovalStatus === 'pending_review' ? 0.7 : 1 }}>
                       <span style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                         <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: prodIsActive ? '#2563eb' : '#94a3b8', flexShrink: 0 }}></span>
                         Live on Public Website
@@ -13126,10 +13555,16 @@ function Admin() {
                       <input 
                         type="checkbox"
                         checked={prodIsActive}
+                        disabled={aiApprovalStatus === 'pending_review'}
                         onChange={(e) => setProdIsActive(e.target.checked)}
                         style={{ accentColor: '#2563eb', width: '18px', height: '18px', flexShrink: 0 }}
                       />
                     </label>
+                    {aiApprovalStatus === 'pending_review' && (
+                      <div style={{ fontSize: '0.74rem', color: '#b45309', backgroundColor: '#fef3c7', padding: '6px 8px', borderRadius: '6px', border: '1px solid #fde68a', fontWeight: '600' }}>
+                        Approve AI content on the right before publishing live (or save as hidden draft).
+                      </div>
+                    )}
                   </div>
 
                   {/* Commercial Margin Calculation Card */}
@@ -13154,6 +13589,45 @@ function Admin() {
 
                 {/* ================= RIGHT COLUMN: PRODUCT FORM DETAILS (SCROLLABLE) ================= */}
                 <div className="admin-workspace-right" style={{ display: 'flex', flexDirection: 'column', gap: '14px', minWidth: 0, width: '100%', boxSizing: 'border-box' }}>
+
+                  {/* AI-Powered Product Detection, Review & Approval Panel */}
+                  <AdminProductAIReview
+                    isAnalyzing={isAnalyzingProductImage}
+                    aiAnalysis={aiProductAnalysis}
+                    aiApprovalStatus={aiApprovalStatus}
+                    hasImages={prodImages.length > 0}
+                    onTriggerAnalyze={handleTriggerManualAiAnalyze}
+                    onApproveAi={handleApproveAiProductContent}
+                    onRejectAi={handleRejectAiProductContent}
+                    onSelectDuplicate={handleSelectDuplicateFromAi}
+                    onSaveGeminiKey={handleSaveGeminiKeyFromProductModal}
+                    isSuperAdmin={isSuperAdmin}
+                    prodStrength={prodStrength}
+                    setProdStrength={setProdStrength}
+                    prodTherapeuticCategory={prodTherapeuticCategory}
+                    setProdTherapeuticCategory={setProdTherapeuticCategory}
+                    prodUses={prodUses}
+                    setProdUses={setProdUses}
+                    prodKeyFeatures={prodKeyFeatures}
+                    setProdKeyFeatures={setProdKeyFeatures}
+                    prodVariants={prodVariants}
+                    setProdVariants={setProdVariants}
+                    prodPackagingInfo={prodPackagingInfo}
+                    setProdPackagingInfo={setProdPackagingInfo}
+                    prodStorageInstructions={prodStorageInstructions}
+                    setProdStorageInstructions={setProdStorageInstructions}
+                    prodWarnings={prodWarnings}
+                    setProdWarnings={setProdWarnings}
+                    prodPrescriptionRequired={prodPrescriptionRequired}
+                    setProdPrescriptionRequired={setProdPrescriptionRequired}
+                    prodScheduleCategory={prodScheduleCategory}
+                    setProdScheduleCategory={setProdScheduleCategory}
+                    prodSeoTitle={prodSeoTitle}
+                    setProdSeoTitle={setProdSeoTitle}
+                    prodSeoDescription={prodSeoDescription}
+                    setProdSeoDescription={setProdSeoDescription}
+                    extractedOcrText={prodExtractedOcrText}
+                  />
                   
                   {/* Master Bar: Field Requirement Validation Controls */}
                   <div style={{
@@ -15518,6 +15992,26 @@ function Admin() {
                   <span style={{ color: 'var(--text-medium)', fontWeight: '600' }}>Attached Photos:</span>
                   <span style={{ color: 'var(--text-dark)' }}>{prodImages.length} photo(s)</span>
                 </div>
+                {prodStrength && (
+                  <div style={{ display: 'flex', justifyContent: 'space-between', gap: '10px' }}>
+                    <span style={{ color: 'var(--text-medium)', fontWeight: '600' }}>Strength / Rx:</span>
+                    <span style={{ color: 'var(--text-dark)', fontWeight: '700', textAlign: 'right' }}>
+                      {prodStrength} {prodPrescriptionRequired ? '• Rx Required' : ''}
+                    </span>
+                  </div>
+                )}
+                {aiApprovalStatus !== 'none' && (
+                  <div style={{ display: 'flex', justifyContent: 'space-between', gap: '10px' }}>
+                    <span style={{ color: 'var(--text-medium)', fontWeight: '600' }}>AI Content Status:</span>
+                    <span style={{ color: aiApprovalStatus === 'approved' ? '#15803d' : aiApprovalStatus === 'pending_review' ? '#b45309' : '#475569', fontWeight: '700', textAlign: 'right' }}>
+                      {aiApprovalStatus === 'approved'
+                        ? '✓ Approved by Admin'
+                        : aiApprovalStatus === 'pending_review'
+                        ? 'Pending Review (Saved as Draft)'
+                        : 'Manual Entry (AI Rejected)'}
+                    </span>
+                  </div>
+                )}
               </div>
 
               <div style={{ fontSize: '0.88rem', color: '#1e293b', fontWeight: '500', lineHeight: 1.5 }}>

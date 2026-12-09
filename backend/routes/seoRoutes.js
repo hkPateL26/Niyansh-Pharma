@@ -58,7 +58,11 @@ router.get('/sitemap.xml', async (req, res) => {
     // Dynamic Product Routes (Published products)
     let productRoutes = [];
     try {
-      const products = await Product.find({ isPublic: { $ne: false } })
+      const products = await Product.find({
+        isPublic: { $ne: false },
+        isActive: { $ne: false },
+        verificationStatus: { $ne: 'pending_review' },
+      })
         .select('_id updatedAt createdAt')
         .sort({ updatedAt: -1 })
         .limit(5000)

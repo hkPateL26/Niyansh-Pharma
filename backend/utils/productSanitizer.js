@@ -118,6 +118,24 @@ function sanitizeProduct(product, options = {}) {
     isOurProduct: product.isOurProduct === true || product.isOurProduct === 1,
     inStock: product.inStock !== false && product.inStock !== 0,
     isActive: product.isActive !== false && product.isActive !== 0,
+    prescriptionRequired: product.prescriptionRequired === true || product.prescriptionRequired === 1,
+    strength: cleanStringField(product.strength, ''),
+    therapeuticCategory: cleanStringField(product.therapeuticCategory, ''),
+    packagingInfo: cleanStringField(product.packagingInfo, ''),
+    storageInstructions: cleanStringField(product.storageInstructions, ''),
+    scheduleCategory: cleanStringField(product.scheduleCategory, ''),
+    seoTitle: cleanStringField(product.seoTitle, ''),
+    seoDescription: cleanStringField(product.seoDescription, ''),
+    extractedOcrText: typeof product.extractedOcrText === 'string' ? product.extractedOcrText : '',
+    uses: Array.isArray(product.uses) ? product.uses : [],
+    keyFeatures: Array.isArray(product.keyFeatures) ? product.keyFeatures : [],
+    variants: Array.isArray(product.variants) ? product.variants : [],
+    warnings: Array.isArray(product.warnings) ? product.warnings : [],
+    imageHashes: Array.isArray(product.imageHashes) ? product.imageHashes : [],
+    aiVerification:
+      product.aiVerification && typeof product.aiVerification === 'object' && !Array.isArray(product.aiVerification)
+        ? product.aiVerification
+        : null,
   };
 }
 

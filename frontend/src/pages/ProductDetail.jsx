@@ -10,7 +10,8 @@ import {
   Check, Truck, ShieldCheck, FileText, MessageSquare, 
   ChevronRight, Plus, Minus, Share2, 
   Building2, Package, Tag, Pill, Factory, Receipt, 
-  Clock, Info, Lock, LogIn, Syringe, Droplets, Activity
+  Clock, Info, Lock, LogIn, Syringe, Droplets, Activity,
+  Thermometer, Layers, Sparkles
 } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 import { cleanPharmaText, getEffectiveMrp, getEffectivePtr, getMarginPercent } from '../utils/pricing';
@@ -85,6 +86,31 @@ function ProductDetail({ addToCart }) {
       fetchProduct(true);
     }
   }, [fetchProduct, id]);
+
+  // Apply dynamic SEO title and meta description when product is loaded
+  useEffect(() => {
+    if (!product || typeof document === 'undefined') return undefined;
+    const prevTitle = document.title;
+    const metaDescEl = document.querySelector('meta[name="description"]');
+    const prevMetaDesc = metaDescEl ? metaDescEl.getAttribute('content') : null;
+
+    if (product.seoTitle && product.seoTitle.trim()) {
+      document.title = product.seoTitle.trim();
+    } else if (product.name) {
+      document.title = `${product.name} | Niyansh Pharma`;
+    }
+
+    if (metaDescEl && product.seoDescription && product.seoDescription.trim()) {
+      metaDescEl.setAttribute('content', product.seoDescription.trim());
+    }
+
+    return () => {
+      document.title = prevTitle;
+      if (metaDescEl && prevMetaDesc !== null) {
+        metaDescEl.setAttribute('content', prevMetaDesc);
+      }
+    };
+  }, [product]);
 
   if (loading) {
     return <SkeletonLoader variant="product-detail" />;
@@ -457,6 +483,16 @@ function ProductDetail({ addToCart }) {
                     {product.subCategory}
                   </span>
                 )}
+                {product.strength && (
+                  <span style={{ fontSize: '0.78rem', color: '#1d4ed8', backgroundColor: '#eff6ff', border: '1px solid #bfdbfe', padding: '4px 10px', borderRadius: '6px', fontWeight: '700' }}>
+                    {product.strength}
+                  </span>
+                )}
+                {product.prescriptionRequired && (
+                  <span style={{ fontSize: '0.76rem', color: '#b91c1c', backgroundColor: '#fef2f2', border: '1px solid #fecaca', padding: '4px 10px', borderRadius: '6px', fontWeight: '800', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                    <Lock size={12} /> {product.scheduleCategory && product.scheduleCategory !== 'Unverified' ? `Rx • ${product.scheduleCategory}` : t('productDetail.rxRequired', 'Rx Prescription Required')}
+                  </span>
+                )}
               </div>
               
               <h1 style={{ fontSize: 'clamp(1.4rem, 3.5vw, 2.1rem)', color: 'var(--text-dark)', margin: '0 0 6px 0', fontWeight: '800', lineHeight: 1.25 }}>
@@ -810,6 +846,151 @@ function ProductDetail({ addToCart }) {
                 {product.description || `${product.name} is a high-grade therapeutic pharmaceutical formulation distributed by Niyansh Pharma. Stored in temperature-controlled warehouses with batch compliance certificates.`}
               </div>
             </div>
+
+            {/* Verified Medicine Uses, Features, Variants & Safety Information */}
+            {product.verificationStatus !== 'pending_review' && (
+              (product.therapeuticCategory ||
+                (Array.isArray(product.uses) && product.uses.length > 0) ||
+                (Array.isArray(product.keyFeatures) && product.keyFeatures.length > 0) ||
+                (Array.isArray(product.variants) && product.variants.some((v) => v && v.verified !== false)) ||
+                product.storageInstructions ||
+                (Array.isArray(product.warnings) && product.warnings.length > 0)) && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                  {/* Uses & Therapeutic Class */}
+                  {(product.therapeuticCategory || (Array.isArray(product.uses) && product.uses.length > 0)) && (
+                    <div style={{ backgroundColor: '#ffffff', border: '1px solid var(--border-light)', borderRadius: '12px', padding: '16px' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px', marginBottom: '10px' }}>
+                        <h3 style={{ fontSize: '1.05rem', color: 'var(--text-dark)', fontWeight: '700', margin: 0, display: 'flex', alignItems: 'center', gap: '6px' }}>
+                          <Activity size={17} color="#0f766e" /> {t('productDetail.medicalUsesTitle', 'Medical Uses & Therapeutic Profile')}
+                        </h3>
+                        {product.therapeuticCategory && (
+                          <span style={{ fontSize: '0.76rem', fontWeight: '700', backgroundColor: '#f0fdfa', color: '#0f766e', border: '1px solid #ccfbf1', padding: '3px 10px', borderRadius: '99px' }}>
+                            {product.therapeuticCategory}
+                          </span>
+                        )}
+                      </div>
+                      {Array.isArray(product.uses) && product.uses.length > 0 && (
+                        <ul style={{ margin: 0, paddingLeft: '18px', color: 'var(--text-medium)', fontSize: '0.9rem', lineHeight: 1.65, display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                          {product.uses.map((useItem, idx) => (
+                            <li key={idx}>{useItem}</li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Key Features */}
+                  {Array.isArray(product.keyFeatures) && product.keyFeatures.length > 0 && (
+                    <div style={{ backgroundColor: '#ffffff', border: '1px solid var(--border-light)', borderRadius: '12px', padding: '16px' }}>
+                      <h3 style={{ fontSize: '1.02rem', color: 'var(--text-dark)', fontWeight: '700', margin: '0 0 10px 0', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                        <Sparkles size={16} color="var(--primary-blue)" /> {t('productDetail.keyFeaturesTitle', 'Key Features')}
+                      </h3>
+                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))', gap: '8px' }}>
+                        {product.keyFeatures.map((feat, idx) => (
+                          <div key={idx} style={{ display: 'flex', alignItems: 'flex-start', gap: '8px', fontSize: '0.88rem', color: 'var(--text-medium)', backgroundColor: '#f8fafc', padding: '8px 10px', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
+                            <CheckCircle2 size={15} color="#059669" style={{ flexShrink: 0, marginTop: '2px' }} />
+                            <span>{feat}</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Verified Available Variants */}
+                  {Array.isArray(product.variants) && product.variants.filter((v) => v && v.verified !== false).length > 0 && (
+                    <div style={{ backgroundColor: '#ffffff', border: '1px solid var(--border-light)', borderRadius: '12px', padding: '16px' }}>
+                      <h3 style={{ fontSize: '1.02rem', color: 'var(--text-dark)', fontWeight: '700', margin: '0 0 10px 0', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                        <Layers size={16} color="var(--primary-blue)" /> {t('productDetail.verifiedVariantsTitle', 'Verified Available Variants')}
+                      </h3>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+                        {product.variants
+                          .filter((v) => v && v.verified !== false)
+                          .map((v, idx) => {
+                            const label = v.label || [v.strength, v.dosageForm, v.packSize].filter(Boolean).join(' • ');
+                            return v.linkedProductId ? (
+                              <Link
+                                key={idx}
+                                to={`/products/${v.linkedProductId}`}
+                                style={{
+                                  padding: '7px 12px',
+                                  borderRadius: '8px',
+                                  border: '1px solid #bfdbfe',
+                                  backgroundColor: '#eff6ff',
+                                  color: '#1e40af',
+                                  fontSize: '0.82rem',
+                                  fontWeight: '700',
+                                  textDecoration: 'none',
+                                  display: 'inline-flex',
+                                  alignItems: 'center',
+                                  gap: '5px',
+                                }}
+                              >
+                                <CheckCircle2 size={13} /> {label}
+                              </Link>
+                            ) : (
+                              <span
+                                key={idx}
+                                style={{
+                                  padding: '7px 12px',
+                                  borderRadius: '8px',
+                                  border: '1px solid var(--border-light)',
+                                  backgroundColor: '#f8fafc',
+                                  color: 'var(--text-dark)',
+                                  fontSize: '0.82rem',
+                                  fontWeight: '600',
+                                }}
+                              >
+                                {label}
+                              </span>
+                            );
+                          })}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Storage & Packaging */}
+                  {(product.storageInstructions || product.packagingInfo) && (
+                    <div style={{ backgroundColor: '#ffffff', border: '1px solid var(--border-light)', borderRadius: '12px', padding: '16px', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))', gap: '12px' }}>
+                      {product.storageInstructions && (
+                        <div style={{ display: 'flex', alignItems: 'flex-start', gap: '8px' }}>
+                          <Thermometer size={17} color="#0284c7" style={{ flexShrink: 0, marginTop: '2px' }} />
+                          <div>
+                            <div style={{ fontSize: '0.74rem', fontWeight: '700', color: 'var(--text-light)', textTransform: 'uppercase' }}>{t('productDetail.storageTitle', 'Storage Instructions')}</div>
+                            <div style={{ fontSize: '0.88rem', color: 'var(--text-dark)', fontWeight: '600', marginTop: '2px' }}>{product.storageInstructions}</div>
+                          </div>
+                        </div>
+                      )}
+                      {product.packagingInfo && (
+                        <div style={{ display: 'flex', alignItems: 'flex-start', gap: '8px' }}>
+                          <Package size={17} color="#0284c7" style={{ flexShrink: 0, marginTop: '2px' }} />
+                          <div>
+                            <div style={{ fontSize: '0.74rem', fontWeight: '700', color: 'var(--text-light)', textTransform: 'uppercase' }}>{t('productDetail.packagingTitle', 'Packaging Details')}</div>
+                            <div style={{ fontSize: '0.88rem', color: 'var(--text-dark)', fontWeight: '600', marginTop: '2px' }}>{product.packagingInfo}</div>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Important Safety Warnings */}
+                  {Array.isArray(product.warnings) && product.warnings.length > 0 && (
+                    <div style={{ backgroundColor: '#fef2f2', border: '1px solid #fecaca', borderRadius: '12px', padding: '16px' }}>
+                      <h3 style={{ fontSize: '1rem', color: '#991b1b', fontWeight: '800', margin: '0 0 8px 0', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                        <AlertTriangle size={17} color="#dc2626" /> {t('productDetail.warningsTitle', 'Important Precautions & Safety Warnings')}
+                      </h3>
+                      <ul style={{ margin: '0 0 10px 0', paddingLeft: '18px', color: '#7f1d1d', fontSize: '0.86rem', lineHeight: 1.6, display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                        {product.warnings.map((w, idx) => (
+                          <li key={idx}>{w}</li>
+                        ))}
+                      </ul>
+                      <div style={{ fontSize: '0.76rem', color: '#991b1b', fontWeight: '600', borderTop: '1px solid #fecaca', paddingTop: '8px' }}>
+                        {t('productDetail.medicalDisclaimer', 'Medical Disclaimer: Information shown is for licensed pharmacy & healthcare reference only. Always consult a registered medical practitioner. Do not self-medicate.')}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )
+            )}
 
           </div>
 
