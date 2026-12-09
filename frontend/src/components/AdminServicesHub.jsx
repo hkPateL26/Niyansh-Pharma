@@ -235,6 +235,8 @@ export default function AdminServicesHub({
 }) {
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('All');
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
   const [confirmDeleteId, setConfirmDeleteId] = useState(null);
   const [replyModalItem, setReplyModalItem] = useState(null);
   const [replySubject, setReplySubject] = useState('');
@@ -259,8 +261,13 @@ export default function AdminServicesHub({
   useEffect(() => {
     setSearchTerm('');
     setStatusFilter('All');
+    setCurrentPage(1);
     setConfirmDeleteId(null);
   }, [activeServiceKey]);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchTerm, statusFilter, pageSize]);
 
   const counts = useMemo(
     () => ({
@@ -303,6 +310,13 @@ export default function AdminServicesHub({
       );
     });
   }, [activeMeta, careers, enquiries, searchTerm, statusFilter]);
+
+  const totalPages = Math.max(1, Math.ceil(itemsForActiveService.length / pageSize));
+  const safePage = Math.min(currentPage, totalPages);
+  const paginatedItems = useMemo(() => {
+    const start = (safePage - 1) * pageSize;
+    return itemsForActiveService.slice(start, start + pageSize);
+  }, [itemsForActiveService, safePage, pageSize]);
 
   const handleOpenReplyModal = (item) => {
     setReplyModalItem(item);
@@ -414,7 +428,22 @@ export default function AdminServicesHub({
   };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+      {/* Sticky Top Header, 4 Service Switcher Cards, Search & Status Filter */}
+      <div
+        style={{
+          position: 'sticky',
+          top: 0,
+          zIndex: 18,
+          backgroundColor: 'var(--bg-main, #f8fafc)',
+          paddingTop: '4px',
+          paddingBottom: '12px',
+          borderBottom: '1px solid var(--border-light, #e2e8f0)',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '14px',
+        }}
+      >
       {/* Top Title & Refresh */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '14px' }}>
         <div>
@@ -541,15 +570,27 @@ export default function AdminServicesHub({
           ))}
         </select>
       </div>
+      </div>
 
-      {/* Active Service Submissions List */}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+      {/* Active Service Submissions List (Scrollable) */}
+      <div
+        data-lenis-prevent="true"
+        style={{
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '16px',
+          maxHeight: 'min(60dvh, 600px)',
+          overflowY: 'auto',
+          overscrollBehavior: 'contain',
+          paddingRight: '4px',
+        }}
+      >
         {itemsForActiveService.length === 0 ? (
           <div className="card" style={{ padding: '48px 20px', textAlign: 'center', color: 'var(--text-light)' }}>
             No {activeMeta.title} submissions found yet.
           </div>
         ) : (
-          itemsForActiveService.map((item) => {
+          paginatedItems.map((item) => {
             const currentStatus = item.status || 'Pending';
             const cleanPhone = String(item.phone || '').replace(/\D/g, '').slice(-10);
             const isCareer = activeMeta.key === 'career';
@@ -907,6 +948,61 @@ export default function AdminServicesHub({
           })
         )}
       </div>
+
+      {itemsForActiveService.length > 0 && (
+        <div
+          className="card"
+          style={{
+            padding: '12px 16px',
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            gap: '10px',
+            fontSize: '0.84rem',
+          }}
+        >
+          <div style={{ color: 'var(--text-medium)', fontWeight: '600' }}>
+            Showing <strong>{((safePage - 1) * pageSize) + 1}</strong>–<strong>{Math.min(safePage * pageSize, itemsForActiveService.length)}</strong> of <strong>{itemsForActiveService.length}</strong>
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+            <select
+              value={pageSize}
+              onChange={(e) => setPageSize(Number(e.target.value))}
+              style={{ padding: '5px 9px', borderRadius: '6px', border: '1px solid var(--border-medium, #cbd5e1)', fontSize: '0.8rem', backgroundColor: 'var(--bg-input, #fff)', color: 'var(--text-dark)' }}
+            >
+              <option value={10}>10 / page</option>
+              <option value={20}>20 / page</option>
+              <option value={50}>50 / page</option>
+            </select>
+            {totalPages > 1 && (
+              <>
+                <button
+                  type="button"
+                  disabled={safePage <= 1}
+                  onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                  className="btn btn-outline btn-sm"
+                  style={{ padding: '4px 10px', fontSize: '0.8rem', opacity: safePage <= 1 ? 0.5 : 1 }}
+                >
+                  Prev
+                </button>
+                <span style={{ fontWeight: '700', color: 'var(--text-dark)' }}>
+                  Page {safePage} / {totalPages}
+                </span>
+                <button
+                  type="button"
+                  disabled={safePage >= totalPages}
+                  onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                  className="btn btn-outline btn-sm"
+                  style={{ padding: '4px 10px', fontSize: '0.8rem', opacity: safePage >= totalPages ? 0.5 : 1 }}
+                >
+                  Next
+                </button>
+              </>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* Responsive Reply Email Modal */}
       {replyModalItem && typeof document !== 'undefined' && createPortal(

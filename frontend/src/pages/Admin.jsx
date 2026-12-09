@@ -372,6 +372,8 @@ function Admin() {
 
   // Admin Management View & Filter State
   const [adminSearch, setAdminSearch] = useState('');
+  const [adminPage, setAdminPage] = useState(1);
+  const [adminPageSize, setAdminPageSize] = useState(10);
   const [adminRoleFilter, setAdminRoleFilter] = useState('all');
   const [adminViewMode, setAdminViewMode] = useState('table'); // 'table' or 'cards'
   const [expandedAdminPerms, setExpandedAdminPerms] = useState({});
@@ -580,6 +582,8 @@ function Admin() {
   
   // Orders Filter States & App-Grade Real-Time Engine
   const [orderSearch, setOrderSearch] = useState('');
+  const [orderPage, setOrderPage] = useState(1);
+  const [orderPageSize, setOrderPageSize] = useState(15);
   const [orderStatusFilter, setOrderStatusFilter] = useState('All');
   const [paymentStatusFilter, setPaymentStatusFilter] = useState('All');
   const [orderViewMode, setOrderViewMode] = useState('table'); // 'table' | 'cards'
@@ -640,6 +644,8 @@ function Admin() {
 
   // Enquiry Filter State
   const [enquiryFilter, setEnquiryFilter] = useState('All');
+  const [enquiryPage, setEnquiryPage] = useState(1);
+  const [enquiryPageSize, setEnquiryPageSize] = useState(10);
 
   // Modals & Drawers States
   const [deleteConfirm, setDeleteConfirm] = useState(null); // In-page top confirmation state (no alert box)
@@ -5751,6 +5757,16 @@ function Admin() {
 
   const filteredLedgers = useMemo(() => {
     return ledgers.filter(l => {
+      // Hide empty static/admin-owned ledger entry if it has no billing/payment activity
+      if (
+        l.shopName === 'Niyansh Pharma Wholesale Operations' &&
+        !(Number(l.totalBilled) > 0) &&
+        !(Number(l.totalPaid) > 0) &&
+        !(Number(l.outstandingBalance) > 0)
+      ) {
+        return false;
+      }
+
       const matchesSearch = 
         !ledgerSearch ||
         l.shopName.toLowerCase().includes(ledgerSearch.toLowerCase()) ||
@@ -5789,6 +5805,31 @@ function Admin() {
     const nonServiceEnquiries = enquiries.filter((e) => !['Manufacturing', 'Partner', 'Supplier'].includes(e.type));
     return nonServiceEnquiries.filter((e) => (enquiryFilter === 'All' ? true : e.type === enquiryFilter));
   }, [enquiries, enquiryFilter]);
+
+  useEffect(() => { setOrderPage(1); }, [orderSearch, orderStatusFilter, paymentStatusFilter, orderPageSize]);
+  useEffect(() => { setEnquiryPage(1); }, [enquiryFilter, enquiryPageSize]);
+  useEffect(() => { setAdminPage(1); }, [adminSearch, adminRoleFilter, adminStatusFilter, adminPageSize]);
+
+  const orderTotalPages = Math.max(1, Math.ceil(filteredOrders.length / orderPageSize));
+  const safeOrderPage = Math.min(orderPage, orderTotalPages);
+  const paginatedOrders = useMemo(() => {
+    const start = (safeOrderPage - 1) * orderPageSize;
+    return filteredOrders.slice(start, start + orderPageSize);
+  }, [filteredOrders, safeOrderPage, orderPageSize]);
+
+  const enquiryTotalPages = Math.max(1, Math.ceil(filteredEnquiries.length / enquiryPageSize));
+  const safeEnquiryPage = Math.min(enquiryPage, enquiryTotalPages);
+  const paginatedEnquiries = useMemo(() => {
+    const start = (safeEnquiryPage - 1) * enquiryPageSize;
+    return filteredEnquiries.slice(start, start + enquiryPageSize);
+  }, [filteredEnquiries, safeEnquiryPage, enquiryPageSize]);
+
+  const adminTotalPages = Math.max(1, Math.ceil(filteredAdminList.length / adminPageSize));
+  const safeAdminPage = Math.min(adminPage, adminTotalPages);
+  const paginatedAdminList = useMemo(() => {
+    const start = (safeAdminPage - 1) * adminPageSize;
+    return filteredAdminList.slice(start, start + adminPageSize);
+  }, [filteredAdminList, safeAdminPage, adminPageSize]);
 
   const filteredCompanies = useMemo(() => {
     return companies.filter(c => {
@@ -6941,6 +6982,21 @@ function Admin() {
                     </div>
                   )}
 
+                  {/* Sticky Orders Header + Filter Toolbar */}
+                  <div
+                    style={{
+                      position: 'sticky',
+                      top: 0,
+                      zIndex: 18,
+                      backgroundColor: 'var(--bg-main, #f8fafc)',
+                      paddingTop: '4px',
+                      paddingBottom: '12px',
+                      borderBottom: '1px solid var(--border-light, #e2e8f0)',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '14px',
+                    }}
+                  >
                   <div className="np-card-header-actions" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '15px' }}>
                     <div>
                       <h2 style={{ fontSize: '1.6rem', color: 'var(--primary-blue)', margin: 0 }}>Wholesale B2B Orders</h2>
@@ -7101,15 +7157,20 @@ function Admin() {
                       </div>
                     </div>
                   </div>
+                  </div>
 
                   {/* Orders Table & Pocket Mobile Cards */}
                   <div className="card" style={{ padding: '16px' }}>
                     <div style={{ fontSize: '0.78rem', color: 'var(--text-medium)', marginBottom: '10px', display: 'flex', alignItems: 'center', gap: '6px' }}>
                       <span>💡 <strong>Tip:</strong> Right-click any order row (or click <strong>⋮</strong>) for quick actions — View, Track, Invoice &amp; WhatsApp.</span>
                     </div>
-                    <div className={`admin-table-container admin-orders-desktop-table ${orderViewMode === 'cards' ? 'mode-hidden-cards' : ''}`}>
+                    <div
+                      data-lenis-prevent="true"
+                      className={`admin-table-container admin-orders-desktop-table ${orderViewMode === 'cards' ? 'mode-hidden-cards' : ''}`}
+                      style={{ maxHeight: 'min(58dvh, 560px)', overflowY: 'auto', overscrollBehavior: 'contain' }}
+                    >
                       <table className="admin-table" style={{ width: '100%', minWidth: '880px' }}>
-                        <thead>
+                        <thead style={{ position: 'sticky', top: 0, zIndex: 5, backgroundColor: 'var(--bg-surface-alt, #f8fafc)' }}>
                           <tr>
                             <th style={{ minWidth: '120px', whiteSpace: 'nowrap' }}>Order ID & Date</th>
                             <th style={{ minWidth: '140px' }}>Store & Retailer</th>
@@ -7128,7 +7189,7 @@ function Admin() {
                               </td>
                             </tr>
                           ) : (
-                            filteredOrders.map((ord) => (
+                            paginatedOrders.map((ord) => (
                               <tr
                                 key={ord._id}
                                 onContextMenu={(e) => {
@@ -7296,13 +7357,18 @@ function Admin() {
                     </div>
 
                     {/* Pocket Mobile Cards View */}
-                    <div ref={ordersCardsAnimRef} className={`admin-orders-mobile-cards ${orderViewMode === 'table' ? 'mode-mobile-only' : 'mode-always-visible'}`}>
+                    <div
+                      ref={ordersCardsAnimRef}
+                      data-lenis-prevent="true"
+                      className={`admin-orders-mobile-cards ${orderViewMode === 'table' ? 'mode-mobile-only' : 'mode-always-visible'}`}
+                      style={{ maxHeight: 'min(58dvh, 560px)', overflowY: 'auto', overscrollBehavior: 'contain', paddingRight: '4px' }}
+                    >
                       {filteredOrders.length === 0 ? (
                         <div style={{ textAlign: 'center', padding: '30px', color: 'var(--text-light)' }}>
                           No B2B orders match your current filters.
                         </div>
                       ) : (
-                        filteredOrders.map((ord) => (
+                        paginatedOrders.map((ord) => (
                           <div key={ord._id} className="card" style={{
                             padding: '16px',
                             borderRadius: '14px',
@@ -7500,6 +7566,32 @@ function Admin() {
                       )}
                     </div>
                   </div>
+
+                  {filteredOrders.length > 0 && (
+                    <div className="card" style={{ padding: '12px 16px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px', fontSize: '0.84rem' }}>
+                      <div style={{ color: 'var(--text-medium)', fontWeight: '600' }}>
+                        Showing <strong>{((safeOrderPage - 1) * orderPageSize) + 1}</strong>–<strong>{Math.min(safeOrderPage * orderPageSize, filteredOrders.length)}</strong> of <strong>{filteredOrders.length}</strong> orders
+                      </div>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                        <select
+                          value={orderPageSize}
+                          onChange={(e) => setOrderPageSize(Number(e.target.value))}
+                          style={{ padding: '5px 9px', borderRadius: '6px', border: '1px solid var(--border-medium, #cbd5e1)', fontSize: '0.8rem', backgroundColor: 'var(--bg-input, #fff)', color: 'var(--text-dark)' }}
+                        >
+                          <option value={15}>15 / page</option>
+                          <option value={30}>30 / page</option>
+                          <option value={50}>50 / page</option>
+                        </select>
+                        {orderTotalPages > 1 && (
+                          <>
+                            <button type="button" disabled={safeOrderPage <= 1} onClick={() => setOrderPage((p) => Math.max(1, p - 1))} className="btn btn-outline btn-sm" style={{ padding: '4px 10px', fontSize: '0.8rem', opacity: safeOrderPage <= 1 ? 0.5 : 1 }}>Prev</button>
+                            <span style={{ fontWeight: '700', color: 'var(--text-dark)' }}>Page {safeOrderPage} / {orderTotalPages}</span>
+                            <button type="button" disabled={safeOrderPage >= orderTotalPages} onClick={() => setOrderPage((p) => Math.min(orderTotalPages, p + 1))} className="btn btn-outline btn-sm" style={{ padding: '4px 10px', fontSize: '0.8rem', opacity: safeOrderPage >= orderTotalPages ? 0.5 : 1 }}>Next</button>
+                          </>
+                        )}
+                      </div>
+                    </div>
+                  )}
                 </div>
               )}
 
@@ -7866,8 +7958,23 @@ function Admin() {
                   TAB 5: PRODUCTS MANAGER (UPGRADED)
                   ========================================== */}
               {activeTab === 'products' && (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '25px' }}>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
                   
+                  {/* Sticky Header, Stat Cards & Filter Toolbar */}
+                  <div
+                    style={{
+                      position: 'sticky',
+                      top: 0,
+                      zIndex: 18,
+                      backgroundColor: 'var(--bg-main, #f8fafc)',
+                      paddingTop: '4px',
+                      paddingBottom: '12px',
+                      borderBottom: '1px solid var(--border-light, #e2e8f0)',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '14px',
+                    }}
+                  >
                   {/* Top Bar Header */}
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '15px' }}>
                     <div>
@@ -8125,6 +8232,7 @@ function Admin() {
                       </div>
                     </div>
                   </div>
+                  </div>
 
                   {/* Empty State */}
                   {filteredProducts.length === 0 ? (
@@ -8169,13 +8277,13 @@ function Admin() {
                             width: '100%',
                             overflowX: 'auto',
                             WebkitOverflowScrolling: 'touch',
-                            ...(isVirtualizedProductTable
-                              ? { maxHeight: 'min(64dvh, 620px)', overflowY: 'auto', overscrollBehavior: 'contain' }
-                              : {})
+                            maxHeight: 'min(60dvh, 580px)',
+                            overflowY: 'auto',
+                            overscrollBehavior: 'contain',
                           }}
                         >
                           <table className="admin-table" style={{ width: '100%', minWidth: '780px', tableLayout: 'auto', borderCollapse: 'collapse' }}>
-                            <thead style={isVirtualizedProductTable ? { position: 'sticky', top: 0, zIndex: 2, backgroundColor: 'var(--bg-surface-alt, #f8fafc)' } : undefined}>
+                            <thead style={{ position: 'sticky', top: 0, zIndex: 5, backgroundColor: 'var(--bg-surface-alt, #f8fafc)' }}>
                               <tr>
                                 <th style={{ width: '42%', padding: '12px 14px' }}>Product & Formulation</th>
                                 <th style={{ width: '18%', padding: '12px 12px' }}>Category & Tax</th>
@@ -9196,8 +9304,23 @@ function Admin() {
                   TAB 6: ENQUIRIES MANAGER (EXISTING)
                   ========================================== */}
               {activeTab === 'enquiries' && (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '15px' }}>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                  <div
+                    style={{
+                      position: 'sticky',
+                      top: 0,
+                      zIndex: 18,
+                      backgroundColor: 'var(--bg-main, #f8fafc)',
+                      paddingTop: '6px',
+                      paddingBottom: '12px',
+                      borderBottom: '1px solid var(--border-light, #e2e8f0)',
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      flexWrap: 'wrap',
+                      gap: '15px',
+                    }}
+                  >
                     <h2 style={{ fontSize: '1.6rem', color: 'var(--primary-blue)', margin: 0 }}>Contact Us &amp; General Enquiries</h2>
                     
                     {/* Filters */}
@@ -9216,13 +9339,25 @@ function Admin() {
                     </div>
                   </div>
 
-                  <div ref={enquiriesListAnimRef} style={{ display: 'flex', flexDirection: 'column', gap: '15px' }}>
+                  <div
+                    ref={enquiriesListAnimRef}
+                    data-lenis-prevent="true"
+                    style={{
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '15px',
+                      maxHeight: 'min(64dvh, 620px)',
+                      overflowY: 'auto',
+                      overscrollBehavior: 'contain',
+                      paddingRight: '4px',
+                    }}
+                  >
                     {filteredEnquiries.length === 0 ? (
                       <div className="card" style={{ padding: '50px 20px', textAlign: 'center', color: 'var(--text-light)' }}>
                         No enquiries found for the selected filter.
                       </div>
                     ) : (
-                      filteredEnquiries.map((enq) => (
+                      paginatedEnquiries.map((enq) => (
                         <div key={enq._id} className="card" style={{ padding: '25px', display: 'flex', flexDirection: 'column', gap: '15px' }}>
                           {/* Row 1: Header */}
                           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '10px', borderBottom: '1px solid #f1f5f9', paddingBottom: '10px' }}>
@@ -9335,6 +9470,32 @@ function Admin() {
                       ))
                     )}
                   </div>
+
+                  {filteredEnquiries.length > 0 && (
+                    <div className="card" style={{ padding: '12px 16px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px', fontSize: '0.84rem' }}>
+                      <div style={{ color: 'var(--text-medium)', fontWeight: '600' }}>
+                        Showing <strong>{((safeEnquiryPage - 1) * enquiryPageSize) + 1}</strong>–<strong>{Math.min(safeEnquiryPage * enquiryPageSize, filteredEnquiries.length)}</strong> of <strong>{filteredEnquiries.length}</strong>
+                      </div>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                        <select
+                          value={enquiryPageSize}
+                          onChange={(e) => setEnquiryPageSize(Number(e.target.value))}
+                          style={{ padding: '5px 9px', borderRadius: '6px', border: '1px solid var(--border-medium, #cbd5e1)', fontSize: '0.8rem', backgroundColor: 'var(--bg-input, #fff)', color: 'var(--text-dark)' }}
+                        >
+                          <option value={10}>10 / page</option>
+                          <option value={20}>20 / page</option>
+                          <option value={50}>50 / page</option>
+                        </select>
+                        {enquiryTotalPages > 1 && (
+                          <>
+                            <button type="button" disabled={safeEnquiryPage <= 1} onClick={() => setEnquiryPage((p) => Math.max(1, p - 1))} className="btn btn-outline btn-sm" style={{ padding: '4px 10px', fontSize: '0.8rem', opacity: safeEnquiryPage <= 1 ? 0.5 : 1 }}>Prev</button>
+                            <span style={{ fontWeight: '700', color: 'var(--text-dark)' }}>Page {safeEnquiryPage} / {enquiryTotalPages}</span>
+                            <button type="button" disabled={safeEnquiryPage >= enquiryTotalPages} onClick={() => setEnquiryPage((p) => Math.min(enquiryTotalPages, p + 1))} className="btn btn-outline btn-sm" style={{ padding: '4px 10px', fontSize: '0.8rem', opacity: safeEnquiryPage >= enquiryTotalPages ? 0.5 : 1 }}>Next</button>
+                          </>
+                        )}
+                      </div>
+                    </div>
+                  )}
                 </div>
               )}
 
@@ -10585,6 +10746,21 @@ function Admin() {
               {activeTab === 'manage-admins' && isSuperAdmin && (
                 <div className="admin-mgmt-container">
                   
+                  {/* Sticky Header, KPIs & Controls Toolbar */}
+                  <div
+                    style={{
+                      position: 'sticky',
+                      top: 0,
+                      zIndex: 18,
+                      backgroundColor: 'var(--bg-main, #f8fafc)',
+                      paddingTop: '4px',
+                      paddingBottom: '12px',
+                      borderBottom: '1px solid var(--border-light, #e2e8f0)',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '14px',
+                    }}
+                  >
                   {/* HEADER */}
                   <div className="admin-mgmt-header">
                     <div>
@@ -10799,13 +10975,18 @@ function Admin() {
                       </div>
                     </div>
                   </div>
+                  </div>
 
                   {/* DESKTOP TABLE VIEW (ACTIVE WHEN TABLE MODE ON SCREENS >= 981px) */}
                   {adminViewMode === 'table' && (
                     <div className="admin-mgmt-table-desktop-only admin-mgmt-table-wrap">
-                      <div className="admin-table-scroll">
+                      <div
+                        className="admin-table-scroll"
+                        data-lenis-prevent="true"
+                        style={{ maxHeight: 'min(58dvh, 560px)', overflowY: 'auto', overscrollBehavior: 'contain' }}
+                      >
                         <table className="admin-mgmt-table">
-                          <thead>
+                          <thead style={{ position: 'sticky', top: 0, zIndex: 5, backgroundColor: 'var(--bg-surface-alt, #f8fafc)' }}>
                             <tr>
                               <th style={{ width: '22%' }}>Admin Profile</th>
                               <th style={{ width: '22%' }}>Login & Contact</th>
@@ -10833,7 +11014,7 @@ function Admin() {
                                 </td>
                               </tr>
                             ) : (
-                              filteredAdminList.map((adm) => {
+                              paginatedAdminList.map((adm) => {
                                 const isRootSuper = adm.role === 'superadmin' || adm.email === 'info@niyanshpharma.com';
                                 const isPwRevealed = Boolean(showPasswordMap[adm._id]);
                                 const activePerms = ADMIN_PERM_DEFS.filter(item => Boolean(adm.permissions?.[item.key]));
@@ -11214,7 +11395,11 @@ function Admin() {
                   )}
 
                   {/* CARDS VIEW (ALWAYS SHOWN ON MOBILE/TABLET <= 980px, OR WHEN CARDS TOGGLED ON DESKTOP) */}
-                  <div className={adminViewMode === 'cards' ? 'admin-cards-grid' : 'admin-mgmt-cards-mobile-only admin-cards-grid'}>
+                  <div
+                    data-lenis-prevent="true"
+                    className={adminViewMode === 'cards' ? 'admin-cards-grid' : 'admin-mgmt-cards-mobile-only admin-cards-grid'}
+                    style={{ maxHeight: 'min(58dvh, 560px)', overflowY: 'auto', overscrollBehavior: 'contain', paddingRight: '4px' }}
+                  >
                     {isAdminListLoading ? (
                       <div style={{ gridColumn: '1 / -1', padding: '30px', textAlign: 'center' }}>
                         <SkeletonLoader variant="admin-subadmins" rows={2} />
@@ -11228,7 +11413,7 @@ function Admin() {
                         </div>
                       </div>
                     ) : (
-                      filteredAdminList.map((adm) => {
+                      paginatedAdminList.map((adm) => {
                         const isRootSuper = adm.role === 'superadmin' || adm.email === 'info@niyanshpharma.com';
                         const isPwRevealed = Boolean(showPasswordMap[adm._id]);
                         const activePerms = ADMIN_PERM_DEFS.filter(item => Boolean(adm.permissions?.[item.key]));
@@ -11491,6 +11676,32 @@ function Admin() {
                       })
                     )}
                   </div>
+
+                  {filteredAdminList.length > 0 && (
+                    <div className="card" style={{ padding: '12px 16px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px', fontSize: '0.84rem' }}>
+                      <div style={{ color: 'var(--text-medium)', fontWeight: '600' }}>
+                        Showing <strong>{((safeAdminPage - 1) * adminPageSize) + 1}</strong>–<strong>{Math.min(safeAdminPage * adminPageSize, filteredAdminList.length)}</strong> of <strong>{filteredAdminList.length}</strong> admins
+                      </div>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                        <select
+                          value={adminPageSize}
+                          onChange={(e) => setAdminPageSize(Number(e.target.value))}
+                          style={{ padding: '5px 9px', borderRadius: '6px', border: '1px solid var(--border-medium, #cbd5e1)', fontSize: '0.8rem', backgroundColor: 'var(--bg-input, #fff)', color: 'var(--text-dark)' }}
+                        >
+                          <option value={10}>10 / page</option>
+                          <option value={20}>20 / page</option>
+                          <option value={50}>50 / page</option>
+                        </select>
+                        {adminTotalPages > 1 && (
+                          <>
+                            <button type="button" disabled={safeAdminPage <= 1} onClick={() => setAdminPage((p) => Math.max(1, p - 1))} className="btn btn-outline btn-sm" style={{ padding: '4px 10px', fontSize: '0.8rem', opacity: safeAdminPage <= 1 ? 0.5 : 1 }}>Prev</button>
+                            <span style={{ fontWeight: '700', color: 'var(--text-dark)' }}>Page {safeAdminPage} / {adminTotalPages}</span>
+                            <button type="button" disabled={safeAdminPage >= adminTotalPages} onClick={() => setAdminPage((p) => Math.min(adminTotalPages, p + 1))} className="btn btn-outline btn-sm" style={{ padding: '4px 10px', fontSize: '0.8rem', opacity: safeAdminPage >= adminTotalPages ? 0.5 : 1 }}>Next</button>
+                          </>
+                        )}
+                      </div>
+                    </div>
+                  )}
                 </div>
               )}
 

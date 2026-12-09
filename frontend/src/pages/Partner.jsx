@@ -174,8 +174,8 @@ function Partner() {
                 {language === 'gu' ? 'બિઝનેસ જોડાણ ડેસ્ક' : language === 'hi' ? 'बिजनेस साझेदारी डेस्क' : 'Business Partnership Desk'}
               </div>
               <div style={{ fontSize: '1.08rem', fontWeight: '700', marginTop: '3px' }}>
-                <a href="mailto:info@niyanshpharma.com" style={{ color: 'var(--primary-blue)', textDecoration: 'none' }}>
-                  info@niyanshpharma.com
+                <a href="mailto:marketing@niyanshpharma.com" style={{ color: 'var(--primary-blue)', textDecoration: 'none' }}>
+                  marketing@niyanshpharma.com
                 </a>
               </div>
               <div style={{ fontSize: '0.82rem', color: 'var(--text-medium)', marginTop: '3px' }}>
@@ -380,8 +380,8 @@ function Partner() {
 
               <div style={{ textAlign: 'center', marginTop: '14px', fontSize: '0.82rem', color: 'var(--text-medium)' }}>
                 {language === 'gu' ? 'અથવા સીધો ઇમેઇલ કરો:' : language === 'hi' ? 'या सीधे ईमेल करें:' : 'Or email directly:'}{' '}
-                <a href="mailto:info@niyanshpharma.com" style={{ color: 'var(--primary-blue)', fontWeight: '700' }}>
-                  info@niyanshpharma.com
+                <a href="mailto:marketing@niyanshpharma.com" style={{ color: 'var(--primary-blue)', fontWeight: '700' }}>
+                  marketing@niyanshpharma.com
                 </a>
               </div>
             </form>

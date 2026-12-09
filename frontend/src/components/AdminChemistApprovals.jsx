@@ -36,6 +36,8 @@ export default function AdminChemistApprovals({ token, showNotification, onChemi
   const [fetchError, setFetchError] = useState(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('All'); // 'All' | 'pending' | 'approved' | 'rejected'
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
   const [rosterAnimRef] = useAutoAnimate({ duration: 220, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' });
 
   // Safe notification helper
@@ -516,6 +518,15 @@ export default function AdminChemistApprovals({ token, showNotification, onChemi
     return matchesSearch && matchesStatus;
   });
 
+  // Pagination Calculations
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchTerm, statusFilter, pageSize]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredChemists.length / pageSize));
+  const safePage = Math.min(currentPage, totalPages);
+  const paginatedChemists = filteredChemists.slice((safePage - 1) * pageSize, safePage * pageSize);
+
   // KPI Calculations
   const totalCount = chemists.length;
   const pendingCount = chemists.filter(c => !c.status || c.status === 'pending' || (c.isApproved === false && c.status !== 'rejected')).length;
@@ -523,8 +534,23 @@ export default function AdminChemistApprovals({ token, showNotification, onChemi
   const rejectedCount = chemists.filter(c => c.status === 'rejected').length;
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '22px' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
       
+      {/* Sticky Header, KPI Summary & Search/Filter Toolbar */}
+      <div
+        style={{
+          position: 'sticky',
+          top: 0,
+          zIndex: 18,
+          backgroundColor: 'var(--bg-main, #f8fafc)',
+          paddingTop: '4px',
+          paddingBottom: '12px',
+          borderBottom: '1px solid var(--border-light, #e2e8f0)',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '14px',
+        }}
+      >
       {/* Header & KPI Summary */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '16px' }}>
         <div>
@@ -621,6 +647,7 @@ export default function AdminChemistApprovals({ token, showNotification, onChemi
           </select>
         </div>
       </div>
+      </div>
 
       {fetchError && (
         <div
@@ -655,7 +682,7 @@ export default function AdminChemistApprovals({ token, showNotification, onChemi
       )}
 
       {/* Chemist Registrations Roster */}
-      <div ref={rosterAnimRef} style={{ display: 'flex', flexDirection: 'column', gap: '16px', maxHeight: '620px', overflowY: 'auto', paddingRight: '4px' }}>
+      <div ref={rosterAnimRef} data-lenis-prevent="true" style={{ display: 'flex', flexDirection: 'column', gap: '16px', maxHeight: 'min(60dvh, 600px)', overflowY: 'auto', overscrollBehavior: 'contain', paddingRight: '4px' }}>
         {loading ? (
           <SkeletonLoader variant="admin-chemist-cards" rows={4} />
         ) : filteredChemists.length === 0 ? (
@@ -675,7 +702,7 @@ export default function AdminChemistApprovals({ token, showNotification, onChemi
             )}
           </div>
         ) : (
-          filteredChemists.map((c) => {
+          paginatedChemists.map((c) => {
             const isApproved = c.status === 'approved' || c.isApproved === true;
             const isRejected = c.status === 'rejected';
             const isPending = !isApproved && !isRejected;
@@ -1232,6 +1259,61 @@ export default function AdminChemistApprovals({ token, showNotification, onChemi
           })
         )}
       </div>
+
+      {filteredChemists.length > 0 && (
+        <div
+          className="card"
+          style={{
+            padding: '12px 16px',
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            gap: '10px',
+            fontSize: '0.84rem',
+          }}
+        >
+          <div style={{ color: 'var(--text-medium)', fontWeight: '600' }}>
+            Showing <strong>{((safePage - 1) * pageSize) + 1}</strong>–<strong>{Math.min(safePage * pageSize, filteredChemists.length)}</strong> of <strong>{filteredChemists.length}</strong>
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+            <select
+              value={pageSize}
+              onChange={(e) => setPageSize(Number(e.target.value))}
+              style={{ padding: '5px 9px', borderRadius: '6px', border: '1px solid var(--border-medium, #cbd5e1)', fontSize: '0.8rem', backgroundColor: 'var(--bg-input, #fff)', color: 'var(--text-dark)' }}
+            >
+              <option value={10}>10 / page</option>
+              <option value={20}>20 / page</option>
+              <option value={50}>50 / page</option>
+            </select>
+            {totalPages > 1 && (
+              <>
+                <button
+                  type="button"
+                  disabled={safePage <= 1}
+                  onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                  className="btn btn-outline btn-sm"
+                  style={{ padding: '4px 10px', fontSize: '0.8rem', opacity: safePage <= 1 ? 0.5 : 1 }}
+                >
+                  Prev
+                </button>
+                <span style={{ fontWeight: '700', color: 'var(--text-dark)' }}>
+                  Page {safePage} / {totalPages}
+                </span>
+                <button
+                  type="button"
+                  disabled={safePage >= totalPages}
+                  onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                  className="btn btn-outline btn-sm"
+                  style={{ padding: '4px 10px', fontSize: '0.8rem', opacity: safePage >= totalPages ? 0.5 : 1 }}
+                >
+                  Next
+                </button>
+              </>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* ============================================================== */}
       {/* MODAL 1: HIGH-RES DOCUMENT VIEWER (Images & PDFs)               */}

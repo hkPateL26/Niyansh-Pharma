@@ -18,7 +18,7 @@ const SERVICE_ROUTING_MAP = {
 
 const DEFAULT_SERVICE_NOTIFY_EMAIL = {
   manufacturing: 'production@niyanshpharma.com',
-  partner: 'info@niyanshpharma.com',
+  partner: 'marketing@niyanshpharma.com',
   supplier: 'sales@niyanshpharma.com',
 };
 

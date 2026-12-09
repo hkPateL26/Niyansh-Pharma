@@ -690,7 +690,7 @@ const DEFAULT_SERVICES_EMAIL_ROUTING = {
   },
   partner: {
     label: 'Distribution & Supply',
-    notifyEmail: 'info@niyanshpharma.com',
+    notifyEmail: 'marketing@niyanshpharma.com',
     autoAckUser: true,
   },
   supplier: {

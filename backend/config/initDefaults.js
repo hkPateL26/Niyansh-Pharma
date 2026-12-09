@@ -353,9 +353,10 @@ const initDefaults = async () => {
         await NewsUpdate.deleteMany({});
       } catch (nErr) {}
 
-      // 3. Remove static demo Ledgers (Shanti Medico & Patel Pharmacy) if present
+      // 3. Remove static demo Ledgers (Shanti Medico, Patel Pharmacy, and empty admin-owned ledger) if present
       try {
         await Ledger.deleteMany({ retailerMobile: { $in: ['9825012345', '9876543210'] } });
+        await Ledger.deleteMany({ shopName: 'Niyansh Pharma Wholesale Operations', totalBilled: 0, totalPaid: 0 });
       } catch (lErr) {}
 
       // 4. Ensure Hita user profile has mobile number 8668139528 attached

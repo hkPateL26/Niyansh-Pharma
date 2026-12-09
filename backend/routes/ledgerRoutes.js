@@ -307,10 +307,19 @@ router.get('/', protect, adminOnly, checkPermission('canManageLedgers'), async (
       .skip(skip)
       .limit(parseInt(limit, 10));
 
+    const cleanedLedgers = ledgers
+      .map(serializeLedger)
+      .filter((l) => !(
+        l.shopName === 'Niyansh Pharma Wholesale Operations' &&
+        !(Number(l.totalBilled) > 0) &&
+        !(Number(l.totalPaid) > 0) &&
+        !(Number(l.outstandingBalance) > 0)
+      ));
+
     res.json({
       success: true,
-      ledgers: ledgers.map(serializeLedger),
-      total,
+      ledgers: cleanedLedgers,
+      total: Math.max(0, total - (ledgers.length - cleanedLedgers.length)),
       page: parseInt(page, 10),
       pages: Math.ceil(total / parseInt(limit, 10)),
     });
