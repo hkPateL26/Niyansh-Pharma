@@ -607,7 +607,7 @@ const DEFAULT_COMPANIES = [
 ];
 
 function QuickOrder() {
-  const { t } = useLanguage();
+  const { t, formatCurrency, formatDate, translatePaymentStatus } = useLanguage();
   const { isLoggedIn, user, openAuth } = useAuth();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -3368,30 +3368,30 @@ function QuickOrder() {
                 {/* Ledger Financial Summary Tiles */}
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: '10px', marginBottom: '18px' }}>
                   <div style={{ backgroundColor: '#fef2f2', border: '1px solid #fecaca', padding: '12px', borderRadius: '10px', textAlign: 'center' }}>
-                    <div style={{ fontSize: '0.72rem', color: '#b91c1c', fontWeight: '700', textTransform: 'uppercase' }}>Outstanding Due</div>
+                    <div style={{ fontSize: '0.72rem', color: '#b91c1c', fontWeight: '700', textTransform: 'uppercase' }}>{t('ledger.outstandingDue', 'Outstanding Due')}</div>
                     <div style={{ fontSize: '1.25rem', fontWeight: '900', color: '#dc2626', marginTop: '2px' }}>
-                      ₹{ledgerData.outstandingBalance?.toLocaleString('en-IN')}
+                      {formatCurrency(ledgerData.outstandingBalance)}
                     </div>
                   </div>
 
                   <div style={{ backgroundColor: '#f0fdf4', border: '1px solid #bbf7d0', padding: '12px', borderRadius: '10px', textAlign: 'center' }}>
-                    <div style={{ fontSize: '0.72rem', color: '#15803d', fontWeight: '700', textTransform: 'uppercase' }}>Total Paid</div>
+                    <div style={{ fontSize: '0.72rem', color: '#15803d', fontWeight: '700', textTransform: 'uppercase' }}>{t('ledger.totalPaid', 'Total Paid')}</div>
                     <div style={{ fontSize: '1.25rem', fontWeight: '900', color: '#16a34a', marginTop: '2px' }}>
-                      ₹{ledgerData.totalPaid?.toLocaleString('en-IN')}
+                      {formatCurrency(ledgerData.totalPaid)}
                     </div>
                   </div>
 
                   <div style={{ backgroundColor: '#f8fafc', border: '1px solid #e2e8f0', padding: '12px', borderRadius: '10px', textAlign: 'center' }}>
-                    <div style={{ fontSize: '0.72rem', color: '#64748b', fontWeight: '700', textTransform: 'uppercase' }}>Total Billed</div>
+                    <div style={{ fontSize: '0.72rem', color: '#64748b', fontWeight: '700', textTransform: 'uppercase' }}>{t('ledger.totalBilled', 'Total Billed')}</div>
                     <div style={{ fontSize: '1.25rem', fontWeight: '900', color: '#0c3d6c', marginTop: '2px' }}>
-                      ₹{ledgerData.totalBilled?.toLocaleString('en-IN')}
+                      {formatCurrency(ledgerData.totalBilled)}
                     </div>
                   </div>
 
                   <div style={{ backgroundColor: 'var(--bg-surface-alt)', border: '1px solid var(--border-light)', padding: '12px', borderRadius: '8px', textAlign: 'center' }}>
-                    <div style={{ fontSize: '0.72rem', color: 'var(--primary-blue)', fontWeight: '700', textTransform: 'uppercase' }}>Credit Limit</div>
+                    <div style={{ fontSize: '0.72rem', color: 'var(--primary-blue)', fontWeight: '700', textTransform: 'uppercase' }}>{t('ledger.creditLimit', 'Credit Limit')}</div>
                     <div style={{ fontSize: '1.25rem', fontWeight: '800', color: 'var(--primary-blue)', marginTop: '2px', fontFamily: 'var(--font-family-mono)' }} className="tabular-nums">
-                      ₹{ledgerData.creditLimit?.toLocaleString('en-IN')}
+                      {formatCurrency(ledgerData.creditLimit)}
                     </div>
                   </div>
                 </div>
@@ -3472,10 +3472,10 @@ function QuickOrder() {
                           (ledgerData.invoices || []).map((inv, idx) => (
                             <tr key={idx} style={{ borderBottom: '1px solid #f1f5f9' }}>
                               <td style={{ padding: '8px 10px', fontWeight: '700', color: '#0c3d6c' }}>{inv.invoiceNumber}</td>
-                              <td style={{ padding: '8px 10px', color: '#64748b' }}>{new Date(inv.date).toLocaleDateString('en-IN')}</td>
-                              <td style={{ padding: '8px 10px', fontWeight: '600' }}>₹{inv.amount?.toLocaleString('en-IN')}</td>
+                              <td style={{ padding: '8px 10px', color: '#64748b' }}>{formatDate(inv.date)}</td>
+                              <td style={{ padding: '8px 10px', fontWeight: '600' }}>{formatCurrency(inv.amount)}</td>
                               <td style={{ padding: '8px 10px', fontWeight: '700', color: inv.balance > 0 ? '#dc2626' : '#16a34a' }}>
-                                ₹{inv.balance?.toLocaleString('en-IN')}
+                                {formatCurrency(inv.balance)}
                               </td>
                               <td style={{ padding: '8px 10px' }}>
                                 <span

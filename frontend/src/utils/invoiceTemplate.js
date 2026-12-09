@@ -1,4 +1,5 @@
 // Shared B2B Wholesale GST Tax Invoice / Bill Template Generator for Niyansh Pharma
+import { getIntlLocale } from './formatters';
 
 function numberToIndianWords(num) {
   const n = Math.round(Number(num) || 0);
@@ -54,11 +55,12 @@ export function buildWholesaleInvoiceHtml({
   totalSchemeSavings = 0,
   paymentStatus = 'Pending',
   trackingId = '',
-  dispatchDetails = null
+  dispatchDetails = null,
+  language = 'en'
 }) {
   const safeOrderNo = invoiceNumber || `NP-INV-${Date.now().toString().slice(-6)}`;
   const dateObj = invoiceDate ? new Date(invoiceDate) : new Date();
-  const dateStr = dateObj.toLocaleDateString('en-IN', {
+  const dateStr = dateObj.toLocaleDateString(getIntlLocale(language), {
     day: '2-digit',
     month: 'short',
     year: 'numeric'
@@ -114,7 +116,7 @@ export function buildWholesaleInvoiceHtml({
   }).join('');
 
   return `<!DOCTYPE html>
-<html lang="en">
+<html lang="${escapeHtml(language)}">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />

@@ -53,7 +53,7 @@ import { buildReorderWhatsAppMessage } from '../utils/whatsappTemplates';
 import { toast } from 'sonner';
 
 export default function RetailerDashboard({ reorderToCart }) {
-  const { t, formatCurrency, formatDate, translateStatus, translatePaymentStatus } = useLanguage();
+  const { t, formatCurrency, formatDate, formatDateTime, translateStatus, translatePaymentStatus } = useLanguage();
   const { user, token, logout, openAuth, isLoggedIn } = useAuth();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -254,10 +254,7 @@ export default function RetailerDashboard({ reorderToCart }) {
   }, [fetchSchemes, fetchOrders]);
 
   // Format currency helper in Indian Rupee
-  const formatINR = (val) => {
-    const num = Number(val) || 0;
-    return '₹' + num.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  };
+  const formatINR = (val) => formatCurrency(val);
 
   // Open Payment Modal for custom amount or specific invoice
   const handleOpenPayment = (amount, invNum = '') => {
@@ -1511,7 +1508,7 @@ export default function RetailerDashboard({ reorderToCart }) {
                               {inv.invoiceNumber}
                             </td>
                             <td style={{ padding: '12px 16px', color: 'var(--text-medium)' }}>
-                              {new Date(inv.date).toLocaleDateString('en-IN')}
+                              {formatDate(inv.date)}
                             </td>
                             <td style={{ padding: '12px 16px', color: isOverdue ? '#dc2626' : 'var(--text-medium)', fontWeight: isOverdue ? '700' : '400' }}>
                               {inv.dueDate ? new Date(inv.dueDate).toLocaleDateString('en-IN') : '-'}
@@ -1609,7 +1606,7 @@ export default function RetailerDashboard({ reorderToCart }) {
                               {pmt.transactionRef || pmt.paymentId}
                             </td>
                             <td style={{ padding: '10px 12px', color: 'var(--text-medium)' }}>
-                              {new Date(pmt.date).toLocaleDateString('en-IN')}
+                              {formatDate(pmt.date)}
                             </td>
                             <td style={{ padding: '10px 12px', fontWeight: '600' }}>
                               {getMethodLabel(pmt.method)}{pmt.isPdc ? ' (PDC)' : ''}

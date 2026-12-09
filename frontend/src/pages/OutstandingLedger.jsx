@@ -39,7 +39,7 @@ import PaymentGatewayModal from '../components/PaymentGatewayModal';
 import { getPaymentStatusMeta, getMethodLabel, isPaymentCleared, isPaymentPending } from '../utils/paymentStatusBadge';
 
 export default function OutstandingLedger({ user }) {
-  const { t } = useLanguage();
+  const { t, formatCurrency, formatDate: intlFormatDate, formatDateTime } = useLanguage();
   const { token, user: authUser } = useAuth();
   const effectiveUser = user || authUser;
   const [searchParams, setSearchParams] = useSearchParams();
@@ -95,20 +95,12 @@ export default function OutstandingLedger({ user }) {
   };
 
   // Helper to format INR currency
-  const formatINR = (val) => {
-    const num = Number(val) || 0;
-    return '₹' + num.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  };
+  const formatINR = (val) => formatCurrency(val);
 
   // Helper to format dates
   const formatDate = (dStr) => {
     if (!dStr) return '-';
-    const date = new Date(dStr);
-    return date.toLocaleDateString('en-IN', {
-      day: '2-digit',
-      month: 'short',
-      year: 'numeric',
-    });
+    return intlFormatDate(dStr);
   };
 
   // Fetch ledger data from backend API

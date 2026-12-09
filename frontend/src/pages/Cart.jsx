@@ -25,12 +25,12 @@ import { computeCartSummary, buildWhatsAppCartMessage } from '../utils/cartPrici
 
 export default function Cart({ cartItems = [], updateQuantity, removeFromCart, clearCart }) {
   const { user, openAuth } = useAuth();
-  const { t } = useLanguage();
+  const { t, formatCurrency } = useLanguage();
   const navigate = useNavigate();
   const [cartItemsRef] = useAutoAnimate({ duration: 200, easing: 'ease-out' });
 
   const summary = useMemo(() => computeCartSummary(cartItems, user), [cartItems, user]);
-  const formatINR = (val) => `₹${(Number(val) || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  const formatINR = (val) => formatCurrency(val);
 
   const handlePrintCartBill = () => {
     openWholesaleInvoiceWindow({

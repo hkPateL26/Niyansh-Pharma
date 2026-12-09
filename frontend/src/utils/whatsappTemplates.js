@@ -4,9 +4,11 @@
  * using native WhatsApp formatting (*bold*, _italic_, `monospace`, > blockquote, clean bullets).
  */
 
-export function formatWhatsAppINR(value) {
+import { getIntlLocale } from './formatters';
+
+export function formatWhatsAppINR(value, language = 'en') {
   const num = Number(value) || 0;
-  return `₹${num.toLocaleString('en-IN', {
+  return `₹${num.toLocaleString(getIntlLocale(language), {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   })}`;
@@ -23,9 +25,10 @@ export function buildWhatsAppSendUrl(phone, message, fallback = '9316566894') {
   return `https://api.whatsapp.com/send?phone=${target}&text=${encodeURIComponent(message || '')}`;
 }
 
-function formatShortDate(dateInput) {
+function formatShortDate(dateInput, language = 'en') {
+  const locale = getIntlLocale(language);
   if (!dateInput) {
-    return new Date().toLocaleDateString('en-IN', {
+    return new Date().toLocaleDateString(locale, {
       day: '2-digit',
       month: 'short',
       year: 'numeric',
@@ -34,11 +37,11 @@ function formatShortDate(dateInput) {
   const match = String(dateInput).match(/^(\d{4})-(\d{2})-(\d{2})/);
   if (match) {
     const dt = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
-    return dt.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+    return dt.toLocaleDateString(locale, { day: '2-digit', month: 'short', year: 'numeric' });
   }
   const dt = new Date(dateInput);
   if (Number.isNaN(dt.getTime())) return String(dateInput);
-  return dt.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+  return dt.toLocaleDateString(locale, { day: '2-digit', month: 'short', year: 'numeric' });
 }
 
 export const WHATSAPP_TEMPLATE_PRESETS = [
