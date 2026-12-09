@@ -2,7 +2,8 @@ const express = require('express');
 const router = express.Router();
 const fs = require('fs');
 const path = require('path');
-const { protect, adminOnly, superAdminOnly, optionalProtect } = require('../middleware/authMiddleware');
+const { protect, adminOnly, superAdminOnly, optionalProtect, checkPermission } = require('../middleware/authMiddleware');
+const { analyzeProductImage, UNVERIFIED_PRODUCT_MESSAGE } = require('../utils/aiProductAnalyzer');
 const Product = require('../models/Product');
 const ChatSession = require('../models/ChatSession');
 const SiteSetting = require('../models/SiteSetting');
@@ -29,7 +30,7 @@ const {
   formatDeterministicToolReply,
 } = require('../utils/aiAgentTools');
 
-const GEMINI_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.5-flash', 'gemini-3-flash-preview', 'gemini-2.5-flash'];
+const GEMINI_MODELS = ['gemini-2.5-flash', 'gemini-3-flash-preview', 'gemini-2.0-flash', 'gemini-3.5-flash-lite', 'gemini-3.5-flash'];
 
 const ALLOWED_IMAGE_MIMES = new Set(['image/jpeg', 'image/jpg', 'image/png', 'image/webp']);
 const MAX_IMAGE_BASE64_LEN = 6 * 1024 * 1024; // ~4.5MB binary
@@ -154,7 +155,7 @@ async function callGemini({
           },
         };
 
-        if (responseMimeType) {
+        if (responseMimeType && !useSearch) {
           payload.generationConfig.responseMimeType = responseMimeType;
         }
 
@@ -1275,11 +1276,11 @@ async function resolveBannerImageInput({ imageBase64, imageMimeType, imageUrl })
   }
 
   if (typeof imageUrl === 'string' && imageUrl.trim().length > 0) {
-    const src = imageUrl.trim();
+    const src = imageUrl.trim().replace(/#npwm$/i, '');
     const dataMatch = /^data:(image\/[a-zA-Z0-9+.-]+);base64,(.+)$/i.exec(src);
     if (dataMatch) {
       const mime = dataMatch[1].toLowerCase() === 'image/jpg' ? 'image/jpeg' : dataMatch[1].toLowerCase();
-      return { base64: dataMatch[2].trim(), mime };
+      return { base64: dataMatch[2].replace(/#.*$/, '').trim(), mime };
     }
 
     if (/^https?:\/\//i.test(src)) {
@@ -1609,6 +1610,74 @@ router.post('/outpaint-hero-slide', protect, adminOnly, async (req, res) => {
       success: false,
       fallbackAllowed: true,
       message: err.message || 'Failed to regenerate 16:9 hero banner image.',
+    });
+  }
+});
+
+// @desc    Analyze uploaded medicine/product image using Vision AI + OCR + Grounded Medical Verification
+// @route   POST /api/ai/analyze-product-image
+// @access  Private/Admin (requires canManageProducts)
+router.post('/analyze-product-image', protect, adminOnly, checkPermission('canManageProducts'), async (req, res) => {
+  try {
+    if (!checkRateLimit(req)) {
+      return res.status(429).json({
+        success: false,
+        verified: false,
+        lowConfidence: true,
+        verificationMessage: UNVERIFIED_PRODUCT_MESSAGE,
+        message: 'Too many AI analysis requests. Please wait a moment and try again.',
+      });
+    }
+
+    const { base64, mime } = await resolveBannerImageInput(req.body || {});
+    if (!base64) {
+      return res.status(400).json({
+        success: false,
+        verified: false,
+        lowConfidence: true,
+        verificationMessage: UNVERIFIED_PRODUCT_MESSAGE,
+        message: 'Please provide a valid product image file or image URL.',
+      });
+    }
+
+    if (!ALLOWED_IMAGE_MIMES.has(mime)) {
+      return res.status(400).json({
+        success: false,
+        verified: false,
+        lowConfidence: true,
+        verificationMessage: UNVERIFIED_PRODUCT_MESSAGE,
+        message: 'Unsupported image format. Please use JPG, PNG, or WEBP.',
+      });
+    }
+
+    if (base64.length > MAX_IMAGE_BASE64_LEN) {
+      return res.status(400).json({
+        success: false,
+        verified: false,
+        lowConfidence: true,
+        verificationMessage: UNVERIFIED_PRODUCT_MESSAGE,
+        message: 'Image exceeds 4.5MB limit for AI analysis.',
+      });
+    }
+
+    const currentProductId = req.body?.currentProductId ? String(req.body.currentProductId).trim() : '';
+    const analysis = await analyzeProductImage({
+      base64,
+      mime,
+      currentProductId,
+      callGemini,
+      getResolvedGeminiApiKey,
+    });
+
+    return res.json(analysis);
+  } catch (err) {
+    console.error('AI product image analysis error:', err);
+    return res.status(500).json({
+      success: false,
+      verified: false,
+      lowConfidence: true,
+      verificationMessage: UNVERIFIED_PRODUCT_MESSAGE,
+      message: err.message || 'Failed to analyze product image.',
     });
   }
 });

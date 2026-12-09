@@ -374,11 +374,18 @@ function ProductCard({ product, addToCart }) {
           <span style={{ fontSize: '0.65rem', color: '#64748b', fontWeight: '700', textTransform: 'uppercase', letterSpacing: '0.2px', lineHeight: 1.2, wordBreak: 'break-word' }}>
             {translateCategory(validCategory)}
           </span>
-          {product.sku && (
-            <span style={{ fontSize: '0.63rem', color: '#94a3b8', fontFamily: 'monospace', whiteSpace: 'nowrap', marginLeft: 'auto' }}>
-              {product.sku}
-            </span>
-          )}
+          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', marginLeft: 'auto' }}>
+            {product.prescriptionRequired && (
+              <span style={{ fontSize: '0.60rem', color: '#b91c1c', backgroundColor: '#fef2f2', border: '1px solid #fecaca', padding: '0 4px', borderRadius: '4px', fontWeight: '800', whiteSpace: 'nowrap' }}>
+                Rx
+              </span>
+            )}
+            {product.sku && (
+              <span style={{ fontSize: '0.63rem', color: '#94a3b8', fontFamily: 'monospace', whiteSpace: 'nowrap' }}>
+                {product.sku}
+              </span>
+            )}
+          </div>
         </div>
 
         {/* Product Name (2-Line Clamp - Amazon Standard) */}

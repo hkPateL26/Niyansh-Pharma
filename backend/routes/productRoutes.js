@@ -11,9 +11,86 @@ const User = require('../models/User');
 const CustomFieldDef = require('../models/CustomFieldDef');
 const jwt = require('jsonwebtoken');
 const cloudinary = require('../config/cloudinary');
-const { protect, adminOnly, superAdminOnly, checkPermission } = require('../middleware/authMiddleware');
+const { protect, optionalProtect, adminOnly, superAdminOnly, checkPermission } = require('../middleware/authMiddleware');
 const { logAuditEvent } = require('../utils/auditLogger');
 const { sanitizeProduct, cleanStringField, isNiyanshManufacturer } = require('../utils/productSanitizer');
+const { sanitizeMedicalText, normalizeVariantsList } = require('../utils/aiProductAnalyzer');
+
+function sanitizeValidatedAiProductFields(body = {}, reqUser = null, existingProduct = null) {
+  const incomingAi = body.aiVerification && typeof body.aiVerification === 'object' ? body.aiVerification : null;
+  const effectiveAi = incomingAi || existingProduct?.aiVerification || null;
+  const hasAiContent = Boolean(effectiveAi?.hasAiContent);
+  const approvalStatus = effectiveAi?.approvalStatus || (hasAiContent ? 'pending_review' : 'none');
+
+  const cleanList = (arr, maxItems = 10, maxLen = 240) =>
+    Array.isArray(arr)
+      ? arr.map((s) => sanitizeMedicalText(String(s || ''), maxLen)).filter((s) => s.length >= 2).slice(0, maxItems)
+      : undefined;
+
+  const isRejected = hasAiContent && approvalStatus === 'rejected';
+  const isApproved = hasAiContent && approvalStatus === 'approved';
+  const isPendingReview = hasAiContent && !isApproved && !isRejected;
+
+  const patch = {};
+  if (body.strength !== undefined) patch.strength = cleanStringField(body.strength, '').slice(0, 100);
+  if (body.packagingInfo !== undefined) patch.packagingInfo = cleanStringField(body.packagingInfo, '').slice(0, 200);
+  if (body.prescriptionRequired !== undefined) patch.prescriptionRequired = Boolean(body.prescriptionRequired);
+  if (body.scheduleCategory !== undefined) patch.scheduleCategory = cleanStringField(body.scheduleCategory, '').slice(0, 64);
+  if (body.extractedOcrText !== undefined) patch.extractedOcrText = typeof body.extractedOcrText === 'string' ? body.extractedOcrText.slice(0, 4000) : '';
+  if (Array.isArray(body.imageHashes)) {
+    patch.imageHashes = [...new Set(body.imageHashes.map((h) => String(h || '').trim()).filter(Boolean))].slice(0, 10);
+  }
+
+  if (isRejected) {
+    patch.therapeuticCategory = '';
+    patch.uses = [];
+    patch.keyFeatures = [];
+    patch.variants = [];
+    patch.storageInstructions = '';
+    patch.warnings = [];
+    patch.seoTitle = '';
+    patch.seoDescription = '';
+    patch.verificationStatus = 'manual';
+  } else {
+    if (body.therapeuticCategory !== undefined) patch.therapeuticCategory = sanitizeMedicalText(body.therapeuticCategory, 160);
+    if (body.uses !== undefined) patch.uses = cleanList(body.uses, 10, 240) || [];
+    if (body.keyFeatures !== undefined) patch.keyFeatures = cleanList(body.keyFeatures, 8, 200) || [];
+    if (body.variants !== undefined) patch.variants = normalizeVariantsList(body.variants);
+    if (body.storageInstructions !== undefined) patch.storageInstructions = sanitizeMedicalText(body.storageInstructions, 300);
+    if (body.warnings !== undefined) patch.warnings = cleanList(body.warnings, 10, 260) || [];
+    if (body.seoTitle !== undefined) patch.seoTitle = sanitizeMedicalText(body.seoTitle, 80);
+    if (body.seoDescription !== undefined) patch.seoDescription = sanitizeMedicalText(body.seoDescription, 180);
+  }
+
+  if (incomingAi) {
+    patch.aiVerification = {
+      ...incomingAi,
+      hasAiContent,
+      approvalStatus,
+      ...(isApproved
+        ? {
+            approvedBy: incomingAi.approvedBy || reqUser?.email || reqUser?.name || 'Admin',
+            approvedAt: incomingAi.approvedAt || new Date().toISOString(),
+          }
+        : {}),
+      ...(isRejected
+        ? {
+            rejectedBy: incomingAi.rejectedBy || reqUser?.email || reqUser?.name || 'Admin',
+            rejectedAt: incomingAi.rejectedAt || new Date().toISOString(),
+          }
+        : {}),
+    };
+  }
+
+  if (isPendingReview) {
+    patch.isActive = false;
+    patch.verificationStatus = 'pending_review';
+  } else if (isApproved) {
+    patch.verificationStatus = 'approved';
+  }
+
+  return { patch, isPendingReview };
+}
 
 // Upload directory setup (used for local fallback & cleanup of legacy /uploads files)
 const uploadDir = path.join(__dirname, '../uploads');
@@ -513,6 +590,8 @@ router.get('/', async (req, res) => {
         { description: searchRegex },
         { sku: searchRegex },
         { form: searchRegex },
+        { strength: searchRegex },
+        { therapeuticCategory: searchRegex },
       ];
     }
 
@@ -587,7 +666,7 @@ router.get('/', async (req, res) => {
 
     let findQuery = Product.find(query).sort(sortOptions).skip(skip).limit(limitNum);
     if (req.query.fields === 'catalog') {
-      findQuery = findQuery.select('name brand company category subCategory sku price mrp stockQuantity inStock packing composition form manufacturer rackId batchNumber hsnCode purchaseGst salesGst gstRate expiryDate scheme qualitySpecs unitsPerBox minReorderQty imageUrl images featured isOurProduct isActive');
+      findQuery = findQuery.select('name brand company category subCategory sku price mrp stockQuantity inStock packing composition form manufacturer rackId batchNumber hsnCode purchaseGst salesGst gstRate expiryDate scheme qualitySpecs unitsPerBox minReorderQty imageUrl images featured isOurProduct isActive verificationStatus strength therapeuticCategory uses keyFeatures variants packagingInfo storageInstructions warnings prescriptionRequired scheduleCategory seoTitle seoDescription extractedOcrText imageHashes aiVerification description');
     }
 
     const [total, rawProducts, activeCount, outOfStockCount, featuredCount] = await Promise.all([
@@ -874,7 +953,7 @@ router.all('/sync-catalog', protect, adminOnly, checkPermission('canBulkImport')
 // @desc    Get single product by ID or SKU
 // @route   GET /api/products/:id
 // @access  Public
-router.get('/:id', async (req, res) => {
+router.get('/:id', optionalProtect, async (req, res) => {
   try {
     const rawId = (req.params.id || '').trim();
     let product = null;
@@ -894,6 +973,11 @@ router.get('/:id', async (req, res) => {
     }
 
     if (!product) {
+      return res.status(404).json({ success: false, message: 'Product not found' });
+    }
+
+    const isAdminViewer = Boolean(req.user && (req.user.role === 'admin' || req.user.role === 'superadmin'));
+    if (!isAdminViewer && product.verificationStatus === 'pending_review') {
       return res.status(404).json({ success: false, message: 'Product not found' });
     }
 
@@ -1014,6 +1098,8 @@ router.post('/', protect, adminOnly, checkPermission('canManageProducts'), async
       });
     }
 
+    const { patch: aiFieldsPatch, isPendingReview } = sanitizeValidatedAiProductFields(req.body, req.user, null);
+
     const product = new Product({
       name: finalName,
       brand: (brand && brand.trim()) || finalName || 'Daxia Healthcare',
@@ -1034,7 +1120,7 @@ router.post('/', protect, adminOnly, checkPermission('canManageProducts'), async
       description: (description && description.trim()) || '',
       featured: Boolean(featured),
       isOurProduct: isNiyanshManufacturer(resolvedManufacturer),
-      isActive: isActive !== undefined ? Boolean(isActive) : true,
+      isActive: isPendingReview ? false : (isActive !== undefined ? Boolean(isActive) : true),
       qualitySpecs: (qualitySpecs && qualitySpecs.trim()) || 'WHO-GMP Certified',
       gstRate: !isNaN(parseFloat(salesGst)) ? parseFloat(salesGst) : (!isNaN(parseFloat(gstRate)) ? parseFloat(gstRate) : 12),
       purchaseGst: !isNaN(parseFloat(purchaseGst)) ? parseFloat(purchaseGst) : 12,
@@ -1045,6 +1131,7 @@ router.post('/', protect, adminOnly, checkPermission('canManageProducts'), async
       expiryDate: (expiryDate && expiryDate.trim()) || '',
       customFields: Array.isArray(customFields) ? customFields : [],
       scheme: (scheme && scheme.trim()) || '',
+      ...aiFieldsPatch,
     });
 
     const createdProduct = await product.save();
@@ -1168,7 +1255,15 @@ router.put('/:id', protect, adminOnly, checkPermission('canManageProducts'), asy
     }
     req.body.isOurProduct = isNiyanshMfg;
 
-    Object.assign(product, req.body);
+    const { patch: aiFieldsPatch, isPendingReview } = sanitizeValidatedAiProductFields(req.body, req.user, product);
+    if (isPendingReview && req.body.isActive === true && !req.body.aiVerification) {
+      return res.status(400).json({
+        success: false,
+        message: 'Please review and approve the AI-generated medical details in the product editor before publishing live.',
+      });
+    }
+
+    Object.assign(product, req.body, aiFieldsPatch);
     const updatedProduct = await product.save();
 
     logAuditEvent({

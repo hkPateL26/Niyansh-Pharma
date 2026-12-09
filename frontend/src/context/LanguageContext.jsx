@@ -99,48 +99,40 @@ export function LanguageProvider({ children }) {
     return value;
   };
 
-  // Helper to translate product category
-  const translateCategory = (cat) => {
-    if (!cat) return '';
-    const cleanCat = String(cat).trim();
-    if (translations[language]?.categoriesList && translations[language].categoriesList[cleanCat]) {
-      return translations[language].categoriesList[cleanCat];
-    }
-    if (translations['en']?.categoriesList && translations['en'].categoriesList[cleanCat]) {
-      return translations['en'].categoriesList[cleanCat];
-    }
-    return t(`categories.${cleanCat}`, cleanCat);
+  // Shared case-insensitive, whitespace-trimmed lookup into a named dictionary section
+  const lookupDict = (section, rawValue, fallbackPrefix) => {
+    if (!rawValue) return '';
+    const cleanVal = String(rawValue).trim();
+    if (!cleanVal) return '';
+    const normalized = cleanVal.toLowerCase();
+
+    const findInDict = (dict) => {
+      if (!dict || typeof dict !== 'object') return null;
+      if (Object.prototype.hasOwnProperty.call(dict, cleanVal)) return dict[cleanVal];
+      const matchedKey = Object.keys(dict).find((k) => k.toLowerCase() === normalized);
+      return matchedKey ? dict[matchedKey] : null;
+    };
+
+    const localized = findInDict(translations[language]?.[section]);
+    if (localized) return localized;
+
+    const english = findInDict(translations['en']?.[section]);
+    if (english) return english;
+
+    return fallbackPrefix ? t(`${fallbackPrefix}.${cleanVal}`, cleanVal) : cleanVal;
   };
+
+  // Helper to translate product category
+  const translateCategory = (cat) => lookupDict('categoriesList', cat, 'categories');
 
   // Helper to translate dosage formulation form (Tablet, Capsule, Syrup, Injectable, etc.)
-  const translateDosageForm = (form) => {
-    if (!form) return '';
-    const cleanForm = String(form).trim();
-    if (translations[language]?.dosageForms && translations[language].dosageForms[cleanForm]) {
-      return translations[language].dosageForms[cleanForm];
-    }
-    return t(`dosageForms.${cleanForm}`, cleanForm);
-  };
+  const translateDosageForm = (form) => lookupDict('dosageForms', form, 'dosageForms');
 
   // Helper to translate order status
-  const translateStatus = (status) => {
-    if (!status) return '';
-    const cleanStatus = String(status).trim();
-    if (translations[language]?.orderStatus && translations[language].orderStatus[cleanStatus]) {
-      return translations[language].orderStatus[cleanStatus];
-    }
-    return t(`orderStatus.${cleanStatus}`, cleanStatus);
-  };
+  const translateStatus = (status) => lookupDict('orderStatus', status, 'orderStatus');
 
   // Helper to translate payment status
-  const translatePaymentStatus = (status) => {
-    if (!status) return '';
-    const cleanStatus = String(status).trim();
-    if (translations[language]?.paymentStatus && translations[language].paymentStatus[cleanStatus]) {
-      return translations[language].paymentStatus[cleanStatus];
-    }
-    return t(`paymentStatus.${cleanStatus}`, cleanStatus);
-  };
+  const translatePaymentStatus = (status) => lookupDict('paymentStatus', status, 'paymentStatus');
 
   // Localized currency formatter (Indian Rupee ₹)
   const formatCurrency = (amount) => {

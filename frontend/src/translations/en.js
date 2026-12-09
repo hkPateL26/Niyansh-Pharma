@@ -37,8 +37,10 @@ export const en = {
     "chemistPortal": "Chemist B2B Portal",
     "dashboardOverview": "Dashboard Overview",
     "marginSchemes": "Schemes & Deals",
+    "openPortalTab": "Open Chemist Portal",
     "publicCatalog": "Public Catalog",
     "publicSite": "Public Website",
+    "publicWebsite": "Public Site",
     "searchB2BPlaceholder": "Search medicines, companies, compositions...",
     "whatsappDesk": "WhatsApp Order Desk",
     "wholesaleCatalog": "Wholesale Catalog"
@@ -75,7 +77,8 @@ export const en = {
     "statDispatch": "Same-Day",
     "statDispatchLabel": "Dispatch in Saurashtra",
     "callWholesaleDesk": "Call Wholesale Desk:",
-    "featuredBrands": "Featured Brands"
+    "featuredBrands": "Featured Brands",
+    "searchPlaceholder": "Search medicine, salt composition, or company..."
   },
   "categories": {
     "title": "Shop By Category",
@@ -204,7 +207,15 @@ export const en = {
     "relatedDesc": "Other high-demand therapeutic formulations in this category",
     "viewAllCatalog": "View All Catalog →",
     "unit": "Strip",
-    "wholesaleRate": "Wholesale Price"
+    "wholesaleRate": "Wholesale Price",
+    "rxRequired": "Rx Prescription Required",
+    "medicalUsesTitle": "Medical Uses & Therapeutic Profile",
+    "keyFeaturesTitle": "Key Features",
+    "verifiedVariantsTitle": "Verified Available Variants",
+    "storageTitle": "Storage Instructions",
+    "packagingTitle": "Packaging Details",
+    "warningsTitle": "Important Precautions & Safety Warnings",
+    "medicalDisclaimer": "Medical Disclaimer: Information shown is for licensed pharmacy & healthcare reference only. Always consult a registered medical practitioner. Do not self-medicate."
   },
   "companies": {
     "title": "Partner Pharmaceutical Companies",
@@ -217,7 +228,9 @@ export const en = {
     "headOffice": "Head Office",
     "compliance": "Quality Compliance",
     "directProcurement": "Direct procurement with 100% authentic batch warranties.",
-    "allCompanies": "All Companies & Manufacturers"
+    "allCompanies": "All Companies & Manufacturers",
+    "noCompaniesFound": "No pharmaceutical companies found",
+    "searchFilterHint": "No companies match your search criteria. Try clearing the filter or search keyword."
   },
   "cart": {
     "title": "Wholesale Inquiry Cart",
@@ -927,6 +940,8 @@ export const en = {
     "Capsule": "Capsule",
     "Syrup": "Syrup",
     "Injectable": "Injectable",
+    "Injection": "Injection",
+    "IV Fluid": "IV Fluid",
     "Ointment": "Ointment",
     "Cream": "Cream",
     "Gel": "Gel",
@@ -936,7 +951,19 @@ export const en = {
     "Lotion": "Lotion",
     "Inhaler": "Inhaler",
     "Infusion": "IV Infusion",
-    "Surgical": "Surgical Supply"
+    "Surgical": "Surgical Supply",
+    "Surgical & Device": "Surgical & Device",
+    "Gloves": "Gloves",
+    "Syringe": "Syringe",
+    "Spray": "Spray",
+    "Soap": "Soap",
+    "Solution": "Solution",
+    "Granules": "Granules",
+    "Suppository": "Suppository",
+    "Oil": "Oil",
+    "Shampoo": "Shampoo",
+    "Bandage": "Bandage",
+    "Sanitary Pads": "Sanitary Pads"
   },
   "orderStatus": {
     "Pending": "Pending",
@@ -944,20 +971,53 @@ export const en = {
     "Confirmed": "Confirmed",
     "Dispatched": "Dispatched",
     "Delivered": "Delivered",
-    "Cancelled": "Cancelled"
+    "Cancelled": "Cancelled",
+    "Approved": "Approved",
+    "Rejected": "Rejected",
+    "Booked": "Booked",
+    "Packed": "Packed",
+    "In Transit": "In Transit",
+    "Pending Review": "Pending Review",
+    "Pending Verification": "Pending Verification",
+    "Cleared": "Cleared"
   },
   "paymentStatus": {
     "Unpaid": "Unpaid",
     "PartiallyPaid": "Partially Paid",
+    "Partially Paid": "Partially Paid",
     "Paid": "Paid",
-    "Overdue": "Overdue"
+    "Overdue": "Overdue",
+    "Pending Verification": "Pending Verification",
+    "Cleared": "Cleared",
+    "Rejected": "Rejected"
   },
   "categoriesList": {
     "Pharma Products": "Pharma Products",
     "OTC Products": "OTC Products",
     "Injectables": "Injectables",
     "Surgical & Medical Supplies": "Surgical & Medical Supplies",
-    "Herbal & Ayurvedic": "Herbal & Ayurvedic"
+    "Herbal & Ayurvedic": "Herbal & Ayurvedic",
+    "Generic Medicines": "Generic Medicines",
+    "Surgical Supplies": "Surgical Supplies",
+    "OTC & Wellness": "OTC & Wellness",
+    "OTC & Daily Care": "OTC & Daily Care",
+    "Ayurvedic & Herbal": "Ayurvedic & Herbal",
+    "Pharmaceutical Formulations": "Pharmaceutical Formulations",
+    "Antibiotics & Anti-infectives": "Antibiotics & Anti-infectives",
+    "Cardiovascular & Diabetes": "Cardiovascular & Diabetes",
+    "Cardiovascular & Biologicals": "Cardiovascular & Biologicals",
+    "Cardiovascular & CNS": "Cardiovascular & CNS",
+    "Gastroenterology": "Gastroenterology",
+    "Gastroenterology & Generics": "Gastroenterology & Generics",
+    "Respiratory Care": "Respiratory Care",
+    "Respiratory & Multi-Specialty": "Respiratory & Multi-Specialty",
+    "Ophthalmology & Dermatology": "Ophthalmology & Dermatology",
+    "Pain Management": "Pain Management",
+    "Pain Management & NDDS": "Pain Management & NDDS",
+    "Critical Care & Injectables": "Critical Care & Injectables",
+    "Diagnostics & Formulations": "Diagnostics & Formulations",
+    "Anti-infectives & Antibiotics": "Anti-infectives & Antibiotics",
+    "Ayurvedic & Consumer Health": "Ayurvedic & Consumer Health"
   },
   "seo": {
     "defaultTitle": "Niyansh Pharma - Wholesale Pharmaceutical Distributor | Gujarat",
