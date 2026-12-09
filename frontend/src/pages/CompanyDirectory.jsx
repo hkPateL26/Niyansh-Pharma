@@ -195,7 +195,7 @@ function CompanyDirectory() {
                 <button 
                   onClick={() => { setSearchTerm(''); setPage(1); }}
                   style={{ position: 'absolute', right: '12px', top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', color: 'var(--text-light)', cursor: 'pointer' }}
-                  aria-label="Clear search"
+                  aria-label={t('hero.clearSearchAria', 'Clear search')}
                 >
                   <X size={16} />
                 </button>
@@ -341,7 +341,7 @@ function CompanyDirectory() {
                     }}>
                       <img 
                         src={getCleanLogoUrl(company)}
-                        alt={`${company.name} logo`}
+                        alt={t('companies.logoAlt', { name: company.name })}
                         loading="lazy"
                         style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain' }}
                         onError={(e) => {
@@ -379,7 +379,7 @@ function CompanyDirectory() {
                           </h3>
                         </Link>
                         {company.isVerified !== false && (
-                          <span title="Verified Wholesale Partner" style={{ flexShrink: 0, marginTop: '2px' }}>
+                          <span title={t('companies.verifiedPartnerTitle', 'Verified Wholesale Partner')} style={{ flexShrink: 0, marginTop: '2px' }}>
                             <ShieldCheck size={16} color="#0284c7" fill="#e0f2fe" />
                           </span>
                         )}
@@ -435,7 +435,7 @@ function CompanyDirectory() {
                           target="_blank"
                           rel="noopener noreferrer"
                           style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '0.76rem', color: 'var(--primary-blue)', textDecoration: 'none', fontWeight: '700', whiteSpace: 'nowrap', flexShrink: 0 }}
-                          title="Visit official website"
+                          title={t('companies.visitWebsiteTitle', 'Visit official website')}
                         >
                           Site <ExternalLink size={12} />
                         </a>

@@ -21,7 +21,15 @@
     "statDispatchLabel": "सौराष्ट्र में डिस्पैच",
     "callWholesaleDesk": "थोक डेस्क पर संपर्क करें:",
     "featuredBrands": "प्रमुख ब्रांड्स",
-    "searchPlaceholder": "दवा, सॉल्ट कंपोज़िशन या कंपनी खोजें..."
+    "searchPlaceholder": "दवा, सॉल्ट कंपोज़िशन या कंपनी खोजें...",
+    "clearSearchAria": "खोज साफ़ करें",
+    "slaActiveSkus": "सक्रिय होलसेल SKUs",
+    "slaDirectMfg": "सीधे निर्माता",
+    "slaFdcaVerified": "FDCA और WHO-GMP सत्यापित",
+    "browseBrandTitle": "{{brand}} द्वारा निर्मित दवाएं देखें",
+    "loadingBannersAria": "विशेष प्रचार बैनर लोड हो रहे हैं",
+    "featuredBannersAria": "विशेष प्रचार बैनर",
+    "bannerAlt": "नियांश फार्मा बैनर {{num}}"
   },
   "categories": {
     "title": "श्रेणी अनुसार खरीदारी करें",

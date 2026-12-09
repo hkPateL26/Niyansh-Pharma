@@ -21,7 +21,15 @@
     "statDispatchLabel": "સૌરાષ્ટ્રમાં ડિસ્પેચ",
     "callWholesaleDesk": "હોલસેલ ડેસ્ક પર સંપર્ક કરો:",
     "featuredBrands": "મુખ્ય બ્રાન્ડ્સ",
-    "searchPlaceholder": "દવા, સોલ્ટ કમ્પોઝિશન અથવા કંપની શોધો..."
+    "searchPlaceholder": "દવા, સોલ્ટ કમ્પોઝિશન અથવા કંપની શોધો...",
+    "clearSearchAria": "શોધ સાફ કરો",
+    "slaActiveSkus": "સક્રિય હોલસેલ SKUs",
+    "slaDirectMfg": "સીધા ઉત્પાદકો",
+    "slaFdcaVerified": "FDCA અને WHO-GMP ચકાસાયેલ",
+    "browseBrandTitle": "{{brand}} દ્વારા ઉત્પાદિત દવાઓ જુઓ",
+    "loadingBannersAria": "વિશેષ પ્રમોશનલ બેનર્સ લોડ થઈ રહ્યા છે",
+    "featuredBannersAria": "વિશેષ પ્રમોશનલ બેનર્સ",
+    "bannerAlt": "નિયાંશ ફાર્મા બેનર {{num}}"
   },
   "categories": {
     "title": "કેટેગરી મુજબ ખરીદી કરો",

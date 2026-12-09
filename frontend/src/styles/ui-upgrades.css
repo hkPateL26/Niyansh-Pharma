@@ -1623,6 +1623,32 @@ body.dark-theme.standalone-pwa .np-ios-statusbar-cap {
   }
 }
 
+/* Sticky catalog filter sidebar & sort/showing bar on public Products page */
+@media (min-width: 993px) {
+  .catalog-filter-sidebar {
+    position: sticky;
+    top: 108px;
+    align-self: start;
+    max-height: calc(100vh - 124px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .products-controls-bar {
+    position: sticky;
+    top: 108px;
+    z-index: 40;
+  }
+}
+
+@media (max-width: 992px) {
+  .products-controls-bar {
+    position: sticky;
+    top: 64px;
+    z-index: 40;
+  }
+}
+
 /* Mobile layout system (B2B + Admin) */
 @media (max-width: 768px) {
   /* 1. Horizontal page padding (12-16px) & long-text wrapping */

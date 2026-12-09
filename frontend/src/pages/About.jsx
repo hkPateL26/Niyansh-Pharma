@@ -501,7 +501,7 @@ function About() {
               <Link 
                 key={i} 
                 to={`/products?brand=${encodeURIComponent(b)}`}
-                title={`Browse medicines manufactured by ${b}`}
+                title={t('hero.browseBrandTitle', { brand: b })}
                 className="brand-pill-card"
               >
                 <span className="brand-pill-emblem">

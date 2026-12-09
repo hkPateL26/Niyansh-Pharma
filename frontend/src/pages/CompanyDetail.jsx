@@ -43,11 +43,11 @@ function CompanyDetail({ addToCart }) {
             setCompany(data.company);
             setProducts(data.products || []);
           } else {
-            setError(data.message || 'Company not found');
+            setError(data.message || t('companies.notFound', 'Company not found'));
           }
         }
       } catch (err) {
-        if (!isCancelled) setError('Failed to load company details: ' + err.message);
+        if (!isCancelled) setError(`${t('companies.failedToLoad', 'Failed to load company details')}: ` + err.message);
       } finally {
         if (!isCancelled) setLoading(false);
       }
@@ -410,7 +410,7 @@ function CompanyDetail({ addToCart }) {
                                 padding: '3px 8px',
                                 cursor: 'pointer'
                               }}
-                              title="Sign in to view wholesale PTR rate"
+                              title={t('products.loginPtrTitle', 'Sign in to view wholesale PTR rate')}
                             >
                               <Lock size={11} /> {t('products.loginForPtr', 'Login for PTR')}
                             </button>

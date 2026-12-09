@@ -44,7 +44,19 @@
     "noExactMatches": "कोई सटीक मिलान नहीं मिला",
     "noProductsDesc": "आपके सक्रिय फिल्टर से मेल खाने वाली कोई दवा नहीं मिली। फ़िल्टर रीसेट करने या खोज शब्द बदलने का प्रयास करें।",
     "searchCompaniesPlaceholder": "कंपनियां खोजें...",
-    "searchingWholesale": "थोक कैटलॉग में खोज रहे हैं..."
+    "searchingWholesale": "थोक कैटलॉग में खोज रहे हैं...",
+    "priceRangeFilterAria": "मूल्य सीमा फ़िल्टर",
+    "searchBrandsPlaceholder": "ब्रांड खोजें...",
+    "catalogFiltersTitle": "कैटलॉग फ़िल्टर",
+    "closeFiltersAria": "फ़िल्टर बंद करें",
+    "unableToLoad": "उत्पाद लोड करने में असमर्थ",
+    "showingRange": "{{total}} में से {{start}} - {{end}} दिखाया जा रहा है",
+    "viewDetailsTitle": "{{name}} का विवरण देखें",
+    "compShort": "कॉम्प:",
+    "loginPtrTitle": "होलसेल PTR दर देखने के लिए सत्यापित केमिस्ट के रूप में लॉगिन करें",
+    "decreaseQty": "मात्रा घटाएं",
+    "addAnotherBox": "एक और बॉक्स जोड़ें",
+    "whatsappEnquiryTitle": "डायरेक्ट WhatsApp ऑर्डर पूछताछ"
   },
   "productDetail": {
     "backToCatalog": "उत्पाद कैटलॉग पर वापस जाएं",
@@ -91,7 +103,13 @@
     "storageTitle": "भंडारण निर्देश",
     "packagingTitle": "पैकेजिंग विवरण",
     "warningsTitle": "महत्वपूर्ण सावधानियां और सुरक्षा चेतावनियां",
-    "medicalDisclaimer": "चिकित्सीय अस्वीकरण: दिखाई गई जानकारी केवल लाइसेंस प्राप्त फ़ार्मेसी और स्वास्थ्य सेवा संदर्भ के लिए है। हमेशा पंजीकृत चिकित्सक से परामर्श लें। स्वयं दवा न लें।"
+    "medicalDisclaimer": "चिकित्सीय अस्वीकरण: दिखाई गई जानकारी केवल लाइसेंस प्राप्त फ़ार्मेसी और स्वास्थ्य सेवा संदर्भ के लिए है। हमेशा पंजीकृत चिकित्सक से परामर्श लें। स्वयं दवा न लें।",
+    "copyLinkTitle": "उत्पाद लिंक कॉपी करें",
+    "packagingAlt": "{{name}} पैकेजिंग",
+    "noPhotoAria": "कोई फ़ोटो उपलब्ध नहीं है",
+    "viewPhotoAria": "फ़ोटो {{num}} देखें",
+    "thumbnailAlt": "थंबनेल {{num}}",
+    "orderQuantityAria": "ऑर्डर मात्रा"
   },
   "companies": {
     "title": "भागीदार फार्मास्युटिकल कंपनियां",
@@ -106,6 +124,11 @@
     "directProcurement": "१००% असली बैच वारंटी के साथ सीधी खरीद।",
     "allCompanies": "सभी कंपनियां और निर्माता",
     "noCompaniesFound": "कोई फार्मास्युटिकल कंपनी नहीं मिली",
-    "searchFilterHint": "आपके खोज मानदंडों से कोई कंपनी मेल नहीं खाती। फ़िल्टर या खोज शब्द हटाकर पुनः प्रयास करें।"
+    "searchFilterHint": "आपके खोज मानदंडों से कोई कंपनी मेल नहीं खाती। फ़िल्टर या खोज शब्द हटाकर पुनः प्रयास करें।",
+    "logoAlt": "{{name}} लोगो",
+    "verifiedPartnerTitle": "सत्यापित होलसेल साझेदार",
+    "visitWebsiteTitle": "आधिकारिक वेबसाइट पर जाएं",
+    "notFound": "कंपनी नहीं मिली",
+    "failedToLoad": "कंपनी विवरण लोड करने में विफल"
   }
 }

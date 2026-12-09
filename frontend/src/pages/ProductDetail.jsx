@@ -231,7 +231,7 @@ function ProductDetail({ addToCart }) {
               onClick={handleShare}
               className="btn btn-outline btn-sm"
               style={{ padding: '5px 12px', fontSize: '0.78rem', gap: '5px', borderRadius: '8px', backgroundColor: 'var(--bg-surface)', whiteSpace: 'nowrap' }}
-              title="Copy product link"
+              title={t('productDetail.copyLinkTitle', 'Copy product link')}
             >
               <Share2 size={13} /> {copied ? t('productDetail.linkCopied', 'Link Copied!') : t('productDetail.share', 'Share')}
             </button>
@@ -297,7 +297,7 @@ function ProductDetail({ addToCart }) {
               {currentPhoto ? (
                 <WatermarkedImage
                   src={currentPhoto}
-                  alt={`${product.name} packaging`}
+                  alt={t('productDetail.packagingAlt', { name: product.name })}
                   loading="lazy"
                   style={{
                     width: '100%',
@@ -327,7 +327,7 @@ function ProductDetail({ addToCart }) {
                     textAlign: 'center',
                     position: 'relative'
                   }}
-                  aria-label="No photograph available"
+                  aria-label={t('productDetail.noPhotoAria', 'No photograph available')}
                 >
                   <span style={{ position: 'absolute', top: '12px', left: '16px', fontSize: '1.4rem', fontWeight: '900', color: '#cbd5e1', fontStyle: 'italic', userSelect: 'none' }}>
                     Rx
@@ -397,11 +397,11 @@ function ProductDetail({ addToCart }) {
                       justifyContent: 'center',
                       overflow: 'hidden'
                     }}
-                    aria-label={`View photo ${idx + 1}`}
+                    aria-label={t('productDetail.viewPhotoAria', { num: idx + 1 })}
                   >
                     <WatermarkedImage
                       src={imgUrl}
-                      alt={`Thumbnail ${idx + 1}`}
+                      alt={t('productDetail.thumbnailAlt', { num: idx + 1 })}
                       loading="lazy"
                       compact
                       style={{ width: '100%', height: '100%', objectFit: 'contain' }}
@@ -645,7 +645,7 @@ function ProductDetail({ addToCart }) {
                           type="button"
                           onClick={() => setQuantity(Math.max(1, quantity - 1))}
                           style={{ width: '42px', height: '100%', backgroundColor: 'var(--bg-surface-alt)', border: 'none', cursor: 'pointer', fontSize: '1.2rem', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-dark)' }}
-                          aria-label="Decrease quantity"
+                          aria-label={t('products.decreaseQty', 'Decrease quantity')}
                         >
                           <Minus size={15} />
                         </button>
@@ -656,13 +656,13 @@ function ProductDetail({ addToCart }) {
                           onChange={(e) => setQuantity(Math.max(1, parseInt(e.target.value) || 1))}
                           style={{ width: '55px', height: '100%', textAlign: 'center', fontWeight: '800', fontSize: '1rem', border: 'none', outline: 'none', padding: 0, backgroundColor: 'var(--bg-input)', color: 'var(--text-dark)' }}
                           className="tabular-nums"
-                          aria-label="Order Quantity"
+                          aria-label={t('productDetail.orderQuantityAria', 'Order Quantity')}
                         />
                         <button 
                           type="button"
                           onClick={() => setQuantity(quantity + 1)}
                           style={{ width: '42px', height: '100%', backgroundColor: 'var(--bg-surface-alt)', border: 'none', cursor: 'pointer', fontSize: '1.2rem', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-dark)' }}
-                          aria-label="Increase quantity"
+                          aria-label={t('aiAssistant.increaseQty', 'Increase quantity')}
                         >
                           <Plus size={15} />
                         </button>
@@ -713,12 +713,12 @@ function ProductDetail({ addToCart }) {
                         <div>
                           <span>{t('productDetail.totalCartValue', 'Total Cart Value (PTR):')} </span>
                           <strong style={{ fontSize: '1rem', fontWeight: '800' }} className="tabular-nums">
-                            ₹{totalOrderValue.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                            {formatCurrency(totalOrderValue)}
                           </strong>
                         </div>
                         {hasMargin && (
                           <div style={{ fontSize: '0.8rem', color: '#047857', fontWeight: '700' }}>
-                            {t('productDetail.estProfit', 'Est. Chemist Profit:')} ₹{totalChemistProfit.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                            {t('productDetail.estProfit', 'Est. Chemist Profit:')} {formatCurrency(totalChemistProfit)}
                           </div>
                         )}
                       </>
@@ -727,7 +727,7 @@ function ProductDetail({ addToCart }) {
                         <div>
                           <span>{t('productDetail.estRetailValue', 'Estimated Retail Value (MRP):')} </span>
                           <strong style={{ fontSize: '1rem', fontWeight: '800' }} className="tabular-nums">
-                            ₹{totalRetailValue.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                            {formatCurrency(totalRetailValue)}
                           </strong>
                         </div>
                         <button

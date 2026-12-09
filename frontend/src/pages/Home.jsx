@@ -715,7 +715,7 @@ function Home({ addToCart }) {
                     <button
                       type="button"
                       onClick={() => setHeroSearch('')}
-                      aria-label="Clear search"
+                      aria-label={t('hero.clearSearchAria', 'Clear search')}
                       style={{ background: 'none', border: 'none', color: '#64748b', cursor: 'pointer', padding: '4px', display: 'flex', alignItems: 'center' }}
                     >
                       <X size={15} />
@@ -861,7 +861,7 @@ function Home({ addToCart }) {
                   <AnimatedCounter end={liveProductsCount} suffix="+" />
                 </div>
                 <div className="np-sla-label">{t('hero.statFormulationsLabel', 'Quality Formulations')}</div>
-                <span className="np-sla-sub">Active Wholesale SKUs</span>
+                <span className="np-sla-sub">{t('hero.slaActiveSkus', 'Active Wholesale SKUs')}</span>
               </div>
 
               <div className="np-sla-cell">
@@ -869,7 +869,7 @@ function Home({ addToCart }) {
                   <AnimatedCounter end={liveCompaniesCount} suffix="+" />
                 </div>
                 <div className="np-sla-label">{t('hero.statCompaniesLabel', 'Pharma Network')}</div>
-                <span className="np-sla-sub">Direct Manufacturers</span>
+                <span className="np-sla-sub">{t('hero.slaDirectMfg', 'Direct Manufacturers')}</span>
               </div>
 
               <div className="np-sla-cell">
@@ -877,7 +877,7 @@ function Home({ addToCart }) {
                   <AnimatedCounter end={100} suffix="%" />
                 </div>
                 <div className="np-sla-label">{t('hero.statSupplyChainLabel', 'Certified Supply Chain')}</div>
-                <span className="np-sla-sub">FDCA &amp; WHO-GMP Verified</span>
+                <span className="np-sla-sub">{t('hero.slaFdcaVerified', 'FDCA & WHO-GMP Verified')}</span>
               </div>
 
               <div className="np-sla-cell">
@@ -1116,7 +1116,7 @@ function Home({ addToCart }) {
                   <Link 
                     key={`t1-${i}`} 
                     to={`/products?brand=${encodeURIComponent(brand)}`}
-                    title={`Browse medicines manufactured by ${brand}`}
+                    title={t('hero.browseBrandTitle', { brand })}
                     className="brand-pill-card"
                   >
                     <span className="brand-pill-emblem">
@@ -1135,7 +1135,7 @@ function Home({ addToCart }) {
                   <Link 
                     key={`t2-${i}`} 
                     to={`/products?brand=${encodeURIComponent(brand)}`}
-                    title={`Browse medicines manufactured by ${brand}`}
+                    title={t('hero.browseBrandTitle', { brand })}
                     className="brand-pill-card"
                   >
                     <span className="brand-pill-emblem">

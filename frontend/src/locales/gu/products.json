@@ -44,7 +44,19 @@
     "noExactMatches": "કોઈ ચોક્કસ મેળ મળ્યો નથી",
     "noProductsDesc": "તમારા સક્રિય ફિલ્ટર્સ સાથે મેળ ખાતી કોઈ દવાઓ મળી નથી. ફિલ્ટર્સ રીસેટ કરવાનો અથવા શોધ શબ્દ બદલવાનો પ્રયાસ કરો.",
     "searchCompaniesPlaceholder": "કંપનીઓ શોધો...",
-    "searchingWholesale": "જથ્થાબંધ કૅટેલોગમાં શોધી રહ્યા છીએ..."
+    "searchingWholesale": "જથ્થાબંધ કૅટેલોગમાં શોધી રહ્યા છીએ...",
+    "priceRangeFilterAria": "કિંમત શ્રેણી ફિલ્ટર",
+    "searchBrandsPlaceholder": "બ્રાન્ડ્સ શોધો...",
+    "catalogFiltersTitle": "કેટલોગ ફિલ્ટર્સ",
+    "closeFiltersAria": "ફિલ્ટર્સ બંધ કરો",
+    "unableToLoad": "પ્રોડક્ટ્સ લોડ કરવામાં અસમર્થ",
+    "showingRange": "{{total}} માંથી {{start}} - {{end}} બતાવી રહ્યા છીએ",
+    "viewDetailsTitle": "{{name}} ની વિગતો જુઓ",
+    "compShort": "કમ્પો:",
+    "loginPtrTitle": "હોલસેલ PTR ભાવ જોવા માટે ચકાસાયેલ કેમિસ્ટ તરીકે લૉગિન કરો",
+    "decreaseQty": "જથ્થો ઘટાડો",
+    "addAnotherBox": "બીજું બોક્સ ઉમેરો",
+    "whatsappEnquiryTitle": "ડાયરેક્ટ WhatsApp ઓર્ડર પૂછપરછ"
   },
   "productDetail": {
     "backToCatalog": "પ્રોડક્ટ્સ કેટલોગ પર પાછા જાઓ",
@@ -91,7 +103,13 @@
     "storageTitle": "સંગ્રહ સૂચનાઓ",
     "packagingTitle": "પેકેજિંગ વિગતો",
     "warningsTitle": "મહત્વપૂર્ણ સાવચેતી અને સલામતી ચેતવણીઓ",
-    "medicalDisclaimer": "તબીબી સૂચના: દર્શાવેલ માહિતી માત્ર લાયસન્સ ધરાવતા ફાર્મસી અને હેલ્થકેર સંદર્ભ માટે છે. હંમેશા નોંધાયેલા તબીબી નિષ્ણાતની સલાહ લો. સ્વ-દવા ન કરો."
+    "medicalDisclaimer": "તબીબી સૂચના: દર્શાવેલ માહિતી માત્ર લાયસન્સ ધરાવતા ફાર્મસી અને હેલ્થકેર સંદર્ભ માટે છે. હંમેશા નોંધાયેલા તબીબી નિષ્ણાતની સલાહ લો. સ્વ-દવા ન કરો.",
+    "copyLinkTitle": "પ્રોડક્ટ લિંક કૉપિ કરો",
+    "packagingAlt": "{{name}} પેકેજિંગ",
+    "noPhotoAria": "ફોટો ઉપલબ્ધ નથી",
+    "viewPhotoAria": "ફોટો {{num}} જુઓ",
+    "thumbnailAlt": "થંબનેઇલ {{num}}",
+    "orderQuantityAria": "ઓર્ડર જથ્થો"
   },
   "companies": {
     "title": "પાર્ટનર ફાર્માસ્યુટિકલ કંપનીઓ",
@@ -106,6 +124,11 @@
     "directProcurement": "૧૦૦% અસલી બેચ વોરંટી સાથે સીધી ખરીદી.",
     "allCompanies": "બધી કંપનીઓ અને ઉત્પાદકો",
     "noCompaniesFound": "કોઈ ફાર્માસ્યુટિકલ કંપની મળી નથી",
-    "searchFilterHint": "તમારા શોધ માપદંડો સાથે કોઈ કંપની મેળ ખાતી નથી. ફિલ્ટર અથવા શોધ શબ્દ સાફ કરવાનો પ્રયાસ કરો."
+    "searchFilterHint": "તમારા શોધ માપદંડો સાથે કોઈ કંપની મેળ ખાતી નથી. ફિલ્ટર અથવા શોધ શબ્દ સાફ કરવાનો પ્રયાસ કરો.",
+    "logoAlt": "{{name}} લોગો",
+    "verifiedPartnerTitle": "ચકાસાયેલ હોલસેલ ભાગીદાર",
+    "visitWebsiteTitle": "સત્તાવાર વેબસાઇટની મુલાકાત લો",
+    "notFound": "કંપની મળી નથી",
+    "failedToLoad": "કંપનીની વિગતો લોડ કરવામાં નિષ્ફળ"
   }
 }

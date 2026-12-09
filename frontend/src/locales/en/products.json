@@ -44,7 +44,19 @@
     "noExactMatches": "No exact matches found",
     "noProductsDesc": "We couldn't find any medicines matching your active filters. Try resetting or adjusting your search term.",
     "searchCompaniesPlaceholder": "Search companies...",
-    "searchingWholesale": "Searching wholesale catalog..."
+    "searchingWholesale": "Searching wholesale catalog...",
+    "priceRangeFilterAria": "Price range filter",
+    "searchBrandsPlaceholder": "Search brands...",
+    "catalogFiltersTitle": "Catalog Filters",
+    "closeFiltersAria": "Close filters",
+    "unableToLoad": "Unable to load products",
+    "showingRange": "Showing {{start}} - {{end}} of {{total}}",
+    "viewDetailsTitle": "View details for {{name}}",
+    "compShort": "Comp:",
+    "loginPtrTitle": "Login as verified chemist to view Wholesale PTR Rate",
+    "decreaseQty": "Decrease quantity",
+    "addAnotherBox": "Add another box",
+    "whatsappEnquiryTitle": "Direct WhatsApp Order Enquiry"
   },
   "productDetail": {
     "backToCatalog": "Back to Products Catalog",
@@ -91,7 +103,13 @@
     "storageTitle": "Storage Instructions",
     "packagingTitle": "Packaging Details",
     "warningsTitle": "Important Precautions & Safety Warnings",
-    "medicalDisclaimer": "Medical Disclaimer: Information shown is for licensed pharmacy & healthcare reference only. Always consult a registered medical practitioner. Do not self-medicate."
+    "medicalDisclaimer": "Medical Disclaimer: Information shown is for licensed pharmacy & healthcare reference only. Always consult a registered medical practitioner. Do not self-medicate.",
+    "copyLinkTitle": "Copy product link",
+    "packagingAlt": "{{name}} packaging",
+    "noPhotoAria": "No photograph available",
+    "viewPhotoAria": "View photo {{num}}",
+    "thumbnailAlt": "Thumbnail {{num}}",
+    "orderQuantityAria": "Order Quantity"
   },
   "companies": {
     "title": "Partner Pharmaceutical Companies",
@@ -106,6 +124,11 @@
     "directProcurement": "Direct procurement with 100% authentic batch warranties.",
     "allCompanies": "All Companies & Manufacturers",
     "noCompaniesFound": "No pharmaceutical companies found",
-    "searchFilterHint": "No companies match your search criteria. Try clearing the filter or search keyword."
+    "searchFilterHint": "No companies match your search criteria. Try clearing the filter or search keyword.",
+    "logoAlt": "{{name}} logo",
+    "verifiedPartnerTitle": "Verified Wholesale Partner",
+    "visitWebsiteTitle": "Visit official website",
+    "notFound": "Company not found",
+    "failedToLoad": "Failed to load company details"
   }
 }

@@ -8408,8 +8408,14 @@ function Admin() {
                   </div>
                   </div>
 
-                  {/* Empty State */}
-                  {filteredProducts.length === 0 ? (
+                  {/* Loading Skeleton State (initial load & manual refresh) */}
+                  {isLoading ? (
+                    <SkeletonLoader
+                      variant={productViewMode === 'grid' ? 'cards' : 'admin-table'}
+                      rows={8}
+                      count={8}
+                    />
+                  ) : filteredProducts.length === 0 ? (
                     <div className="card" style={{ padding: '60px 20px', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '15px' }}>
                       <div style={{ width: '60px', height: '60px', borderRadius: '50%', backgroundColor: '#f1f5f9', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-light)' }}>
                         <Package size={30} />

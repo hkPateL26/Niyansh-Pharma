@@ -43,7 +43,7 @@ const CATEGORIES = [
 ];
 
 function NewsFeed() {
-  const { t } = useLanguage();
+  const { t, formatDate } = useLanguage();
   const [news, setNews] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -79,7 +79,7 @@ function NewsFeed() {
       }
     } catch (err) {
       console.error('Could not fetch news from server:', err.message);
-      setError('Unable to load latest news and schemes right now.');
+      setError(t('news.loadError', 'Unable to load latest news and schemes right now.'));
       setNews([]);
     } finally {
       if (!isSilent) setLoading(false);
@@ -211,7 +211,7 @@ function NewsFeed() {
         isExpired: true, 
         badgeBg: '#fee2e2', 
         badgeColor: '#991b1b',
-        dateText: expiry.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
+        dateText: formatDate(expiry)
       };
     }
     if (diffDays === 0) {
@@ -220,7 +220,7 @@ function NewsFeed() {
         isUrgent: true, 
         badgeBg: '#fef2f2', 
         badgeColor: '#dc2626',
-        dateText: expiry.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
+        dateText: formatDate(expiry)
       };
     }
     if (diffDays === 1) {
@@ -229,7 +229,7 @@ function NewsFeed() {
         isUrgent: true, 
         badgeBg: '#fff7ed', 
         badgeColor: '#c2410c',
-        dateText: expiry.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
+        dateText: formatDate(expiry)
       };
     }
     if (diffDays <= 7) {
@@ -238,7 +238,7 @@ function NewsFeed() {
         isUrgent: true, 
         badgeBg: '#fff7ed', 
         badgeColor: '#c2410c',
-        dateText: expiry.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
+        dateText: formatDate(expiry)
       };
     }
     return { 
@@ -246,14 +246,14 @@ function NewsFeed() {
       isUrgent: false, 
       badgeBg: '#ecfdf5', 
       badgeColor: '#065f46',
-      dateText: expiry.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
+      dateText: formatDate(expiry)
     };
   };
 
   const handleShareWhatsApp = (newsItem) => {
     if (!newsItem) return;
     const expiryText = newsItem.expiryDate 
-      ? new Date(newsItem.expiryDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
+      ? formatDate(newsItem.expiryDate)
       : 'Ongoing Scheme';
 
     const message = `*NIYANSH PHARMA - ${newsItem.category.toUpperCase()}*\n\n` +
@@ -589,16 +589,16 @@ function NewsFeed() {
                     cursor: 'pointer'
                   }}
                 >
-                  <option value="newest">Newest First</option>
-                  <option value="priority">High Priority First</option>
-                  <option value="expiry">Expiring Soonest</option>
+                  <option value="newest">{t('news.sortNewest', 'Newest First')}</option>
+                  <option value="priority">{t('news.sortPriority', 'High Priority First')}</option>
+                  <option value="expiry">{t('news.sortExpiry', 'Expiring Soonest')}</option>
                 </select>
               </div>
 
               {/* Refresh / Reset Button */}
               <button
                 onClick={resetFilters}
-                title="Reset All Filters"
+                title={t('news.resetFiltersTitle', 'Reset All Filters')}
                 style={{
                   display: 'flex',
                   alignItems: 'center',
@@ -845,13 +845,13 @@ function NewsFeed() {
                       <span style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
                         <Calendar size={12} />
                         {item.createdAt 
-                          ? `Posted ${new Date(item.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}`
-                          : 'Recent Update'}
+                          ? t('news.postedOn', { date: formatDate(item.createdAt, { day: 'numeric', month: 'short' }) })
+                          : t('news.recentUpdate', 'Recent Update')}
                       </span>
 
                       {item.expiryDate && (
                         <span>
-                          Valid until: <strong>{new Date(item.expiryDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}</strong>
+                          {t('news.validUntil', 'Valid until:')} <strong>{formatDate(item.expiryDate)}</strong>
                         </span>
                       )}
                     </div>
@@ -877,10 +877,10 @@ function NewsFeed() {
                           boxShadow: '0 2px 8px rgba(37, 211, 102, 0.25)',
                           transition: 'var(--transition-smooth)'
                         }}
-                        title="Share on WhatsApp or Order this scheme"
+                        title={t('news.shareWhatsappTitle', 'Share on WhatsApp or Order this scheme')}
                       >
                         <MessageSquare size={15} />
-                        <span>Order / WhatsApp</span>
+                        <span>{t('news.orderWhatsappBtn', 'Order / WhatsApp')}</span>
                       </button>
 
                       {/* Copy Details */}
@@ -899,7 +899,7 @@ function NewsFeed() {
                           alignItems: 'center',
                           justifyContent: 'center'
                         }}
-                        title="Copy Announcement Details"
+                        title={t('news.copyDetailsTitle', 'Copy Announcement Details')}
                       >
                         {isCopied ? <Check size={16} /> : <Copy size={16} />}
                       </button>
@@ -920,7 +920,7 @@ function NewsFeed() {
                           alignItems: 'center',
                           justifyContent: 'center'
                         }}
-                        title="View Full Details"
+                        title={t('news.viewFullDetailsTitle', 'View Full Details')}
                       >
                         <Info size={16} />
                       </button>
@@ -1090,7 +1090,7 @@ function NewsFeed() {
                       }}
                     >
                       <Calendar size={13} />
-                      Valid till {new Date(activeModalNews.expiryDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
+                      {t('news.validTill', { date: formatDate(activeModalNews.expiryDate) })}
                     </span>
                   )}
                 </div>
@@ -1179,7 +1179,7 @@ function NewsFeed() {
 
               {/* Order instructions */}
               <div style={{ fontSize: '0.88rem', color: 'var(--text-medium)', marginBottom: '25px', lineHeight: '1.5' }}>
-                <strong>Order Instruction:</strong> Click the WhatsApp button below to instantly book with our wholesale logistics dispatch desk. Please mention your pharmacy name and DL number.
+                <strong>{t('news.orderInstructionLabel', 'Order Instruction:')}</strong> {t('news.orderInstructionBody', 'Click the WhatsApp button below to instantly book with our wholesale logistics dispatch desk. Please mention your pharmacy name and DL number.')}
               </div>
 
               {/* Action Buttons */}

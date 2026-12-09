@@ -466,7 +466,7 @@ function Supplier() {
                         type="button"
                         onClick={handleRemovePortfolio}
                         style={{ background: 'none', border: 'none', color: '#dc2626', cursor: 'pointer', fontWeight: '700', padding: '2px 6px' }}
-                        title="Remove file"
+                        title={t('supplier.removeFileTitle', 'Remove file')}
                       >
                         ✕
                       </button>

@@ -570,7 +570,7 @@ function Products({ addToCart, searchTerm, setSearchTerm }) {
           value={maxPrice}
           onChange={handlePriceChange}
           style={{ width: '100%', accentColor: 'var(--primary-blue)', cursor: 'pointer' }}
-          aria-label="Price range filter"
+          aria-label={t('products.priceRangeFilterAria', 'Price range filter')}
         />
         <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.75rem', color: 'var(--text-light)', marginTop: '4px' }}>
           <span>₹0</span>
@@ -588,7 +588,7 @@ function Products({ addToCart, searchTerm, setSearchTerm }) {
           <Search size={13} style={{ position: 'absolute', left: '8px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-light)' }} />
           <input
             type="text"
-            placeholder="Search brands..."
+            placeholder={t('products.searchBrandsPlaceholder', 'Search brands...')}
             value={brandSearchTerm}
             onChange={(e) => setBrandSearchTerm(e.target.value)}
             style={{
@@ -657,7 +657,7 @@ function Products({ addToCart, searchTerm, setSearchTerm }) {
                 <div className="np-vaul-handle-wrap">
                   <div className="np-vaul-handle" />
                 </div>
-                <Drawer.Title className="np-sr-only">Catalog Filters</Drawer.Title>
+                <Drawer.Title className="np-sr-only">{t('products.catalogFiltersTitle', 'Catalog Filters')}</Drawer.Title>
                 <Drawer.Description className="np-sr-only">
                   Filter medicines by category, company, brand, price, and dosage form
                 </Drawer.Description>
@@ -678,7 +678,7 @@ function Products({ addToCart, searchTerm, setSearchTerm }) {
                       type="button"
                       onClick={() => setShowMobileFilters(false)}
                       style={{ width: '34px', height: '34px', minHeight: '34px', borderRadius: '50%', background: 'var(--bg-surface-alt)', border: '1px solid var(--border-light)', cursor: 'pointer', color: 'var(--text-medium)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
-                      aria-label="Close filters"
+                      aria-label={t('products.closeFiltersAria', 'Close filters')}
                     >
                       <X size={18} />
                     </button>
@@ -727,7 +727,7 @@ function Products({ addToCart, searchTerm, setSearchTerm }) {
         <main style={{ display: 'flex', flexDirection: 'column', gap: '16px', minWidth: 0 }}>
           
           {/* Controls Bar */}
-          <div className="card" style={{ padding: '14px 18px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
+          <div className="card products-controls-bar" style={{ padding: '14px 18px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
               <button 
                 type="button"
@@ -825,7 +825,7 @@ function Products({ addToCart, searchTerm, setSearchTerm }) {
           ) : fetchError && products.length === 0 ? (
             <div className="card" style={{ padding: '70px 20px', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '15px' }}>
               <RefreshCcw size={44} color="var(--primary-blue)" />
-              <h3 style={{ fontSize: '1.2rem', color: 'var(--text-dark)' }}>Unable to Load Product Catalog</h3>
+              <h3 style={{ fontSize: '1.2rem', color: 'var(--text-dark)' }}>{t('products.unableToLoad', 'Unable to Load Product Catalog')}</h3>
               <p style={{ color: 'var(--text-medium)', maxWidth: '440px', fontSize: '0.9rem' }}>
                 The product server is temporarily unreachable. Your catalog is safe — please retry connecting.
               </p>

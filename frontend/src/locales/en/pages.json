@@ -60,7 +60,8 @@
     "messageLabel": "Medicines List / Message",
     "submitButton": "Send Wholesale Inquiry",
     "emergencyNotice": "For critical hospital emergency ICU injectables, call our priority hotline directly.",
-    "successMsg": "Thank you for contacting Niyansh Pharma. We have received your query and will reply within 24 hours."
+    "successMsg": "Thank you for contacting Niyansh Pharma. We have received your query and will reply within 24 hours.",
+    "mapTitle": "Niyansh Pharma Location Map"
   },
   "services": {
     "manufacturingTitle": "Third-Party Contract Manufacturing",
@@ -152,7 +153,8 @@
     "notesLabel": "Formulation Portfolio Details / Message",
     "submitBtn": "Register as Supplier",
     "submittingBtn": "Registering...",
-    "successNotice": "Supplier registration received. Our procurement team will review your portfolio and initiate onboarding."
+    "successNotice": "Supplier registration received. Our procurement team will review your portfolio and initiate onboarding.",
+    "removeFileTitle": "Remove file"
   },
   "career": {
     "title": "Careers at Niyansh Pharma",
@@ -197,7 +199,7 @@
     "priceUpdates": "Price Revisions",
     "notices": "Notices & Compliance",
     "searchPlaceholder": "Search bulletins by medicine or manufacturer...",
-    "validTill": "Valid till:",
+    "validTill": "Valid till {{date}}",
     "shareWhatsApp": "Share on WhatsApp",
     "copyLink": "Copy Link",
     "linkCopied": "Link copied to clipboard!",
@@ -219,6 +221,19 @@
     "howToClaim": "How to Claim this Scheme",
     "liveSchemes": "Live Trade Schemes & Margin Alerts",
     "specialSchemeActive": "Special Trade Scheme Active",
-    "specialSchemeDesc": "Avail bonus boxes and extra margins on bulk purchases across Saurashtra."
+    "specialSchemeDesc": "Avail bonus boxes and extra margins on bulk purchases across Saurashtra.",
+    "loadError": "Unable to load latest news and schemes right now.",
+    "sortNewest": "Newest First",
+    "sortPriority": "High Priority First",
+    "sortExpiry": "Expiring Soonest",
+    "resetFiltersTitle": "Reset All Filters",
+    "postedOn": "Posted {{date}}",
+    "validUntil": "Valid until:",
+    "shareWhatsappTitle": "Share on WhatsApp or Order this scheme",
+    "orderWhatsappBtn": "Order / WhatsApp",
+    "copyDetailsTitle": "Copy Announcement Details",
+    "viewFullDetailsTitle": "View Full Details",
+    "orderInstructionLabel": "Order Instruction:",
+    "orderInstructionBody": "Click the WhatsApp button below or mention this scheme in your Quick Order."
   }
 }

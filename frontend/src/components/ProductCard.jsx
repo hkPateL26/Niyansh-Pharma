@@ -178,7 +178,7 @@ function ProductCard({ product, addToCart }) {
           boxSizing: 'border-box',
           border: '1px solid var(--border-light)'
         }}
-        title={`View details for ${product.name}`}
+        title={t('products.viewDetailsTitle', { name: product.name })}
       >
         {hasValidImage && !imgError ? (
           <WatermarkedImage
@@ -440,7 +440,7 @@ function ProductCard({ product, addToCart }) {
           title={cleanComposition} 
         >
           {cleanComposition ? (
-            <span>Comp: <em style={{ color: 'var(--text-medium)', fontStyle: 'normal' }}>{cleanComposition}</em></span>
+            <span>{t('products.compShort', 'Comp:')} <em style={{ color: 'var(--text-medium)', fontStyle: 'normal' }}>{cleanComposition}</em></span>
           ) : (
             <span style={{ visibility: 'hidden' }}>&nbsp;</span>
           )}
@@ -564,7 +564,7 @@ function ProductCard({ product, addToCart }) {
                     overflow: 'hidden',
                     textOverflow: 'ellipsis'
                   }}
-                  title="Login as verified chemist to view Wholesale PTR Rate"
+                  title={t('products.loginPtrTitle', 'Login as verified chemist to view Wholesale PTR Rate')}
                 >
                   <Lock size={11} color="var(--primary-blue)" style={{ flexShrink: 0 }} />
                   <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t('products.loginForPtr', 'Login for PTR Rate')}</span>
@@ -610,8 +610,8 @@ function ProductCard({ product, addToCart }) {
                 backgroundColor: '#ffffff', color: '#047857', border: '1px solid #a7f3d0', 
                 display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', padding: 0
               }}
-              title="Decrease quantity"
-              aria-label="Decrease quantity"
+              title={t('products.decreaseQty', 'Decrease quantity')}
+              aria-label={t('products.decreaseQty', 'Decrease quantity')}
             >
               <Minus size={12} />
             </button>
@@ -626,8 +626,8 @@ function ProductCard({ product, addToCart }) {
                 backgroundColor: '#059669', color: '#ffffff', border: 'none', 
                 display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', padding: 0
               }}
-              title="Add another box"
-              aria-label="Add another box"
+              title={t('products.addAnotherBox', 'Add another box')}
+              aria-label={t('products.addAnotherBox', 'Add another box')}
             >
               <Plus size={12} />
             </button>
@@ -681,7 +681,7 @@ function ProductCard({ product, addToCart }) {
             justifyContent: 'center',
             gap: '4px'
           }}
-          title="Direct WhatsApp Order Enquiry"
+          title={t('products.whatsappEnquiryTitle', 'Direct WhatsApp Order Enquiry')}
         >
           <MessageCircle size={13} />
           <span>{t('common.whatsapp', 'WhatsApp')}</span>

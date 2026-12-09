@@ -6,6 +6,7 @@ import Autoplay from 'embla-carousel-autoplay';
 import Fade from 'embla-carousel-fade';
 import { ArrowRight, ShieldCheck } from 'lucide-react';
 import { HERO_EASE_OUT } from './HeroKineticText';
+import { useLanguage } from '../context/LanguageContext';
 
 const SLIDE_DELAY_MS = 4600;
 
@@ -16,6 +17,7 @@ export default function HeroSlider({
   showOverlay = true,
   onSlideChange = null,
 }) {
+  const { t } = useLanguage();
   const activeSlides = useMemo(
     () =>
       Array.isArray(slides)
@@ -110,7 +112,7 @@ export default function HeroSlider({
     );
     if (embedded) return loaderShell;
     return (
-      <section className="np-hero-slider-section" aria-label="Loading Featured Promotional Banners">
+      <section className="np-hero-slider-section" aria-label={t('hero.loadingBannersAria', 'Loading Featured Promotional Banners')}>
         <div className="container">{loaderShell}</div>
       </section>
     );
@@ -121,7 +123,7 @@ export default function HeroSlider({
   const sliderShell = (
     <div
       className={`np-hero-slider-shell ${embedded ? 'np-hero-slider-embedded' : ''}`}
-      aria-label="Featured Promotional Banners"
+      aria-label={t('hero.featuredBannersAria', 'Featured Promotional Banners')}
     >
       <div className="np-embla-viewport" ref={emblaRef}>
         <div className="np-embla-container">
@@ -154,7 +156,7 @@ export default function HeroSlider({
                 {/* Foreground Photo */}
                 <img
                   src={slide.image}
-                  alt={slide.title || `Niyansh Pharma Banner ${idx + 1}`}
+                  alt={slide.title || t('hero.bannerAlt', { num: idx + 1 })}
                   className={isCover ? 'np-slide-fg-cover' : 'np-slide-fg-fit'}
                   loading="eager"
                   decoding="async"
@@ -230,7 +232,7 @@ export default function HeroSlider({
   if (embedded) return sliderShell;
 
   return (
-    <section className="np-hero-slider-section" aria-label="Featured Promotional Banners">
+    <section className="np-hero-slider-section" aria-label={t('hero.featuredBannersAria', 'Featured Promotional Banners')}>
       <div className="container">{sliderShell}</div>
     </section>
   );

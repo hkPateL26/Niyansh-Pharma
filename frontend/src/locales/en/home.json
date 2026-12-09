@@ -21,7 +21,15 @@
     "statDispatchLabel": "Dispatch in Saurashtra",
     "callWholesaleDesk": "Call Wholesale Desk:",
     "featuredBrands": "Featured Brands",
-    "searchPlaceholder": "Search medicine, salt composition, or company..."
+    "searchPlaceholder": "Search medicine, salt composition, or company...",
+    "clearSearchAria": "Clear search",
+    "slaActiveSkus": "Active Wholesale SKUs",
+    "slaDirectMfg": "Direct Manufacturers",
+    "slaFdcaVerified": "FDCA & WHO-GMP Verified",
+    "browseBrandTitle": "Browse medicines manufactured by {{brand}}",
+    "loadingBannersAria": "Loading Featured Promotional Banners",
+    "featuredBannersAria": "Featured Promotional Banners",
+    "bannerAlt": "Niyansh Pharma Banner {{num}}"
   },
   "categories": {
     "title": "Shop By Category",
