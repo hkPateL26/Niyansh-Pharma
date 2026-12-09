@@ -9473,20 +9473,20 @@ function Admin() {
                       gap: '15px',
                     }}
                   >
-                    <h2 style={{ fontSize: '1.6rem', color: 'var(--primary-blue)', margin: 0 }}>Contact Us &amp; General Enquiries</h2>
+                    <h2 style={{ fontSize: '1.6rem', color: 'var(--primary-blue)', margin: 0 }}>{t('admin.enquiriesTab.title', 'Contact Us & General Enquiries')}</h2>
                     
                     {/* Filters */}
                     <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                      <span style={{ fontSize: '0.9rem', color: 'var(--text-medium)' }}>Filter Type:</span>
+                      <span style={{ fontSize: '0.9rem', color: 'var(--text-medium)' }}>{t('admin.enquiriesTab.filterType', 'Filter Type:')}</span>
                       <select 
                         value={enquiryFilter} 
                         onChange={(e) => setEnquiryFilter(e.target.value)}
                         style={{ padding: '8px 12px', borderRadius: '6px', border: '1px solid var(--border-light)', fontSize: '0.9rem', backgroundColor: 'var(--bg-input, #fff)', color: 'var(--text-dark)' }}
                       >
-                        <option value="All">All Contact &amp; Quotes</option>
-                        <option value="General Enquiry">Contact Us Form</option>
-                        <option value="Cart Quote">Quote Carts</option>
-                        <option value="Newsletter">Trade Bulletins</option>
+                        <option value="All">{t('admin.enquiriesTab.allContactQuotes', 'All Contact & Quotes')}</option>
+                        <option value="General Enquiry">{t('admin.enquiriesTab.contactUsForm', 'Contact Us Form')}</option>
+                        <option value="Cart Quote">{t('admin.enquiriesTab.quoteCarts', 'Quote Carts')}</option>
+                        <option value="Newsletter">{t('admin.enquiriesTab.tradeBulletins', 'Trade Bulletins')}</option>
                       </select>
                     </div>
                   </div>
@@ -9566,7 +9566,7 @@ function Admin() {
                                 <button 
                                   onClick={() => handleRequestDeleteEnquiry(enq._id, enq.name || enq.phone)} 
                                   style={{ color: '#ef4444', background: 'none', border: 'none', cursor: 'pointer' }}
-                                  aria-label="Delete enquiry"
+                                  aria-label={t('admin.enquiriesTab.deleteEnquiryAria', 'Delete enquiry')}
                                 >
                                   <Trash2 size={16} />
                                 </button>
@@ -9582,7 +9582,7 @@ function Admin() {
                               {enq.address && <div>Address: <span style={{ color: 'var(--text-medium)' }}>{enq.address}</span></div>}
                             </div>
                             <div style={{ borderLeft: '2px solid #f1f5f9', paddingLeft: '20px', minWidth: 0 }}>
-                              <strong style={{ fontSize: '0.85rem', display: 'block', marginBottom: '5px' }}>Message details / Requirements:</strong>
+                              <strong style={{ fontSize: '0.85rem', display: 'block', marginBottom: '5px' }}>{t('admin.enquiriesTab.messageDetailsLabel', 'Message details / Requirements:')}</strong>
                               <p style={{ fontSize: '0.9rem', color: 'var(--text-medium)', whiteSpace: 'pre-line', lineHeight: '1.5', overflowWrap: 'anywhere' }}>
                                 {String(enq.message || '')
                                   .split('\n')
@@ -9602,7 +9602,7 @@ function Admin() {
                           {/* Row 3: Items list if quote cart */}
                           {enq.type === 'Cart Quote' && enq.items && enq.items.length > 0 && (
                             <div style={{ marginTop: '10px', padding: '15px', backgroundColor: '#f8fafc', borderRadius: '8px', border: '1px solid var(--border-light)' }}>
-                              <strong style={{ fontSize: '0.85rem', display: 'block', marginBottom: '10px' }}>Requested Wholesale Quote Items:</strong>
+                              <strong style={{ fontSize: '0.85rem', display: 'block', marginBottom: '10px' }}>{t('admin.enquiriesTab.requestedItemsLabel', 'Requested Wholesale Quote Items:')}</strong>
                               <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px' }}>
                                 {enq.items.map((item, idx) => (
                                   <div key={idx} style={{ padding: '8px 12px', backgroundColor: '#fff', border: '1px solid #cbd5e1', borderRadius: '6px', fontSize: '0.85rem' }}>
@@ -9611,7 +9611,7 @@ function Admin() {
                                         <strong>{item.product.name}</strong> ({item.product.brand}) • <span style={{ color: 'var(--primary-blue)', fontWeight: '600' }}>Qty: {item.quantity}</span>
                                       </span>
                                     ) : (
-                                      <span style={{ color: 'var(--text-light)' }}>Product details deleted</span>
+                                      <span style={{ color: 'var(--text-light)' }}>{t('admin.enquiriesTab.productDeleted', 'Product details deleted')}</span>
                                     )}
                                   </div>
                                 ))}
@@ -9656,7 +9656,7 @@ function Admin() {
                   ========================================== */}
               {activeTab === 'careers' && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-                  <h2 style={{ fontSize: '1.6rem', color: 'var(--primary-blue)', margin: 0 }}>Job Applicants</h2>
+                  <h2 style={{ fontSize: '1.6rem', color: 'var(--primary-blue)', margin: 0 }}>{t('admin.careersTab.title', 'Job Applicants')}</h2>
 
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '15px' }}>
                     {careers.length === 0 ? (
@@ -9697,7 +9697,7 @@ function Admin() {
                               <button 
                                 onClick={() => handleRequestDeleteCareer(app._id, app.fullName || app.position)} 
                                 style={{ color: '#ef4444', background: 'none', border: 'none', cursor: 'pointer' }}
-                                aria-label="Delete career"
+                                aria-label={t('admin.careersTab.deleteCareerAria', 'Delete career')}
                               >
                                 <Trash2 size={16} />
                               </button>
@@ -9722,7 +9722,7 @@ function Admin() {
                               )}
                             </div>
                             <div style={{ borderLeft: '2px solid #f1f5f9', paddingLeft: '20px' }}>
-                              <strong style={{ fontSize: '0.85rem', display: 'block', marginBottom: '5px' }}>Cover Letter / Why hire:</strong>
+                              <strong style={{ fontSize: '0.85rem', display: 'block', marginBottom: '5px' }}>{t('admin.careersTab.coverLetterLabel', 'Cover Letter / Why hire:')}</strong>
                               <p style={{ fontSize: '0.9rem', color: 'var(--text-medium)', whiteSpace: 'pre-line', lineHeight: '1.5' }}>
                                 {app.coverLetter || 'No cover letter provided.'}
                               </p>
@@ -9771,7 +9771,7 @@ function Admin() {
                   {contactSaveSuccess && (
                     <div style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '12px 18px', backgroundColor: '#f0fdf4', border: '1px solid #bbf7d0', borderRadius: '8px', color: '#166534', fontSize: '0.92rem', fontWeight: '600' }} role="status">
                       <CheckCircle2 size={18} color="#16a34a" />
-                      <span>Contact & Wholesale Hub coordinates successfully updated and published to the live public website!</span>
+                      <span>{t('admin.contactTab.updatedNotice', 'Contact & Wholesale Hub coordinates successfully updated and published to the live public website!')}</span>
                     </div>
                   )}
 
@@ -9787,7 +9787,7 @@ function Admin() {
                     {/* Left: Settings Form */}
                     <form onSubmit={handleSaveContactSettings} className="card" style={{ padding: '24px', display: 'flex', flexDirection: 'column', gap: '18px' }}>
                       <h3 style={{ fontSize: '1.15rem', color: 'var(--text-dark)', margin: 0, paddingBottom: '12px', borderBottom: '1px solid var(--border-light)', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                        <span>Wholesale Dispatch Desk Settings</span>
+                        <span>{t('admin.contactTab.deskSettingsTitle', 'Wholesale Dispatch Desk Settings')}</span>
                       </h3>
 
                       {/* 1. Hub Physical Address */}
@@ -9802,15 +9802,15 @@ function Admin() {
                           value={contactSettings.hubAddress}
                           onChange={(e) => setContactSettings(prev => ({ ...prev, hubAddress: e.target.value }))}
                           style={{ padding: '10px 12px', border: '1px solid #cbd5e1', borderRadius: '8px', fontSize: '0.9rem', resize: 'vertical' }}
-                          placeholder="Enter complete hub building, street, landmark, city, state and PIN..."
+                          placeholder={t('admin.contactTab.addressPlaceholder', 'Enter complete hub building, street, landmark, city, state and PIN...')}
                         />
                       </div>
 
-                      {/* 2. Direct Calling Numbers */}
+                      {/* 2. {t('admin.contactTab.directCallingTitle', 'Direct Calling')} Numbers */}
                       <div className="np-responsive-2col" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px' }}>
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
                           <label htmlFor="phone-primary" style={{ fontSize: '0.88rem', fontWeight: '600', color: 'var(--text-dark)' }}>
-                            Direct Calling - Line 1 (Primary) <span style={{ color: '#ef4444', fontWeight: 'bold' }}>*</span>
+                            {t('admin.contactTab.directCallingTitle', 'Direct Calling')} - Line 1 (Primary) <span style={{ color: '#ef4444', fontWeight: 'bold' }}>*</span>
                           </label>
                           <input
                             id="phone-primary"
@@ -9825,7 +9825,7 @@ function Admin() {
 
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
                           <label htmlFor="phone-secondary" style={{ fontSize: '0.88rem', fontWeight: '600', color: 'var(--text-dark)' }}>
-                            Direct Calling - Line 2 (Slash / Number)
+                            {t('admin.contactTab.directCallingTitle', 'Direct Calling')} - Line 2 (Slash / Number)
                           </label>
                           <input
                             id="phone-secondary"
@@ -9838,7 +9838,7 @@ function Admin() {
                         </div>
                       </div>
 
-                      {/* 3. Email Address */}
+                      {/* 3. {t('admin.contactTab.emailAddressTitle', 'Email Address')} */}
                       <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
                         <label htmlFor="contact-email-setting" style={{ fontSize: '0.88rem', fontWeight: '600', color: 'var(--text-dark)' }}>
                           Wholesale Inquiry Email <span style={{ color: '#ef4444', fontWeight: 'bold' }}>*</span>
@@ -9854,7 +9854,7 @@ function Admin() {
                         />
                       </div>
 
-                      {/* 4. Business Hours & Working Days */}
+                      {/* 4. {t('admin.contactTab.businessHoursTitle', 'Business Hours')} & Working Days */}
                       <div className="np-form-row" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px' }}>
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
                           <label htmlFor="working-hours" style={{ fontSize: '0.88rem', fontWeight: '600', color: 'var(--text-dark)' }}>
@@ -9977,20 +9977,20 @@ function Admin() {
                               <MapPin size={20} />
                             </div>
                             <div>
-                              <div style={{ fontSize: '0.95rem', fontWeight: '700', color: 'var(--text-dark)', marginBottom: '3px' }}>Wholesale Hub Address</div>
+                              <div style={{ fontSize: '0.95rem', fontWeight: '700', color: 'var(--text-dark)', marginBottom: '3px' }}>{t('admin.contactTab.hubAddressTitle', 'Wholesale Hub Address')}</div>
                               <p style={{ color: 'var(--text-medium)', fontSize: '0.88rem', lineHeight: '1.5', margin: 0 }}>
                                 {contactSettings.hubAddress || 'Block no. 52B, Panchayat Nagar-3, Ram Park Main Road, University Rd, Rajkot, Gujarat - 360005.'}
                               </p>
                             </div>
                           </div>
 
-                          {/* Direct Calling */}
+                          {/* {t('admin.contactTab.directCallingTitle', 'Direct Calling')} */}
                           <div style={{ display: 'flex', gap: '14px', alignItems: 'flex-start' }}>
                             <div style={{ backgroundColor: 'rgba(12, 61, 108, 0.08)', padding: '10px', borderRadius: '10px', color: 'var(--primary-blue)', display: 'flex', flexShrink: 0 }}>
                               <Phone size={20} />
                             </div>
                             <div>
-                              <div style={{ fontSize: '0.95rem', fontWeight: '700', color: 'var(--text-dark)', marginBottom: '3px' }}>Direct Calling</div>
+                              <div style={{ fontSize: '0.95rem', fontWeight: '700', color: 'var(--text-dark)', marginBottom: '3px' }}>{t('admin.contactTab.directCallingTitle', 'Direct Calling')}</div>
                               <div style={{ color: 'var(--text-dark)', fontSize: '0.95rem', fontWeight: '700', display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
                                 <span style={{ color: 'var(--primary-blue)' }}>{contactSettings.primaryPhone || '+91 99099 23130'}</span>
                                 {contactSettings.secondaryPhone && (
@@ -10003,26 +10003,26 @@ function Admin() {
                             </div>
                           </div>
 
-                          {/* Email Address */}
+                          {/* {t('admin.contactTab.emailAddressTitle', 'Email Address')} */}
                           <div style={{ display: 'flex', gap: '14px', alignItems: 'flex-start' }}>
                             <div style={{ backgroundColor: 'rgba(12, 61, 108, 0.08)', padding: '10px', borderRadius: '10px', color: 'var(--primary-blue)', display: 'flex', flexShrink: 0 }}>
                               <Mail size={20} />
                             </div>
                             <div>
-                              <div style={{ fontSize: '0.95rem', fontWeight: '700', color: 'var(--text-dark)', marginBottom: '3px' }}>Email Address</div>
+                              <div style={{ fontSize: '0.95rem', fontWeight: '700', color: 'var(--text-dark)', marginBottom: '3px' }}>{t('admin.contactTab.emailAddressTitle', 'Email Address')}</div>
                               <div style={{ color: 'var(--primary-blue)', fontWeight: '600', fontSize: '0.9rem' }}>
                                 {contactSettings.email || 'info@niyanshpharma.com'}
                               </div>
                             </div>
                           </div>
 
-                          {/* Business Hours */}
+                          {/* {t('admin.contactTab.businessHoursTitle', 'Business Hours')} */}
                           <div style={{ display: 'flex', gap: '14px', alignItems: 'flex-start' }}>
                             <div style={{ backgroundColor: 'rgba(12, 61, 108, 0.08)', padding: '10px', borderRadius: '10px', color: 'var(--primary-blue)', display: 'flex', flexShrink: 0 }}>
                               <Clock size={20} />
                             </div>
                             <div>
-                              <div style={{ fontSize: '0.95rem', fontWeight: '700', color: 'var(--text-dark)', marginBottom: '6px' }}>Business Hours</div>
+                              <div style={{ fontSize: '0.95rem', fontWeight: '700', color: 'var(--text-dark)', marginBottom: '6px' }}>{t('admin.contactTab.businessHoursTitle', 'Business Hours')}</div>
                               
                               {/* Hours + Monday-Saturday Badge */}
                               <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', marginBottom: '6px' }}>
@@ -10055,7 +10055,7 @@ function Admin() {
                       {/* Map Preview */}
                       <div className="card" style={{ padding: '0', overflow: 'hidden', height: '220px', borderRadius: '12px' }}>
                         <iframe 
-                          title="Hub Location Preview"
+                          title={t('admin.contactTab.mapPreviewTitle', 'Hub Location Preview')}
                           src={contactSettings.mapEmbedUrl || 'https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3691.4650393043817!2d70.76194731589283!3d22.287219093721385!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x3959cb33b44fc73f%3A0x3c79432bfa8b8b1d!2sNiyansh%20pharma!5e0!3m2!1sen!2sin!4v1700000000000!5m2!1sen!2sin'}
                           width="100%" 
                           height="100%" 
@@ -10131,42 +10131,42 @@ function Admin() {
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '16px' }}>
                     <div className="card" style={{ padding: '18px', border: '1px solid rgba(15, 118, 110, 0.3)' }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-                        <span style={{ fontSize: '0.78rem', color: 'var(--text-medium)', fontWeight: '700', textTransform: 'uppercase' }}>Bridge Service</span>
+                        <span style={{ fontSize: '0.78rem', color: 'var(--text-medium)', fontWeight: '700', textTransform: 'uppercase' }}>{t('admin.syncTab.bridgeService', 'Bridge Service')}</span>
                         <Server size={18} color="#0f766e" />
                       </div>
-                      <div style={{ fontSize: '1.25rem', fontWeight: '800', color: '#0f766e' }}>Daemon Connected</div>
+                      <div style={{ fontSize: '1.25rem', fontWeight: '800', color: '#0f766e' }}>{t('admin.syncTab.daemonConnected', 'Daemon Connected')}</div>
                       <div style={{ fontSize: '0.75rem', color: 'var(--text-light)', marginTop: '4px' }}>PromptBridge v2.4 (PID 4920)</div>
                     </div>
 
                     <div className="card" style={{ padding: '18px', border: '1px solid var(--border-light, #e2e8f0)' }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-                        <span style={{ fontSize: '0.78rem', color: 'var(--text-medium)', fontWeight: '700', textTransform: 'uppercase' }}>Last Live Sync</span>
+                        <span style={{ fontSize: '0.78rem', color: 'var(--text-medium)', fontWeight: '700', textTransform: 'uppercase' }}>{t('admin.syncTab.lastLiveSync', 'Last Live Sync')}</span>
                         <Clock size={18} color="#0a365c" />
                       </div>
                       <div className="tabular-nums" style={{ fontSize: '1.25rem', fontWeight: '800', color: 'var(--text-dark)' }}>
                         {syncStatusData?.lastSyncTimestamp ? new Date(syncStatusData.lastSyncTimestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : 'Just now'}
                       </div>
-                      <div style={{ fontSize: '0.75rem', color: 'var(--text-light)', marginTop: '4px' }}>Auto-polling every 15 mins</div>
+                      <div style={{ fontSize: '0.75rem', color: 'var(--text-light)', marginTop: '4px' }}>{t('admin.syncTab.autoPolling', 'Auto-polling every 15 mins')}</div>
                     </div>
 
                     <div className="card" style={{ padding: '18px', border: '1px solid rgba(10, 54, 92, 0.25)' }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-                        <span style={{ fontSize: '0.78rem', color: 'var(--text-medium)', fontWeight: '700', textTransform: 'uppercase' }}>Active Catalog SKUs</span>
+                        <span style={{ fontSize: '0.78rem', color: 'var(--text-medium)', fontWeight: '700', textTransform: 'uppercase' }}>{t('admin.syncTab.activeCatalogSkus', 'Active Catalog SKUs')}</span>
                         <Package size={18} color="#0f766e" />
                       </div>
                       <div className="tabular-nums" style={{ fontSize: '1.25rem', fontWeight: '800', color: '#0a365c' }}>
                         {syncStatusData?.totalProductsInCatalog || productStats.totalProducts || products.length} Products
                       </div>
-                      <div style={{ fontSize: '0.75rem', color: 'var(--text-light)', marginTop: '4px' }}>Direct from Prompt inventory</div>
+                      <div style={{ fontSize: '0.75rem', color: 'var(--text-light)', marginTop: '4px' }}>{t('admin.syncTab.directFromPrompt', 'Direct from Prompt inventory')}</div>
                     </div>
 
                     <div className="card" style={{ padding: '18px', border: '1px solid rgba(217, 119, 6, 0.32)' }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-                        <span style={{ fontSize: '0.78rem', color: 'var(--text-medium)', fontWeight: '700', textTransform: 'uppercase' }}>Zero Duplicate Proof</span>
+                        <span style={{ fontSize: '0.78rem', color: 'var(--text-medium)', fontWeight: '700', textTransform: 'uppercase' }}>{t('admin.syncTab.zeroDuplicateProof', 'Zero Duplicate Proof')}</span>
                         <ShieldCheck size={18} color="#d97706" />
                       </div>
-                      <div style={{ fontSize: '1.25rem', fontWeight: '800', color: '#d97706' }}>100% Guaranteed</div>
-                      <div style={{ fontSize: '0.75rem', color: 'var(--text-light)', marginTop: '4px' }}>Unique SKU Atomic Upserts</div>
+                      <div style={{ fontSize: '1.25rem', fontWeight: '800', color: '#d97706' }}>{t('admin.syncTab.guaranteed100', '100% Guaranteed')}</div>
+                      <div style={{ fontSize: '0.75rem', color: 'var(--text-light)', marginTop: '4px' }}>{t('admin.syncTab.uniqueSkuUpserts', 'Unique SKU Atomic Upserts')}</div>
                     </div>
                   </div>
 
@@ -10195,7 +10195,7 @@ function Admin() {
 
                         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '12px' }}>
                           <div style={{ padding: '14px', borderRadius: '10px', backgroundColor: '#f8fafc', border: '1px solid #e2e8f0' }}>
-                            <div style={{ fontSize: '0.74rem', fontWeight: '700', color: 'var(--text-medium)', textTransform: 'uppercase' }}>1. Total Website Catalog</div>
+                            <div style={{ fontSize: '0.74rem', fontWeight: '700', color: 'var(--text-medium)', textTransform: 'uppercase' }}>{t('admin.syncTab.totalWebsiteCatalog', '1. Total Website Catalog')}</div>
                             <div className="tabular-nums" style={{ fontSize: '1.25rem', fontWeight: '800', color: '#0a365c', marginTop: '4px' }}>
                               {fmtINR(cv.totalCatalogValuation)}
                             </div>
@@ -10208,7 +10208,7 @@ function Admin() {
                           </div>
 
                           <div style={{ padding: '14px', borderRadius: '10px', backgroundColor: '#f0fdf4', border: '1px solid #bbf7d0' }}>
-                            <div style={{ fontSize: '0.74rem', fontWeight: '700', color: '#15803d', textTransform: 'uppercase' }}>2. Synced with Prompt ERP</div>
+                            <div style={{ fontSize: '0.74rem', fontWeight: '700', color: '#15803d', textTransform: 'uppercase' }}>{t('admin.syncTab.syncedWithPrompt', '2. Synced with Prompt ERP')}</div>
                             <div className="tabular-nums" style={{ fontSize: '1.25rem', fontWeight: '800', color: '#166534', marginTop: '4px' }}>
                               {fmtINR(cv.syncedValuation)}
                             </div>
@@ -10223,7 +10223,7 @@ function Admin() {
                           </div>
 
                           <div style={{ padding: '14px', borderRadius: '10px', backgroundColor: '#eff6ff', border: '1px solid #bfdbfe' }}>
-                            <div style={{ fontSize: '0.74rem', fontWeight: '700', color: '#1d4ed8', textTransform: 'uppercase' }}>3. Catalog-Only (Not in Export)</div>
+                            <div style={{ fontSize: '0.74rem', fontWeight: '700', color: '#1d4ed8', textTransform: 'uppercase' }}>{t('admin.syncTab.catalogOnly', '3. Catalog-Only (Not in Export)')}</div>
                             <div className="tabular-nums" style={{ fontSize: '1.25rem', fontWeight: '800', color: '#1e40af', marginTop: '4px' }}>
                               {fmtINR(cv.notSyncedValuation)}
                             </div>
@@ -10236,7 +10236,7 @@ function Admin() {
                           </div>
 
                           <div style={{ padding: '14px', borderRadius: '10px', backgroundColor: (ls?.unmatchedPendingCount || 0) === 0 ? '#f0fdf4' : '#fffbeb', border: (ls?.unmatchedPendingCount || 0) === 0 ? '1px solid #bbf7d0' : '1px solid #fde68a' }}>
-                            <div style={{ fontSize: '0.74rem', fontWeight: '700', color: (ls?.unmatchedPendingCount || 0) === 0 ? '#15803d' : '#b45309', textTransform: 'uppercase' }}>4. Unmatched in Prompt</div>
+                            <div style={{ fontSize: '0.74rem', fontWeight: '700', color: (ls?.unmatchedPendingCount || 0) === 0 ? '#15803d' : '#b45309', textTransform: 'uppercase' }}>{t('admin.syncTab.unmatchedInPrompt', '4. Unmatched in Prompt')}</div>
                             <div className="tabular-nums" style={{ fontSize: '1.25rem', fontWeight: '800', color: (ls?.unmatchedPendingCount || 0) === 0 ? '#166534' : '#92400e', marginTop: '4px' }}>
                               {fmtINR(ls?.unmatchedTotalValuation || 0)}
                             </div>

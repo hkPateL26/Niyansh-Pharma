@@ -298,6 +298,53 @@
       "editCompanyTitle": "कंपनी प्रोफ़ाइल और लोगो संपादित करें",
       "deleteCompanyTitle": "कंपनी हटाएं",
       "servicesConsoleTitle": "सेवाएं और ईमेल रूटिंग कंसोल"
+    },
+    "enquiriesTab": {
+      "title": "संपर्क और सामान्य पूछताछ",
+      "filterType": "फ़िल्टर प्रकार:",
+      "allContactQuotes": "सभी संपर्क और कोटेशन",
+      "contactUsForm": "संपर्क फ़ॉर्म",
+      "quoteCarts": "कोट कार्ट",
+      "tradeBulletins": "ट्रेड बुलेटिन",
+      "deleteEnquiryAria": "पूछताछ हटाएं",
+      "phoneLabel": "फोन:",
+      "emailLabel": "ईमेल:",
+      "addressLabel": "पता:",
+      "messageDetailsLabel": "संदेश विवरण / आवश्यकताएं:",
+      "requestedItemsLabel": "अनुरोधित होलसेल कोटेशन आइटम:",
+      "productDeleted": "उत्पाद विवरण हटा दिया गया"
+    },
+    "careersTab": {
+      "title": "नौकरी आवेदक",
+      "deleteCareerAria": "आवेदन हटाएं",
+      "experienceLabel": "अनुभव:",
+      "coverLetterLabel": "कवर लेटर / क्यों नियुक्त करें:"
+    },
+    "contactTab": {
+      "updatedNotice": "संपर्क और होलसेल हब विवरण सफलतापूर्वक अपडेट और लाइव वेबसाइट पर प्रकाशित हो गया!",
+      "deskSettingsTitle": "होलसेल डिस्पैच डेस्क सेटिंग्स",
+      "addressPlaceholder": "पूरा हब भवन, गली, लैंडमार्क, शहर, राज्य और पिन कोड दर्ज करें...",
+      "hubAddressTitle": "होलसेल हब पता",
+      "directCallingTitle": "सीधी कॉल",
+      "emailAddressTitle": "ईमेल पता",
+      "businessHoursTitle": "व्यावसायिक घंटे",
+      "lunchBreakLabel": "लंच ब्रेक:",
+      "mapPreviewTitle": "हब स्थान पूर्वावलोकन"
+    },
+    "syncTab": {
+      "bridgeService": "ब्रिज सेवा",
+      "daemonConnected": "डेमन कनेक्टेड",
+      "lastLiveSync": "अंतिम लाइव सिंक",
+      "autoPolling": "हर 15 मिनट में ऑटो-पोलिंग",
+      "activeCatalogSkus": "सक्रिय कैटलॉग SKUs",
+      "directFromPrompt": "Prompt इन्वेंटरी से सीधे",
+      "zeroDuplicateProof": "ज़ीडो डुप्लीकेट प्रूफ",
+      "guaranteed100": "100% गारंटीड",
+      "uniqueSkuUpserts": "अद्वितीय SKU एटॉमिक अपसर्ट",
+      "totalWebsiteCatalog": "1. कुल वेबसाइट कैटलॉग",
+      "syncedWithPrompt": "2. Prompt ERP के साथ सिंक",
+      "catalogOnly": "3. केवल कैटलॉग (निर्यात में नहीं)",
+      "unmatchedInPrompt": "4. Prompt में बेमेल"
     }
   }
 }
