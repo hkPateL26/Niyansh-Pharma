@@ -291,7 +291,7 @@ async function dispatchEmail({ to, subject, html, text, from, relayPayload = {} 
     }
   }
 
-  const tryHttpsProviders = async () => {
+  const tryHttpsProviders = async ({ includeRelay = false } = {}) => {
     const order = [];
     if (cfg.provider === 'resend' && cfg.resendApiKey) order.push('resend');
     else if (cfg.provider === 'brevo' && cfg.brevoApiKey) order.push('brevo');
@@ -299,7 +299,7 @@ async function dispatchEmail({ to, subject, html, text, from, relayPayload = {} 
     else {
       if (cfg.brevoApiKey) order.push('brevo');
       if (cfg.resendApiKey) order.push('resend');
-      if (cfg.relayUrl) order.push('relay');
+      if (includeRelay && cfg.relayUrl) order.push('relay');
     }
 
     for (const p of order) {
@@ -332,29 +332,38 @@ async function dispatchEmail({ to, subject, html, text, from, relayPayload = {} 
     return null;
   };
 
+  // 1. Try explicit provider or instant transactional APIs (Brevo / Resend) first
   if (cfg.provider !== 'smtp') {
-    const httpsResult = await tryHttpsProviders();
+    const httpsResult = await tryHttpsProviders({ includeRelay: cfg.provider === 'relay' });
     if (httpsResult) return httpsResult;
   }
 
-  // SMTP cascade (tries configured port, then 587 STARTTLS, then 2525 if blocked/refused)
-  const portCandidates = [];
-  const primaryPort = cfg.smtpPort || 465;
-  portCandidates.push(primaryPort);
-  if (primaryPort !== 587) portCandidates.push(587);
-  if (primaryPort !== 2525) portCandidates.push(2525);
+  // 2. Try direct pooled SMTP (instant delivery without cPanel PHP mail() queue delay)
+  if (cfg.provider !== 'relay') {
+    const portCandidates = [];
+    const primaryPort = cfg.smtpPort || 465;
+    portCandidates.push(primaryPort);
+    if (primaryPort !== 587) portCandidates.push(587);
+    if (primaryPort !== 2525) portCandidates.push(2525);
 
-  for (const port of portCandidates) {
-    const methodTag = `SMTP_${port}`;
-    if (triedMethods.has(methodTag)) continue;
-    triedMethods.add(methodTag);
-    try {
-      return recordSuccess(await sendSmtpPort(port));
-    } catch (smtpErr) {
-      errors.push(`SMTP:${port}: ${smtpErr.message}`);
-      const isSocketBlock = /EACCES|ECONNREFUSED|ETIMEDOUT|ENETUNREACH/i.test(smtpErr.message || '');
-      if (!isSocketBlock) break;
+    for (const port of portCandidates) {
+      const methodTag = `SMTP_${port}`;
+      if (triedMethods.has(methodTag)) continue;
+      triedMethods.add(methodTag);
+      try {
+        return recordSuccess(await sendSmtpPort(port));
+      } catch (smtpErr) {
+        errors.push(`SMTP:${port}: ${smtpErr.message}`);
+        const isSocketBlock = /EACCES|ECONNREFUSED|ETIMEDOUT|ENETUNREACH/i.test(smtpErr.message || '');
+        if (!isSocketBlock) break;
+      }
     }
+  }
+
+  // 3. Fallback to cPanel PHP relay only if SMTP is blocked/unavailable
+  if (cfg.provider === 'auto' && cfg.relayUrl && !triedMethods.has('HTTPS_RELAY')) {
+    const relayFallback = await tryHttpsProviders({ includeRelay: true });
+    if (relayFallback) return relayFallback;
   }
 
   const combinedError = errors.join(' | ') || 'No working email transport configured';
