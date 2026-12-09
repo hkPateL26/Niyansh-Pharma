@@ -76,25 +76,25 @@ export default function AdminPaymentVerificationQueue({
         <div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
             <h3 style={{ margin: 0, fontSize: '1.15rem', fontWeight: '800', color: 'var(--primary-blue)', display: 'flex', alignItems: 'center', gap: '7px' }}>
-              <Clock size={18} color="#d97706" /> UPI &amp; RTGS / NEFT Payment Verification Desk
+              <Clock size={18} color="#d97706" /> {t('admin.ledgers.verificationDeskTitle', 'UPI & RTGS / NEFT Payment Verification Desk')}
             </h3>
             {pendingCount > 0 && (
               <span style={{ backgroundColor: '#fef3c7', color: '#92400e', border: '1px solid #fde68a', padding: '2px 10px', borderRadius: '14px', fontSize: '0.74rem', fontWeight: '800' }}>
-                {pendingCount} Pending ({formatCurrency(totalPendingAmt)})
+                {t('admin.ledgers.pendingAmtChip', '{{count}} Pending ({{amount}})', { count: pendingCount, amount: formatCurrency(totalPendingAmt) })}
               </span>
             )}
           </div>
           <p style={{ margin: '3px 0 0', fontSize: '0.82rem', color: 'var(--text-medium)' }}>
-            Verify Kotak UPI UTRs and RTGS / NEFT bank transfers before crediting retailer ledgers.
+            {t('admin.ledgers.verificationDeskSubtitle', 'Verify Kotak UPI UTRs and RTGS / NEFT bank transfers before crediting retailer ledgers.')}
           </p>
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
           <div style={{ display: 'inline-flex', backgroundColor: '#f1f5f9', padding: '3px', borderRadius: '8px', gap: '2px' }}>
             {[
-              { key: 'pending', label: `Queue (${pendingCount})` },
-              { key: 'bounced', label: `Rejected (${summary?.bouncedCount || 0})` },
-              { key: 'all', label: 'All History' }
+              { key: 'pending', label: t('admin.ledgers.queueTab', 'Queue ({{count}})', { count: pendingCount }) },
+              { key: 'bounced', label: t('admin.ledgers.rejectedTab', 'Rejected ({{count}})', { count: summary?.bouncedCount || 0 }) },
+              { key: 'all', label: t('admin.ledgers.allHistoryTab', 'All History') }
             ].map((tab) => {
               const active = scopeFilter === tab.key;
               return (
@@ -121,7 +121,7 @@ export default function AdminPaymentVerificationQueue({
           </div>
 
           <button type="button" onClick={onRefresh} className="btn btn-outline btn-sm" style={{ gap: '5px', fontSize: '0.78rem' }}>
-            <RefreshCw size={13} /> Sync Queue
+            <RefreshCw size={13} /> {t('admin.ledgers.syncQueueBtn', 'Sync Queue')}
           </button>
         </div>
       </div>
@@ -131,7 +131,7 @@ export default function AdminPaymentVerificationQueue({
         <div style={{ padding: '24px 16px', textAlign: 'center', backgroundColor: '#ffffff', borderRadius: '10px', border: '1px dashed #cbd5e1', color: 'var(--text-medium)', fontSize: '0.86rem' }}>
           <CheckCircle2 size={26} color="#16a34a" style={{ marginBottom: '6px' }} />
           <div style={{ fontWeight: '700', color: '#0f172a' }}>
-            {scopeFilter === 'pending' ? 'All caught up! Zero pending UPI UTRs or RTGS / NEFT verifications.' : 'No matching verification records found.'}
+            {scopeFilter === 'pending' ? t('admin.ledgers.allCaughtUpQueue', 'All caught up! Zero pending UPI UTRs or RTGS / NEFT verifications.') : t('admin.ledgers.noMatchingVerification', 'No matching verification records found.')}
           </div>
         </div>
       ) : (

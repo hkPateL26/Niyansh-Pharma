@@ -39,7 +39,10 @@
     "statComplianceLabel": "Quality Standards",
     "statComplianceDesc": "Strict regulatory quality and batch compliance",
     "brandNetworkBadge": "Direct Manufacturer Network",
-    "brandsCountLabel": "Partners"
+    "brandsCountLabel": "Partners",
+    "exploreAllCompanies": "Explore All Authorized Pharmaceutical Companies",
+    "drugLicLabel": "Drug Lic:",
+    "fssaiLicLabel": "FSSAI Lic:"
   },
   "contact": {
     "title": "Contact & Dispatch Desk",
@@ -61,7 +64,10 @@
     "submitButton": "Send Wholesale Inquiry",
     "emergencyNotice": "For critical hospital emergency ICU injectables, call our priority hotline directly.",
     "successMsg": "Thank you for contacting Niyansh Pharma. We have received your query and will reply within 24 hours.",
-    "mapTitle": "Niyansh Pharma Location Map"
+    "mapTitle": "Niyansh Pharma Location Map",
+    "directCalling": "Direct Calling",
+    "workingDays": "Monday – Saturday",
+    "sundayStatus": "Sunday: Holiday"
   },
   "services": {
     "manufacturingTitle": "Third-Party Contract Manufacturing",
@@ -154,7 +160,8 @@
     "submitBtn": "Register as Supplier",
     "submittingBtn": "Registering...",
     "successNotice": "Supplier registration received. Our procurement team will review your portfolio and initiate onboarding.",
-    "removeFileTitle": "Remove file"
+    "removeFileTitle": "Remove file",
+    "maxFileSize": "Max 10 MB"
   },
   "career": {
     "title": "Careers at Niyansh Pharma",

@@ -224,9 +224,9 @@ function CompanyDirectory() {
                 onChange={(e) => { setLimit(Number(e.target.value)); setPage(1); }}
                 style={{ padding: '7px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.82rem', backgroundColor: '#fff', color: 'var(--text-dark)' }}
               >
-                <option value={24}>24 / page</option>
-                <option value={48}>48 / page</option>
-                <option value={96}>96 / page</option>
+                <option value={24}>{t('companies.perPage', '{{count}} / page', { count: 24 })}</option>
+                <option value={48}>{t('companies.perPage', '{{count}} / page', { count: 48 })}</option>
+                <option value={96}>{t('companies.perPage', '{{count}} / page', { count: 96 })}</option>
               </select>
             </div>
           </div>
@@ -267,7 +267,7 @@ function CompanyDirectory() {
                     flexShrink: 0
                   }}
                 >
-                  {cat === 'All' ? t('companies.allCompanies', 'All Companies') : cat}
+                  {cat === 'All' ? t('companies.allCompanies', 'All Companies') : t(`companies.specialties.${cat}`, cat)}
                 </button>
               );
             })}

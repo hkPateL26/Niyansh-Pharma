@@ -491,10 +491,10 @@ export default function Checkout({ cartItems = [], updateQuantity, removeFromCar
           </p>
           <div style={{ display: 'flex', gap: '10px', justifyContent: 'center', flexWrap: 'wrap' }}>
             <Link to="/products" className="btn btn-primary" style={{ borderRadius: '10px', padding: '10px 20px', textDecoration: 'none' }}>
-              Browse Medicine Catalog
+              {t('checkout.browseCatalog', 'Browse Medicine Catalog')}
             </Link>
             <Link to="/quick-order" className="btn btn-outline" style={{ borderRadius: '10px', padding: '10px 18px', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-              <Zap size={15} /> Quick Order Matrix
+              <Zap size={15} /> {t('cart.quickOrderMatrix', 'Quick Order Matrix')}
             </Link>
           </div>
         </div>

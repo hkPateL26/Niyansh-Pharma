@@ -1489,7 +1489,7 @@ function QuickOrder() {
                     {shopName.trim() ? shopName : t('quickOrder.storeProfile', 'Set Retailer Store Profile')}
                   </span>
                   <span style={{ fontSize: '0.7rem', backgroundColor: '#dcfce7', color: '#15803d', fontWeight: '700', padding: '1px 6px', borderRadius: '10px' }}>
-                    Wholesale B2B
+                    {t('quickOrder.wholesaleB2bBadge', 'Wholesale B2B')}
                   </span>
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '12px', fontSize: '0.78rem', color: '#64748b', marginTop: '1px', flexWrap: 'wrap' }}>
@@ -2815,9 +2815,9 @@ function QuickOrder() {
               {/* Delivery / Wholesale Trust Strip */}
               <div style={{ marginTop: '16px', paddingTop: '12px', borderTop: '1px solid #f1f5f9', fontSize: '0.72rem', color: '#64748b', lineHeight: '1.4' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '5px', marginBottom: '3px', color: '#0c3d6c', fontWeight: '700' }}>
-                  <ShieldCheck size={14} color="#16a34a" /> 100% Genuine Wholesale Guarantee
+                  <ShieldCheck size={14} color="#16a34a" /> {t('quickOrder.genuineGuaranteeTitle', '100% Genuine Wholesale Guarantee')}
                 </div>
-                Orders are processed directly from Niyansh Pharma Rajkot Warehouse with complete batch documentation and GST tax invoice.
+                {t('quickOrder.genuineGuaranteeDesc', 'Orders are processed directly from Niyansh Pharma Rajkot Warehouse with complete batch documentation and GST tax invoice.')}
               </div>
             </div>
           </div>

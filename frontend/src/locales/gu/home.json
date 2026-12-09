@@ -33,7 +33,10 @@
     "defaultSlideBadge": "WHO-GMP પ્રમાણિત સપ્લાય",
     "defaultSlideTitle": "અસલી દવાઓ અને ક્રિટિકલ કેર",
     "defaultSlideSubtitle": "ચકાસાયેલ બેચ અનુપાલન સાથે સમગ્ર રાજકોટ અને ગુજરાતમાં સીધું હોલસેલ વિતરણ.",
-    "browseCatalog": "કેટલોગ જુઓ"
+    "browseCatalog": "કેટલોગ જુઓ",
+    "searchCatalogAriaLabel": "ફાર્માસ્યુટિકલ કેટલોગ શોધો",
+    "workstationBadge": "રાજકોટ વિતરણ વર્કસ્ટેશન",
+    "defaultSlideBonusTitle": "૧૦+૧ અને ૧૫+૨ કેમિસ્ટ બોનસ ડીલ્સ"
   },
   "categories": {
     "title": "કેટેગરી મુજબ ખરીદી કરો",

@@ -335,11 +335,11 @@ function Manufacturing() {
                       style={{ padding: '10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.9rem', backgroundColor: 'var(--bg-input, #FFFFFF)', color: 'var(--text-dark, #0F172A)' }}
                     >
                       <option value="">{language === 'gu' ? 'કેટેગરી પસંદ કરો' : language === 'hi' ? 'श्रेणी चुनें' : 'Select Category'}</option>
-                      <option value="Tablets">{language === 'gu' ? 'ટેબ્લેટ્સ (Tablets)' : language === 'hi' ? 'गोलियां (Tablets)' : 'Tablets'}</option>
-                      <option value="Capsules">{language === 'gu' ? 'કેપ્સ્યુલ્સ (Capsules)' : language === 'hi' ? 'कैप्सूल (Capsules)' : 'Capsules'}</option>
-                      <option value="Liquid Orals">{language === 'gu' ? 'સિરપ / સસ્પેન્શન (Liquid Orals)' : language === 'hi' ? 'सिरप / सस्पेंशन (Liquid Orals)' : 'Liquid Orals (Syrups)'}</option>
-                      <option value="Injectables">{language === 'gu' ? 'ઇન્જેક્ટેબલ્સ (Injectables)' : language === 'hi' ? 'इंजेक्टेबल्स (Injectables)' : 'Injectables'}</option>
-                      <option value="Ointments">{language === 'gu' ? 'મલમ / જેલ (Ointments/Gels)' : language === 'hi' ? 'मलहम / जेल (Ointments/Gels)' : 'Ointments / Creams / Gels'}</option>
+                      <option value="Tablets">{language === 'gu' ? 'ટેબ્લેટ્સ' : language === 'hi' ? 'गोलियां' : 'Tablets'}</option>
+                      <option value="Capsules">{language === 'gu' ? 'કેપ્સ્યુલ્સ' : language === 'hi' ? 'कैप्सूल' : 'Capsules'}</option>
+                      <option value="Liquid Orals">{language === 'gu' ? 'સિરપ / સસ્પેન્શન' : language === 'hi' ? 'सिरप / सस्पेंशन' : 'Liquid Orals (Syrups)'}</option>
+                      <option value="Injectables">{language === 'gu' ? 'ઇન્જેક્ટેબલ્સ' : language === 'hi' ? 'इंजेक्टेबल्स' : 'Injectables'}</option>
+                      <option value="Ointments">{language === 'gu' ? 'મલમ / જેલ' : language === 'hi' ? 'मलहम / जेल' : 'Ointments / Creams / Gels'}</option>
                     </select>
                   </div>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>

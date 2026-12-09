@@ -377,7 +377,7 @@
     "Injectable": "ઇન્જેક્ટેબલ",
     "Injection": "ઇન્જેક્શન",
     "IV Fluid": "IV ફ્લુઇડ",
-    "Ointment": "મલમ (Ointment)",
+    "Ointment": "મલમ",
     "Cream": "ક્રીમ",
     "Gel": "જેલ",
     "Drops": "ડ્રોપ્સ",
@@ -419,12 +419,15 @@
   "paymentStatus": {
     "Unpaid": "બાકી",
     "PartiallyPaid": "અંશતઃ ચૂકવાયેલ",
-    "Partially Paid": "અંશતઃ ચૂકવાયેલ",
-    "Paid": "ચૂકવાયેલ",
-    "Overdue": "મુદત વીતેલ",
+    "Partially Paid": "અંશતઃ ચૂકવેલ",
+    "Paid": "ચૂકવેલ",
+    "Overdue": "મુદત વીતી",
     "Pending Verification": "ચકાસણી બાકી",
     "Cleared": "ક્લિયર થયેલ",
-    "Rejected": "અસ્વીકાર"
+    "Rejected": "અસ્વીકાર",
+    "Pending": "બાકી",
+    "In Clearing": "ક્લિયરિંગમાં",
+    "Bounced": "બાઉન્સ"
   },
   "categoriesList": {
     "Pharma Products": "ફાર્મા દવાઓ",
@@ -557,5 +560,49 @@
       "validation": "કૃપા કરીને બધા જરૂરી ફીલ્ડ તપાસો અને ફરી પ્રયાસ કરો.",
       "internal": "સર્વર ભૂલ આવી છે. કૃપા કરીને થોડી વારમાં ફરી પ્રયાસ કરો."
     }
+  },
+  "header": {
+    "logoAriaLabel": "નિયાંશ ફાર્મા હોમ",
+    "logoAlt": "નિયાંશ ફાર્મા જથ્થાબંધ વિતરણ લોગો"
+  },
+  "floatingWidget": {
+    "ariaLabel": "B2B ક્વિક ઓર્ડર અને WhatsApp ડેસ્ક ખોલો",
+    "title": "ઝડપી જથ્થાબંધ ઓર્ડર / WhatsApp"
+  },
+  "services": {
+    "contractManufacturing": "મેન્યુફેક્ચરિંગ",
+    "distributionSupply": "અમારી સાથે બિઝનેસ",
+    "thirdPartyManufacturing": "સપ્લાયર રજીસ્ટ્રેશન"
+  },
+  "hero": {
+    "browseBrandTitle": "{{brand}} દ્વારા ઉત્પાદિત દવાઓ જુઓ"
+  },
+  "cart": {
+    "fullName": "પૂરું નામ",
+    "phone": "ફોન નંબર",
+    "email": "ઈમેલ સરનામું"
+  },
+  "statuses": {
+    "order": {
+      "all": "તમામ",
+      "booked": "બુક થયેલ",
+      "confirmed": "પુષ્ટિ થયેલ",
+      "dispatched": "મોકલેલ",
+      "delivered": "પહોંચાડેલ"
+    },
+    "payment": {
+      "all": "તમામ",
+      "pending": "બાકી",
+      "overdue": "મુદત વીતી",
+      "paid": "ચૂકવેલ"
+    }
+  },
+  "categories": {
+    "Biosimilars & Critical Care": "બાયોસિમિલર્સ અને ક્રિટિકલ કેર",
+    "Formulations & Cosmeceuticals": "ફોર્મ્યુલેશન્સ અને કોસ્મેસ્યુટિકલ્સ",
+    "Hospital Care & Generics": "હોસ્પિટલ કેર અને જેનરિક્સ",
+    "IV Fluids & Antibiotics": "IV ફ્લુઇડ્સ અને એન્ટિબાયોટિક્સ",
+    "NDDS & Pain Management": "NDDS અને પેઇન મેનેજમેન્ટ",
+    "Pain Management & Anesthesia": "પેઇન મેનેજમેન્ટ અને એનેસ્થેસિયા"
   }
 }

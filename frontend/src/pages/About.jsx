@@ -518,7 +518,7 @@ function About() {
               className="btn btn-outline"
               style={{ fontWeight: '700', padding: '10px 24px', fontSize: '0.9rem', borderRadius: '8px', borderColor: 'var(--primary-blue)', color: 'var(--primary-blue)' }}
             >
-              Explore All Authorized Pharmaceutical Companies &rarr;
+              {t('about.exploreAllCompanies', 'Explore All Authorized Pharmaceutical Companies')} &rarr;
             </Link>
           </div>
         </div>
@@ -585,9 +585,9 @@ function About() {
                   {language === 'gu' ? 'ચકાસાયેલ લાયસન્સ અને નોંધણી' : language === 'hi' ? 'सत्यापित लाइसेंस एवं पंजीकरण' : 'Verified Statutory Licenses'}
                 </h3>
                 <div style={{ fontSize: '0.82rem', color: 'var(--text-medium)', lineHeight: '1.5' }}>
-                  <div><strong>Drug Lic:</strong> 20B GJ-RJT-264618, 21B GJ-RJT-264619</div>
+                  <div><strong>{t('about.drugLicLabel', 'Drug Lic:')}</strong> 20B GJ-RJT-264618, 21B GJ-RJT-264619</div>
                   <div><strong>GSTIN:</strong> 24BVXPP6108F2Z7</div>
-                  <div><strong>FSSAI Lic:</strong> 20726030000567</div>
+                  <div><strong>{t('about.fssaiLicLabel', 'FSSAI Lic:')}</strong> 20726030000567</div>
                 </div>
               </div>
             </div>
