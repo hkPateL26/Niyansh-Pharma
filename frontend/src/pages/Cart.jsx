@@ -72,7 +72,7 @@ export default function Cart({ cartItems = [], updateQuantity, removeFromCart, c
         <div className="container" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px', position: 'relative', zIndex: 2 }}>
           <div>
             <Link to="/products" style={{ color: '#bae6fd', fontSize: '0.82rem', fontWeight: '700', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '5px', marginBottom: '6px' }}>
-              <ArrowLeft size={14} /> Continue Shopping Medicines
+              <ArrowLeft size={14} /> {t('cart.continueShopping', 'Continue Shopping Medicines')}
             </Link>
             <h1 style={{ margin: 0, fontSize: '1.6rem', fontWeight: '900', color: '#ffffff' }}>
               {t('cart.title', 'Wholesale Cart')} ({summary.totalItems})
@@ -84,7 +84,7 @@ export default function Cart({ cartItems = [], updateQuantity, removeFromCart, c
               onClick={clearCart}
               style={{ backgroundColor: 'rgba(255,255,255,0.14)', color: '#ffffff', border: '1px solid rgba(255,255,255,0.28)', borderRadius: '8px', padding: '8px 14px', fontSize: '0.82rem', fontWeight: '700', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '6px' }}
             >
-              <RotateCcw size={14} /> Clear Cart
+              <RotateCcw size={14} /> {t('cart.clearCart', 'Clear Cart')}
             </button>
           )}
         </div>
@@ -100,10 +100,10 @@ export default function Cart({ cartItems = [], updateQuantity, removeFromCart, c
             </p>
             <div style={{ display: 'flex', justifyContent: 'center', gap: '10px', flexWrap: 'wrap' }}>
               <Link to="/products" className="btn btn-primary" style={{ textDecoration: 'none', borderRadius: '10px' }}>
-                Browse Products
+                {t('cart.browseProducts', 'Browse Products')}
               </Link>
               <Link to="/quick-order" className="btn btn-outline" style={{ textDecoration: 'none', borderRadius: '10px', display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-                <Zap size={15} /> Quick Order Matrix
+                <Zap size={15} /> {t('cart.quickOrderMatrix', 'Quick Order Matrix')}
               </Link>
             </div>
           </div>

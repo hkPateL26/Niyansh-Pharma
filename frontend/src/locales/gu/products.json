@@ -29,7 +29,7 @@
     "sortPopular": "સૌથી લોકપ્રિય",
     "sortPriceLow": "કિંમત: ઓછી થી વધુ",
     "sortPriceHigh": "કિંમત: વધુ થી ઓછી",
-    "sortNameAsc": "નામ: A થી Z",
+    "sortNameAsc": "નામ (અ-જ્ઞ)",
     "sortNameDesc": "નામ: Z થી A",
     "minReorderQty": "ઓછામાં ઓછો ઓર્ડર:",
     "unitsPerBox": "બોક્સ દીઠ નંગ:",
@@ -56,13 +56,29 @@
     "loginPtrTitle": "હોલસેલ PTR ભાવ જોવા માટે ચકાસાયેલ કેમિસ્ટ તરીકે લૉગિન કરો",
     "decreaseQty": "જથ્થો ઘટાડો",
     "addAnotherBox": "બીજું બોક્સ ઉમેરો",
-    "whatsappEnquiryTitle": "ડાયરેક્ટ WhatsApp ઓર્ડર પૂછપરછ"
+    "whatsappEnquiryTitle": "ડાયરેક્ટ WhatsApp ઓર્ડર પૂછપરછ",
+    "sortFeatured": "શ્રેષ્ઠ પ્રથમ",
+    "formLabel": "સ્વરૂપ:",
+    "allForms": "તમામ સ્વરૂપ",
+    "forms": {
+      "tablet": "ટેબ્લેટ",
+      "capsule": "કેપ્સ્યુલ",
+      "syrup": "સિરપ",
+      "injection": "ઇન્જેક્શન",
+      "cream": "ક્રીમ",
+      "ointment": "મલમ",
+      "drops": "ડ્રોપ્સ",
+      "suspension": "સસ્પેન્શન"
+    },
+    "dosageForm": "ડોઝ પ્રકાર",
+    "browseFullCatalog": "તમામ દવાઓ જુઓ",
+    "perPageLabel": "પ્રતિ પેજ:"
   },
   "productDetail": {
     "backToCatalog": "પ્રોડક્ટ્સ કેટલોગ પર પાછા જાઓ",
     "productOverview": "પ્રોડક્ટ પરિચય",
     "saltComposition": "સોલ્ટ / એક્ટિવ કમ્પોઝિશન",
-    "dosageForm": "ડોઝ પ્રકાર (Form)",
+    "dosageForm": "ડોઝ પ્રકાર",
     "packDetails": "પેકેજિંગ વિગતો",
     "manufacturer": "ઉત્પાદક / માર્કેટર",
     "storageInstructions": "સંગ્રહ અને સાચવણી",
@@ -129,6 +145,22 @@
     "verifiedPartnerTitle": "ચકાસાયેલ હોલસેલ ભાગીદાર",
     "visitWebsiteTitle": "સત્તાવાર વેબસાઇટની મુલાકાત લો",
     "notFound": "કંપની મળી નથી",
-    "failedToLoad": "કંપનીની વિગતો લોડ કરવામાં નિષ્ફળ"
+    "failedToLoad": "કંપનીની વિગતો લોડ કરવામાં નિષ્ફળ",
+    "perPage": "{{count}} / પાનું",
+    "specialties": {
+      "Diagnostics & Formulations": "ડાયગ્નોસ્ટિક્સ અને ફોર્મ્યુલેશન્સ",
+      "Formulations & Cosmeceuticals": "ફોર્મ્યુલેશન્સ અને કોસ્મેસ્યુટિકલ્સ",
+      "Respiratory & Multi-Specialty": "શ્વસન અને મલ્ટી-સ્પેશિયાલિટી",
+      "Cardiovascular & Biologicals": "હૃદયરોગ અને બાયોલોજિકલ્સ",
+      "Biosimilars & Critical Care": "બાયોસિમિલર્સ અને ક્રિટિકલ કેર",
+      "NDDS & Pain Management": "NDDS અને પેઇન મેનેજમેન્ટ",
+      "Critical Care & Injectables": "ક્રિટિકલ કેર અને ઇન્જેક્ટેબલ્સ",
+      "Ophthalmology & Dermatology": "નેત્રરોગ અને ત્વચારોગ",
+      "Anti-infectives & Gynecology": "એન્ટિ-ઇન્ફેક્ટિવ્સ અને ગાયનેકોલોજી",
+      "Gastroenterology & Generics": "ગેસ્ટ્રોએન્ટેરોલોજી અને જેનરિક્સ",
+      "Cardiovascular & CNS": "હૃદયરોગ અને CNS",
+      "Surgical & Medical Supplies": "સર્જિકલ અને મેડિકલ સપ્લાય",
+      "Pharmaceutical Formulations": "ફાર્માસ્યુટિકલ ફોર્મ્યુલેશન્સ"
+    }
   }
 }

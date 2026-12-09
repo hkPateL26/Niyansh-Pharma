@@ -518,7 +518,7 @@ Rajkot, Gujarat`);
             <h1 className="np-title-inline-badges" style={{ margin: 0, fontSize: '1.8rem', color: '#0c3d6c', display: 'flex', alignItems: 'center', gap: '10px' }}>
               <span>{t('ledger.title', 'Retailer Outstanding Ledger')}</span>
               <span style={{ fontSize: '0.78rem', backgroundColor: '#f0fdfa', color: '#0f766e', border: '1px solid #99f6e4', padding: '3px 10px', borderRadius: '6px', fontWeight: 700 }}>
-                Live Chemist Portal
+                {t('ledger.liveChemistPortal', 'Live Chemist Portal')}
               </span>
             </h1>
           </div>
@@ -540,7 +540,7 @@ Rajkot, Gujarat`);
               }}
             >
               <span style={{ width: '7px', height: '7px', borderRadius: '50%', backgroundColor: '#16a34a' }} />
-              Live Auto-Sync
+              {t('ledger.liveAutoSync', 'Live Auto-Sync')}
             </span>
           </div>
         </div>
@@ -577,7 +577,7 @@ Rajkot, Gujarat`);
                 <input
                   type="tel"
                   maxLength={10}
-                  placeholder="Enter your 10-digit Registered Chemist Mobile Number"
+                  placeholder={t('ledger.enterMobilePlaceholder', 'Enter your 10-digit Registered Chemist Mobile Number')}
                   value={searchInput}
                   onChange={(e) => setSearchInput(e.target.value.replace(/\D/g, '').slice(0, 10))}
                   style={{
@@ -604,7 +604,7 @@ Rajkot, Gujarat`);
                   cursor: 'pointer'
                 }}
               >
-                Fetch Statement
+                {t('ledger.fetchStatement', 'Fetch Statement')}
               </button>
             </form>
           </div>
@@ -658,7 +658,7 @@ Rajkot, Gujarat`);
                     border: '1px solid #bbf7d0'
                   }}
                 >
-                  Verified Wholesale Account
+                  {t('ledger.verifiedWholesaleAccount', 'Verified Wholesale Account')}
                 </span>
               </div>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: '16px', marginTop: '6px', fontSize: '0.85rem', color: '#64748b' }}>
@@ -682,7 +682,7 @@ Rajkot, Gujarat`);
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
             <div style={{ textAlign: 'right', fontSize: '0.78rem', color: '#64748b' }}>
               <div>{t('ledger.statementAsOf', 'Statement as of:')}</div>
-              <strong style={{ color: '#0f172a' }}>{lastSyncTime.toLocaleString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}</strong>
+              <strong style={{ color: '#0f172a' }}>{formatDateTime(lastSyncTime)}</strong>
             </div>
           </div>
         </div>
@@ -779,7 +779,7 @@ Rajkot, Gujarat`);
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '8px' }}>
               <span style={{ fontSize: '0.8rem', fontWeight: 700, textTransform: 'uppercase', color: '#64748b' }}>
-                Outstanding Balance
+                {t('ledger.outstandingBalance', 'Outstanding Balance')}
               </span>
               <span
                 style={{
@@ -791,14 +791,14 @@ Rajkot, Gujarat`);
                   color: ledgerData.outstandingBalance > 0 ? (overdueInvoices.length > 0 ? '#dc2626' : '#d97706') : '#15803d'
                 }}
               >
-                {ledgerData.outstandingBalance > 0 ? (overdueInvoices.length > 0 ? 'Action Required' : 'Payment Due') : 'All Clear'}
+                {ledgerData.outstandingBalance > 0 ? (overdueInvoices.length > 0 ? t('ledger.actionRequired', 'Action Required') : t('ledger.paymentDue', 'Payment Due')) : t('ledger.allClear', 'All Clear')}
               </span>
             </div>
             <div style={{ fontSize: '1.8rem', fontWeight: 800, color: ledgerData.outstandingBalance > 0 ? '#0c3d6c' : '#16a34a', margin: '4px 0' }}>
               {formatINR(ledgerData.outstandingBalance)}
             </div>
             <div style={{ fontSize: '0.78rem', color: '#64748b' }}>
-              Net unpaid balance across all wholesale orders
+              {t('ledger.netUnpaidDesc', 'Net unpaid balance across all wholesale orders')}
             </div>
           </div>
 
@@ -815,7 +815,7 @@ Rajkot, Gujarat`);
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '8px' }}>
               <span style={{ fontSize: '0.8rem', fontWeight: 700, textTransform: 'uppercase', color: '#64748b' }}>
-                Total Invoiced / Billed
+                {t('ledger.totalInvoicedBilled', 'Total Invoiced / Billed')}
               </span>
               <FileText size={18} color="#0c3d6c" />
             </div>
@@ -823,7 +823,7 @@ Rajkot, Gujarat`);
               {formatINR(ledgerData.totalBilled)}
             </div>
             <div style={{ fontSize: '0.78rem', color: '#64748b' }}>
-              Cumulative wholesale purchases ({(ledgerData.invoices || []).length} Invoices)
+              {t('ledger.cumulativePurchases', 'Cumulative wholesale purchases ({{count}} Invoices)', { count: (ledgerData.invoices || []).length })}
             </div>
           </div>
 
@@ -840,7 +840,7 @@ Rajkot, Gujarat`);
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '8px' }}>
               <span style={{ fontSize: '0.8rem', fontWeight: 700, textTransform: 'uppercase', color: '#64748b' }}>
-                Total Paid Amount
+                {t('ledger.totalPaidAmount', 'Total Paid Amount')}
               </span>
               <CheckCircle2 size={18} color="#16a34a" />
             </div>
@@ -848,7 +848,7 @@ Rajkot, Gujarat`);
               {formatINR(ledgerData.totalPaid)}
             </div>
             <div style={{ fontSize: '0.78rem', color: '#64748b' }}>
-              Total reconciled payments ({(ledgerData.payments || []).length} Transactions)
+              {t('ledger.totalReconciledPayments', 'Total reconciled payments ({{count}} Transactions)', { count: (ledgerData.payments || []).length })}
             </div>
           </div>
 
@@ -865,7 +865,7 @@ Rajkot, Gujarat`);
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '8px' }}>
               <span style={{ fontSize: '0.8rem', fontWeight: 700, textTransform: 'uppercase', color: '#64748b' }}>
-                Credit Limit
+                {t('ledger.creditLimit', 'Credit Limit')}
               </span>
               <span style={{ fontSize: '0.75rem', fontWeight: 700, color: '#0c3d6c' }}>
                 {formatINR(creditLimitVal)}
@@ -875,7 +875,7 @@ Rajkot, Gujarat`);
               {formatINR(availableCredit)}
             </div>
             <div style={{ fontSize: '0.75rem', color: '#64748b', marginBottom: '8px' }}>
-              Available Credit Remaining ({100 - creditUtilizationPercent}%)
+              {t('ledger.availableCreditRemaining', 'Available Credit Remaining ({{pct}}%)', { pct: 100 - creditUtilizationPercent })}
             </div>
 
             {/* Credit Utilization Bar */}
@@ -912,7 +912,7 @@ Rajkot, Gujarat`);
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <span style={{ fontWeight: 700, fontSize: '0.9rem', color: '#0c3d6c' }}>Quick Ledger Actions:</span>
+            <span style={{ fontWeight: 700, fontSize: '0.9rem', color: '#0c3d6c' }}>{t('ledger.quickActionsLabel', 'Quick Ledger Actions:')}</span>
           </div>
 
           <div className="np-btn-group" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '10px' }}>
@@ -935,7 +935,7 @@ Rajkot, Gujarat`);
                 boxShadow: ledgerData.outstandingBalance > 0 ? '0 4px 12px rgba(12, 61, 108, 0.25)' : 'none'
               }}
             >
-              <CreditCard size={16} /> Pay Outstanding ({formatINR(ledgerData.outstandingBalance)})
+              <CreditCard size={16} /> {t('ledger.payOutstandingBtn', 'Pay Outstanding ({{amount}})', { amount: formatINR(ledgerData.outstandingBalance) })}
             </button>
 
             {/* WhatsApp Statement */}
@@ -956,7 +956,7 @@ Rajkot, Gujarat`);
                 boxShadow: '0 4px 10px rgba(37, 211, 102, 0.2)'
               }}
             >
-              <Share2 size={15} /> Send WhatsApp Statement
+              <Share2 size={15} /> {t('ledger.sendWhatsAppStatement', 'Send WhatsApp Statement')}
             </button>
 
             {/* Email Statement */}
@@ -976,7 +976,7 @@ Rajkot, Gujarat`);
                 gap: '6px'
               }}
             >
-              <Mail size={15} /> Email
+              <Mail size={15} /> {t('ledger.emailBtn', 'Email')}
             </button>
 
             {/* Download CSV */}
@@ -996,7 +996,7 @@ Rajkot, Gujarat`);
                 gap: '6px'
               }}
             >
-              <Download size={15} /> Download CSV
+              <Download size={15} /> {t('ledger.downloadCsvBtn', 'Download CSV')}
             </button>
 
             {/* Print Statement */}
@@ -1016,7 +1016,7 @@ Rajkot, Gujarat`);
                 gap: '6px'
               }}
             >
-              <Printer size={15} /> Print A4
+              <Printer size={15} /> {t('ledger.printA4Btn', 'Print A4')}
             </button>
           </div>
         </div>
@@ -1047,10 +1047,10 @@ Rajkot, Gujarat`);
           >
             <div>
               <h3 style={{ margin: 0, fontSize: '1.25rem', color: '#0c3d6c', fontWeight: 800 }}>
-                Wholesale Invoices Breakdown
+                {t('ledger.wholesaleInvoicesTitle', 'Wholesale Invoices Breakdown')}
               </h3>
               <p style={{ margin: '2px 0 0', fontSize: '0.82rem', color: '#64748b' }}>
-                Itemized invoice records, due dates, paid balances, and settlement actions.
+                {t('ledger.wholesaleInvoicesSubtitle', 'Itemized invoice records, due dates, paid balances, and settlement actions.')}
               </p>
             </div>
 
@@ -1075,7 +1075,7 @@ Rajkot, Gujarat`);
                         boxShadow: isSelected ? '0 2px 6px rgba(0,0,0,0.06)' : 'none'
                       }}
                     >
-                      {tab}
+                      {t(`statuses.payment.${tab.toLowerCase()}`, tab)}
                     </button>
                   );
                 })}
@@ -1086,7 +1086,7 @@ Rajkot, Gujarat`);
                 <Search size={14} style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: '#94a3b8' }} />
                 <input
                   type="text"
-                  placeholder="Search Invoice No..."
+                  placeholder={t('ledger.searchInvoicePlaceholder', 'Search Invoice No...')}
                   value={invoiceSearchQuery}
                   onChange={(e) => setInvoiceSearchQuery(e.target.value)}
                   style={{
@@ -1105,14 +1105,14 @@ Rajkot, Gujarat`);
             <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.88rem' }}>
               <thead>
                 <tr style={{ backgroundColor: 'var(--bg-surface-elevated)', borderBottom: '2px solid var(--border-light)', color: '#475569' }}>
-                  <th style={{ padding: '12px 14px', fontWeight: 700, verticalAlign: 'middle' }}>Invoice No</th>
-                  <th style={{ padding: '12px 14px', fontWeight: 700, verticalAlign: 'middle' }}>Invoice Date</th>
-                  <th style={{ padding: '12px 14px', fontWeight: 700, verticalAlign: 'middle' }}>Due Date</th>
-                  <th style={{ padding: '12px 14px', fontWeight: 700, textAlign: 'right', verticalAlign: 'middle' }}>Total Amount</th>
-                  <th style={{ padding: '12px 14px', fontWeight: 700, textAlign: 'right', verticalAlign: 'middle' }}>Paid Amount</th>
-                  <th style={{ padding: '12px 14px', fontWeight: 700, textAlign: 'right', verticalAlign: 'middle' }}>Balance Due</th>
-                  <th style={{ padding: '12px 14px', fontWeight: 700, textAlign: 'center', verticalAlign: 'middle' }}>Status</th>
-                  <th className="no-print" style={{ padding: '12px 14px', fontWeight: 700, textAlign: 'center', verticalAlign: 'middle' }}>Action</th>
+                  <th style={{ padding: '12px 14px', fontWeight: 700, verticalAlign: 'middle' }}>{t('ledger.colInvoiceNo', 'Invoice No')}</th>
+                  <th style={{ padding: '12px 14px', fontWeight: 700, verticalAlign: 'middle' }}>{t('ledger.colInvoiceDate', 'Invoice Date')}</th>
+                  <th style={{ padding: '12px 14px', fontWeight: 700, verticalAlign: 'middle' }}>{t('ledger.colDueDate', 'Due Date')}</th>
+                  <th style={{ padding: '12px 14px', fontWeight: 700, textAlign: 'right', verticalAlign: 'middle' }}>{t('ledger.colTotalAmount', 'Total Amount')}</th>
+                  <th style={{ padding: '12px 14px', fontWeight: 700, textAlign: 'right', verticalAlign: 'middle' }}>{t('ledger.colPaidAmount', 'Paid Amount')}</th>
+                  <th style={{ padding: '12px 14px', fontWeight: 700, textAlign: 'right', verticalAlign: 'middle' }}>{t('ledger.colBalanceDue', 'Balance Due')}</th>
+                  <th style={{ padding: '12px 14px', fontWeight: 700, textAlign: 'center', verticalAlign: 'middle' }}>{t('ledger.colStatus', 'Status')}</th>
+                  <th className="no-print" style={{ padding: '12px 14px', fontWeight: 700, textAlign: 'center', verticalAlign: 'middle' }}>{t('ledger.colAction', 'Action')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -1216,7 +1216,7 @@ Rajkot, Gujarat`);
                 ) : (
                   <tr>
                     <td colSpan={8} style={{ padding: '30px', textAlign: 'center', color: '#94a3b8', verticalAlign: 'middle' }}>
-                      No invoices found matching your filter criteria.
+                      {t('ledger.noInvoicesMatching', 'No invoices found matching your filter criteria.')}
                     </td>
                   </tr>
                 )}
@@ -1331,7 +1331,7 @@ Rajkot, Gujarat`);
               })
             ) : (
               <div style={{ padding: '24px', textAlign: 'center', color: '#94a3b8' }}>
-                No invoices found.
+                {t('ledger.noInvoicesFound', 'No invoices found.')}
               </div>
             )}
           </div>
@@ -1362,13 +1362,13 @@ Rajkot, Gujarat`);
           >
             <div>
               <h3 style={{ margin: 0, fontSize: '1.25rem', color: '#0c3d6c', fontWeight: 800 }}>
-                Payment Submissions &amp; Clearing Ledger
+                {t('ledger.paymentSubmissionsTitle', 'Payment Submissions & Clearing Ledger')}
               </h3>
               <p style={{ margin: '2px 0 0', fontSize: '0.82rem', color: '#64748b' }}>
-                Live status across UPI UTR and RTGS / NEFT bank transfers.
+                {t('ledger.paymentSubmissionsSubtitle', 'Live status across UPI UTR and RTGS / NEFT bank transfers.')}
                 {pendingClearanceTotal > 0 && (
                   <strong style={{ color: '#b45309', marginLeft: '6px' }}>
-                    • {formatINR(pendingClearanceTotal)} awaiting bank clearance
+                    • {t('ledger.awaitingBankClearance', '{{amount}} awaiting bank clearance', { amount: formatINR(pendingClearanceTotal) })}
                   </strong>
                 )}
               </p>
@@ -1377,11 +1377,11 @@ Rajkot, Gujarat`);
             {/* Method Filter */}
             <div style={{ display: 'flex', backgroundColor: '#f1f5f9', padding: '4px', borderRadius: '8px', flexWrap: 'wrap', gap: '2px' }}>
               {[
-                { key: 'All', label: 'All' },
+                { key: 'All', label: t('statuses.payment.all', 'All') },
                 { key: 'UPI', label: 'UPI' },
                 { key: 'NEFT', label: 'RTGS / NEFT' },
-                { key: 'NetBanking', label: 'NEFT / Bank' },
-                { key: 'Cash', label: 'Cash' }
+                { key: 'NetBanking', label: t('ledger.methodNeftBank', 'NEFT / Bank') },
+                { key: 'Cash', label: t('ledger.methodCash', 'Cash') }
               ].map((item) => {
                 const isSelected = paymentMethodFilter === item.key;
                 return (
@@ -1412,14 +1412,14 @@ Rajkot, Gujarat`);
             <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.88rem' }}>
               <thead>
                 <tr style={{ backgroundColor: 'var(--bg-surface-elevated)', borderBottom: '2px solid var(--border-light)', color: '#475569' }}>
-                  <th style={{ padding: '12px 14px', fontWeight: 700, verticalAlign: 'middle' }}>Receipt / Submission ID</th>
-                  <th style={{ padding: '12px 14px', fontWeight: 700, verticalAlign: 'middle' }}>Date</th>
-                  <th style={{ padding: '12px 14px', fontWeight: 700, textAlign: 'right', verticalAlign: 'middle' }}>Amount</th>
-                  <th style={{ padding: '12px 14px', fontWeight: 700, textAlign: 'center', verticalAlign: 'middle' }}>Method</th>
-                  <th style={{ padding: '12px 14px', fontWeight: 700, textAlign: 'center', verticalAlign: 'middle' }}>Status</th>
-                  <th style={{ padding: '12px 14px', fontWeight: 700, verticalAlign: 'middle' }}>Reference / UTR / Cheque No</th>
-                  <th style={{ padding: '12px 14px', fontWeight: 700, verticalAlign: 'middle' }}>Notes &amp; Bank</th>
-                  <th className="no-print" style={{ padding: '12px 14px', fontWeight: 700, textAlign: 'center', verticalAlign: 'middle' }}>Receipt</th>
+                  <th style={{ padding: '12px 14px', fontWeight: 700, verticalAlign: 'middle' }}>{t('ledger.colReceiptId', 'Receipt / Submission ID')}</th>
+                  <th style={{ padding: '12px 14px', fontWeight: 700, verticalAlign: 'middle' }}>{t('ledger.colDate', 'Date')}</th>
+                  <th style={{ padding: '12px 14px', fontWeight: 700, textAlign: 'right', verticalAlign: 'middle' }}>{t('ledger.colAmount', 'Amount')}</th>
+                  <th style={{ padding: '12px 14px', fontWeight: 700, textAlign: 'center', verticalAlign: 'middle' }}>{t('ledger.colMethod', 'Method')}</th>
+                  <th style={{ padding: '12px 14px', fontWeight: 700, textAlign: 'center', verticalAlign: 'middle' }}>{t('ledger.colStatus', 'Status')}</th>
+                  <th style={{ padding: '12px 14px', fontWeight: 700, verticalAlign: 'middle' }}>{t('ledger.colReferenceUtr', 'Reference / UTR / Cheque No')}</th>
+                  <th style={{ padding: '12px 14px', fontWeight: 700, verticalAlign: 'middle' }}>{t('ledger.colNotesBank', 'Notes & Bank')}</th>
+                  <th className="no-print" style={{ padding: '12px 14px', fontWeight: 700, textAlign: 'center', verticalAlign: 'middle' }}>{t('ledger.colReceipt', 'Receipt')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -1496,7 +1496,7 @@ Rajkot, Gujarat`);
                 ) : (
                   <tr>
                     <td colSpan={8} style={{ padding: '30px', textAlign: 'center', color: '#94a3b8', verticalAlign: 'middle' }}>
-                      No payment records found.
+                      {t('ledger.noPaymentRecords', 'No payment records found.')}
                     </td>
                   </tr>
                 )}
@@ -1574,7 +1574,7 @@ Rajkot, Gujarat`);
               })
             ) : (
               <div style={{ padding: '24px', textAlign: 'center', color: '#94a3b8' }}>
-                No payment transactions recorded.
+                {t('ledger.noPaymentTransactions', 'No payment transactions recorded.')}
               </div>
             )}
           </div>
@@ -1594,12 +1594,12 @@ Rajkot, Gujarat`);
           }}
         >
           <div>
-            <strong>NIYANSH PHARMA WHOLESALE DISTRIBUTORS</strong>
-            <div>Rajkot Main Distribution Centre, Gujarat • Contact: +91 9316566894</div>
+            <strong>{t('ledger.footerDistributorName', 'NIYANSH PHARMA WHOLESALE DISTRIBUTORS')}</strong>
+            <div>{t('ledger.footerHubContact', 'Rajkot Main Distribution Centre, Gujarat • Contact: +91 9316566894')}</div>
           </div>
           <div style={{ textAlign: 'right' }}>
-            <div>Computer Generated Statement • Authorized Signatory</div>
-            <div style={{ fontWeight: 700, color: '#16a34a' }}>● Status: Active Tier 1 B2B Account</div>
+            <div>{t('ledger.footerGeneratedStatement', 'Computer Generated Statement • Authorized Signatory')}</div>
+            <div style={{ fontWeight: 700, color: '#16a34a' }}>{t('ledger.footerActiveTier', '● Status: Active Tier 1 B2B Account')}</div>
           </div>
         </div>
       </div>

@@ -715,7 +715,7 @@ function Home({ addToCart }) {
               </AnimatePresence>
 
                 {/* Direct B2B Medicine / Salt / Company Search Bar */}
-                <form onSubmit={handleHeroSearchSubmit} className="np-hero-search-form" role="search" aria-label="Search pharmaceutical catalog">
+                <form onSubmit={handleHeroSearchSubmit} className="np-hero-search-form" role="search" aria-label={t('hero.searchCatalogAriaLabel', 'Search pharmaceutical catalog')}>
                   <Search size={18} color="#64748b" style={{ flexShrink: 0 }} />
                   <input
                     type="text"
@@ -1063,7 +1063,7 @@ function Home({ addToCart }) {
         <div className="container np-action-band-inner" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '20px' }}>
           <div style={{ flex: '1 1 320px', minWidth: 0 }}>
             <div style={{ fontSize: '0.76rem', fontFamily: 'var(--font-family-mono)', color: '#5eead4', fontWeight: '600', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: '6px' }}>
-              Rajkot Distribution Workstation
+              {t('hero.workstationBadge', 'Rajkot Distribution Workstation')}
             </div>
             <h2 style={{ color: '#ffffff', fontSize: 'clamp(1.35rem, 3.6vw, 1.9rem)', marginBottom: '8px', lineHeight: 1.25 }}>
               {t('quickOrder.title', 'B2B Fast Quick Order Workstation')}

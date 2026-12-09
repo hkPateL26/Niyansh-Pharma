@@ -39,7 +39,10 @@
     "statComplianceLabel": "ગુણવત્તા ધોરણ",
     "statComplianceDesc": "ચોક્કસ નિયમનકારી ગુણવત્તા અને બેચ અનુપાલન",
     "brandNetworkBadge": "ડાયરેક્ટ ઉત્પાદક નેટવર્ક",
-    "brandsCountLabel": "ભાગીદારો"
+    "brandsCountLabel": "ભાગીદારો",
+    "exploreAllCompanies": "તમામ અધિકૃત ફાર્માસ્યુટિકલ કંપનીઓ જુઓ",
+    "drugLicLabel": "ડ્રગ લાયસન્સ:",
+    "fssaiLicLabel": "FSSAI લાયસન્સ:"
   },
   "contact": {
     "title": "સંપર્ક અને સહાય ડેસ્ક",
@@ -48,10 +51,10 @@
     "addressValue": "બ્લોક નં. ૫૨-બી, પંચાયત નગર-૩, રામ પાર્ક મેઈન રોડ, યુનિવર્સિટી રોડ, રાજકોટ, ગુજરાત - ૩૬૦૦૦૫.",
     "callUs": "ફોન નંબર્સ",
     "emailUs": "ઇમેઇલ સરનામું",
-    "workingHours": "બિઝનેસ સમય (Business Hours)",
-    "hoursLabel": "બિઝનેસ સમય (Business Hours)",
+    "workingHours": "બિઝનેસ સમય",
+    "hoursLabel": "બિઝનેસ સમય",
     "hoursValue": "સોમવાર – શનિવાર: સવારે ૯:૦૦ થી રાત્રે ૯:૦૦ (રવિવાર રજા)",
-    "lunchBreakLabel": "બપોરનો ભોજન વિરામ (Lunch Break)",
+    "lunchBreakLabel": "બપોરનો ભોજન વિરામ",
     "lunchBreakValue": "બપોરે ૨:૦૦ થી ૪:૦૦",
     "formHeading": "સંદેશ મોકલો",
     "nameLabel": "આપનું નામ",
@@ -61,7 +64,10 @@
     "submitButton": "હોલસેલ પૂછપરછ મોકલો",
     "emergencyNotice": "ઇમરજન્સી ICU ઇન્જેક્ટેબલ્સ માટે સીધા અમારા પ્રાયોરિટી નંબર પર ફોન કરો.",
     "successMsg": "નિયાંશ ફાર્માનો સંપર્ક કરવા બદલ આભાર. આપની પૂછપરછ મળી ગઈ છે અને ૨૪ કલાકમાં જવાબ મળશે.",
-    "mapTitle": "નિયાંશ ફાર્મા લોકેશન મેપ"
+    "mapTitle": "નિયાંશ ફાર્મા લોકેશન મેપ",
+    "directCalling": "સીધો ફોન સંપર્ક",
+    "workingDays": "સોમવાર – શનિવાર",
+    "sundayStatus": "રવિવાર: રજા"
   },
   "services": {
     "manufacturingTitle": "થર્ડ-પાર્ટી અને કોન્ટ્રાક્ટ મેન્યુફેક્ચરિંગ",
@@ -154,7 +160,8 @@
     "submitBtn": "સપ્લાયર તરીકે રજીસ્ટ્રેશન કરો",
     "submittingBtn": "નોંધણી થઈ રહી છે...",
     "successNotice": "સપ્લાયર રજીસ્ટ્રેશન મળી ગયું છે. અમારી ખરીદ ટીમ વિગતો ચકાસીને પ્રક્રિયા આગળ વધારશે.",
-    "removeFileTitle": "ફાઇલ દૂર કરો"
+    "removeFileTitle": "ફાઇલ દૂર કરો",
+    "maxFileSize": "મહત્તમ 10 MB"
   },
   "career": {
     "title": "નિયાંશ ફાર્મામાં કારકિર્દી (જોબ્સ)",

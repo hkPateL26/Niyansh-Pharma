@@ -33,7 +33,10 @@
     "defaultSlideBadge": "WHO-GMP प्रमाणित आपूर्ति",
     "defaultSlideTitle": "असली दवाएं और क्रिटिकल केयर",
     "defaultSlideSubtitle": "सत्यापित बैच अनुपालन के साथ पूरे राजकोट और गुजरात में सीधा थोक वितरण।",
-    "browseCatalog": "कैटलॉग देखें"
+    "browseCatalog": "कैटलॉग देखें",
+    "searchCatalogAriaLabel": "फार्मास्युटिकल कैटलॉग खोजें",
+    "workstationBadge": "राजकोट वितरण वर्कस्टेशन",
+    "defaultSlideBonusTitle": "10+1 और 15+2 केमिस्ट बोनस डील्स"
   },
   "categories": {
     "title": "श्रेणी अनुसार खरीदारी करें",

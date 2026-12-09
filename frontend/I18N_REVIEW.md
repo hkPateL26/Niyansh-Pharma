@@ -16,9 +16,10 @@ Per project scope, API/database fields remain English-only on the backend for no
 - Certifications (`WHO-GMP`, `FDCA`, `ISO`)
 - Company legal name (`Niyansh Pharma`) and developer credit (`H2six`)
 
-## 3. Remaining Granular Admin Strings
-- `Admin.jsx` navigation sidebar, login screen, overview KPIs, and `Admin*` subcomponents (`AdminChemistApprovals`, `AdminHeroSliderManager`, `AdminAISettings`, `AdminDispatchModal`, `AdminPaymentVerificationQueue`, `AdminServicesHub`) are localized.
-- Deep secondary modals and sub-tables inside `Admin.jsx` (e.g., `AdminShopByCategoryManager.jsx`, `AdminProductAIReview.jsx`, and granular tab-body labels inside `Admin.jsx`) can be extracted into `src/locales/{lng}/admin.json` in a follow-up pass.
+## 3. Verification Notes & Remaining Items
+- All public routes, B2B routes (`/dashboard`, `/quick-order`, `/cart`, `/checkout`, `/order-confirmation`, `/ledger`), `Admin.jsx` tabs (`overview`, `orders`, `ledgers`, `products`, `chemists`, `enquiries`, `careers`, `contact`, `sync`), and `Admin*` subcomponents (`AdminChemistApprovals`, `AdminHeroSliderManager`, `AdminAISettings`, `AdminDispatchModal`, `AdminPaymentVerificationQueue`, `AdminServicesHub`, `AdminShopByCategoryManager`, `AdminProductAIReview`) are localized and verified in `en`, `gu`, and `hi`.
+- On cold load of `/` in `hi` (`?lang=hi`), `document.title` briefly shows the static `index.html` English `<title>` until `hi/common.json` resolves asynchronously (subsequent route changes update synchronously).
+- Deep secondary Admin modals (e.g., manual ledger payment entry, bulk Excel import dialog) were not opened during automated modal sweeps and may still contain minor English helper labels.
 
 ## 4. Glossary Reference
 All standardized Gujarati (`gu`) and Hindi (`hi`) pharma-business terms are documented in [glossary.md](file:///d:/Movies%20and%20Web%20se/niyansh/frontend/src/locales/glossary.md).

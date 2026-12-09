@@ -312,7 +312,7 @@ export default function AdminChemistApprovals({ token, showNotification, onChemi
         updateChemistList(data.chemists);
         setFetchError(null);
       } else {
-        const msg = data?.message || `Unable to fetch chemist registrations (HTTP ${res.status}).`;
+        const msg = data?.message || t('admin.chemists.unableToFetch', 'Unable to fetch chemist registrations (HTTP {{status}}).', { status: res.status });
         setFetchError(msg);
         if (res.status === 401 || res.status === 403) {
           updateChemistList([]);
@@ -558,10 +558,10 @@ export default function AdminChemistApprovals({ token, showNotification, onChemi
         <div>
           <h2 style={{ fontSize: '1.65rem', fontWeight: '800', color: 'var(--primary-blue)', margin: '0 0 4px 0', display: 'flex', alignItems: 'center', gap: '10px' }}>
             <Building2 size={26} color="#0c3d6c" />
-            <span>Chemist Registrations & KYC Approvals</span>
+            <span>{t('admin.chemists.title', 'Chemist Registrations & KYC Approvals')}</span>
           </h2>
           <p style={{ fontSize: '0.88rem', color: 'var(--text-medium)', margin: 0 }}>
-            Review retail pharmacy Drug Licenses (Form 20/21) & KYC documents, grant B2B wholesale portal access, and dispatch login credentials.
+            {t('admin.chemists.subtitle', 'Review retail pharmacy Drug Licenses (Form 20/21) & KYC documents, grant B2B wholesale portal access, and dispatch login credentials.')}
           </p>
         </div>
 
@@ -572,7 +572,7 @@ export default function AdminChemistApprovals({ token, showNotification, onChemi
             style={{ padding: '8px 16px', fontSize: '0.86rem', display: 'inline-flex', alignItems: 'center', gap: '6px' }}
           >
             <RefreshCw size={15} className={loading ? 'animate-spin' : ''} />
-            <span>Refresh List</span>
+            <span>{t('admin.chemists.refreshList', 'Refresh List')}</span>
           </button>
         </div>
       </div>
@@ -580,27 +580,27 @@ export default function AdminChemistApprovals({ token, showNotification, onChemi
       {/* KPI Stats Cards */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 210px), 1fr))', gap: '14px' }}>
         <div className="card" style={{ padding: '16px 20px', border: '1px solid var(--border-light, #e2e8f0)' }}>
-          <div style={{ fontSize: '0.8rem', color: 'var(--text-light, #64748b)', fontWeight: '700', textTransform: 'uppercase' }}>Total Chemist Applications</div>
+          <div style={{ fontSize: '0.8rem', color: 'var(--text-light, #64748b)', fontWeight: '700', textTransform: 'uppercase' }}>{t('admin.chemists.totalApplications', 'Total Chemist Applications')}</div>
           <div className="tabular-nums" style={{ fontSize: '1.8rem', fontWeight: '900', color: 'var(--primary-blue, #0a365c)', marginTop: '4px' }}>{totalCount}</div>
         </div>
 
         <div className="card" style={{ padding: '16px 20px', border: pendingCount > 0 ? '1px solid rgba(245, 158, 11, 0.45)' : '1px solid var(--border-light, #e2e8f0)', backgroundColor: pendingCount > 0 ? 'rgba(245, 158, 11, 0.08)' : undefined }}>
           <div style={{ fontSize: '0.8rem', color: '#b45309', fontWeight: '700', textTransform: 'uppercase', display: 'flex', alignItems: 'center', gap: '6px' }}>
-            <Clock size={16} /> Pending Verification
+            <Clock size={16} /> {t('admin.chemists.pendingVerification', 'Pending Verification')}
           </div>
           <div className="tabular-nums" style={{ fontSize: '1.8rem', fontWeight: '900', color: '#b45309', marginTop: '4px' }}>{pendingCount}</div>
         </div>
 
         <div className="card" style={{ padding: '16px 20px', border: '1px solid rgba(15, 118, 110, 0.28)' }}>
           <div style={{ fontSize: '0.8rem', color: '#0f766e', fontWeight: '700', textTransform: 'uppercase', display: 'flex', alignItems: 'center', gap: '6px' }}>
-            <CheckCircle2 size={16} /> Approved & Active
+            <CheckCircle2 size={16} /> {t('admin.chemists.approvedActive', 'Approved & Active')}
           </div>
           <div className="tabular-nums" style={{ fontSize: '1.8rem', fontWeight: '900', color: '#0f766e', marginTop: '4px' }}>{approvedCount}</div>
         </div>
 
         <div className="card" style={{ padding: '16px 20px', border: '1px solid rgba(239, 68, 68, 0.3)' }}>
           <div style={{ fontSize: '0.8rem', color: '#b91c1c', fontWeight: '700', textTransform: 'uppercase', display: 'flex', alignItems: 'center', gap: '6px' }}>
-            <XCircle size={16} /> Rejected / Incomplete
+            <XCircle size={16} /> {t('admin.chemists.rejectedIncomplete', 'Rejected / Incomplete')}
           </div>
           <div className="tabular-nums" style={{ fontSize: '1.8rem', fontWeight: '900', color: '#b91c1c', marginTop: '4px' }}>{rejectedCount}</div>
         </div>
@@ -612,7 +612,7 @@ export default function AdminChemistApprovals({ token, showNotification, onChemi
           <Search size={18} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: '#94a3b8' }} />
           <input 
             type="text"
-            placeholder="Search by Pharmacy, Chemist Name, Mobile, or Drug License No..."
+            placeholder={t('admin.chemists.searchPlaceholder', 'Search by Pharmacy, Chemist Name, Mobile, or Drug License No...')}
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             style={{
@@ -628,7 +628,7 @@ export default function AdminChemistApprovals({ token, showNotification, onChemi
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
-          <span style={{ fontSize: '0.86rem', color: 'var(--text-medium)', fontWeight: '600' }}>Filter Status:</span>
+          <span style={{ fontSize: '0.86rem', color: 'var(--text-medium)', fontWeight: '600' }}>{t('admin.chemists.filterStatusLabel', 'Filter Status:')}</span>
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
@@ -642,10 +642,10 @@ export default function AdminChemistApprovals({ token, showNotification, onChemi
               color: 'var(--text-dark)'
             }}
           >
-            <option value="All">All Registrations ({totalCount})</option>
-            <option value="pending">Pending Verification ({pendingCount})</option>
-            <option value="approved">Approved Active ({approvedCount})</option>
-            <option value="rejected">Rejected ({rejectedCount})</option>
+            <option value="All">{t('admin.chemists.allRegistrations', 'All Registrations ({{count}})', { count: totalCount })}</option>
+            <option value="pending">{t('admin.chemists.pendingOption', 'Pending Verification ({{count}})', { count: pendingCount })}</option>
+            <option value="approved">{t('admin.chemists.approvedOption', 'Approved Active ({{count}})', { count: approvedCount })}</option>
+            <option value="rejected">{t('admin.chemists.rejectedOption', 'Rejected ({{count}})', { count: rejectedCount })}</option>
           </select>
         </div>
       </div>
@@ -678,7 +678,7 @@ export default function AdminChemistApprovals({ token, showNotification, onChemi
             className="btn btn-sm"
             style={{ backgroundColor: '#ef4444', color: '#ffffff', border: 'none', padding: '6px 14px', fontWeight: '700' }}
           >
-            <RefreshCw size={14} /> Retry
+            <RefreshCw size={14} /> {t('admin.chemists.retryBtn', 'Retry')}
           </button>
         </div>
       )}
@@ -691,7 +691,7 @@ export default function AdminChemistApprovals({ token, showNotification, onChemi
           <div className="card" style={{ padding: '50px 20px', textAlign: 'center', color: 'var(--text-medium)', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '10px' }}>
             <Building2 size={32} style={{ opacity: 0.4 }} />
             <div style={{ fontWeight: '700', color: 'var(--text-dark)' }}>
-              {chemists.length === 0 ? 'No chemist applications in database yet.' : 'No chemist registrations match your current filter.'}
+              {chemists.length === 0 ? t('admin.chemists.noApplicationsYet', 'No chemist applications in database yet.') : t('admin.chemists.noMatchingFilter', 'No chemist registrations match your current filter.')}
             </div>
             {(searchTerm || statusFilter !== 'All') && (
               <button

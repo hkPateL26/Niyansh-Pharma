@@ -156,7 +156,13 @@ export default function HeroSlider({
                 {/* Foreground Photo */}
                 <img
                   src={slide.image}
-                  alt={slide.title || t('hero.bannerAlt', { num: idx + 1 })}
+                  alt={
+                    slide.title === 'Genuine Formulations & Critical Care'
+                      ? t('hero.defaultSlideTitle', slide.title)
+                      : slide.title === '10+1 & 15+2 Chemist Bonus Deals'
+                        ? t('hero.defaultSlideBonusTitle', slide.title)
+                        : (slide.title || t('hero.bannerAlt', { num: idx + 1 }))
+                  }
                   className={isCover ? 'np-slide-fg-cover' : 'np-slide-fg-fit'}
                   loading="eager"
                   decoding="async"

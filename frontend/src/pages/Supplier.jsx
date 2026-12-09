@@ -428,7 +428,7 @@ function Supplier() {
                   <label htmlFor="supplier-portfolio-upload" style={{ fontSize: '0.85rem', fontWeight: '600', color: 'var(--text-medium)' }}>
                     {t('supplier.uploadPortfolio', 'Product Catalog / Price List (Excel, PDF or JPG)')} <span className="required-star">*</span>
                   </label>
-                  <span style={{ fontSize: '0.75rem', color: '#64748b' }}>Max 10 MB</span>
+                  <span style={{ fontSize: '0.75rem', color: '#64748b' }}>{t('supplier.maxFileSize', 'Max 10 MB')}</span>
                 </div>
                 
                 <div style={{

@@ -1084,10 +1084,10 @@ function Header({
       {/* Main Branding Header */}
       <div className="main-header">
         <div className="container main-header-content">
-          <Link to="/" className="logo-container" aria-label="Niyansh Pharma Home">
+          <Link to="/" className="logo-container" aria-label={t('header.logoAriaLabel', 'Niyansh Pharma Home')}>
             <img 
               src={headerLogo} 
-              alt="Niyansh Pharma Wholesale Distribution Logo" 
+              alt={t('header.logoAlt', 'Niyansh Pharma Wholesale Distribution Logo')} 
               className="header-brand-logo"
             />
           </Link>

@@ -29,7 +29,7 @@
     "sortPopular": "Most Popular",
     "sortPriceLow": "Price: Low to High",
     "sortPriceHigh": "Price: High to Low",
-    "sortNameAsc": "Name: A to Z",
+    "sortNameAsc": "Name (A-Z)",
     "sortNameDesc": "Name: Z to A",
     "minReorderQty": "Min Order:",
     "unitsPerBox": "Units/Box:",
@@ -56,7 +56,23 @@
     "loginPtrTitle": "Login as verified chemist to view Wholesale PTR Rate",
     "decreaseQty": "Decrease quantity",
     "addAnotherBox": "Add another box",
-    "whatsappEnquiryTitle": "Direct WhatsApp Order Enquiry"
+    "whatsappEnquiryTitle": "Direct WhatsApp Order Enquiry",
+    "sortFeatured": "Featured First",
+    "formLabel": "Form:",
+    "allForms": "All Forms",
+    "forms": {
+      "tablet": "Tablet",
+      "capsule": "Capsule",
+      "syrup": "Syrup",
+      "injection": "Injection",
+      "cream": "Cream",
+      "ointment": "Ointment",
+      "drops": "Drops",
+      "suspension": "Suspension"
+    },
+    "dosageForm": "Dosage Form",
+    "browseFullCatalog": "Browse Full Catalog",
+    "perPageLabel": "Per page:"
   },
   "productDetail": {
     "backToCatalog": "Back to Products Catalog",
@@ -129,6 +145,22 @@
     "verifiedPartnerTitle": "Verified Wholesale Partner",
     "visitWebsiteTitle": "Visit official website",
     "notFound": "Company not found",
-    "failedToLoad": "Failed to load company details"
+    "failedToLoad": "Failed to load company details",
+    "perPage": "{{count}} / page",
+    "specialties": {
+      "Diagnostics & Formulations": "Diagnostics & Formulations",
+      "Formulations & Cosmeceuticals": "Formulations & Cosmeceuticals",
+      "Respiratory & Multi-Specialty": "Respiratory & Multi-Specialty",
+      "Cardiovascular & Biologicals": "Cardiovascular & Biologicals",
+      "Biosimilars & Critical Care": "Biosimilars & Critical Care",
+      "NDDS & Pain Management": "NDDS & Pain Management",
+      "Critical Care & Injectables": "Critical Care & Injectables",
+      "Ophthalmology & Dermatology": "Ophthalmology & Dermatology",
+      "Anti-infectives & Gynecology": "Anti-infectives & Gynecology",
+      "Gastroenterology & Generics": "Gastroenterology & Generics",
+      "Cardiovascular & CNS": "Cardiovascular & CNS",
+      "Surgical & Medical Supplies": "Surgical & Medical Supplies",
+      "Pharmaceutical Formulations": "Pharmaceutical Formulations"
+    }
   }
 }
