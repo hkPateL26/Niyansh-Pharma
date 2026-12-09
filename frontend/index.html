@@ -101,6 +101,7 @@
     <!-- Open Graph / Facebook -->
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Niyansh Pharma" />
+    <meta property="og:locale" content="en_IN" />
     <meta property="og:url" content="https://niyanshpharma.com/" />
     <meta property="og:title" content="Niyansh Pharma - Wholesale Pharmaceutical Distributor | Gujarat" />
     <meta property="og:description" content="Trusted wholesale distributor of pharma formulations, OTC medicines, injectables, and surgical supplies across Gujarat." />
@@ -112,10 +113,38 @@
     <meta name="twitter:description" content="Trusted wholesale distributor of pharma formulations, OTC medicines, injectables, and surgical supplies across Gujarat." />
     <meta name="twitter:image" content="https://niyanshpharma.com/logo.jpg" />
 
-    <!-- Google Fonts -->
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Gujarati:wght@400;500;600;700;800&family=Noto+Sans+Devanagari:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <!-- Language & Conditional Font Restore (Prevents English/Font Flash Before First Paint) -->
+    <script>
+      (function() {
+        try {
+          var params = new URLSearchParams(window.location.search);
+          var urlLang = params.get('lang');
+          var savedLang = localStorage.getItem('niyansh_lang') || localStorage.getItem('niyansh_language');
+          var lang = (urlLang === 'en' || urlLang === 'gu' || urlLang === 'hi')
+            ? urlLang
+            : ((savedLang === 'en' || savedLang === 'gu' || savedLang === 'hi') ? savedLang : 'en');
+          if (urlLang && (urlLang === 'en' || urlLang === 'gu' || urlLang === 'hi')) {
+            localStorage.setItem('niyansh_lang', urlLang);
+          } else if (savedLang && !localStorage.getItem('niyansh_lang')) {
+            localStorage.setItem('niyansh_lang', savedLang);
+          }
+          document.documentElement.lang = lang;
+          document.documentElement.setAttribute('lang', lang);
+          document.documentElement.setAttribute('dir', 'ltr');
+
+          if (lang === 'gu' || lang === 'hi') {
+            var family = lang === 'gu'
+              ? 'Noto+Sans+Gujarati:wght@400;500;600;700;800'
+              : 'Noto+Sans+Devanagari:wght@400;500;600;700;800';
+            var link = document.createElement('link');
+            link.id = 'np-font-' + lang;
+            link.rel = 'stylesheet';
+            link.href = 'https://fonts.googleapis.com/css2?family=' + family + '&display=swap';
+            document.head.appendChild(link);
+          }
+        } catch (e) {}
+      })();
+    </script>
 
     <!-- Theme Restore (Prevents Flash of Light Mode or Dark Mode) -->
     <script>

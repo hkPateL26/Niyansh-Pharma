@@ -35,7 +35,7 @@ export default defineConfig({
               !url.pathname.startsWith('/uploads'),
             handler: 'StaleWhileRevalidate',
             options: {
-              cacheName: 'np-images-v1',
+              cacheName: 'np-images-v2',
               expiration: {
                 maxEntries: 180,
                 maxAgeSeconds: 60 * 60 * 24 * 14
@@ -46,7 +46,7 @@ export default defineConfig({
             urlPattern: /^https:\/\/fonts\.(?:googleapis|gstatic)\.com\/.*/i,
             handler: 'CacheFirst',
             options: {
-              cacheName: 'np-fonts-v1',
+              cacheName: 'np-fonts-v2',
               expiration: {
                 maxEntries: 20,
                 maxAgeSeconds: 60 * 60 * 24 * 365
