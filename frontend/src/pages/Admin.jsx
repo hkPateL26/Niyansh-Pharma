@@ -446,7 +446,26 @@ function Admin() {
   const [isPurgingTraffic, setIsPurgingTraffic] = useState(false);
 
   // Active Tab & Smart Navigation States
-  const [activeTab, setActiveTab] = useState('overview');
+  const [activeTab, setActiveTab] = useState(() => {
+    try {
+      const urlTab = new URLSearchParams(window.location.search).get('tab');
+      if (urlTab) return urlTab;
+      const saved = localStorage.getItem('niyansh_admin_active_tab');
+      if (saved) return saved;
+    } catch (_) {}
+    return 'overview';
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('niyansh_admin_active_tab', activeTab);
+      const url = new URL(window.location.href);
+      if (url.searchParams.get('tab') !== activeTab) {
+        url.searchParams.set('tab', activeTab);
+        window.history.replaceState({}, '', url.toString());
+      }
+    } catch (_) {}
+  }, [activeTab]);
   const [sidebarSearch, setSidebarSearch] = useState('');
   const [isMobileNavOpen, setIsMobileNavOpen] = useState(false);
   const [isSidebarHovered, setIsSidebarHovered] = useState(false);
@@ -524,6 +543,7 @@ function Admin() {
   const [addingUnmatchedKey, setAddingUnmatchedKey] = useState(null);
   const [isAddingAllUnmatched, setIsAddingAllUnmatched] = useState(false);
   const lastKnownSyncIdRef = useRef(null);
+  const lastKnownCatalogMetaRef = useRef(null);
   const rateLimitBackoffUntilRef = useRef(0);
   const lastDashboardFetchAtRef = useRef(0);
   const isOrderPollInFlightRef = useRef(false);
@@ -1105,17 +1125,26 @@ function Admin() {
         const json = await res.json();
         if (json.success && json.data) {
           const latestLog = json.data.recentLogs?.[0];
-          if (latestLog && lastKnownSyncIdRef.current && latestLog.syncId !== lastKnownSyncIdRef.current) {
+          const metaSig = `${json.data.totalProductsInCatalog || 0}|${json.data.catalogValuation?.latestSession?.unmatchedPendingCount ?? 0}|${json.data.lastSyncTimestamp || ''}`;
+          const isNewSync = Boolean(latestLog && lastKnownSyncIdRef.current && latestLog.syncId !== lastKnownSyncIdRef.current);
+          const isCrossPcCatalogChange = Boolean(lastKnownCatalogMetaRef.current && lastKnownCatalogMetaRef.current !== metaSig);
+
+          if (isNewSync) {
             // New live sync detected from Prompt daemon!
             const inc = latestLog.stockIncreasedCount || 0;
             const dec = latestLog.stockDecreasedCount || 0;
             showToast(`Live Prompt ERP Sync Complete. Updated ${latestLog.updated} items (${inc > 0 ? `+${inc} increased ` : ''}${dec > 0 ? `-${dec} reduced` : ''})`, 'success');
             fetchDashboardData(false);
             broadcastLiveEvent(SYNC_EVENTS.PRODUCT_BULK_IMPORTED, { source: 'prompt-erp-sync', syncId: latestLog.syncId });
+          } else if (isCrossPcCatalogChange) {
+            // Another admin/PC updated catalog or added unmatched items — refresh in real time
+            fetchDashboardData(false);
           }
+
           if (latestLog) {
             lastKnownSyncIdRef.current = latestLog.syncId;
           }
+          lastKnownCatalogMetaRef.current = metaSig;
           setSyncStatusData(json.data);
         }
       }
@@ -1126,10 +1155,10 @@ function Admin() {
     }
   };
 
-  // Real-time automatic background polling (visibility-aware & rate-limit safe)
+  // Real-time automatic background polling across PCs (visibility-aware & rate-limit safe)
   useEffect(() => {
     if (!isAuthenticated) return;
-    const intervalMs = activeTab === 'erpsync' ? 15000 : 45000;
+    const intervalMs = activeTab === 'sync' ? 10000 : 20000;
     const timer = setInterval(() => {
       if (document.hidden || Date.now() < rateLimitBackoffUntilRef.current) return;
       fetchSyncStatus(true);
@@ -1258,16 +1287,19 @@ function Admin() {
         return careers;
       case 'enquiries':
         return enquiries.filter((e) => !['Manufacturing', 'Partner', 'Supplier'].includes(e.type));
+      case 'sync':
+        return syncStatusData?.recentLogs || [];
       default:
         return [];
     }
-  }, [chemistsList, orders, pendingPayments, enquiries, careers]);
+  }, [chemistsList, orders, pendingPayments, enquiries, careers, syncStatusData]);
 
   const unseenByTab = useMemo(() => {
     const tracked = [
       'chemists',
       'orders',
       'ledgers',
+      'sync',
       'service-manufacturing',
       'service-partner',
       'service-supplier',
@@ -1306,6 +1338,7 @@ function Admin() {
       'chemists',
       'orders',
       'ledgers',
+      'sync',
       'service-manufacturing',
       'service-partner',
       'service-supplier',
