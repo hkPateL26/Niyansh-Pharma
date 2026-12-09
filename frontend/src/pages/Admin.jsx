@@ -72,7 +72,45 @@ const formatDate = (dateStr) => {
   });
 };
 
-// Smart Combobox / Searchable Autocomplete Dropdown with Custom Add Support
+const normalizeCanonicalKey = (str) => String(str || '').trim().replace(/\s+/g, ' ').toLowerCase();
+
+const isAllCapsWord = (str) => {
+  const s = String(str || '').trim();
+  return s.length > 3 && s === s.toUpperCase() && /[A-Z]/.test(s);
+};
+
+// Deduplicates option strings case-insensitively & whitespace-normalized,
+// preferring Mixed/Title Case over ALL CAPS and earlier preset/directory entries.
+const dedupeCanonicalOptions = (list) => {
+  const map = new Map();
+  list.forEach((raw) => {
+    const clean = String(raw || '').trim().replace(/\s+/g, ' ');
+    if (!clean) return;
+    const key = clean.toLowerCase();
+    const existing = map.get(key);
+    if (!existing) {
+      map.set(key, clean);
+    } else if (isAllCapsWord(existing) && !isAllCapsWord(clean)) {
+      map.set(key, clean);
+    }
+  });
+  return Array.from(map.values());
+};
+
+const resolveCanonicalMatch = (input, options = []) => {
+  const clean = String(input || '').trim().replace(/\s+/g, ' ');
+  if (!clean) return '';
+  const key = clean.toLowerCase();
+  for (const opt of options) {
+    const label = typeof opt === 'string' ? opt : (opt?.name || opt?.label || '');
+    if (normalizeCanonicalKey(label) === key) {
+      return String(label).trim().replace(/\s+/g, ' ');
+    }
+  }
+  return clean;
+};
+
+// Smart Combobox / Searchable Autocomplete Dropdown with Duplicate Prevention & Canonical Snap
 function SmartCombobox({
   id,
   value,
@@ -86,6 +124,17 @@ function SmartCombobox({
   const [filterText, setFilterText] = useState(value || '');
   const containerRef = useRef(null);
 
+  const dedupedOptions = useMemo(() => {
+    const labels = options.map(opt => (typeof opt === 'string' ? opt : (opt?.name || opt?.label || '')));
+    return dedupeCanonicalOptions(labels);
+  }, [options]);
+
+  const exactMatch = useMemo(() => {
+    const key = normalizeCanonicalKey(filterText);
+    if (!key) return null;
+    return dedupedOptions.find(opt => normalizeCanonicalKey(opt) === key) || null;
+  }, [filterText, dedupedOptions]);
+
   useEffect(() => {
     setFilterText(value || '');
   }, [value]);
@@ -94,21 +143,27 @@ function SmartCombobox({
     const handleDocClick = (e) => {
       if (containerRef.current && !containerRef.current.contains(e.target)) {
         setIsOpen(false);
+        const key = normalizeCanonicalKey(filterText);
+        if (key) {
+          const match = dedupedOptions.find(opt => normalizeCanonicalKey(opt) === key);
+          if (match && match !== filterText) {
+            setFilterText(match);
+            onChange(match);
+          }
+        }
       }
     };
     document.addEventListener('mousedown', handleDocClick);
     return () => document.removeEventListener('mousedown', handleDocClick);
-  }, []);
+  }, [filterText, dedupedOptions, onChange]);
 
-  const query = (filterText || '').trim().toLowerCase();
-  const filtered = options.filter(opt => {
-    const s = typeof opt === 'string' ? opt : (opt?.name || opt?.label || '');
-    return s.toLowerCase().includes(query);
-  });
+  const query = normalizeCanonicalKey(filterText);
+  const filtered = dedupedOptions.filter(label => label.toLowerCase().includes(query));
 
   const handleSelect = (val) => {
-    onChange(val);
-    setFilterText(val);
+    const canonical = resolveCanonicalMatch(val, dedupedOptions);
+    onChange(canonical);
+    setFilterText(canonical);
     setIsOpen(false);
   };
 
@@ -117,6 +172,25 @@ function SmartCombobox({
     setFilterText(val);
     onChange(val);
     setIsOpen(true);
+  };
+
+  const handleBlur = () => {
+    if (exactMatch && exactMatch !== filterText) {
+      setFilterText(exactMatch);
+      onChange(exactMatch);
+    }
+  };
+
+  const handleKeyDown = (e) => {
+    if (e.key === 'Enter' && isOpen) {
+      if (exactMatch) {
+        e.preventDefault();
+        handleSelect(exactMatch);
+      } else if (filtered.length === 1) {
+        e.preventDefault();
+        handleSelect(filtered[0]);
+      }
+    }
   };
 
   return (
@@ -130,6 +204,8 @@ function SmartCombobox({
           placeholder={placeholder}
           onChange={handleChange}
           onFocus={() => setIsOpen(true)}
+          onBlur={handleBlur}
+          onKeyDown={handleKeyDown}
           style={{
             padding: '9px 34px 9px 13px',
             border: '1px solid #cbd5e1',
@@ -181,9 +257,8 @@ function SmartCombobox({
           }}
         >
           {filtered.length > 0 ? (
-            filtered.map((item, idx) => {
-              const label = typeof item === 'string' ? item : (item?.name || item?.label);
-              const isSelected = label.toLowerCase() === (value || '').toLowerCase();
+            filtered.map((label, idx) => {
+              const isSelected = normalizeCanonicalKey(label) === normalizeCanonicalKey(value);
               return (
                 <div
                   key={`${label}-${idx}`}
@@ -215,11 +290,11 @@ function SmartCombobox({
           ) : (
             <div style={{ padding: '8px 12px', fontSize: '0.84rem', color: '#64748b' }}>
               <div>No exact match in presets.</div>
-              {filterText.trim() && (
+              {filterText.trim() && !exactMatch && (
                 <div
                   onMouseDown={(e) => {
                     e.preventDefault();
-                    handleSelect(filterText.trim());
+                    handleSelect(filterText.trim().replace(/\s+/g, ' '));
                   }}
                   style={{
                     marginTop: '4px',
@@ -228,7 +303,7 @@ function SmartCombobox({
                     cursor: 'pointer'
                   }}
                 >
-                  + Use "{filterText.trim()}"
+                  + Use "{filterText.trim().replace(/\s+/g, ' ')}"
                 </div>
               )}
             </div>
@@ -882,7 +957,7 @@ function Admin() {
     return s;
   };
 
-  // Options for Smart Comboboxes
+  // Options for Smart Comboboxes (case-insensitive & whitespace deduplicated)
   const availableCategoryOptions = useMemo(() => {
     const base = [
       'Pharma Products',
@@ -893,13 +968,10 @@ function Admin() {
       'Ophthalmology & Dermatology',
       'Cardiovascular & CNS'
     ];
-    const dynamic = new Set(base);
-    if (Array.isArray(products)) {
-      products.forEach(p => {
-        if (p?.category && p.category !== 'Custom') dynamic.add(p.category);
-      });
-    }
-    return Array.from(dynamic);
+    const fromProds = Array.isArray(products)
+      ? products.map(p => p?.category).filter(c => c && c !== 'Custom')
+      : [];
+    return dedupeCanonicalOptions([...base, ...fromProds]);
   }, [products]);
 
   const availableFormOptions = useMemo(() => {
@@ -920,28 +992,14 @@ function Admin() {
       'IV Fluid',
       'Surgical & Device'
     ];
-    const formSet = new Set(base);
-    if (Array.isArray(products)) {
-      products.forEach(p => {
-        if (p?.form) formSet.add(p.form);
-      });
-    }
-    return Array.from(formSet);
+    const fromProds = Array.isArray(products) ? products.map(p => p?.form).filter(Boolean) : [];
+    return dedupeCanonicalOptions([...base, ...fromProds]);
   }, [products]);
 
   const availableCompanyOptions = useMemo(() => {
-    const compSet = new Set(['Daxia Healthcare', 'BIOCHEM']);
-    if (Array.isArray(companies)) {
-      companies.forEach(c => {
-        if (c?.name) compSet.add(c.name);
-      });
-    }
-    if (Array.isArray(products)) {
-      products.forEach(p => {
-        if (p?.company) compSet.add(p.company);
-      });
-    }
-    return Array.from(compSet);
+    const fromCompanies = Array.isArray(companies) ? companies.map(c => c?.name).filter(Boolean) : [];
+    const fromProds = Array.isArray(products) ? products.map(p => p?.company).filter(Boolean) : [];
+    return dedupeCanonicalOptions(['Daxia Healthcare', 'Biochem', ...fromCompanies, ...fromProds]);
   }, [companies, products]);
 
 
@@ -4177,7 +4235,10 @@ function Admin() {
   };
 
   const executeActualSaveProduct = async () => {
-    const finalCategory = (prodCategory || '').trim() || (prodCustomCategory || '').trim() || 'Pharma Products';
+    const finalCategory = resolveCanonicalMatch(
+      (prodCategory || '').trim() || (prodCustomCategory || '').trim() || 'Pharma Products',
+      availableCategoryOptions
+    );
     const pendingUrl = normalizeImageUrlInput(newImageUrlInput);
     const mergedGallery = [
       ...prodImages.filter(img => img && img.trim() !== ''),
@@ -4199,7 +4260,9 @@ function Admin() {
       isRequired: Boolean(def.isRequired),
     }));
 
-    const assignedCompany = prodCompany.trim() || 'Daxia Healthcare';
+    const assignedCompany = resolveCanonicalMatch(prodCompany.trim() || 'Daxia Healthcare', availableCompanyOptions);
+    const finalForm = resolveCanonicalMatch((prodForm || 'Tablet').trim(), availableFormOptions) || 'Tablet';
+    const finalManufacturer = resolveCanonicalMatch(prodManufacturer.trim() || assignedCompany, availableCompanyOptions);
 
     const purGst = !isNaN(parseFloat(prodPurchaseGst)) ? parseFloat(prodPurchaseGst) : 12;
     const salGst = !isNaN(parseFloat(prodSalesGst)) ? parseFloat(prodSalesGst) : 12;
@@ -4213,8 +4276,8 @@ function Admin() {
     const payload = {
       name: actualName.toUpperCase(),
       brand: (prodBrand.trim() || actualName).toUpperCase(), // Brand name unified with Product Name
-      company: assignedCompany.toUpperCase(),
-      category: finalCategory.toUpperCase(),
+      company: assignedCompany,
+      category: finalCategory,
       subCategory: (prodSubCategory.trim() || '').toUpperCase(),
       sku: fallbackSku.toUpperCase(),
       price: parseFloat(prodPrice) || 0,
@@ -4223,8 +4286,8 @@ function Admin() {
       inStock: prodInStock && validStock > 0,
       packing: (prodPacking.trim() || '').toUpperCase(),
       composition: (prodComposition.trim() || '').toUpperCase(),
-      form: (prodForm || 'TABLET').trim().toUpperCase(),
-      manufacturer: (prodManufacturer.trim() || assignedCompany).toUpperCase(),
+      form: finalForm,
+      manufacturer: finalManufacturer,
       rackId: (prodRackId.trim() || '').toUpperCase(),
       batchNumber: (prodBatchNumber.trim() || '').toUpperCase(),
       hsnCode: (prodHsnCode.trim() || '3004').toUpperCase(),
@@ -5561,7 +5624,7 @@ function Admin() {
   const uniqueCategories = useMemo(() => {
     const defaultCats = ['Pharma Products', 'OTC Products', 'Injectables', 'Surgical & Medical Supplies'];
     const fromProds = products.map(p => p.category).filter(Boolean);
-    return [...new Set([...defaultCats, ...fromProds])].sort();
+    return dedupeCanonicalOptions([...defaultCats, ...fromProds]).sort((a, b) => a.localeCompare(b));
   }, [products]);
 
   const productStats = useMemo(() => {
@@ -9869,12 +9932,11 @@ function Admin() {
                     </div>
 
                     <div style={{ overflowX: 'auto', overflowY: 'auto', maxHeight: '360px', border: '1px solid #e2e8f0', borderRadius: '10px', WebkitOverflowScrolling: 'touch' }}>
-                      <table style={{ width: '100%', minWidth: '980px', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.84rem' }}>
+                      <table style={{ width: '100%', minWidth: '820px', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.84rem' }}>
                         <thead style={{ position: 'sticky', top: 0, zIndex: 2, backgroundColor: '#f8fafc', boxShadow: '0 1px 0 #e2e8f0' }}>
                           <tr style={{ backgroundColor: '#f8fafc', borderBottom: '2px solid #e2e8f0' }}>
                             <th style={{ padding: '11px 12px', fontWeight: '700', color: 'var(--text-dark)', whiteSpace: 'nowrap' }}>Sync ID</th>
                             <th style={{ padding: '11px 12px', fontWeight: '700', color: 'var(--text-dark)', whiteSpace: 'nowrap' }}>Timestamp</th>
-                            <th style={{ padding: '11px 12px', fontWeight: '700', color: 'var(--text-dark)', whiteSpace: 'nowrap' }}>Source</th>
                             <th style={{ padding: '11px 12px', fontWeight: '700', color: 'var(--text-dark)', textAlign: 'center', whiteSpace: 'nowrap' }}>Items Read</th>
                             <th style={{ padding: '11px 12px', fontWeight: '700', color: '#0369a1', textAlign: 'center', whiteSpace: 'nowrap' }}>Stock Changes (+ / -)</th>
                             <th style={{ padding: '11px 12px', fontWeight: '700', color: '#b45309', textAlign: 'center', whiteSpace: 'nowrap' }}>Unmatched</th>
@@ -9892,9 +9954,6 @@ function Admin() {
                               </td>
                               <td style={{ padding: '10px 12px', color: 'var(--text-dark)', whiteSpace: 'nowrap' }}>
                                 {new Date(log.timestamp).toLocaleString([], { dateStyle: 'short', timeStyle: 'medium' })}
-                              </td>
-                              <td style={{ padding: '10px 12px', color: 'var(--text-medium)', fontSize: '0.8rem', whiteSpace: 'nowrap' }}>
-                                {log.source}
                               </td>
                               <td style={{ padding: '10px 12px', textAlign: 'center', fontWeight: '700', color: 'var(--text-dark)', whiteSpace: 'nowrap' }}>
                                 {log.itemsRead}
