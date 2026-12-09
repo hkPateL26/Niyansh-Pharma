@@ -9868,71 +9868,71 @@ function Admin() {
                       </span>
                     </div>
 
-                    <div style={{ overflowX: 'auto' }}>
-                      <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.85rem' }}>
-                        <thead>
+                    <div style={{ overflowX: 'auto', overflowY: 'auto', maxHeight: '360px', border: '1px solid #e2e8f0', borderRadius: '10px', WebkitOverflowScrolling: 'touch' }}>
+                      <table style={{ width: '100%', minWidth: '980px', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.84rem' }}>
+                        <thead style={{ position: 'sticky', top: 0, zIndex: 2, backgroundColor: '#f8fafc', boxShadow: '0 1px 0 #e2e8f0' }}>
                           <tr style={{ backgroundColor: '#f8fafc', borderBottom: '2px solid #e2e8f0' }}>
-                            <th style={{ padding: '10px 12px', fontWeight: '700', color: 'var(--text-dark)' }}>Sync ID</th>
-                            <th style={{ padding: '10px 12px', fontWeight: '700', color: 'var(--text-dark)' }}>Timestamp</th>
-                            <th style={{ padding: '10px 12px', fontWeight: '700', color: 'var(--text-dark)' }}>Source</th>
-                            <th style={{ padding: '10px 12px', fontWeight: '700', color: 'var(--text-dark)', textAlign: 'center' }}>Items Read</th>
-                            <th style={{ padding: '10px 12px', fontWeight: '700', color: '#0369a1', textAlign: 'center' }}>Stock Changes (+ / -)</th>
-                            <th style={{ padding: '10px 12px', fontWeight: '700', color: '#b45309', textAlign: 'center' }}>Unmatched</th>
-                            <th style={{ padding: '10px 12px', fontWeight: '700', color: '#d97706', textAlign: 'center' }}>Duplicates Prevented</th>
-                            <th style={{ padding: '10px 12px', fontWeight: '700', color: 'var(--text-dark)', textAlign: 'center' }}>Duration</th>
-                            <th style={{ padding: '10px 12px', fontWeight: '700', color: 'var(--text-dark)', textAlign: 'center' }}>Status</th>
-                            <th style={{ padding: '10px 12px', fontWeight: '700', color: 'var(--text-dark)', textAlign: 'right' }}>Audit Action</th>
+                            <th style={{ padding: '11px 12px', fontWeight: '700', color: 'var(--text-dark)', whiteSpace: 'nowrap' }}>Sync ID</th>
+                            <th style={{ padding: '11px 12px', fontWeight: '700', color: 'var(--text-dark)', whiteSpace: 'nowrap' }}>Timestamp</th>
+                            <th style={{ padding: '11px 12px', fontWeight: '700', color: 'var(--text-dark)', whiteSpace: 'nowrap' }}>Source</th>
+                            <th style={{ padding: '11px 12px', fontWeight: '700', color: 'var(--text-dark)', textAlign: 'center', whiteSpace: 'nowrap' }}>Items Read</th>
+                            <th style={{ padding: '11px 12px', fontWeight: '700', color: '#0369a1', textAlign: 'center', whiteSpace: 'nowrap' }}>Stock Changes (+ / -)</th>
+                            <th style={{ padding: '11px 12px', fontWeight: '700', color: '#b45309', textAlign: 'center', whiteSpace: 'nowrap' }}>Unmatched</th>
+                            <th style={{ padding: '11px 12px', fontWeight: '700', color: '#d97706', textAlign: 'center', whiteSpace: 'nowrap' }}>Duplicates Prevented</th>
+                            <th style={{ padding: '11px 12px', fontWeight: '700', color: 'var(--text-dark)', textAlign: 'center', whiteSpace: 'nowrap' }}>Duration</th>
+                            <th style={{ padding: '11px 12px', fontWeight: '700', color: 'var(--text-dark)', textAlign: 'center', whiteSpace: 'nowrap' }}>Status</th>
+                            <th style={{ padding: '11px 12px', fontWeight: '700', color: 'var(--text-dark)', textAlign: 'right', whiteSpace: 'nowrap' }}>Audit Action</th>
                           </tr>
                         </thead>
                         <tbody>
                           {(syncStatusData?.recentLogs || []).map((log, idx) => (
                             <tr key={log.syncId || idx} style={{ borderBottom: '1px solid #f1f5f9', backgroundColor: idx % 2 === 0 ? '#ffffff' : '#fbfcfd' }}>
-                              <td style={{ padding: '10px 12px', fontFamily: 'monospace', fontWeight: '700', color: 'var(--primary-blue)' }}>
+                              <td style={{ padding: '10px 12px', fontFamily: 'monospace', fontWeight: '700', color: 'var(--primary-blue)', whiteSpace: 'nowrap' }}>
                                 {log.syncId}
                               </td>
-                              <td style={{ padding: '10px 12px', color: 'var(--text-dark)' }}>
+                              <td style={{ padding: '10px 12px', color: 'var(--text-dark)', whiteSpace: 'nowrap' }}>
                                 {new Date(log.timestamp).toLocaleString([], { dateStyle: 'short', timeStyle: 'medium' })}
                               </td>
-                              <td style={{ padding: '10px 12px', color: 'var(--text-medium)', fontSize: '0.8rem' }}>
+                              <td style={{ padding: '10px 12px', color: 'var(--text-medium)', fontSize: '0.8rem', whiteSpace: 'nowrap' }}>
                                 {log.source}
                               </td>
-                              <td style={{ padding: '10px 12px', textAlign: 'center', fontWeight: '700', color: 'var(--text-dark)' }}>
+                              <td style={{ padding: '10px 12px', textAlign: 'center', fontWeight: '700', color: 'var(--text-dark)', whiteSpace: 'nowrap' }}>
                                 {log.itemsRead}
                               </td>
-                              <td style={{ padding: '10px 12px', textAlign: 'center' }}>
+                              <td style={{ padding: '10px 12px', textAlign: 'center', whiteSpace: 'nowrap' }}>
                                 <div style={{ display: 'inline-flex', gap: '6px', alignItems: 'center' }}>
-                                  <span style={{ fontSize: '0.75rem', backgroundColor: '#dcfce7', color: '#15803d', padding: '2px 7px', borderRadius: '8px', fontWeight: '700' }}>
+                                  <span style={{ fontSize: '0.75rem', backgroundColor: '#dcfce7', color: '#15803d', padding: '2px 7px', borderRadius: '8px', fontWeight: '700', whiteSpace: 'nowrap' }}>
                                     +{log.stockIncreasedCount ?? log.updated ?? 0}
                                   </span>
                                   {(log.stockDecreasedCount > 0) && (
-                                    <span style={{ fontSize: '0.75rem', backgroundColor: '#fee2e2', color: '#b91c1c', padding: '2px 7px', borderRadius: '8px', fontWeight: '700' }}>
+                                    <span style={{ fontSize: '0.75rem', backgroundColor: '#fee2e2', color: '#b91c1c', padding: '2px 7px', borderRadius: '8px', fontWeight: '700', whiteSpace: 'nowrap' }}>
                                       -{log.stockDecreasedCount}
                                     </span>
                                   )}
                                 </div>
                               </td>
-                              <td style={{ padding: '10px 12px', textAlign: 'center' }}>
-                                <span style={{ fontSize: '0.75rem', backgroundColor: '#fef3c7', color: '#92400e', padding: '2px 8px', borderRadius: '8px', fontWeight: '700' }}>
+                              <td style={{ padding: '10px 12px', textAlign: 'center', whiteSpace: 'nowrap' }}>
+                                <span style={{ fontSize: '0.75rem', backgroundColor: '#fef3c7', color: '#92400e', padding: '2px 8px', borderRadius: '8px', fontWeight: '700', whiteSpace: 'nowrap' }}>
                                   {log.unmatchedCount || 0} Safe Excluded
                                 </span>
                               </td>
-                              <td style={{ padding: '10px 12px', textAlign: 'center', fontWeight: '700', color: '#d97706' }}>
+                              <td style={{ padding: '10px 12px', textAlign: 'center', fontWeight: '700', color: '#d97706', whiteSpace: 'nowrap' }}>
                                 {log.duplicateRowsDetected ? `${log.duplicateRowsDetected} Merged` : `${log.duplicatesPrevented || log.itemsRead} Protected`}
                               </td>
-                              <td style={{ padding: '10px 12px', textAlign: 'center', color: 'var(--text-medium)', fontFamily: 'monospace' }}>
+                              <td style={{ padding: '10px 12px', textAlign: 'center', color: 'var(--text-medium)', fontFamily: 'monospace', whiteSpace: 'nowrap' }}>
                                 {log.durationMs}ms
                               </td>
-                              <td style={{ padding: '10px 12px', textAlign: 'center' }}>
-                                <span style={{ fontSize: '0.72rem', backgroundColor: '#dcfce7', color: '#15803d', padding: '2px 8px', borderRadius: '10px', fontWeight: '800' }}>
+                              <td style={{ padding: '10px 12px', textAlign: 'center', whiteSpace: 'nowrap' }}>
+                                <span style={{ fontSize: '0.72rem', backgroundColor: '#dcfce7', color: '#15803d', padding: '2px 8px', borderRadius: '10px', fontWeight: '800', whiteSpace: 'nowrap' }}>
                                   ✓ {log.status} (100%)
                                 </span>
                               </td>
-                              <td style={{ padding: '10px 12px', textAlign: 'right' }}>
+                              <td style={{ padding: '10px 12px', textAlign: 'right', whiteSpace: 'nowrap' }}>
                                 <button
                                   type="button"
                                   onClick={() => setSelectedSyncLog(log)}
                                   className="btn btn-secondary btn-sm"
-                                  style={{ padding: '4px 10px', fontSize: '0.75rem', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
+                                  style={{ padding: '4px 10px', fontSize: '0.75rem', display: 'inline-flex', alignItems: 'center', gap: '4px', whiteSpace: 'nowrap' }}
                                 >
                                   <Eye size={13} /> View (+/- & Duplicates)
                                 </button>
@@ -10020,8 +10020,8 @@ function Admin() {
                           </div>
                         </div>
 
-                        <div style={{ overflowX: 'auto', maxHeight: '380px', overflowY: 'auto', border: '1px solid #fde68a', borderRadius: '8px', backgroundColor: '#ffffff' }}>
-                          <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.83rem' }}>
+                        <div style={{ overflowX: 'auto', maxHeight: '380px', overflowY: 'auto', border: '1px solid #fde68a', borderRadius: '8px', backgroundColor: '#ffffff', WebkitOverflowScrolling: 'touch' }}>
+                          <table style={{ width: '100%', minWidth: '780px', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.83rem' }}>
                             <thead style={{ position: 'sticky', top: 0, backgroundColor: '#fef3c7', zIndex: 1 }}>
                               <tr style={{ borderBottom: '1px solid #fde68a' }}>
                                 <th style={{ padding: '9px 12px', color: '#92400e', fontWeight: '700' }}>#</th>
