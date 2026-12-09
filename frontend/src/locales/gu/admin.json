@@ -150,6 +150,50 @@
     "overview": {
       "subtitlePrefix": "નિયાંશ ફાર્મા ઓપરેશન્સ કમાન્ડ સેન્ટર •",
       "showAllVirtual": "બધા બતાવો ({{count}} • વર્ચ્યુઅલ સ્ક્રોલ)"
+    },
+    "categoryManager": {
+      "moveUp": "ઉપર ખસેડો",
+      "moveDown": "નીચે ખસેડો",
+      "duplicateCard": "કાર્ડ ડુપ્લિકેટ કરો",
+      "deleteCard": "કાર્ડ કાઢી નાખો",
+      "customPhotoAttached": "કસ્ટમ ફોટો જોડાયેલ છે (સેવ અને પબ્લિશ પર ક્લિક કરો)",
+      "urlPlaceholderCustom": "કસ્ટમ ફોટો અપલોડ કરેલ — અથવા બદલવા માટે URL પેસ્ટ કરો",
+      "titlePlaceholder": "દા.ત. ફાર્મા પ્રોડક્ટ્સ",
+      "descPlaceholder": "કાર્ડ પર દેખાતું ટૂંકું વર્ણન...",
+      "linkPlaceholder": "/products?category=Pharma Products",
+      "quickFillDefault": "લાઇવ કેટલોગ કેટેગરીમાંથી ઝડપી લિંક પસંદ કરો...",
+      "allProductsOpt": "તમામ પ્રોડક્ટ્સ (/products)",
+      "btnDefaultPrefix": "ડિફોલ્ટ:",
+      "exploreCategory": "કેટેગરી જુઓ",
+      "sectionTitlePlaceholder": "કેટેગરી મુજબ ખરીદી",
+      "sectionDescPlaceholder": "અમે ફાર્માસ્યુટિકલ અને ક્લિનિકલ સપ્લાયનો વ્યાપક પોર્ટફોલિયો વિતરિત કરીએ છીએ.",
+      "noCardsConfigured": "હજી સુધી કોઈ કેટેગરી કાર્ડ સેટ કરેલ નથી."
+    },
+    "aiReview": {
+      "highConfidence": "ઉચ્ચ વિશ્વાસ",
+      "mediumConfidence": "મધ્યમ વિશ્વાસ",
+      "missing": "ખૂટે છે",
+      "needsVerification": "ચકાસણી જરૂરી",
+      "panelTitle": "AI દવા ઓળખ અને સુરક્ષા સમીક્ષા",
+      "apiKeyPlaceholder": "Gemini API કી પેસ્ટ કરો (AIza...)",
+      "strengthPlaceholder": "દા.ત. 500 mg, 650 mg, 100 mg/5 ml",
+      "therapeuticPlaceholder": "દા.ત. Analgesic & Antipyretic",
+      "schedulePlaceholder": "Schedule H / OTC",
+      "packagingPlaceholder": "દા.ત. કાર્ટનમાં 10 ગોળીઓની બ્લિસ્ટર સ્ટ્રીપ",
+      "storagePlaceholder": "દા.ત. પ્રકાશથી દૂર, સૂકી જગ્યાએ 25°C થી નીચે સંગ્રહ કરો",
+      "removeUse": "ઉપયોગ દૂર કરો",
+      "addUsePlaceholder": "ચકાસાયેલ તબીબી ઉપયોગ ઉમેરો",
+      "removeFeature": "વિશેષતા દૂર કરો",
+      "addFeaturePlaceholder": "મુખ્ય વિશેષતા ઉમેરો",
+      "variantStrengthPlaceholder": "સ્ટ્રેન્થ (દા.ત. 500 mg)",
+      "variantFormPlaceholder": "ફોર્મ (દા.ત. Tablet)",
+      "variantPackPlaceholder": "પેક સાઇઝ (દા.ત. 10x10)",
+      "toggleAdminVerifyTitle": "આ વેરિઅન્ટ માટે એડમિન ચકાસણી સ્થિતિ બદલવા ક્લિક કરો",
+      "removeVariant": "વેરિઅન્ટ દૂર કરો",
+      "removeWarning": "ચેતવણી દૂર કરો",
+      "addWarningPlaceholder": "સાવચેતી અથવા સુરક્ષા ચેતવણી ઉમેરો",
+      "seoTitlePlaceholder": "દા.ત. Dolo 650 Tablet | Niyansh Pharma",
+      "seoDescPlaceholder": "સંક્ષિપ્ત સર્ચ એન્જિન મેટા વર્ણન..."
     }
   }
 }

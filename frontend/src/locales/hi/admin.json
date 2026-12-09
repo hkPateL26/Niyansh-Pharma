@@ -150,6 +150,50 @@
     "overview": {
       "subtitlePrefix": "नियांश फार्मा ऑपरेशंस कमांड सेंटर •",
       "showAllVirtual": "सभी दिखाएं ({{count}} • वर्चुअल स्क्रॉल)"
+    },
+    "categoryManager": {
+      "moveUp": "ऊपर ले जाएं",
+      "moveDown": "नीचे ले जाएं",
+      "duplicateCard": "कार्ड डुप्लिकेट करें",
+      "deleteCard": "कार्ड हटाएं",
+      "customPhotoAttached": "कस्टम फोटो संलग्न है (सेव और पब्लिश पर क्लिक करें)",
+      "urlPlaceholderCustom": "कस्टम फोटो अपलोड — या बदलने के लिए URL पेस्ट करें",
+      "titlePlaceholder": "जैसे फार्मा उत्पाद",
+      "descPlaceholder": "कार्ड पर दिखाया जाने वाला संक्षिप्त विवरण...",
+      "linkPlaceholder": "/products?category=Pharma Products",
+      "quickFillDefault": "लाइव कैटलॉग श्रेणियों से त्वरित लिंक चुनें...",
+      "allProductsOpt": "सभी उत्पाद (/products)",
+      "btnDefaultPrefix": "डिफ़ॉल्ट:",
+      "exploreCategory": "श्रेणी देखें",
+      "sectionTitlePlaceholder": "श्रेणी के अनुसार खरीदें",
+      "sectionDescPlaceholder": "हम फार्मास्युटिकल और क्लिनिकल आपूर्ति का व्यापक पोर्टफोलियो वितरित करते हैं।",
+      "noCardsConfigured": "अभी तक कोई श्रेणी कार्ड कॉन्फ़िगर नहीं है।"
+    },
+    "aiReview": {
+      "highConfidence": "उच्च विश्वास",
+      "mediumConfidence": "मध्यम विश्वास",
+      "missing": "अनुपलब्ध",
+      "needsVerification": "सत्यापन आवश्यक",
+      "panelTitle": "AI दवा पहचान और सुरक्षा समीक्षा",
+      "apiKeyPlaceholder": "Gemini API कुंजी पेस्ट करें (AIza...)",
+      "strengthPlaceholder": "जैसे 500 mg, 650 mg, 100 mg/5 ml",
+      "therapeuticPlaceholder": "जैसे Analgesic & Antipyretic",
+      "schedulePlaceholder": "Schedule H / OTC",
+      "packagingPlaceholder": "जैसे कार्टन में 10 गोलियों की ब्लिस्टर स्ट्रिप",
+      "storagePlaceholder": "जैसे प्रकाश से दूर, सूखी जगह पर 25°C से नीचे रखें",
+      "removeUse": "उपयोग हटाएं",
+      "addUsePlaceholder": "सत्यापित चिकित्सा उपयोग जोड़ें",
+      "removeFeature": "विशेषता हटाएं",
+      "addFeaturePlaceholder": "मुख्य विशेषता जोड़ें",
+      "variantStrengthPlaceholder": "स्ट्रेंथ (जैसे 500 mg)",
+      "variantFormPlaceholder": "फॉर्म (जैसे Tablet)",
+      "variantPackPlaceholder": "पैक आकार (जैसे 10x10)",
+      "toggleAdminVerifyTitle": "इस वेरिएंट के लिए एडमिन सत्यापन स्थिति बदलने के लिए क्लिक करें",
+      "removeVariant": "वेरिएंट हटाएं",
+      "removeWarning": "चेतावनी हटाएं",
+      "addWarningPlaceholder": "सावधानी या सुरक्षा चेतावनी जोड़ें",
+      "seoTitlePlaceholder": "जैसे Dolo 650 Tablet | Niyansh Pharma",
+      "seoDescPlaceholder": "संक्षिप्त सर्च इंजन मेटा विवरण..."
     }
   }
 }

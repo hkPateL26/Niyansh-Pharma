@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef, useDeferredValue } from 'react';
+import { useLanguage } from '../context/LanguageContext';
 import {
   LayoutGrid,
   Plus,
@@ -195,6 +196,7 @@ const CategoryCardEditor = React.memo(function CategoryCardEditor({
   onDelete,
   onUploadFile
 }) {
+  const { t } = useLanguage();
   const fileInputRef = useRef(null);
   const isCustomDataUrl = String(cat.image || '').startsWith('data:');
 
@@ -232,7 +234,7 @@ const CategoryCardEditor = React.memo(function CategoryCardEditor({
             type="button"
             onClick={() => onMove(idx, -1)}
             disabled={idx === 0}
-            title="Move Up"
+            title={t('admin.categoryManager.moveUp', 'Move Up')}
             className="btn btn-outline btn-sm"
             style={{ padding: '4px 7px', minHeight: 'auto' }}
           >
@@ -242,7 +244,7 @@ const CategoryCardEditor = React.memo(function CategoryCardEditor({
             type="button"
             onClick={() => onMove(idx, 1)}
             disabled={idx === totalCount - 1}
-            title="Move Down"
+            title={t('admin.categoryManager.moveDown', 'Move Down')}
             className="btn btn-outline btn-sm"
             style={{ padding: '4px 7px', minHeight: 'auto' }}
           >
@@ -251,7 +253,7 @@ const CategoryCardEditor = React.memo(function CategoryCardEditor({
           <button
             type="button"
             onClick={() => onDuplicate(cat)}
-            title="Duplicate Card"
+            title={t('admin.categoryManager.duplicateCard', 'Duplicate Card')}
             className="btn btn-outline btn-sm"
             style={{ padding: '4px 7px', minHeight: 'auto' }}
           >
@@ -260,7 +262,7 @@ const CategoryCardEditor = React.memo(function CategoryCardEditor({
           <button
             type="button"
             onClick={() => onDelete(cat.id)}
-            title="Delete Card"
+            title={t('admin.categoryManager.deleteCard', 'Delete Card')}
             className="btn btn-outline btn-sm"
             style={{ padding: '4px 7px', minHeight: 'auto', color: '#dc2626', borderColor: '#fecaca' }}
           >
@@ -323,7 +325,7 @@ const CategoryCardEditor = React.memo(function CategoryCardEditor({
 
         {isCustomDataUrl && (
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '5px 9px', borderRadius: '6px', backgroundColor: '#f0fdf4', border: '1px solid #bbf7d0', fontSize: '0.76rem', color: '#166534', fontWeight: '600' }}>
-            <span>Custom photo attached (click Save &amp; Publish Live)</span>
+            <span>{t('admin.categoryManager.customPhotoAttached', 'Custom photo attached (click Save & Publish Live)')}</span>
             <button
               type="button"
               onClick={() => onUpdate(cat.id, { image: '/pharma-products.jpg' })}
@@ -363,7 +365,7 @@ const CategoryCardEditor = React.memo(function CategoryCardEditor({
           type="text"
           value={isCustomDataUrl ? '' : cat.image}
           onChange={(e) => onUpdate(cat.id, { image: e.target.value })}
-          placeholder={isCustomDataUrl ? 'Custom photo uploaded — or paste an image URL to replace' : 'Or paste image URL (/pharma-products.jpg or https://...)'}
+          placeholder={isCustomDataUrl ? t('admin.categoryManager.urlPlaceholderCustom', 'Custom photo uploaded — or paste external URL to replace') : 'https://...'}
           style={{ padding: '8px 10px', border: '1px solid #cbd5e1', borderRadius: '6px', fontSize: '0.82rem' }}
         />
       </div>
@@ -377,7 +379,7 @@ const CategoryCardEditor = React.memo(function CategoryCardEditor({
           type="text"
           value={cat.title}
           onChange={(e) => onUpdate(cat.id, { title: e.target.value })}
-          placeholder="e.g., Pharma Products"
+          placeholder={t('admin.categoryManager.titlePlaceholder', 'e.g., Pharma Products')}
           maxLength={90}
           style={{ padding: '8px 10px', border: '1px solid #cbd5e1', borderRadius: '6px', fontSize: '0.9rem', fontWeight: '600' }}
         />
@@ -392,7 +394,7 @@ const CategoryCardEditor = React.memo(function CategoryCardEditor({
           rows="2"
           value={cat.desc}
           onChange={(e) => onUpdate(cat.id, { desc: e.target.value })}
-          placeholder="Short description shown on the card..."
+          placeholder={t('admin.categoryManager.descPlaceholder', 'Short description shown on the card...')}
           maxLength={240}
           style={{ padding: '8px 10px', border: '1px solid #cbd5e1', borderRadius: '6px', fontSize: '0.85rem', resize: 'vertical' }}
         />
@@ -407,7 +409,7 @@ const CategoryCardEditor = React.memo(function CategoryCardEditor({
           type="text"
           value={cat.link}
           onChange={(e) => onUpdate(cat.id, { link: e.target.value })}
-          placeholder="/products?category=Pharma Products"
+          placeholder={t('admin.categoryManager.linkPlaceholder', '/products?category=Pharma Products')}
           maxLength={260}
           style={{ padding: '8px 10px', border: '1px solid #cbd5e1', borderRadius: '6px', fontSize: '0.84rem' }}
         />
@@ -424,8 +426,8 @@ const CategoryCardEditor = React.memo(function CategoryCardEditor({
             }}
             style={{ padding: '6px 8px', border: '1px solid #e2e8f0', borderRadius: '6px', fontSize: '0.78rem', color: 'var(--text-medium)', backgroundColor: '#f8fafc' }}
           >
-            <option value="">Quick-fill link from live catalog categories...</option>
-            <option value="__ALL__">All Products (/products)</option>
+            <option value="">{t('admin.categoryManager.quickFillDefault', 'Quick-fill link from live catalog categories...')}</option>
+            <option value="__ALL__">{t('admin.categoryManager.allProductsOpt', 'All Products (/products)')}</option>
             {catalogCategories.map((cName) => (
               <option key={cName} value={cName}>
                 {cName}
@@ -444,7 +446,7 @@ const CategoryCardEditor = React.memo(function CategoryCardEditor({
           type="text"
           value={cat.buttonText}
           onChange={(e) => onUpdate(cat.id, { buttonText: e.target.value })}
-          placeholder={`Default: ${defaultBtnText || 'Explore Category'}`}
+          placeholder={`${t('admin.categoryManager.btnDefaultPrefix', 'Default:')} ${defaultBtnText || t('admin.categoryManager.exploreCategory', 'Explore Category')}`}
           maxLength={40}
           style={{ padding: '8px 10px', border: '1px solid #cbd5e1', borderRadius: '6px', fontSize: '0.84rem' }}
         />
@@ -454,6 +456,7 @@ const CategoryCardEditor = React.memo(function CategoryCardEditor({
 });
 
 const AdminShopByCategoryManager = React.memo(function AdminShopByCategoryManager({ token, showToast }) {
+  const { t } = useLanguage();
   const [categorySection, setCategorySection] = useState(DEFAULT_SECTION);
   const [categories, setCategories] = useState(DEFAULT_CATEGORIES);
   const [catalogCategories, setCatalogCategories] = useState([]);
@@ -782,7 +785,7 @@ const AdminShopByCategoryManager = React.memo(function AdminShopByCategoryManage
               type="text"
               value={categorySection.title}
               onChange={(e) => updateSectionField('title', e.target.value)}
-              placeholder="Shop By Category"
+              placeholder={t('admin.categoryManager.sectionTitlePlaceholder', 'Shop By Category')}
               maxLength={100}
               style={{ padding: '10px 12px', border: '1px solid #cbd5e1', borderRadius: '8px', fontSize: '0.92rem' }}
             />
@@ -796,7 +799,7 @@ const AdminShopByCategoryManager = React.memo(function AdminShopByCategoryManage
               type="text"
               value={categorySection.buttonText}
               onChange={(e) => updateSectionField('buttonText', e.target.value)}
-              placeholder="Explore Category"
+              placeholder={t('admin.categoryManager.exploreCategory', 'Explore Category')}
               maxLength={40}
               style={{ padding: '10px 12px', border: '1px solid #cbd5e1', borderRadius: '8px', fontSize: '0.92rem' }}
             />
@@ -811,7 +814,7 @@ const AdminShopByCategoryManager = React.memo(function AdminShopByCategoryManage
             type="text"
             value={categorySection.subtitle}
             onChange={(e) => updateSectionField('subtitle', e.target.value)}
-            placeholder="We distribute a comprehensive portfolio of pharmaceutical and clinical supplies."
+            placeholder={t('admin.categoryManager.sectionDescPlaceholder', 'We distribute a comprehensive portfolio of pharmaceutical and clinical supplies.')}
             maxLength={240}
             style={{ padding: '10px 12px', border: '1px solid #cbd5e1', borderRadius: '8px', fontSize: '0.92rem' }}
           />
@@ -840,7 +843,7 @@ const AdminShopByCategoryManager = React.memo(function AdminShopByCategoryManage
 
       {categories.length === 0 ? (
         <div className="card" style={{ padding: '36px', textAlign: 'center', color: 'var(--text-medium)' }}>
-          <p style={{ marginBottom: '12px' }}>No category cards configured. Add a card or reset to defaults.</p>
+          <p style={{ marginBottom: '12px' }}>{t('admin.categoryManager.noCardsConfigured', 'No category cards configured yet.')}</p>
           <button type="button" onClick={handleAddCard} className="btn btn-primary btn-sm" style={{ gap: '6px' }}>
             <Plus size={15} /> Add First Category
           </button>
