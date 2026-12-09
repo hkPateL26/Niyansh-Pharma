@@ -512,20 +512,20 @@ const initDefaults = async () => {
           }
         }
 
-        // Enforce Our Products strictly for Niyansh Pharma manufactured products only
+        // Enforce Our Products: keep empty unless explicitly ticked, and clear any Prompt-imported (PRM-*) items from Our Products
         try {
-          const [removedNonNiyansh, syncedNiyansh] = await Promise.all([
+          const [removedNonNiyansh, clearedPromptFromOur] = await Promise.all([
             Product.updateMany(
               { isOurProduct: true, manufacturer: { $not: /niyansh/i } },
               { $set: { isOurProduct: false } }
             ),
             Product.updateMany(
-              { manufacturer: /niyansh/i, isOurProduct: { $ne: true } },
-              { $set: { isOurProduct: true } }
+              { sku: { $regex: /^PRM-/i }, isOurProduct: true },
+              { $set: { isOurProduct: false, manufacturer: 'Authorized Pharma', company: 'Authorized Pharma', brand: 'Authorized Pharma' } }
             ),
           ]);
-          if (removedNonNiyansh.modifiedCount > 0 || syncedNiyansh.modifiedCount > 0) {
-            console.log(`✅ Our Products synced: removed ${removedNonNiyansh.modifiedCount} non-Niyansh items, marked ${syncedNiyansh.modifiedCount} Niyansh Pharma items`);
+          if (removedNonNiyansh.modifiedCount > 0 || clearedPromptFromOur.modifiedCount > 0) {
+            console.log(`✅ Our Products cleaned: removed ${removedNonNiyansh.modifiedCount} non-Niyansh, cleared ${clearedPromptFromOur.modifiedCount} Prompt-imported items`);
           }
         } catch (ourErr) {
           console.warn('Our Products sync notice:', ourErr.message);

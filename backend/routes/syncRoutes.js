@@ -464,7 +464,7 @@ router.post('/prompt-stock', async (req, res) => {
         unmatchedList.push({
           name: rawName,
           itemCode: rawCode,
-          company: company || 'Niyansh Pharma',
+          company: company || 'Authorized Pharma',
           pack: packing || 'Standard',
           stockQty: stock,
           rate: rate,
@@ -647,7 +647,7 @@ router.post('/add-unmatched-to-catalog', protect, adminOnly, async (req, res) =>
         continue;
       }
 
-      const companyName = (raw.company || 'Niyansh Pharma').toString().trim() || 'Niyansh Pharma';
+      const companyName = (raw.company || 'Authorized Pharma').toString().trim() || 'Authorized Pharma';
       if (!companyNames.has(companyName.toLowerCase())) {
         try {
           await Company.create({
@@ -681,6 +681,7 @@ router.post('/add-unmatched-to-catalog', protect, adminOnly, async (req, res) =>
         inStock: stockVal > 0,
         isAvailable: stockVal > 0,
         isActive: true,
+        isOurProduct: false,
         batchNumber: (raw.batchNo || '').toString().trim(),
         expiryDate: (raw.expiry || '').toString().trim(),
         scheme: (raw.scheme || '').toString().trim(),
