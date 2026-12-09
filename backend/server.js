@@ -93,6 +93,8 @@ app.use('/api/uploads', express.static(uploadDir));
 // Centralized API router (supports both /api/* and root /* if Passenger strips PassengerBaseURI "/api")
 const apiRouter = express.Router();
 
+const crypto = require('crypto');
+
 const shouldSkipRateLimit = () => process.env.NODE_ENV === 'test';
 
 const getClientIpKey = (req) => {
@@ -103,15 +105,40 @@ const getClientIpKey = (req) => {
   return req.ip || req.socket?.remoteAddress || 'unknown';
 };
 
+const hasBearerToken = (req) =>
+  typeof req.headers.authorization === 'string' && req.headers.authorization.startsWith('Bearer ');
+
+const getAuthenticatedRateKey = (req) => {
+  const ip = getClientIpKey(req);
+  if (hasBearerToken(req)) {
+    const token = req.headers.authorization.slice(7).trim();
+    const tokenHash = crypto.createHash('sha256').update(token).digest('hex').slice(0, 16);
+    return `${ip}:auth:${tokenHash}`;
+  }
+  return ip;
+};
+
 const apiLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: 500,
+  max: 1500,
   standardHeaders: true,
   legacyHeaders: false,
   validate: false,
   keyGenerator: getClientIpKey,
-  skip: shouldSkipRateLimit,
+  // Authenticated sessions use authenticatedLimiter; login endpoints use authLimiter
+  skip: (req) => shouldSkipRateLimit() || hasBearerToken(req) || req.path === '/users/login',
   message: { message: 'Too many requests from this IP, please try again shortly.' },
+});
+
+const authenticatedLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 3000,
+  standardHeaders: true,
+  legacyHeaders: false,
+  validate: false,
+  keyGenerator: getAuthenticatedRateKey,
+  skip: (req) => shouldSkipRateLimit() || !hasBearerToken(req),
+  message: { message: 'Too many requests from your session, please pause a moment and try again.' },
 });
 
 const authLimiter = rateLimit({
@@ -138,6 +165,7 @@ const publicFormLimiter = rateLimit({
 });
 
 apiRouter.use(apiLimiter);
+apiRouter.use(authenticatedLimiter);
 apiRouter.use('/users/login', authLimiter);
 apiRouter.use('/users/forgot-password', authLimiter);
 apiRouter.use('/users/reset-password', authLimiter);

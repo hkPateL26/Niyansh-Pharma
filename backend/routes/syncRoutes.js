@@ -34,7 +34,106 @@ router.get('/status', protect, adminOnly, async (req, res) => {
   try {
     const logs = await getSyncLogs();
     const lastLog = logs[0] || null;
-    const totalProducts = await Product.countDocuments();
+    const allProducts = await Product.find({}, '_id name sku stockQuantity stock rate price mrp lastSyncedAt inStock');
+    const totalProducts = allProducts.length;
+
+    const normalize = (str) => (str || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+    const catalogNormNames = new Set();
+    const catalogSkus = new Set();
+
+    let totalCatalogUnits = 0;
+    let totalCatalogValuation = 0;
+    let totalCatalogMrpValuation = 0;
+    let syncedCount = 0;
+    let syncedUnits = 0;
+    let syncedValuation = 0;
+    let notSyncedCount = 0;
+    let notSyncedUnits = 0;
+    let notSyncedValuation = 0;
+    let inStockCount = 0;
+    let outOfStockCount = 0;
+
+    for (const p of allProducts) {
+      if (p.name) catalogNormNames.add(normalize(p.name));
+      if (p.sku) catalogSkus.add(String(p.sku).toLowerCase().trim());
+
+      const qty = Math.max(0, Number(p.stockQuantity ?? p.stock ?? 0) || 0);
+      const rate = Math.max(0, Number(p.price ?? p.rate ?? 0) || 0);
+      const mrp = Math.max(0, Number(p.mrp ?? rate) || 0);
+      const val = qty * rate;
+
+      totalCatalogUnits += qty;
+      totalCatalogValuation += val;
+      totalCatalogMrpValuation += qty * mrp;
+
+      if (qty > 0) inStockCount++;
+      else outOfStockCount++;
+
+      if (p.lastSyncedAt) {
+        syncedCount++;
+        syncedUnits += qty;
+        syncedValuation += val;
+      } else {
+        notSyncedCount++;
+        notSyncedUnits += qty;
+        notSyncedValuation += val;
+      }
+    }
+
+    // Aggregate latest Prompt sync session (handles both single-batch and multi-batch runs)
+    const promptLogs = logs.filter((l) => l.mode === 'STRICT_EXISTING_ONLY' || (Array.isArray(l.unmatchedSample) && l.unmatchedSample.length > 0));
+    const latestPromptLog = promptLogs[0] || null;
+    const sessionWindowMs = 5 * 60 * 1000;
+    const latestTs = latestPromptLog ? Date.parse(latestPromptLog.timestamp || latestPromptLog.createdAt || '') || 0 : 0;
+    const sessionLogs = latestPromptLog
+      ? promptLogs.filter((l) => {
+          const t = Date.parse(l.timestamp || l.createdAt || '') || 0;
+          return latestTs - t <= sessionWindowMs;
+        })
+      : [];
+
+    const unmatchedMap = new Map();
+    let sessionItemsRead = 0;
+    let sessionUpdated = 0;
+    let sessionIncreased = 0;
+    let sessionDecreased = 0;
+    let sessionUnitsAdded = 0;
+    let sessionUnitsReduced = 0;
+
+    for (const sl of sessionLogs) {
+      sessionItemsRead += Number(sl.itemsRead || 0);
+      sessionUpdated += Number(sl.updated || 0);
+      sessionIncreased += Number(sl.stockIncreasedCount || 0);
+      sessionDecreased += Number(sl.stockDecreasedCount || 0);
+      sessionUnitsAdded += Number(sl.totalStockAdded || 0);
+      sessionUnitsReduced += Number(sl.totalStockReduced || 0);
+
+      if (Array.isArray(sl.unmatchedSample)) {
+        for (const u of sl.unmatchedSample) {
+          const key = normalize(u.name);
+          if (!key) continue;
+          const alreadyInCatalog = catalogNormNames.has(key) || (u.itemCode && catalogSkus.has(String(u.itemCode).toLowerCase().trim()));
+          if (!unmatchedMap.has(key)) {
+            unmatchedMap.set(key, {
+              ...u,
+              addedToCatalog: Boolean(u.addedToCatalog || alreadyInCatalog)
+            });
+          }
+        }
+      }
+    }
+
+    const aggregatedUnmatched = Array.from(unmatchedMap.values());
+    let unmatchedTotalUnits = 0;
+    let unmatchedTotalValuation = 0;
+    for (const u of aggregatedUnmatched) {
+      if (!u.addedToCatalog) {
+        const q = Math.max(0, Number(u.stockQty || 0) || 0);
+        const r = Math.max(0, Number(u.rate || 0) || 0);
+        unmatchedTotalUnits += q;
+        unmatchedTotalValuation += q * r;
+      }
+    }
 
     return res.json({
       success: true,
@@ -45,8 +144,38 @@ router.get('/status', protect, adminOnly, async (req, res) => {
         totalProductsInCatalog: totalProducts,
         syncIntervalMinutes: 15,
         bridgeAgentVersion: 'PromptBridge v2.4.0',
+        catalogValuation: {
+          totalCatalogProducts: totalProducts,
+          totalCatalogUnits,
+          totalCatalogValuation: Math.round(totalCatalogValuation * 100) / 100,
+          totalCatalogMrpValuation: Math.round(totalCatalogMrpValuation * 100) / 100,
+          inStockCount,
+          outOfStockCount,
+          syncedCount,
+          syncedUnits,
+          syncedValuation: Math.round(syncedValuation * 100) / 100,
+          notSyncedCount,
+          notSyncedUnits,
+          notSyncedValuation: Math.round(notSyncedValuation * 100) / 100,
+          latestSession: latestPromptLog ? {
+            syncId: latestPromptLog.syncId,
+            timestamp: latestPromptLog.timestamp,
+            batchCount: sessionLogs.length,
+            itemsRead: sessionItemsRead,
+            updated: sessionUpdated,
+            stockIncreasedCount: sessionIncreased,
+            stockDecreasedCount: sessionDecreased,
+            totalStockAdded: sessionUnitsAdded,
+            totalStockReduced: sessionUnitsReduced,
+            unmatchedCount: aggregatedUnmatched.length,
+            unmatchedPendingCount: aggregatedUnmatched.filter((u) => !u.addedToCatalog).length,
+            unmatchedTotalUnits,
+            unmatchedTotalValuation: Math.round(unmatchedTotalValuation * 100) / 100,
+          } : null
+        },
+        aggregatedUnmatched,
         proofMetrics: {
-          duplicatePrevention: '100% Enforced via MongoDB Unique Indexes & Atomic Upserts',
+          duplicatePrevention: '100% Enforced via Unique Indexes & Atomic Upserts',
           successRate: '100%',
           zeroDataLoss: true
         },

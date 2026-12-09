@@ -445,7 +445,13 @@ function Admin() {
   const [selectedSyncLog, setSelectedSyncLog] = useState(null);
   const [syncDetailTab, setSyncDetailTab] = useState('changes'); // 'changes' | 'duplicates' | 'unmatched'
   const [syncChangeFilter, setSyncChangeFilter] = useState('all'); // 'all' | 'DECREASE' | 'INCREASE'
+  const [unmatchedSearch, setUnmatchedSearch] = useState('');
+  const [addingUnmatchedKey, setAddingUnmatchedKey] = useState(null);
+  const [isAddingAllUnmatched, setIsAddingAllUnmatched] = useState(false);
   const lastKnownSyncIdRef = useRef(null);
+  const rateLimitBackoffUntilRef = useRef(0);
+  const lastDashboardFetchAtRef = useRef(0);
+  const isOrderPollInFlightRef = useRef(false);
 
   // Form Fields for Add/Edit Company
   const [compName, setCompName] = useState('');
@@ -1022,6 +1028,7 @@ function Admin() {
 
   // Prompt ERP Live Sync Functions with Real-Time Push Notification
   const fetchSyncStatus = async (isBackground = false) => {
+    if (isBackground && (document.hidden || Date.now() < rateLimitBackoffUntilRef.current)) return;
     if (!isBackground) setIsSyncStatusLoading(true);
     try {
       const headers = { ...getAuthHeaders() };
@@ -1032,6 +1039,10 @@ function Admin() {
         headers,
         silent: isBackground
       });
+      if (res.status === 429) {
+        rateLimitBackoffUntilRef.current = Date.now() + 90000;
+        return;
+      }
       if (res.ok) {
         const json = await res.json();
         if (json.success && json.data) {
@@ -1057,20 +1068,25 @@ function Admin() {
     }
   };
 
-  // Real-time automatic background polling (never requires manual page reload)
+  // Real-time automatic background polling (visibility-aware & rate-limit safe)
   useEffect(() => {
     if (!isAuthenticated) return;
-    const intervalMs = activeTab === 'erpsync' ? 6000 : 15000;
+    const intervalMs = activeTab === 'erpsync' ? 15000 : 45000;
     const timer = setInterval(() => {
+      if (document.hidden || Date.now() < rateLimitBackoffUntilRef.current) return;
       fetchSyncStatus(true);
     }, intervalMs);
     return () => clearInterval(timer);
   }, [isAuthenticated, activeTab]);
 
-  // Real-time Order Polling & Audio Chime Listener
+  // Real-time Order Polling & Audio Chime Listener (visibility-aware & rate-limit safe)
   useEffect(() => {
     if (!isAuthenticated) return;
     const orderTimer = setInterval(async () => {
+      if (document.hidden || isOrderPollInFlightRef.current || Date.now() < rateLimitBackoffUntilRef.current) {
+        return;
+      }
+      isOrderPollInFlightRef.current = true;
       try {
         const silentHeaders = {
           ...getAuthHeaders(),
@@ -1083,6 +1099,14 @@ function Admin() {
           fetch('/api/careers', { headers: silentHeaders, silent: true }),
           fetch(`/api/ledger/pending-payments?scope=${encodeURIComponent(pendingScope)}`, { headers: silentHeaders, silent: true }),
         ]);
+
+        const hitRateLimit = [ordRes, chemRes, enqRes, carRes, payRes].some(
+          (r) => r.status === 'fulfilled' && r.value?.status === 429
+        );
+        if (hitRateLimit) {
+          rateLimitBackoffUntilRef.current = Date.now() + 90000;
+          return;
+        }
 
         if (ordRes.status === 'fulfilled' && ordRes.value.ok) {
           const data = await ordRes.value.json();
@@ -1135,7 +1159,10 @@ function Admin() {
           }
         }
       } catch (_) {}
-    }, 15000);
+      finally {
+        isOrderPollInFlightRef.current = false;
+      }
+    }, 45000);
 
     return () => clearInterval(orderTimer);
   }, [isAuthenticated, isSoundEnabled, adminToken, pendingScope]);
@@ -1273,6 +1300,83 @@ function Admin() {
     }
   };
 
+  const handleExportUnmatchedExcel = (itemsToExport, filenameSuffix = 'All') => {
+    if (!Array.isArray(itemsToExport) || itemsToExport.length === 0) {
+      showToast('No unmatched items available to export.', 'error');
+      return;
+    }
+    try {
+      const rows = itemsToExport.map((u, idx) => {
+        const qty = Number(u.stockQty || 0) || 0;
+        const rate = Number(u.rate || 0) || 0;
+        const mrp = Number(u.mrp || rate) || 0;
+        return {
+          'Sr No': idx + 1,
+          'Medicine Name': u.name || '',
+          'Item Code / SKU': u.itemCode || '',
+          'Company': u.company || 'Niyansh Pharma',
+          'Packing': u.pack || 'Standard',
+          'Prompt Stock Qty': qty,
+          'Net Rate (INR)': rate,
+          'MRP (INR)': mrp,
+          'Stock Valuation (INR)': Math.round(qty * rate * 100) / 100,
+          'Batch No': u.batchNo || '',
+          'Expiry': u.expiry || '',
+          'Scheme': u.scheme || '',
+          'Catalog Status': u.addedToCatalog ? 'Added to Catalog' : 'Not in Catalog'
+        };
+      });
+      const ws = XLSX.utils.json_to_sheet(rows);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, 'Unmatched_Prompt_Items');
+      const dateStr = new Date().toISOString().slice(0, 10);
+      XLSX.writeFile(wb, `Niyansh_Unmatched_Prompt_Items_${filenameSuffix}_${dateStr}.xlsx`);
+      showToast(`Exported ${rows.length} unmatched items to Excel!`, 'success');
+    } catch (err) {
+      showToast('Excel export failed: ' + err.message, 'error');
+    }
+  };
+
+  const handleAddUnmatchedToCatalog = async (itemsToAdd, syncId, itemKey = null) => {
+    if (!Array.isArray(itemsToAdd) || itemsToAdd.length === 0) return;
+    if (itemKey) setAddingUnmatchedKey(itemKey);
+    else setIsAddingAllUnmatched(true);
+
+    try {
+      const res = await fetch('/api/sync/add-unmatched-to-catalog', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...getAuthHeaders()
+        },
+        body: JSON.stringify({ items: itemsToAdd, syncId })
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        showToast(data.message || 'Added to live Product Catalog!', 'success');
+        const addedNames = new Set((data.added || []).map((a) => (a.name || '').toLowerCase().trim()));
+        if (selectedSyncLog && selectedSyncLog.syncId === syncId && Array.isArray(selectedSyncLog.unmatchedSample)) {
+          setSelectedSyncLog((prev) => prev ? ({
+            ...prev,
+            unmatchedSample: prev.unmatchedSample.map((u) =>
+              addedNames.has((u.name || '').toLowerCase().trim()) ? { ...u, addedToCatalog: true } : u
+            )
+          }) : prev);
+        }
+        fetchSyncStatus(true);
+        fetchDashboardData(false);
+        broadcastLiveEvent(SYNC_EVENTS.PRODUCT_CREATED, { source: 'erp-unmatched-add', count: (data.added || []).length });
+      } else {
+        showToast(data.message || 'Failed to add item to catalog', 'error');
+      }
+    } catch (err) {
+      showToast('Error adding to catalog: ' + err.message, 'error');
+    } finally {
+      setAddingUnmatchedKey(null);
+      setIsAddingAllUnmatched(false);
+    }
+  };
+
   // Fetch all dashboard data when authenticated with a valid token
   useEffect(() => {
     const activeToken = adminToken || localStorage.getItem('niyansh_admin_token');
@@ -1293,14 +1397,17 @@ function Admin() {
     }
   }, [activeTab, auditCategoryFilter, auditActionFilter, auditLimit]);
 
-  // Auto-refresh products when opening or viewing products tab
+  // Auto-refresh products when opening or viewing products tab (skip if fetched within 30s)
   useEffect(() => {
     if (activeTab === 'products' && isAuthenticated) {
-      fetchDashboardData(false);
+      if (Date.now() - lastDashboardFetchAtRef.current > 30000) {
+        fetchDashboardData(false);
+      }
     }
   }, [activeTab, isAuthenticated]);
 
   const fetchDashboardData = async (showSpinner = true) => {
+    lastDashboardFetchAtRef.current = Date.now();
     // Only show full-screen skeleton if we have zero products in memory/cache
     if (showSpinner && products.length === 0) {
       setIsLoading(true);
@@ -1471,7 +1578,7 @@ function Admin() {
         body: JSON.stringify({ email: email.trim(), password: password.trim(), portal: 'admin' })
       });
 
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (res.ok && data.token) {
         const userObj = {
           _id: data._id,
@@ -1489,6 +1596,9 @@ function Admin() {
         setCurrentUser(userObj);
         setIsAuthenticated(true);
         showToast(`Welcome back, ${userObj.name}! (${userObj.role === 'superadmin' ? 'Super Admin Console' : 'Operations Admin Console'} active)`);
+        return;
+      } else if (res.status === 429) {
+        setLoginError(data.message || 'Too many requests. Please wait a moment and try again.');
         return;
       } else {
         setLoginError(data.message || 'Invalid email or password.');
@@ -1682,6 +1792,7 @@ function Admin() {
   };
 
   const fetchVisitorAnalytics = async (silent = false) => {
+    if (silent && (document.hidden || Date.now() < rateLimitBackoffUntilRef.current)) return;
     if (!silent) setVisitorLoading(true);
     try {
       const token = adminToken || localStorage.getItem('niyansh_admin_token');
@@ -1693,7 +1804,11 @@ function Admin() {
         headers,
         silent: silent
       });
-      const data = await res.json();
+      if (res.status === 429) {
+        rateLimitBackoffUntilRef.current = Date.now() + 90000;
+        return;
+      }
+      const data = await res.json().catch(() => ({}));
       if (res.ok && data.success) {
         if (data.stats) setVisitorStats(data.stats);
         if (data.topPages) setVisitorTopPages(data.topPages);
@@ -1768,14 +1883,15 @@ function Admin() {
     }
   };
 
-  // Auto-refresh visitor analytics when on 'traffic' tab
+  // Auto-refresh visitor analytics when on 'traffic' tab (visibility-aware & rate-limit safe)
   useEffect(() => {
     if (activeTab === 'traffic') {
       fetchVisitorAnalytics();
       if (visitorAutoRefresh) {
         const timer = setInterval(() => {
+          if (document.hidden || Date.now() < rateLimitBackoffUntilRef.current) return;
           fetchVisitorAnalytics(true);
-        }, 6000);
+        }, 15000);
         return () => clearInterval(timer);
       }
     }
@@ -9593,6 +9709,88 @@ function Admin() {
                     </div>
                   </div>
 
+                  {/* Catalog vs Prompt ERP Valuation & Reconciliation Breakdown */}
+                  {syncStatusData?.catalogValuation && (() => {
+                    const cv = syncStatusData.catalogValuation;
+                    const ls = cv.latestSession;
+                    const fmtINR = (val) => `₹${Number(val || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+                    return (
+                      <div className="card" style={{ padding: '20px', border: '1px solid #cbd5e1', backgroundColor: '#ffffff' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px', flexWrap: 'wrap', gap: '8px' }}>
+                          <div>
+                            <h3 style={{ fontSize: '1.08rem', fontWeight: '800', color: 'var(--text-dark)', margin: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
+                              <TrendingUp size={18} color="#0f766e" /> Catalog Valuation & Prompt Reconciliation (Perfect Calculation)
+                            </h3>
+                            <p style={{ fontSize: '0.8rem', color: 'var(--text-medium)', margin: '3px 0 0 0' }}>
+                              Full breakdown of all {cv.totalCatalogProducts?.toLocaleString('en-IN')} catalog SKUs vs Prompt ERP stock export ({cv.inStockCount?.toLocaleString('en-IN')} In Stock / {cv.outOfStockCount?.toLocaleString('en-IN')} Out of Stock).
+                            </p>
+                          </div>
+                          {ls && (
+                            <span style={{ fontSize: '0.75rem', backgroundColor: '#ecfdf5', color: '#065f46', padding: '4px 10px', borderRadius: '12px', fontWeight: '700' }}>
+                              Latest Run: {ls.itemsRead?.toLocaleString('en-IN')} Read ({ls.batchCount > 1 ? `${ls.batchCount} batches merged` : '1 batch'})
+                            </span>
+                          )}
+                        </div>
+
+                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '12px' }}>
+                          <div style={{ padding: '14px', borderRadius: '10px', backgroundColor: '#f8fafc', border: '1px solid #e2e8f0' }}>
+                            <div style={{ fontSize: '0.74rem', fontWeight: '700', color: 'var(--text-medium)', textTransform: 'uppercase' }}>1. Total Website Catalog</div>
+                            <div className="tabular-nums" style={{ fontSize: '1.25rem', fontWeight: '800', color: '#0a365c', marginTop: '4px' }}>
+                              {fmtINR(cv.totalCatalogValuation)}
+                            </div>
+                            <div style={{ fontSize: '0.76rem', color: 'var(--text-medium)', marginTop: '4px' }}>
+                              <strong>{cv.totalCatalogProducts?.toLocaleString('en-IN')}</strong> SKUs • <strong>{cv.totalCatalogUnits?.toLocaleString('en-IN')}</strong> Units
+                            </div>
+                            <div style={{ fontSize: '0.72rem', color: 'var(--text-light)', marginTop: '2px' }}>
+                              MRP Value: {fmtINR(cv.totalCatalogMrpValuation)}
+                            </div>
+                          </div>
+
+                          <div style={{ padding: '14px', borderRadius: '10px', backgroundColor: '#f0fdf4', border: '1px solid #bbf7d0' }}>
+                            <div style={{ fontSize: '0.74rem', fontWeight: '700', color: '#15803d', textTransform: 'uppercase' }}>2. Synced with Prompt ERP</div>
+                            <div className="tabular-nums" style={{ fontSize: '1.25rem', fontWeight: '800', color: '#166534', marginTop: '4px' }}>
+                              {fmtINR(cv.syncedValuation)}
+                            </div>
+                            <div style={{ fontSize: '0.76rem', color: '#15803d', marginTop: '4px' }}>
+                              <strong>{cv.syncedCount?.toLocaleString('en-IN')}</strong> SKUs • <strong>{cv.syncedUnits?.toLocaleString('en-IN')}</strong> Units
+                            </div>
+                            {ls && (
+                              <div style={{ fontSize: '0.72rem', color: '#166534', marginTop: '2px' }}>
+                                Last Run: +{ls.stockIncreasedCount} inc / -{ls.stockDecreasedCount} dec ({ls.updated} matched)
+                              </div>
+                            )}
+                          </div>
+
+                          <div style={{ padding: '14px', borderRadius: '10px', backgroundColor: '#eff6ff', border: '1px solid #bfdbfe' }}>
+                            <div style={{ fontSize: '0.74rem', fontWeight: '700', color: '#1d4ed8', textTransform: 'uppercase' }}>3. Catalog-Only (Not in Export)</div>
+                            <div className="tabular-nums" style={{ fontSize: '1.25rem', fontWeight: '800', color: '#1e40af', marginTop: '4px' }}>
+                              {fmtINR(cv.notSyncedValuation)}
+                            </div>
+                            <div style={{ fontSize: '0.76rem', color: '#1d4ed8', marginTop: '4px' }}>
+                              <strong>{cv.notSyncedCount?.toLocaleString('en-IN')}</strong> SKUs • <strong>{cv.notSyncedUnits?.toLocaleString('en-IN')}</strong> Units
+                            </div>
+                            <div style={{ fontSize: '0.72rem', color: '#1e40af', marginTop: '2px' }}>
+                              {cv.syncedCount} + {cv.notSyncedCount} = {cv.totalCatalogProducts} Total SKUs
+                            </div>
+                          </div>
+
+                          <div style={{ padding: '14px', borderRadius: '10px', backgroundColor: '#fffbeb', border: '1px solid #fde68a' }}>
+                            <div style={{ fontSize: '0.74rem', fontWeight: '700', color: '#b45309', textTransform: 'uppercase' }}>4. Unmatched in Prompt (Pending)</div>
+                            <div className="tabular-nums" style={{ fontSize: '1.25rem', fontWeight: '800', color: '#92400e', marginTop: '4px' }}>
+                              {fmtINR(ls?.unmatchedTotalValuation || 0)}
+                            </div>
+                            <div style={{ fontSize: '0.76rem', color: '#b45309', marginTop: '4px' }}>
+                              <strong>{ls?.unmatchedPendingCount || 0}</strong> Pending ({ls?.unmatchedCount || 0} Total) • <strong>{(ls?.unmatchedTotalUnits || 0).toLocaleString('en-IN')}</strong> Units
+                            </div>
+                            <div style={{ fontSize: '0.72rem', color: '#92400e', marginTop: '2px' }}>
+                              Ready to export or add to catalog below
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })()}
+
                   {/* SuperAdmin vs Staff Permission Box */}
                   <div className="card" style={{ padding: '20px', backgroundColor: '#f8fafc', border: '1px solid #e2e8f0' }}>
                     <h3 style={{ fontSize: '1.05rem', fontWeight: '800', color: 'var(--text-dark)', margin: '0 0 12px 0', display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -9718,6 +9916,124 @@ function Admin() {
                       </table>
                     </div>
                   </div>
+
+                  {/* Dedicated Unmatched Items Panel (Combined Across All Batches of Latest Sync) */}
+                  {(() => {
+                    const latestPromptLog = (syncStatusData?.recentLogs || []).find(
+                      (l) => l.mode === 'STRICT_EXISTING_ONLY' || (Array.isArray(l.unmatchedSample) && l.unmatchedSample.length > 0)
+                    );
+                    const allUnmatched = (syncStatusData?.aggregatedUnmatched?.length > 0)
+                      ? syncStatusData.aggregatedUnmatched
+                      : (latestPromptLog?.unmatchedSample || []);
+                    const pendingUnmatched = allUnmatched.filter((u) => !u.addedToCatalog);
+                    const filteredUnmatched = allUnmatched.filter((u) =>
+                      !unmatchedSearch.trim() ||
+                      (u.name || '').toLowerCase().includes(unmatchedSearch.trim().toLowerCase()) ||
+                      (u.company || '').toLowerCase().includes(unmatchedSearch.trim().toLowerCase()) ||
+                      (u.itemCode || '').toLowerCase().includes(unmatchedSearch.trim().toLowerCase())
+                    );
+                    if (allUnmatched.length === 0) return null;
+
+                    const pendingUnits = pendingUnmatched.reduce((s, u) => s + (Number(u.stockQty || 0) || 0), 0);
+                    const pendingValue = pendingUnmatched.reduce((s, u) => s + ((Number(u.stockQty || 0) || 0) * (Number(u.rate || 0) || 0)), 0);
+
+                    return (
+                      <div className="card" style={{ padding: '20px', border: '1px solid #fde68a', backgroundColor: '#fffdf7' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px', flexWrap: 'wrap', gap: '10px' }}>
+                          <div>
+                            <h3 style={{ fontSize: '1.08rem', fontWeight: '800', color: '#92400e', margin: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
+                              <AlertCircle size={18} color="#d97706" /> All Unmatched Prompt Items ({pendingUnmatched.length} Pending / {allUnmatched.length} Total)
+                            </h3>
+                            <p style={{ fontSize: '0.82rem', color: 'var(--text-medium)', margin: '3px 0 0 0' }}>
+                              Combined list from latest sync ({latestPromptLog?.syncId || 'Latest'}) • Pending Stock: <strong>{pendingUnits.toLocaleString('en-IN')} units</strong> • Valuation: <strong>₹{pendingValue.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong>
+                            </p>
+                          </div>
+                          <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
+                            <input
+                              type="text"
+                              value={unmatchedSearch}
+                              onChange={(e) => setUnmatchedSearch(e.target.value)}
+                              placeholder="Search unmatched medicine..."
+                              style={{ padding: '7px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '0.82rem', minWidth: '200px' }}
+                            />
+                            <button
+                              type="button"
+                              onClick={() => handleExportUnmatchedExcel(filteredUnmatched, unmatchedSearch.trim() ? 'Filtered' : 'All')}
+                              className="btn btn-secondary"
+                              style={{ padding: '7px 14px', fontSize: '0.8rem', fontWeight: '700', display: 'inline-flex', alignItems: 'center', gap: '6px', borderColor: '#d97706', color: '#92400e' }}
+                            >
+                              <Download size={14} /> Export Excel ({filteredUnmatched.length})
+                            </button>
+                            {pendingUnmatched.length > 0 && (
+                              <button
+                                type="button"
+                                disabled={isAddingAllUnmatched}
+                                onClick={() => handleAddUnmatchedToCatalog(pendingUnmatched, latestPromptLog?.syncId)}
+                                className="btn btn-primary"
+                                style={{ padding: '7px 14px', fontSize: '0.8rem', fontWeight: '700', backgroundColor: '#0f766e', borderColor: '#0f766e' }}
+                              >
+                                {isAddingAllUnmatched ? 'Adding All...' : `+ Add All (${pendingUnmatched.length}) to Catalog`}
+                              </button>
+                            )}
+                          </div>
+                        </div>
+
+                        <div style={{ overflowX: 'auto', maxHeight: '380px', overflowY: 'auto', border: '1px solid #fde68a', borderRadius: '8px', backgroundColor: '#ffffff' }}>
+                          <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.83rem' }}>
+                            <thead style={{ position: 'sticky', top: 0, backgroundColor: '#fef3c7', zIndex: 1 }}>
+                              <tr style={{ borderBottom: '1px solid #fde68a' }}>
+                                <th style={{ padding: '9px 12px', color: '#92400e', fontWeight: '700' }}>#</th>
+                                <th style={{ padding: '9px 12px', color: '#92400e', fontWeight: '700' }}>Medicine Name</th>
+                                <th style={{ padding: '9px 12px', color: '#92400e', fontWeight: '700' }}>Company</th>
+                                <th style={{ padding: '9px 12px', color: '#92400e', fontWeight: '700', textAlign: 'center' }}>Pack</th>
+                                <th style={{ padding: '9px 12px', color: '#92400e', fontWeight: '700', textAlign: 'center' }}>Prompt Stock</th>
+                                <th style={{ padding: '9px 12px', color: '#92400e', fontWeight: '700', textAlign: 'right' }}>Rate</th>
+                                <th style={{ padding: '9px 12px', color: '#92400e', fontWeight: '700', textAlign: 'right' }}>Value (₹)</th>
+                                <th style={{ padding: '9px 12px', color: '#92400e', fontWeight: '700', textAlign: 'right' }}>Action</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {filteredUnmatched.map((unm, uidx) => {
+                                const rowKey = `panel-${unm.name}-${uidx}`;
+                                const rowVal = (Number(unm.stockQty || 0) || 0) * (Number(unm.rate || 0) || 0);
+                                return (
+                                  <tr key={rowKey} style={{ borderBottom: '1px solid #fef3c7' }}>
+                                    <td style={{ padding: '8px 12px', color: 'var(--text-light)', fontSize: '0.75rem' }}>{uidx + 1}</td>
+                                    <td style={{ padding: '8px 12px', fontWeight: '700', color: 'var(--text-dark)' }}>
+                                      {unm.name}
+                                      {unm.itemCode && <span style={{ fontSize: '0.73rem', color: 'var(--text-light)', marginLeft: '6px' }}>[{unm.itemCode}]</span>}
+                                    </td>
+                                    <td style={{ padding: '8px 12px', color: 'var(--text-medium)' }}>{unm.company || 'Niyansh Pharma'}</td>
+                                    <td style={{ padding: '8px 12px', textAlign: 'center', color: 'var(--text-medium)' }}>{unm.pack || '-'}</td>
+                                    <td style={{ padding: '8px 12px', textAlign: 'center', fontWeight: '700' }}>{unm.stockQty}</td>
+                                    <td style={{ padding: '8px 12px', textAlign: 'right', fontWeight: '600' }}>₹{(unm.rate || 0).toFixed(2)}</td>
+                                    <td style={{ padding: '8px 12px', textAlign: 'right', fontWeight: '700', color: '#92400e' }}>₹{rowVal.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                                    <td style={{ padding: '8px 12px', textAlign: 'right' }}>
+                                      {unm.addedToCatalog ? (
+                                        <span style={{ fontSize: '0.75rem', backgroundColor: '#dcfce7', color: '#15803d', padding: '4px 10px', borderRadius: '10px', fontWeight: '700' }}>
+                                          ✓ Added
+                                        </span>
+                                      ) : (
+                                        <button
+                                          type="button"
+                                          disabled={addingUnmatchedKey === rowKey || isAddingAllUnmatched}
+                                          onClick={() => handleAddUnmatchedToCatalog([unm], latestPromptLog?.syncId, rowKey)}
+                                          className="btn btn-primary btn-sm"
+                                          style={{ padding: '4px 10px', fontSize: '0.75rem', fontWeight: '700', backgroundColor: '#0a365c', borderColor: '#0a365c' }}
+                                        >
+                                          {addingUnmatchedKey === rowKey ? 'Adding...' : '+ Add to Catalog'}
+                                        </button>
+                                      )}
+                                    </td>
+                                  </tr>
+                                );
+                              })}
+                            </tbody>
+                          </table>
+                        </div>
+                      </div>
+                    );
+                  })()}
 
                   {/* Smart Inspection Modal for Selected Sync Run */}
                   {selectedSyncLog && typeof document !== 'undefined' && createPortal(
@@ -9980,9 +10296,34 @@ function Admin() {
 
                           {syncDetailTab === 'unmatched' && (
                             <div>
-                              <p style={{ fontSize: '0.82rem', color: 'var(--text-medium)', marginBottom: '10px' }}>
-                                These medicines exist in Prompt ERP but have not been created in the website catalog yet. They were safely skipped to prevent fake dummy data.
-                              </p>
+                              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px', flexWrap: 'wrap', gap: '8px' }}>
+                                <p style={{ fontSize: '0.82rem', color: 'var(--text-medium)', margin: 0 }}>
+                                  These medicines exist in Prompt ERP but are not in the website catalog yet. Click <strong>+ Add to Catalog</strong> to add them directly.
+                                </p>
+                                <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
+                                  {(selectedSyncLog.unmatchedSample?.length > 0) && (
+                                    <button
+                                      type="button"
+                                      onClick={() => handleExportUnmatchedExcel(selectedSyncLog.unmatchedSample, selectedSyncLog.syncId)}
+                                      className="btn btn-secondary btn-sm"
+                                      style={{ padding: '5px 10px', fontSize: '0.76rem', fontWeight: '700', display: 'inline-flex', alignItems: 'center', gap: '5px', borderColor: '#d97706', color: '#92400e' }}
+                                    >
+                                      <Download size={13} /> Export Excel
+                                    </button>
+                                  )}
+                                  {(selectedSyncLog.unmatchedSample || []).some((u) => !u.addedToCatalog) && (
+                                    <button
+                                      type="button"
+                                      disabled={isAddingAllUnmatched}
+                                      onClick={() => handleAddUnmatchedToCatalog((selectedSyncLog.unmatchedSample || []).filter((u) => !u.addedToCatalog), selectedSyncLog.syncId)}
+                                      className="btn btn-primary btn-sm"
+                                      style={{ padding: '5px 12px', fontSize: '0.78rem', fontWeight: '700', backgroundColor: '#0f766e', borderColor: '#0f766e' }}
+                                    >
+                                      {isAddingAllUnmatched ? 'Adding All...' : '+ Add All Pending to Catalog'}
+                                    </button>
+                                  )}
+                                </div>
+                              </div>
                               {(selectedSyncLog.unmatchedSample?.length > 0) ? (
                                 <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.83rem' }}>
                                   <thead>
@@ -9991,25 +10332,46 @@ function Admin() {
                                       <th style={{ padding: '8px 10px', textAlign: 'center', color: '#92400e' }}>Pack</th>
                                       <th style={{ padding: '8px 10px', textAlign: 'center', color: '#92400e' }}>Prompt Stock</th>
                                       <th style={{ padding: '8px 10px', textAlign: 'right', color: '#92400e' }}>Rate</th>
+                                      <th style={{ padding: '8px 10px', textAlign: 'right', color: '#92400e' }}>Action</th>
                                     </tr>
                                   </thead>
                                   <tbody>
-                                    {selectedSyncLog.unmatchedSample.map((unm, uidx) => (
-                                      <tr key={uidx} style={{ borderBottom: '1px solid #fef3c7' }}>
-                                        <td style={{ padding: '8px 10px', fontWeight: '600', color: 'var(--text-dark)' }}>
-                                          {unm.name}
-                                        </td>
-                                        <td style={{ padding: '8px 10px', textAlign: 'center', color: 'var(--text-medium)' }}>
-                                          {unm.pack || '-'}
-                                        </td>
-                                        <td style={{ padding: '8px 10px', textAlign: 'center', fontWeight: '700' }}>
-                                          {unm.stockQty}
-                                        </td>
-                                        <td style={{ padding: '8px 10px', textAlign: 'right', color: 'var(--text-dark)' }}>
-                                          ₹{(unm.rate || 0).toFixed(2)}
-                                        </td>
-                                      </tr>
-                                    ))}
+                                    {selectedSyncLog.unmatchedSample.map((unm, uidx) => {
+                                      const modalKey = `modal-${unm.name}-${uidx}`;
+                                      return (
+                                        <tr key={modalKey} style={{ borderBottom: '1px solid #fef3c7' }}>
+                                          <td style={{ padding: '8px 10px', fontWeight: '600', color: 'var(--text-dark)' }}>
+                                            {unm.name}
+                                          </td>
+                                          <td style={{ padding: '8px 10px', textAlign: 'center', color: 'var(--text-medium)' }}>
+                                            {unm.pack || '-'}
+                                          </td>
+                                          <td style={{ padding: '8px 10px', textAlign: 'center', fontWeight: '700' }}>
+                                            {unm.stockQty}
+                                          </td>
+                                          <td style={{ padding: '8px 10px', textAlign: 'right', color: 'var(--text-dark)' }}>
+                                            ₹{(unm.rate || 0).toFixed(2)}
+                                          </td>
+                                          <td style={{ padding: '8px 10px', textAlign: 'right' }}>
+                                            {unm.addedToCatalog ? (
+                                              <span style={{ fontSize: '0.73rem', backgroundColor: '#dcfce7', color: '#15803d', padding: '3px 8px', borderRadius: '8px', fontWeight: '700' }}>
+                                                ✓ Added
+                                              </span>
+                                            ) : (
+                                              <button
+                                                type="button"
+                                                disabled={addingUnmatchedKey === modalKey || isAddingAllUnmatched}
+                                                onClick={() => handleAddUnmatchedToCatalog([unm], selectedSyncLog.syncId, modalKey)}
+                                                className="btn btn-primary btn-sm"
+                                                style={{ padding: '3px 9px', fontSize: '0.73rem', fontWeight: '700', backgroundColor: '#0a365c', borderColor: '#0a365c' }}
+                                              >
+                                                {addingUnmatchedKey === modalKey ? 'Adding...' : '+ Add to Catalog'}
+                                              </button>
+                                            )}
+                                          </td>
+                                        </tr>
+                                      );
+                                    })}
                                   </tbody>
                                 </table>
                               ) : (

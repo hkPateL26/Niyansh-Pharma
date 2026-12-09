@@ -223,8 +223,13 @@ export function AuthProvider({ children }) {
       if (response && (response.status === 401 || response.status === 403)) {
         try {
           const currentUser = userRef.current;
+          const isAdminContext =
+            currentUser?.role === 'admin' ||
+            currentUser?.role === 'superadmin' ||
+            (typeof window !== 'undefined' && window.location.pathname.startsWith('/admin')) ||
+            localStorage.getItem('niyansh_admin_session') === 'active';
           // Protect admin / superadmin from fetch interceptor auto-kick
-          if (currentUser?.role === 'admin' || currentUser?.role === 'superadmin') {
+          if (isAdminContext) {
             return response;
           }
 
