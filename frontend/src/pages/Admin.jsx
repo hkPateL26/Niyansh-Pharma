@@ -1354,14 +1354,41 @@ function Admin() {
       const data = await res.json();
       if (res.ok && data.success) {
         showToast(data.message || 'Added to live Product Catalog!', 'success');
-        const addedNames = new Set((data.added || []).map((a) => (a.name || '').toLowerCase().trim()));
-        if (selectedSyncLog && selectedSyncLog.syncId === syncId && Array.isArray(selectedSyncLog.unmatchedSample)) {
-          setSelectedSyncLog((prev) => prev ? ({
+        const normalizeName = (s) => (s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+        const addedNorms = new Set((data.added || []).map((a) => normalizeName(a.name)));
+
+        // Immediately remove added items from local state so UI clears cleanly without waiting
+        setSyncStatusData((prev) => {
+          if (!prev) return prev;
+          const remainingAgg = (prev.aggregatedUnmatched || []).filter((u) => !addedNorms.has(normalizeName(u.name)));
+          const remUnits = remainingAgg.reduce((s, u) => s + (Number(u.stockQty || 0) || 0), 0);
+          const remVal = remainingAgg.reduce((s, u) => s + ((Number(u.stockQty || 0) || 0) * (Number(u.rate || 0) || 0)), 0);
+          return {
             ...prev,
-            unmatchedSample: prev.unmatchedSample.map((u) =>
-              addedNames.has((u.name || '').toLowerCase().trim()) ? { ...u, addedToCatalog: true } : u
-            )
-          }) : prev);
+            aggregatedUnmatched: remainingAgg,
+            catalogValuation: prev.catalogValuation ? {
+              ...prev.catalogValuation,
+              latestSession: prev.catalogValuation.latestSession ? {
+                ...prev.catalogValuation.latestSession,
+                unmatchedCount: remainingAgg.length,
+                unmatchedPendingCount: remainingAgg.length,
+                unmatchedTotalUnits: remUnits,
+                unmatchedTotalValuation: Math.round(remVal * 100) / 100
+              } : null
+            } : prev.catalogValuation
+          };
+        });
+
+        if (selectedSyncLog && selectedSyncLog.syncId === syncId && Array.isArray(selectedSyncLog.unmatchedSample)) {
+          setSelectedSyncLog((prev) => {
+            if (!prev) return prev;
+            const remainingSample = prev.unmatchedSample.filter((u) => !addedNorms.has(normalizeName(u.name)));
+            return {
+              ...prev,
+              unmatchedSample: remainingSample,
+              unmatchedCount: remainingSample.length
+            };
+          });
         }
         fetchSyncStatus(true);
         fetchDashboardData(false);
@@ -9774,16 +9801,16 @@ function Admin() {
                             </div>
                           </div>
 
-                          <div style={{ padding: '14px', borderRadius: '10px', backgroundColor: '#fffbeb', border: '1px solid #fde68a' }}>
-                            <div style={{ fontSize: '0.74rem', fontWeight: '700', color: '#b45309', textTransform: 'uppercase' }}>4. Unmatched in Prompt (Pending)</div>
-                            <div className="tabular-nums" style={{ fontSize: '1.25rem', fontWeight: '800', color: '#92400e', marginTop: '4px' }}>
+                          <div style={{ padding: '14px', borderRadius: '10px', backgroundColor: (ls?.unmatchedPendingCount || 0) === 0 ? '#f0fdf4' : '#fffbeb', border: (ls?.unmatchedPendingCount || 0) === 0 ? '1px solid #bbf7d0' : '1px solid #fde68a' }}>
+                            <div style={{ fontSize: '0.74rem', fontWeight: '700', color: (ls?.unmatchedPendingCount || 0) === 0 ? '#15803d' : '#b45309', textTransform: 'uppercase' }}>4. Unmatched in Prompt</div>
+                            <div className="tabular-nums" style={{ fontSize: '1.25rem', fontWeight: '800', color: (ls?.unmatchedPendingCount || 0) === 0 ? '#166534' : '#92400e', marginTop: '4px' }}>
                               {fmtINR(ls?.unmatchedTotalValuation || 0)}
                             </div>
-                            <div style={{ fontSize: '0.76rem', color: '#b45309', marginTop: '4px' }}>
-                              <strong>{ls?.unmatchedPendingCount || 0}</strong> Pending ({ls?.unmatchedCount || 0} Total) • <strong>{(ls?.unmatchedTotalUnits || 0).toLocaleString('en-IN')}</strong> Units
+                            <div style={{ fontSize: '0.76rem', color: (ls?.unmatchedPendingCount || 0) === 0 ? '#15803d' : '#b45309', marginTop: '4px' }}>
+                              <strong>{ls?.unmatchedPendingCount || 0}</strong> Items • <strong>{(ls?.unmatchedTotalUnits || 0).toLocaleString('en-IN')}</strong> Units
                             </div>
-                            <div style={{ fontSize: '0.72rem', color: '#92400e', marginTop: '2px' }}>
-                              Ready to export or add to catalog below
+                            <div style={{ fontSize: '0.72rem', color: (ls?.unmatchedPendingCount || 0) === 0 ? '#166534' : '#92400e', marginTop: '2px' }}>
+                              {(ls?.unmatchedPendingCount || 0) === 0 ? '✓ All Prompt items are in catalog!' : 'Ready to export or add to catalog below'}
                             </div>
                           </div>
                         </div>
@@ -9922,17 +9949,32 @@ function Admin() {
                     const latestPromptLog = (syncStatusData?.recentLogs || []).find(
                       (l) => l.mode === 'STRICT_EXISTING_ONLY' || (Array.isArray(l.unmatchedSample) && l.unmatchedSample.length > 0)
                     );
-                    const allUnmatched = (syncStatusData?.aggregatedUnmatched?.length > 0)
-                      ? syncStatusData.aggregatedUnmatched
-                      : (latestPromptLog?.unmatchedSample || []);
-                    const pendingUnmatched = allUnmatched.filter((u) => !u.addedToCatalog);
+                    const allUnmatched = (syncStatusData?.aggregatedUnmatched || []).filter((u) => !u.addedToCatalog);
+                    const pendingUnmatched = allUnmatched;
                     const filteredUnmatched = allUnmatched.filter((u) =>
                       !unmatchedSearch.trim() ||
                       (u.name || '').toLowerCase().includes(unmatchedSearch.trim().toLowerCase()) ||
                       (u.company || '').toLowerCase().includes(unmatchedSearch.trim().toLowerCase()) ||
                       (u.itemCode || '').toLowerCase().includes(unmatchedSearch.trim().toLowerCase())
                     );
-                    if (allUnmatched.length === 0) return null;
+                    if (allUnmatched.length === 0) {
+                      return (
+                        <div className="card" style={{ padding: '16px 20px', border: '1px solid #bbf7d0', backgroundColor: '#f0fdf4', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px' }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                            <CheckCircle size={20} color="#15803d" />
+                            <div>
+                              <strong style={{ color: '#166534', fontSize: '0.95rem' }}>0 Unmatched Prompt Items — Catalog 100% Synced!</strong>
+                              <p style={{ margin: '2px 0 0 0', fontSize: '0.8rem', color: '#15803d' }}>
+                                Every item from the latest Prompt ERP export is now active in your live product catalog.
+                              </p>
+                            </div>
+                          </div>
+                          <span style={{ fontSize: '0.78rem', fontWeight: '800', backgroundColor: '#dcfce7', color: '#15803d', padding: '4px 12px', borderRadius: '14px' }}>
+                            0 Pending
+                          </span>
+                        </div>
+                      );
+                    }
 
                     const pendingUnits = pendingUnmatched.reduce((s, u) => s + (Number(u.stockQty || 0) || 0), 0);
                     const pendingValue = pendingUnmatched.reduce((s, u) => s + ((Number(u.stockQty || 0) || 0) * (Number(u.rate || 0) || 0)), 0);

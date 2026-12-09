@@ -113,10 +113,11 @@ router.get('/status', protect, adminOnly, async (req, res) => {
           const key = normalize(u.name);
           if (!key) continue;
           const alreadyInCatalog = catalogNormNames.has(key) || (u.itemCode && catalogSkus.has(String(u.itemCode).toLowerCase().trim()));
-          if (!unmatchedMap.has(key)) {
+          // Dynamically exclude anything already in catalog so the unmatched list empties as items are added
+          if (!alreadyInCatalog && !u.addedToCatalog && !unmatchedMap.has(key)) {
             unmatchedMap.set(key, {
               ...u,
-              addedToCatalog: Boolean(u.addedToCatalog || alreadyInCatalog)
+              addedToCatalog: false
             });
           }
         }
@@ -127,13 +128,26 @@ router.get('/status', protect, adminOnly, async (req, res) => {
     let unmatchedTotalUnits = 0;
     let unmatchedTotalValuation = 0;
     for (const u of aggregatedUnmatched) {
-      if (!u.addedToCatalog) {
-        const q = Math.max(0, Number(u.stockQty || 0) || 0);
-        const r = Math.max(0, Number(u.rate || 0) || 0);
-        unmatchedTotalUnits += q;
-        unmatchedTotalValuation += q * r;
-      }
+      const q = Math.max(0, Number(u.stockQty || 0) || 0);
+      const r = Math.max(0, Number(u.rate || 0) || 0);
+      unmatchedTotalUnits += q;
+      unmatchedTotalValuation += q * r;
     }
+
+    // Dynamically filter recentLogs unmatchedSample against live catalog so counts & modals stay 100% accurate
+    const liveRecentLogs = logs.slice(0, 30).map((l) => {
+      if (!Array.isArray(l.unmatchedSample) || l.unmatchedSample.length === 0) return l;
+      const remaining = l.unmatchedSample.filter((u) => {
+        const key = normalize(u.name);
+        const inCat = (key && catalogNormNames.has(key)) || (u.itemCode && catalogSkus.has(String(u.itemCode).toLowerCase().trim()));
+        return !inCat && !u.addedToCatalog;
+      });
+      return {
+        ...l,
+        unmatchedSample: remaining,
+        unmatchedCount: remaining.length
+      };
+    });
 
     return res.json({
       success: true,
@@ -179,7 +193,7 @@ router.get('/status', protect, adminOnly, async (req, res) => {
           successRate: '100%',
           zeroDataLoss: true
         },
-        recentLogs: logs.slice(0, 30),
+        recentLogs: liveRecentLogs,
         permissions: {
           isSuperAdmin: req.user && req.user.role === 'superadmin',
           canTriggerSync: req.user && (req.user.role === 'superadmin' || req.user.permissions?.canBulkImport),
@@ -678,15 +692,14 @@ router.post('/add-unmatched-to-catalog', protect, adminOnly, async (req, res) =>
       added.push({ _id: created._id, name: created.name, sku: created.sku, stockQuantity: stockVal, rate: rateVal });
     }
 
-    // Update sync log unmatchedSample to mark added items
+    // Remove added items from sync log unmatchedSample & update unmatchedCount
     if (syncId && added.length > 0) {
       try {
         const log = await SyncLog.findBySyncId(syncId);
         if (log && Array.isArray(log.unmatchedSample)) {
           const addedNorms = new Set(added.map((a) => normalize(a.name)));
-          log.unmatchedSample = log.unmatchedSample.map((u) =>
-            addedNorms.has(normalize(u.name)) ? { ...u, addedToCatalog: true } : u
-          );
+          log.unmatchedSample = log.unmatchedSample.filter((u) => !addedNorms.has(normalize(u.name)));
+          log.unmatchedCount = log.unmatchedSample.length;
           await SyncLog.updateById(log._id, log);
         }
       } catch (logErr) {
