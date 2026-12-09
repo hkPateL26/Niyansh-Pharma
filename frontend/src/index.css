@@ -5663,7 +5663,7 @@ html[lang="gu"] .nav-link, html[lang="hi"] .nav-link {
 /* CARDS GRID VIEW */
 .admin-cards-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
   gap: 16px;
   width: 100%;
 }
