@@ -12,7 +12,7 @@ import { acquireBodyScrollLock } from './hooks/useBodyScrollLock';
 import { useCartStore } from './store/useCartStore';
 import { ThemeProvider, useTheme } from './context/ThemeContext';
 import { AuthProvider, useAuth } from './context/AuthContext';
-import { LanguageProvider } from './context/LanguageContext';
+import { LanguageProvider, useLanguage } from './context/LanguageContext';
 import Header from './components/Header';
 import Footer from './components/Footer';
 import EnquiryCartModal from './components/EnquiryCartModal';
@@ -84,8 +84,9 @@ const SecurityCheck = lazyWithRetry(() => import('./pages/SecurityCheck'));
 const Admin = lazyWithRetry(() => import('./pages/Admin'));
 
 function RoutePageFallback() {
+  const { t } = useLanguage();
   return (
-    <div className="np-route-fallback" aria-busy="true" aria-label="Loading page" />
+    <div className="np-route-fallback" aria-busy="true" aria-label={t('common.loadingPage', 'Loading page')} />
   );
 }
 
@@ -462,8 +463,9 @@ function AppContent() {
     return () => window.removeEventListener('input', handleGlobalInput, true);
   }, []);
 
+  const { t } = useLanguage();
   const showCartAddedToast = (productName) => {
-    toast.success(`${productName} added to cart`, {
+    toast.success(t('common.addedToCartToast', { name: productName }), {
       description: 'Wholesale enquiry cart updated',
       action: {
         label: 'View Cart',

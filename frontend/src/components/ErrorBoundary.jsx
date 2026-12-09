@@ -1,7 +1,8 @@
-import React from 'react';
+import React, { useContext } from 'react';
 import { AlertTriangle, RefreshCw, Home } from 'lucide-react';
+import LanguageContext from '../context/LanguageContext';
 
-export default class ErrorBoundary extends React.Component {
+class ErrorBoundaryInner extends React.Component {
   constructor(props) {
     super(props);
     this.state = { hasError: false, error: null, errorInfo: null };
@@ -32,6 +33,7 @@ export default class ErrorBoundary extends React.Component {
   };
 
   render() {
+    const t = this.props.t || ((_, fb) => fb);
     if (this.state.hasError) {
       if (this.props.fallback) {
         return this.props.fallback;
@@ -63,11 +65,11 @@ export default class ErrorBoundary extends React.Component {
           </div>
 
           <h2 style={{ fontSize: '1.4rem', fontWeight: '800', color: '#1e293b', marginBottom: '8px' }}>
-            {this.props.title || 'Something went wrong in this section'}
+            {this.props.title || t('errorBoundary.title', 'Something went wrong in this section')}
           </h2>
 
           <p style={{ fontSize: '0.92rem', color: '#64748b', marginBottom: '24px', lineHeight: 1.6 }}>
-            {this.props.message || 'An unexpected rendering issue occurred. Our system recorded this incident.'}
+            {this.props.message || t('errorBoundary.message', 'An unexpected rendering issue occurred. Our system recorded this incident.')}
           </p>
 
           {this.state.error && (
@@ -101,7 +103,7 @@ export default class ErrorBoundary extends React.Component {
               }}
             >
               <RefreshCw size={16} />
-              <span>Reload Section</span>
+              <span>{t('errorBoundary.reloadSection', 'Reload Section')}</span>
             </button>
 
             <a
@@ -117,7 +119,7 @@ export default class ErrorBoundary extends React.Component {
               }}
             >
               <Home size={16} />
-              <span>Return Home</span>
+              <span>{t('errorBoundary.returnHome', 'Return Home')}</span>
             </a>
           </div>
         </div>
@@ -126,4 +128,9 @@ export default class ErrorBoundary extends React.Component {
 
     return this.props.children;
   }
+}
+
+export default function ErrorBoundary(props) {
+  const ctx = useContext(LanguageContext);
+  return <ErrorBoundaryInner {...props} t={ctx?.t} />;
 }

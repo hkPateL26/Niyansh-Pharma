@@ -10,7 +10,7 @@ function TopBar() {
     .filter(Boolean);
 
   return (
-    <div className="website-topbar" role="region" aria-label="Website Top Information Bar">
+    <div className="website-topbar" role="region" aria-label={t('topbar.ariaLabel', 'Website Top Information Bar')}>
       <div className="website-topbar-grid">
         {/* LEFT SECTION: Phone & Email */}
         <div className="website-topbar-left">
@@ -18,7 +18,7 @@ function TopBar() {
             <span className="website-topbar-icon" aria-hidden="true">
               <Phone size={15} color="#A9D3F5" />
             </span>
-            <a href="tel:+919909923130" aria-label="Call Niyansh Pharma at +91 99099 23130">
+            <a href="tel:+919909923130" aria-label={t('topbar.callAria', 'Call Niyansh Pharma at +91 99099 23130')}>
               +91 99099 23130
             </a>
           </span>
@@ -26,7 +26,7 @@ function TopBar() {
             <span className="website-topbar-icon" aria-hidden="true">
               <Mail size={15} color="#A9D3F5" />
             </span>
-            <a href="mailto:info@niyanshpharma.com" aria-label="Email Niyansh Pharma at info@niyanshpharma.com">
+            <a href="mailto:info@niyanshpharma.com" aria-label={t('topbar.emailAria', 'Email Niyansh Pharma at info@niyanshpharma.com')}>
               info@niyanshpharma.com
             </a>
           </span>
@@ -44,11 +44,11 @@ function TopBar() {
 
         {/* RIGHT SECTION: Business Hours & Location */}
         <div className="website-topbar-right" style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
-          <span className="website-topbar-item hide-mobile" title="Lunch break: 2:00 PM – 4:00 PM">
+          <span className="website-topbar-item hide-mobile" title={t('topbar.lunchBreakTitle', 'Lunch break: 2:00 PM – 4:00 PM')}>
             <span className="website-topbar-icon" aria-hidden="true">
               <Clock size={14} color="#A9D3F5" />
             </span>
-            <span>9:00 AM – 9:00 PM</span>
+            <span>{t('topbar.hours', '9:00 AM – 9:00 PM')}</span>
           </span>
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
             <span className="website-topbar-icon" aria-hidden="true">

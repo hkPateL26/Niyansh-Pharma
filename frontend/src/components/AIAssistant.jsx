@@ -415,6 +415,7 @@ function OrderSummaryCards({ orders, palette }) {
 }
 
 function LedgerSummaryCard({ ledger, palette }) {
+  const { t, formatCurrency } = useLanguage();
   if (!ledger) return null;
   return (
     <div
@@ -450,21 +451,21 @@ function LedgerSummaryCard({ ledger, palette }) {
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '8px' }}>
         <div>
-          <div style={{ fontSize: '10px', color: palette.textMuted }}>Outstanding</div>
+          <div style={{ fontSize: '10px', color: palette.textMuted }}>{t('aiAssistant.outstandingLabel', 'Outstanding')}</div>
           <div style={{ fontSize: '13px', fontWeight: 700, color: ledger.outstandingBalance > 0 ? '#ef4444' : '#22c55e' }}>
-            ₹{Number(ledger.outstandingBalance || 0).toLocaleString('en-IN')}
+            {formatCurrency(ledger.outstandingBalance || 0)}
           </div>
         </div>
         <div>
-          <div style={{ fontSize: '10px', color: palette.textMuted }}>Total Paid</div>
+          <div style={{ fontSize: '10px', color: palette.textMuted }}>{t('aiAssistant.totalPaidLabel', 'Total Paid')}</div>
           <div style={{ fontSize: '12.5px', fontWeight: 700, color: palette.textPrimary }}>
-            ₹{Number(ledger.totalPaid || 0).toLocaleString('en-IN')}
+            {formatCurrency(ledger.totalPaid || 0)}
           </div>
         </div>
         <div>
-          <div style={{ fontSize: '10px', color: palette.textMuted }}>Credit Limit</div>
+          <div style={{ fontSize: '10px', color: palette.textMuted }}>{t('aiAssistant.creditLimitLabel', 'Credit Limit')}</div>
           <div style={{ fontSize: '12.5px', fontWeight: 700, color: palette.textPrimary }}>
-            {ledger.creditLimit > 0 ? `₹${Number(ledger.creditLimit).toLocaleString('en-IN')}` : 'Standard'}
+            {ledger.creditLimit > 0 ? formatCurrency(ledger.creditLimit) : t('aiAssistant.standardLimit', 'Standard')}
           </div>
         </div>
       </div>
@@ -793,7 +794,7 @@ function ProductSuggestionCard({ prod, palette, qty, onChangeQty, onAdd, isAdded
 }
 
 export default function AIAssistant({ addToCart }) {
-  const { t, language } = useLanguage();
+  const { t, language, formatCurrency, formatTime } = useLanguage();
   const { isLoggedIn, token, openAuth } = useAuth();
   const { isDark } = useTheme();
   const location = useLocation();
@@ -1875,8 +1876,8 @@ export default function AIAssistant({ addToCart }) {
             <div style={{ display: 'flex', alignItems: 'center', gap: '2px', flexShrink: 0 }}>
               <button
                 onClick={handleOpenWhatsAppSupport}
-                title="Talk to Human Support on WhatsApp"
-                aria-label="WhatsApp Support"
+                title={t('aiAssistant.whatsappSupportTitle', 'Talk to Human Support on WhatsApp')}
+                aria-label={t('aiAssistant.whatsappSupportAria', 'WhatsApp Support')}
                 style={{
                   background: 'rgba(34, 197, 94, 0.18)',
                   border: '1px solid rgba(74, 222, 128, 0.35)',
@@ -1893,13 +1894,13 @@ export default function AIAssistant({ addToCart }) {
                 }}
               >
                 <MessageCircle size={13} />
-                <span>Support</span>
+                <span>{t('aiAssistant.supportBtn', 'Support')}</span>
               </button>
 
               <button
                 onClick={startNewChat}
-                title="New Chat"
-                aria-label="New Chat"
+                title={t('aiAssistant.newChat', 'New Chat')}
+                aria-label={t('aiAssistant.newChat', 'New Chat')}
                 style={{
                   background: 'transparent',
                   border: 'none',
@@ -1919,8 +1920,8 @@ export default function AIAssistant({ addToCart }) {
 
               <button
                 onClick={() => setShowHistory((prev) => !prev)}
-                title="Conversation History"
-                aria-label="Conversation History"
+                title={t('aiAssistant.historyTitle', 'Conversation History')}
+                aria-label={t('aiAssistant.historyTitle', 'Conversation History')}
                 style={{
                   background: showHistory ? 'rgba(255, 255, 255, 0.2)' : 'transparent',
                   border: 'none',
@@ -1940,8 +1941,8 @@ export default function AIAssistant({ addToCart }) {
 
               <button
                 onClick={() => setIsExpanded((prev) => !prev)}
-                title={isExpanded ? 'Compact View' : 'Expand View'}
-                aria-label={isExpanded ? 'Compact View' : 'Expand View'}
+                title={isExpanded ? t('aiAssistant.compactView', 'Compact View') : t('aiAssistant.expandView', 'Expand View')}
+                aria-label={isExpanded ? t('aiAssistant.compactView', 'Compact View') : t('aiAssistant.expandView', 'Expand View')}
                 style={{
                   background: 'transparent',
                   border: 'none',
@@ -1961,8 +1962,8 @@ export default function AIAssistant({ addToCart }) {
 
               <button
                 onClick={resetChat}
-                title="Clear Chat"
-                aria-label="Clear Chat"
+                title={t('aiAssistant.clearChat', 'Clear Chat')}
+                aria-label={t('aiAssistant.clearChat', 'Clear Chat')}
                 style={{
                   background: 'transparent',
                   border: 'none',
@@ -1982,8 +1983,8 @@ export default function AIAssistant({ addToCart }) {
 
               <button
                 onClick={handleCloseChat}
-                title="Close (starts fresh chat next time; saves to History)"
-                aria-label="Close"
+                title={t('aiAssistant.closeChatTitle', 'Close (starts fresh chat next time; saves to History)')}
+                aria-label={t('aiAssistant.closeChatAria', 'Close')}
                 style={{
                   background: 'transparent',
                   border: 'none',
@@ -2397,7 +2398,7 @@ export default function AIAssistant({ addToCart }) {
                     )}
 
                   <span style={{ fontSize: '10px', color: palette.textMuted, marginTop: '3px', padding: '0 4px' }}>
-                    {new Date(msg.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                    {formatTime(msg.timestamp)}
                   </span>
                 </div>
               );
@@ -2536,8 +2537,8 @@ export default function AIAssistant({ addToCart }) {
                     type="button"
                     onClick={toggleVoiceInput}
                     disabled={isLoading}
-                    title={isListening ? 'Stop voice input' : `Voice input (${voiceLang.toUpperCase()})`}
-                    aria-label={isListening ? 'Stop voice input' : 'Voice input'}
+                    title={isListening ? t('aiAssistant.stopVoice', 'Stop voice input') : `${t('aiAssistant.voiceInput', 'Voice input')} (${voiceLang.toUpperCase()})`}
+                    aria-label={isListening ? t('aiAssistant.stopVoice', 'Stop voice input') : t('aiAssistant.voiceInput', 'Voice input')}
                     style={{
                       backgroundColor: isListening ? '#ef4444' : palette.bgChip,
                       color: isListening ? '#ffffff' : palette.accentText,
@@ -2559,7 +2560,7 @@ export default function AIAssistant({ addToCart }) {
                     type="button"
                     onClick={cycleVoiceLang}
                     disabled={isLoading || isListening}
-                    title="Switch voice recognition language (Auto / Gujarati / Hindi / English)"
+                    title={t('aiAssistant.switchVoiceLang', 'Switch voice recognition language (Auto / Gujarati / Hindi / English)')}
                     style={{
                       backgroundColor: palette.bgChip,
                       color: palette.textSecondary,
@@ -2617,8 +2618,8 @@ export default function AIAssistant({ addToCart }) {
                 <button
                   type="button"
                   onClick={handleStopGenerating}
-                  title="Stop generating"
-                  aria-label="Stop generating"
+                  title={t('aiAssistant.stopGenerating', 'Stop generating')}
+                  aria-label={t('aiAssistant.stopGenerating', 'Stop generating')}
                   style={{
                     backgroundColor: '#ef4444',
                     color: '#ffffff',
@@ -2640,7 +2641,7 @@ export default function AIAssistant({ addToCart }) {
                   type="button"
                   onClick={() => handleSendMessage()}
                   disabled={!inputMessage.trim() && !attachedImage}
-                  aria-label="Send Message"
+                  aria-label={t('aiAssistant.sendMessage', 'Send Message')}
                   style={{
                     backgroundColor: inputMessage.trim() || attachedImage ? '#0c3d6c' : palette.border,
                     color: '#ffffff',

@@ -38,13 +38,13 @@ export default function ForgotPasswordModal({
     const cleanInput = emailOrPhone.trim().toLowerCase();
 
     if (!cleanInput) {
-      setError('Please provide your registered email address or mobile number.');
+      setError(t('forgotPassword.errMissingInput', 'Please provide your registered email address or mobile number.'));
       return;
     }
     if (!cleanInput.includes('@')) {
       const numericOnly = cleanInput.replace(/\D/g, '');
       if (numericOnly.length !== 10) {
-        setError('Phone number must contain exactly 10 numeric digits.');
+        setError(t('forgotPassword.errPhoneDigits', 'Phone number must contain exactly 10 numeric digits.'));
         return;
       }
     }
@@ -80,7 +80,7 @@ export default function ForgotPasswordModal({
 
         if (!isMatched && !cleanInput.includes('@example.com')) {
           setError(
-            'No registered Chemist account found with this email or phone. Please verify your details or register a new store.'
+            t('forgotPassword.errNoAccount', 'No registered Chemist account found with this email or phone. Please verify your details or register a new store.')
           );
           setIsLoading(false);
           return;
@@ -94,7 +94,7 @@ export default function ForgotPasswordModal({
       }
     } catch {
       setError(
-        'No registered Chemist account found with this email or phone. Please verify your details or register a new store.'
+        t('forgotPassword.errNoAccount', 'No registered Chemist account found with this email or phone. Please verify your details or register a new store.')
       );
     } finally {
       setIsLoading(false);
@@ -108,7 +108,7 @@ export default function ForgotPasswordModal({
   };
 
   const whatsappUrl = `https://wa.me/91${supportPhone}?text=${encodeURIComponent(
-    `Hello Niyansh Pharma Support, I need assistance resetting the password for account: ${emailOrPhone || ''}`
+    t('forgotPassword.whatsappText', { account: emailOrPhone || '' })
   )}`;
 
   const modalNode = (

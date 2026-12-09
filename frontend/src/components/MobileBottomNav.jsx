@@ -42,9 +42,9 @@ function MobileBottomNav({ cartCount = 0, isB2BPortal, isMenuOpen = false, onOpe
     }
   };
 
-  const companiesLabel = language === 'gu' ? 'કંપનીઓ' : language === 'hi' ? 'कंपनियां' : 'Brands';
-  const menuLabel = language === 'gu' ? 'મેનુ' : language === 'hi' ? 'मेनू' : 'Menu';
-  const quickOrderLabel = language === 'gu' ? 'ઝડપી ઓર્ડર' : language === 'hi' ? 'क्विक ऑर्डर' : 'Quick Order';
+  const companiesLabel = t('nav.brandsShort', 'Brands');
+  const menuLabel = t('nav.menu', 'Menu');
+  const quickOrderLabel = t('nav.quickOrder', 'Quick Order');
 
   const renderTabLink = (to, label, IconComponent, active, accentColor) => (
     <Link
@@ -67,7 +67,7 @@ function MobileBottomNav({ cartCount = 0, isB2BPortal, isMenuOpen = false, onOpe
   );
 
   return (
-    <nav className="mobile-bottom-nav" aria-label="Mobile App Bottom Navigation">
+    <nav className="mobile-bottom-nav" aria-label={t('nav.mobileNavAria', 'Mobile App Bottom Navigation')}>
       {isB2B ? (
         <>
           {renderTabLink(
@@ -102,7 +102,7 @@ function MobileBottomNav({ cartCount = 0, isB2BPortal, isMenuOpen = false, onOpe
               onOpenMenu?.();
             }}
             className={`np-tab-item ${isMenuOpen ? 'is-active' : ''}`}
-            aria-label="Open App Navigation Menu"
+            aria-label={t('nav.openMenuAria', 'Open App Navigation Menu')}
             aria-expanded={isMenuOpen}
           >
             <div style={{ position: 'relative', display: 'inline-flex' }}>
@@ -131,7 +131,7 @@ function MobileBottomNav({ cartCount = 0, isB2BPortal, isMenuOpen = false, onOpe
               onOpenMenu?.();
             }}
             className={`np-tab-item ${isMenuOpen ? 'is-active' : ''}`}
-            aria-label="Open App Navigation Menu"
+            aria-label={t('nav.openMenuAria', 'Open App Navigation Menu')}
             aria-expanded={isMenuOpen}
           >
             <div style={{ position: 'relative', display: 'inline-flex' }}>

@@ -205,14 +205,14 @@ function AuthModal({ isOpen, onClose, onSuccess }) {
 
     // 1. Validate file extension / MIME type
     if (!allowedExtensions.includes(fileExt) && !file.type.match(/^(image\/(jpeg|png|webp)|application\/pdf)$/)) {
-      setError(`File "${fileName}" is not supported. Please upload PDF, JPG, JPEG, PNG, or WEBP documents.`);
+      setError(t('auth.errFileType', { name: fileName }));
       e.target.value = '';
       return;
     }
 
     // 2. Enforce 5 MB limit
     if (file.size > MAX_DOC_SIZE_BYTES) {
-      setError(`File "${fileName}" is ${formattedSize}. Maximum allowed size is ${MAX_DOC_SIZE_MB} MB. Please upload a file smaller than 5 MB.`);
+      setError(t('auth.errFileSize', { name: fileName, size: formattedSize, max: MAX_DOC_SIZE_MB }));
       e.target.value = '';
       return;
     }
@@ -286,25 +286,25 @@ function AuthModal({ isOpen, onClose, onSuccess }) {
     if (e) e.preventDefault();
     setError('');
     if (!formData.companyName || !formData.companyName.trim()) {
-      setError('Chemist / Store Name is required.');
+      setError(t('auth.errStoreRequired', 'Chemist / Store Name is required.'));
       return;
     }
     if (!formData.name || !formData.name.trim()) {
-      setError('Contact Person Name is required.');
+      setError(t('auth.errContactRequired', 'Contact Person Name is required.'));
       return;
     }
     const cleanPhone = (formData.phone || '').replace(/\D/g, '');
     if (cleanPhone.length !== 10) {
-      setError('Phone number is required and must contain exactly 10 digits.');
+      setError(t('auth.errPhone10', 'Phone number is required and must contain exactly 10 digits.'));
       return;
     }
     const cleanEmail = (formData.email || '').trim().toLowerCase();
     if (!cleanEmail || !cleanEmail.includes('@') || !cleanEmail.includes('.')) {
-      setError('A valid business email address is required.');
+      setError(t('auth.errEmailValid', 'A valid business email address is required.'));
       return;
     }
     if (!formData.password || formData.password.length < 6) {
-      setError('Password is required and must be at least 6 characters.');
+      setError(t('auth.errPassword6', 'Password is required and must be at least 6 characters.'));
       return;
     }
     setRegisterStep(2);
@@ -321,33 +321,33 @@ function AuthModal({ isOpen, onClose, onSuccess }) {
     if (isRegister) {
       // Step 1 Validation
       if (!formData.companyName || !formData.companyName.trim()) {
-        setError('Chemist / Store Name is required.');
+        setError(t('auth.errStoreRequired', 'Chemist / Store Name is required.'));
         setRegisterStep(1);
         setLoading(false);
         return;
       }
       if (!formData.name || !formData.name.trim()) {
-        setError('Contact Person Name is required.');
+        setError(t('auth.errContactRequired', 'Contact Person Name is required.'));
         setRegisterStep(1);
         setLoading(false);
         return;
       }
       const cleanPhone = (formData.phone || '').replace(/\D/g, '');
       if (cleanPhone.length !== 10) {
-        setError('Phone number is required and must contain exactly 10 digits.');
+        setError(t('auth.errPhone10', 'Phone number is required and must contain exactly 10 digits.'));
         setRegisterStep(1);
         setLoading(false);
         return;
       }
       const cleanEmail = (formData.email || '').trim().toLowerCase();
       if (!cleanEmail || !cleanEmail.includes('@') || !cleanEmail.includes('.')) {
-        setError('A valid business email address is required.');
+        setError(t('auth.errEmailValid', 'A valid business email address is required.'));
         setRegisterStep(1);
         setLoading(false);
         return;
       }
       if (!formData.password || formData.password.length < 6) {
-        setError('Password is required and must be at least 6 characters.');
+        setError(t('auth.errPassword6', 'Password is required and must be at least 6 characters.'));
         setRegisterStep(1);
         setLoading(false);
         return;
@@ -369,18 +369,18 @@ function AuthModal({ isOpen, onClose, onSuccess }) {
         if (cleanGstin && cleanGstin.length >= 12) {
           cleanPan = cleanGstin.substring(2, 12);
         } else {
-          setError('PAN Number is required for chemist retail registration.');
+          setError(t('auth.errPanRequired', 'PAN Number is required for chemist retail registration.'));
           setLoading(false);
           return;
         }
       }
       if (cleanPan.length !== 10) {
-        setError('PAN Number must contain exactly 10 alphanumeric characters (e.g. ABCDE1234F).');
+        setError(t('auth.errPan10', 'PAN Number must contain exactly 10 alphanumeric characters (e.g. ABCDE1234F).'));
         setLoading(false);
         return;
       }
       if (!formData.panDoc) {
-        setError('Please upload your PAN Card document (PDF, JPG, or PNG, Max 5 MB).');
+        setError(t('auth.errPanDoc', 'Please upload your PAN Card document (PDF, JPG, or PNG, Max 5 MB).'));
         setLoading(false);
         return;
       }
@@ -390,23 +390,23 @@ function AuthModal({ isOpen, onClose, onSuccess }) {
       const dl2 = (formData.drugLicense2 || '').trim();
 
       if (!dl1) {
-        setError('Drug License 1 (Form 20) number is required.');
+        setError(t('auth.errDl1Required', 'Drug License 1 (Form 20) number is required.'));
         setLoading(false);
         return;
       }
       if (!formData.drugLicense1Doc) {
-        setError('Please upload your Drug License 1 (Form 20) document (PDF, JPG, or PNG, Max 5 MB).');
+        setError(t('auth.errDl1Doc', 'Please upload your Drug License 1 (Form 20) document (PDF, JPG, or PNG, Max 5 MB).'));
         setLoading(false);
         return;
       }
 
       if (!dl2) {
-        setError('Drug License 2 (Form 21) number is required.');
+        setError(t('auth.errDl2Required', 'Drug License 2 (Form 21) number is required.'));
         setLoading(false);
         return;
       }
       if (!formData.drugLicense2Doc) {
-        setError('Please upload your Drug License 2 (Form 21) document (PDF, JPG, or PNG, Max 5 MB).');
+        setError(t('auth.errDl2Doc', 'Please upload your Drug License 2 (Form 21) document (PDF, JPG, or PNG, Max 5 MB).'));
         setLoading(false);
         return;
       }
@@ -473,13 +473,13 @@ function AuthModal({ isOpen, onClose, onSuccess }) {
     if (e) e.preventDefault();
     const identifier = (forgotEmail || formData.email || '').trim();
     if (!identifier) {
-      setError('Please enter your registered email address or phone number');
+      setError(t('auth.errForgotEmailPhone', 'Please enter your registered email address or phone number'));
       return;
     }
     if (!identifier.includes('@')) {
       const cleanP = identifier.replace(/\D/g, '');
       if (cleanP.length !== 10) {
-        setError('Phone number must contain exactly 10 numeric digits.');
+        setError(t('auth.errForgotPhone10', 'Phone number must contain exactly 10 numeric digits.'));
         return;
       }
     }
@@ -521,17 +521,17 @@ function AuthModal({ isOpen, onClose, onSuccess }) {
     setInfoMessage('');
 
     if (!resetData.otp || resetData.otp.trim().length !== 6) {
-      setError('Please enter the complete 6-digit verification code');
+      setError(t('auth.errOtp6', 'Please enter the complete 6-digit verification code'));
       return;
     }
 
     if (!resetData.newPassword || resetData.newPassword.length < 6) {
-      setError('New password must be at least 6 characters long');
+      setError(t('auth.errNewPass6', 'New password must be at least 6 characters long'));
       return;
     }
 
     if (resetData.newPassword !== resetData.confirmPassword) {
-      setError('New password and confirm password do not match');
+      setError(t('auth.errPassMismatch', 'New password and confirm password do not match'));
       return;
     }
 
@@ -629,7 +629,7 @@ function AuthModal({ isOpen, onClose, onSuccess }) {
             transition: 'var(--transition-smooth)',
             zIndex: 10
           }}
-          aria-label="Close dialog"
+          aria-label={t('auth.closeDialog', 'Close dialog')}
         >
           <X size={18} />
         </button>
@@ -681,25 +681,25 @@ function AuthModal({ isOpen, onClose, onSuccess }) {
               lineHeight: '1.6'
             }}>
               <div style={{ marginBottom: '6px' }}>
-                <strong style={{ color: 'var(--primary-blue, #0c3d6c)' }}>Pharmacy / Store:</strong> {registrationSuccessData.companyName}
+                <strong style={{ color: 'var(--primary-blue, #0c3d6c)' }}>{t('auth.summaryStore', 'Pharmacy / Store:')}</strong> {registrationSuccessData.companyName}
               </div>
               <div style={{ marginBottom: '6px' }}>
-                <strong style={{ color: 'var(--text-dark, #0f172a)' }}>Contact Person:</strong> {registrationSuccessData.name}
+                <strong style={{ color: 'var(--text-dark, #0f172a)' }}>{t('auth.summaryContact', 'Contact Person:')}</strong> {registrationSuccessData.name}
               </div>
               <div style={{ marginBottom: '6px' }}>
-                <strong style={{ color: 'var(--text-dark, #0f172a)' }}>Registered Email:</strong> {registrationSuccessData.email}
+                <strong style={{ color: 'var(--text-dark, #0f172a)' }}>{t('auth.summaryEmail', 'Registered Email:')}</strong> {registrationSuccessData.email}
               </div>
               <div style={{ marginBottom: '6px' }}>
-                <strong style={{ color: 'var(--text-dark, #0f172a)' }}>Mobile Number:</strong> +91 {registrationSuccessData.phone}
+                <strong style={{ color: 'var(--text-dark, #0f172a)' }}>{t('auth.summaryMobile', 'Mobile Number:')}</strong> +91 {registrationSuccessData.phone}
               </div>
               <div style={{ marginBottom: '6px' }}>
-                <strong style={{ color: 'var(--text-dark, #0f172a)' }}>Drug License 1 (Form 20):</strong> <span style={{ color: '#047857', fontWeight: '700' }}>{registrationSuccessData.drugLicense1 || 'Submitted'}</span>
+                <strong style={{ color: 'var(--text-dark, #0f172a)' }}>{t('auth.summaryDl1', 'Drug License 1 (Form 20):')}</strong> <span style={{ color: '#047857', fontWeight: '700' }}>{registrationSuccessData.drugLicense1 || t('auth.submittedBadge', 'Submitted')}</span>
               </div>
               <div style={{ marginBottom: '6px' }}>
-                <strong style={{ color: 'var(--text-dark, #0f172a)' }}>Drug License 2 (Form 21):</strong> <span style={{ color: '#047857', fontWeight: '700' }}>{registrationSuccessData.drugLicense2 || 'Submitted'}</span>
+                <strong style={{ color: 'var(--text-dark, #0f172a)' }}>{t('auth.summaryDl2', 'Drug License 2 (Form 21):')}</strong> <span style={{ color: '#047857', fontWeight: '700' }}>{registrationSuccessData.drugLicense2 || t('auth.submittedBadge', 'Submitted')}</span>
               </div>
               <div>
-                <strong style={{ color: 'var(--text-dark, #0f172a)' }}>PAN Number:</strong> <span style={{ color: '#0c3d6c', fontWeight: '700' }}>{registrationSuccessData.pan || 'Submitted'}</span>
+                <strong style={{ color: 'var(--text-dark, #0f172a)' }}>{t('auth.summaryPan', 'PAN Number:')}</strong> <span style={{ color: '#0c3d6c', fontWeight: '700' }}>{registrationSuccessData.pan || t('auth.submittedBadge', 'Submitted')}</span>
                 {registrationSuccessData.gstin && (
                   <span style={{ marginLeft: '12px', color: '#64748b' }}>• GSTIN: {registrationSuccessData.gstin}</span>
                 )}
@@ -722,7 +722,7 @@ function AuthModal({ isOpen, onClose, onSuccess }) {
               gap: '8px'
             }}>
               <Lock size={16} style={{ flexShrink: 0 }} />
-              <span><strong>Document Security Guarantee:</strong> Your uploaded Form 20, Form 21, and PAN documents are 256-Bit SSL encrypted and stored in our secure compliance vault. Documents are strictly used for FDCA wholesale authorization and never shared with external parties.</span>
+              <span><strong>{t('auth.docSecurityTitle', 'Document Security Guarantee:')}</strong> {t('auth.docSecurityBody', 'Your uploaded Form 20, Form 21, and PAN documents are 256-Bit SSL encrypted and stored in our secure compliance vault. Documents are strictly used for FDCA wholesale authorization and never shared with external parties.')}</span>
             </div>
 
             <div style={{
@@ -736,7 +736,7 @@ function AuthModal({ isOpen, onClose, onSuccess }) {
               lineHeight: '1.55',
               marginBottom: '22px'
             }}>
-              <strong>Next Steps:</strong> Our regulatory compliance team is verifying your Form 20, Form 21, and PAN credentials. Upon SuperAdmin approval within <strong>24 hours</strong>, an official activation email containing your <strong>Wholesale B2B Username & Password</strong> will be dispatched to your registered email address.
+              <strong>{t('auth.nextStepsTitle', 'Next Steps:')}</strong> {t('auth.nextStepsBody', 'Our regulatory compliance team is verifying your Form 20, Form 21, and PAN credentials. Upon SuperAdmin approval within 24 hours, an official activation email containing your Wholesale B2B Username & Password will be dispatched to your registered email address.')}
             </div>
 
             <button
@@ -990,7 +990,7 @@ function AuthModal({ isOpen, onClose, onSuccess }) {
                   gap: '6px'
                 }}
               >
-                <span>Register New Medical Store ➔</span>
+                <span>{t('auth.registerNewStoreBtn', 'Register New Medical Store ➔')}</span>
               </button>
             </div>
           </form>

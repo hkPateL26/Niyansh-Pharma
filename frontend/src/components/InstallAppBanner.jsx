@@ -3,8 +3,10 @@ import { Download, X, Smartphone, Share, PlusSquare, CheckCircle2 } from 'lucide
 import { Drawer } from 'vaul';
 import { useLocation } from 'react-router-dom';
 import { usePwaInstall } from '../hooks/usePwaInstall';
+import { useLanguage } from '../context/LanguageContext';
 
 function InstallAppBanner() {
+  const { t } = useLanguage();
   const location = useLocation();
   const {
     isStandalone,
@@ -53,7 +55,7 @@ function InstallAppBanner() {
   return (
     <>
       {showFloatingBar && (
-        <div className="pwa-install-bar" role="region" aria-label="Install Niyansh Pharma Mobile App">
+        <div className="pwa-install-bar" role="region" aria-label={t('pwa.installBarAria', 'Install Niyansh Pharma Mobile App')}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
             <img
               src="/icons/pwa-192x192.png"
@@ -81,7 +83,7 @@ function InstallAppBanner() {
                     textOverflow: 'ellipsis'
                   }}
                 >
-                  Niyansh Pharma App
+                  {t('pwa.appName', 'Niyansh Pharma App')}
                 </span>
                 <span
                   style={{
@@ -95,7 +97,7 @@ function InstallAppBanner() {
                     flexShrink: 0
                   }}
                 >
-                  APP
+                  {t('pwa.appBadge', 'APP')}
                 </span>
               </div>
               <p
@@ -108,7 +110,7 @@ function InstallAppBanner() {
                   textOverflow: 'ellipsis'
                 }}
               >
-                {isIOS ? 'Add to iPhone Home Screen' : 'Install for instant native app speed'}
+                {isIOS ? t('pwa.iosSubtitle', 'Add to iPhone Home Screen') : t('pwa.androidSubtitle', 'Install for instant native app speed')}
               </p>
             </div>
           </div>
@@ -134,13 +136,13 @@ function InstallAppBanner() {
               }}
             >
               <Download size={14} strokeWidth={2.5} />
-              <span>Install</span>
+              <span>{t('pwa.install', 'Install')}</span>
             </button>
 
             <button
               type="button"
               onClick={handleDismiss}
-              aria-label="Dismiss app banner"
+              aria-label={t('pwa.dismissBanner', 'Dismiss app banner')}
               style={{
                 background: 'rgba(255, 255, 255, 0.12)',
                 border: 'none',
@@ -165,13 +167,13 @@ function InstallAppBanner() {
       <Drawer.Root open={showIOSPrompt} onOpenChange={setShowIOSPrompt} shouldScaleBackground={false}>
         <Drawer.Portal>
           <Drawer.Overlay className="np-vaul-overlay" />
-          <Drawer.Content className="np-vaul-drawer np-ios-install-sheet" aria-label="Install App on iOS">
+          <Drawer.Content className="np-vaul-drawer np-ios-install-sheet" aria-label={t('pwa.iosHeading', 'Install App on iOS')}>
             <div className="np-vaul-handle-wrap">
               <div className="np-vaul-handle" />
             </div>
-            <Drawer.Title className="np-sr-only">Install Niyansh App on iPhone & iPad</Drawer.Title>
+            <Drawer.Title className="np-sr-only">{t('pwa.iosTitle', 'Install Niyansh App on iPhone & iPad')}</Drawer.Title>
             <Drawer.Description className="np-sr-only">
-              Step by step Safari instructions to add Niyansh Pharma to your Home Screen
+              {t('pwa.iosDescription', 'Step by step Safari instructions to add Niyansh Pharma to your Home Screen')}
             </Drawer.Description>
 
             <div style={{ padding: '12px 20px 24px', overflowY: 'auto' }}>
@@ -193,17 +195,17 @@ function InstallAppBanner() {
                   </div>
                   <div>
                     <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 800, color: 'var(--text-dark)' }}>
-                      Install on iPhone / iPad
+                      {t('pwa.iosHeading', 'Install on iPhone / iPad')}
                     </h3>
                     <span style={{ fontSize: '0.75rem', color: 'var(--text-light)' }}>
-                      Full-screen Native App Mode
+                      {t('pwa.iosSubheading', 'Full-screen Native App Mode')}
                     </span>
                   </div>
                 </div>
                 <button
                   type="button"
                   onClick={() => setShowIOSPrompt(false)}
-                  aria-label="Close iOS install instructions"
+                  aria-label={t('pwa.closeIos', 'Close iOS install instructions')}
                   style={{
                     width: '34px',
                     height: '34px',
@@ -226,21 +228,21 @@ function InstallAppBanner() {
                 <div className="np-ios-step-card">
                   <span className="np-ios-step-num">1</span>
                   <div style={{ fontSize: '0.88rem', fontWeight: 600, color: 'var(--text-dark)' }}>
-                    Tap the <Share size={15} style={{ display: 'inline', verticalAlign: 'middle', color: '#0f766e', margin: '0 2px' }} /> <strong>Share</strong> icon in Safari toolbar
+                    {t('pwa.iosStep1Prefix', 'Tap the')} <Share size={15} style={{ display: 'inline', verticalAlign: 'middle', color: '#0f766e', margin: '0 2px' }} /> <strong>{t('pwa.iosStep1Bold', 'Share')}</strong> {t('pwa.iosStep1Suffix', 'icon in Safari toolbar')}
                   </div>
                 </div>
 
                 <div className="np-ios-step-card">
                   <span className="np-ios-step-num">2</span>
                   <div style={{ fontSize: '0.88rem', fontWeight: 600, color: 'var(--text-dark)' }}>
-                    Scroll down &amp; tap <PlusSquare size={15} style={{ display: 'inline', verticalAlign: 'middle', color: '#0f766e', margin: '0 2px' }} /> <strong>Add to Home Screen</strong>
+                    {t('pwa.iosStep2Prefix', 'Scroll down & tap')} <PlusSquare size={15} style={{ display: 'inline', verticalAlign: 'middle', color: '#0f766e', margin: '0 2px' }} /> <strong>{t('pwa.iosStep2Bold', 'Add to Home Screen')}</strong>
                   </div>
                 </div>
 
                 <div className="np-ios-step-card">
                   <span className="np-ios-step-num">3</span>
                   <div style={{ fontSize: '0.88rem', fontWeight: 600, color: 'var(--text-dark)' }}>
-                    Tap <CheckCircle2 size={15} style={{ display: 'inline', verticalAlign: 'middle', color: '#16a34a', margin: '0 2px' }} /> <strong>Add</strong> in the top-right corner
+                    {t('pwa.iosStep3Prefix', 'Tap')} <CheckCircle2 size={15} style={{ display: 'inline', verticalAlign: 'middle', color: '#16a34a', margin: '0 2px' }} /> <strong>{t('pwa.iosStep3Bold', 'Add')}</strong> {t('pwa.iosStep3Suffix', 'in the top-right corner')}
                   </div>
                 </div>
               </div>
@@ -251,7 +253,7 @@ function InstallAppBanner() {
                 className="btn btn-primary"
                 style={{ width: '100%', marginTop: '18px', borderRadius: '12px', fontWeight: 700 }}
               >
-                Got it
+                {t('pwa.gotIt', 'Got it')}
               </button>
             </div>
           </Drawer.Content>

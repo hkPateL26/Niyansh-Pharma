@@ -77,17 +77,17 @@ function Footer({ compact = false }) {
                   <span>H2six</span>
                 </div>
                 <h3 id="h2six-modal-title" className="twinh-modal-title">
-                  Developed by H2six
+                  {t('footer.devByTitle', 'Developed by H2six')}
                 </h3>
                 <p className="twinh-modal-subtitle">
-                  Connect directly with the creators for web platforms &amp; software projects.
+                  {t('footer.devSubtitle', 'Connect directly with the creators for web platforms & software projects.')}
                 </p>
               </div>
               <button
                 type="button"
                 className="twinh-modal-close"
                 onClick={() => setIsCreditOpen(false)}
-                aria-label="Close H2six developer card"
+                aria-label={t('footer.closeDevCard', 'Close H2six developer card')}
               >
                 <X size={18} />
               </button>
@@ -117,7 +117,7 @@ function Footer({ compact = false }) {
                         >
                           <MessageCircle size={15} aria-hidden="true" />
                           <span className="twinh-dev-link-text">
-                            <span className="twinh-dev-link-label">WhatsApp / Call</span>
+                            <span className="twinh-dev-link-label">{t('footer.whatsappCall', 'WhatsApp / Call')}</span>
                             <span className="twinh-dev-link-val">{dev.whatsappDisplay}</span>
                           </span>
                         </a>
@@ -129,7 +129,7 @@ function Footer({ compact = false }) {
                       >
                         <Mail size={15} aria-hidden="true" />
                         <span className="twinh-dev-link-text">
-                          <span className="twinh-dev-link-label">Email</span>
+                          <span className="twinh-dev-link-label">{t('footer.emailLabel', 'Email')}</span>
                           <span className="twinh-dev-link-val">{dev.email}</span>
                         </span>
                       </a>
@@ -163,10 +163,10 @@ function Footer({ compact = false }) {
                 type="button"
                 onClick={() => setIsCreditOpen(true)}
                 className="footer-twinh-credit footer-twinh-credit--compact"
-                title="View H2six Developer Contacts"
+                title={t('footer.viewDevContacts', 'View H2six Developer Contacts')}
               >
                 <span className="footer-twinh-dot" aria-hidden="true"></span>
-                <span>Developed by <strong className="footer-twinh-brand">H2six</strong></span>
+                <span>{t('footer.devByPrefix', 'Developed by')} <strong className="footer-twinh-brand">H2six</strong></span>
               </button>
             </div>
             <div style={{ display: 'flex', gap: '14px' }}>
@@ -250,7 +250,7 @@ function Footer({ compact = false }) {
 
             <div className="footer-trust-badge">
               <ShieldCheck size={14} />
-              <span>FDCA Compliant • Cold-Chain Assured</span>
+              <span>{t('footer.fdcaBadge', 'FDCA Compliant • Cold-Chain Assured')}</span>
             </div>
 
             <a 
@@ -267,10 +267,10 @@ function Footer({ compact = false }) {
                 marginTop: '10px',
                 fontWeight: '600'
               }}
-              title="Official WhatsApp Wholesale Helpdesk"
+              title={t('footer.whatsappDeskTitle', 'Official WhatsApp Wholesale Helpdesk')}
             >
               <MessageCircle size={15} color="#2dd4bf" />
-              <span>Official WhatsApp Dispatch Desk</span>
+              <span>{t('footer.whatsappDeskLabel', 'Official WhatsApp Dispatch Desk')}</span>
             </a>
           </div>
 
@@ -324,9 +324,9 @@ function Footer({ compact = false }) {
                   <MapPin size={17} />
                 </div>
                 <div className="footer-contact-details">
-                  <span className="footer-contact-label">Wholesale Hub</span>
+                  <span className="footer-contact-label">{t('footer.wholesaleHubLabel', 'Wholesale Hub')}</span>
                   <span className="footer-contact-val">
-                    Niyansh Pharma Wholesale Hub, Rajkot, Gujarat – 360005
+                    {t('footer.wholesaleHubAddress', 'Niyansh Pharma Wholesale Hub, Rajkot, Gujarat – 360005')}
                   </span>
                 </div>
               </div>
@@ -337,7 +337,7 @@ function Footer({ compact = false }) {
                   <Phone size={17} />
                 </div>
                 <div className="footer-contact-details">
-                  <span className="footer-contact-label">Direct Calling</span>
+                  <span className="footer-contact-label">{t('footer.directCallingLabel', 'Direct Calling')}</span>
                   <span className="footer-contact-val">
                     <a href="tel:+919909923130" className="footer-contact-link">
                       +91 99099 23130
@@ -352,7 +352,7 @@ function Footer({ compact = false }) {
                   <Mail size={17} />
                 </div>
                 <div className="footer-contact-details">
-                  <span className="footer-contact-label">Official Email</span>
+                  <span className="footer-contact-label">{t('footer.officialEmailLabel', 'Official Email')}</span>
                   <span className="footer-contact-val">
                     <a href="mailto:info@niyanshpharma.com" className="footer-contact-link">
                       info@niyanshpharma.com
@@ -367,14 +367,14 @@ function Footer({ compact = false }) {
                   <Clock size={17} />
                 </div>
                 <div className="footer-contact-details">
-                  <span className="footer-contact-label">Operating Hours</span>
+                  <span className="footer-contact-label">{t('footer.operatingHoursLabel', 'Operating Hours')}</span>
                   <span className="footer-contact-val" style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
-                    <span>9:00 AM – 9:00 PM (Mon – Sat)</span>
+                    <span>{t('footer.operatingHoursValue', '9:00 AM – 9:00 PM (Mon – Sat)')}</span>
                     <span style={{ fontSize: '0.74rem', color: '#f59e0b', fontWeight: '600' }}>
-                      Lunch Break: 2:00 PM – 4:00 PM
+                      {t('topbar.lunchBreak', 'Lunch Break: 2:00 PM – 4:00 PM')}
                     </span>
                     <span style={{ fontSize: '0.72rem', color: '#ef4444' }}>
-                      Sunday: Holiday
+                      {t('topbar.sundayHoliday', 'Sunday: Holiday')}
                     </span>
                   </span>
                 </div>
@@ -409,7 +409,7 @@ function Footer({ compact = false }) {
                     }}
                     placeholder={t('footer.emailPlaceholder', 'Enter your business email...')} 
                     required 
-                    aria-label="Trade Bulletin email address"
+                    aria-label={t('footer.bulletinEmailAria', 'Trade Bulletin email address')}
                     className={`footer-subscribe-input ${errorMessage ? 'input-error' : ''}`}
                     disabled={loading}
                   />
@@ -426,7 +426,7 @@ function Footer({ compact = false }) {
                   type="submit" 
                   disabled={loading} 
                   className="footer-subscribe-btn"
-                  aria-label="Subscribe to Trade Bulletins"
+                  aria-label={t('footer.subscribeAria', 'Subscribe to Trade Bulletins')}
                 >
                   <Send size={15} aria-hidden="true" />
                   <span>{loading ? t('common.loading', 'Subscribing...') : t('footer.subscribe', 'Subscribe')}</span>
@@ -443,23 +443,23 @@ function Footer({ compact = false }) {
         <div className="container">
           <div className="footer-bottom-inner">
             <div className="footer-bottom-rights">
-              <span>© 2026 Niyansh Pharma. All Rights Reserved.</span>
+              <span>{t('footer.rightsText', '© 2026 Niyansh Pharma. All Rights Reserved.')}</span>
             </div>
             <div className="footer-bottom-center">
               <button
                 type="button"
                 onClick={() => setIsCreditOpen(true)}
                 className="footer-twinh-credit"
-                title="View H2six Developer Contacts"
+                title={t('footer.viewDevContacts', 'View H2six Developer Contacts')}
                 aria-haspopup="dialog"
                 aria-expanded={isCreditOpen}
               >
                 <span className="footer-twinh-dot" aria-hidden="true"></span>
-                <span>Developed by <strong className="footer-twinh-brand">H2six</strong></span>
+                <span>{t('footer.devByPrefix', 'Developed by')} <strong className="footer-twinh-brand">H2six</strong></span>
               </button>
             </div>
             <div className="footer-bottom-tagline">
-              <span>Care • Quality • Trust</span>
+              <span>{t('topbar.tagline', 'Care • Quality • Trust')}</span>
               <Link 
                 to="/security-check" 
                 style={{ 
@@ -471,9 +471,9 @@ function Footer({ compact = false }) {
                   fontSize: '0.75rem',
                   opacity: 0.8
                 }}
-                title="Cloudflare Bot & DDoS Security Protected"
+                title={t('footer.cloudflareTitle', 'Cloudflare Bot & DDoS Security Protected')}
               >
-                <ShieldCheck size={13} color="#10b981" /> Cloudflare Protected
+                <ShieldCheck size={13} color="#10b981" /> {t('footer.cloudflareLabel', 'Cloudflare Protected')}
               </Link>
             </div>
           </div>

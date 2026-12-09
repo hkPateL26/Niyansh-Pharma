@@ -1,8 +1,10 @@
 import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
+import { useLanguage } from './LanguageContext';
 
 const AuthContext = createContext();
 
 export function AuthProvider({ children }) {
+  const { t } = useLanguage();
   const [user, setUser] = useState(() => {
     try {
       const saved = localStorage.getItem('niyansh_user');
@@ -128,7 +130,7 @@ export function AuthProvider({ children }) {
 
       console.warn('[Session] Real-time termination received. Auto-logging out.');
       logout();
-      alert('Your account has been deactivated or removed by administration. You have been logged out.');
+      alert(t('auth.accountTerminatedAlert', 'Your account has been deactivated or removed by administration. You have been logged out.'));
       window.location.replace('/');
     };
 
@@ -198,7 +200,7 @@ export function AuthProvider({ children }) {
           if (data?.isTerminated || data?.user?.isActive === false) {
             console.warn('[Session] Account terminated or deactivated:', data);
             logout();
-            alert('Your account has been deactivated or removed by administration. You have been logged out.');
+            alert(t('auth.accountTerminatedAlert', 'Your account has been deactivated or removed by administration. You have been logged out.'));
             window.location.replace('/');
             return;
           }
@@ -214,7 +216,7 @@ export function AuthProvider({ children }) {
           if (data?.user?.isActive === false || data?.isTerminated) {
             console.warn('[Session] User is inactive or terminated:', data);
             logout();
-            alert('Your account has been deactivated. Please contact administration.');
+            alert(t('auth.accountDeactivatedAlert', 'Your account has been deactivated. Please contact administration.'));
             window.location.replace('/');
           }
         }
@@ -254,7 +256,7 @@ export function AuthProvider({ children }) {
             if (data?.isTerminated && (data?.user?.isActive === false || response.status === 403)) {
               console.warn('[Fetch Interceptor] API returned isTerminated=true. Logging out.');
               logout();
-              alert('Your account has been deactivated or removed by administration. You have been logged out.');
+              alert(t('auth.accountTerminatedAlert', 'Your account has been deactivated or removed by administration. You have been logged out.'));
               window.location.replace('/');
             }
           }).catch(() => {});

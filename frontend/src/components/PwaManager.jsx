@@ -2,12 +2,14 @@ import React, { useEffect, useState } from 'react';
 import { registerSW } from 'virtual:pwa-register';
 import { WifiOff, RefreshCw } from 'lucide-react';
 import { toast } from 'sonner';
+import { useLanguage } from '../context/LanguageContext';
 
 /**
  * Manages Workbox PWA Service Worker registration, instant cache updates,
  * and a native app-style network offline/online banner on mobile & desktop.
  */
 export default function PwaManager() {
+  const { t } = useLanguage();
   const [isOffline, setIsOffline] = useState(() =>
     typeof navigator !== 'undefined' ? !navigator.onLine : false
   );
@@ -17,8 +19,8 @@ export default function PwaManager() {
 
     const handleOnline = () => {
       setIsOffline(false);
-      toast.success('Back online', {
-        description: 'Live catalog & wholesale sync restored',
+      toast.success(t('pwa.backOnline', 'Back online'), {
+        description: t('pwa.syncRestored', 'Live catalog & wholesale sync restored'),
         duration: 2400
       });
     };
@@ -44,11 +46,11 @@ export default function PwaManager() {
           }
         },
         onNeedRefresh() {
-          toast('New app version ready', {
-            description: 'Tap Reload for the latest medicines & features',
+          toast(t('pwa.newVersion', 'New app version ready'), {
+            description: t('pwa.newVersionDesc', 'Tap Reload for the latest medicines & features'),
             duration: 12000,
             action: {
-              label: 'Reload',
+              label: t('pwa.reload', 'Reload'),
               onClick: () => updateSW(true)
             }
           });
@@ -61,7 +63,7 @@ export default function PwaManager() {
       window.removeEventListener('offline', handleOffline);
       if (updateTimerId) window.clearInterval(updateTimerId);
     };
-  }, []);
+  }, [t]);
 
   if (!isOffline) return null;
 
@@ -72,13 +74,13 @@ export default function PwaManager() {
       className="np-offline-banner"
     >
       <WifiOff size={14} />
-      <span>Offline Mode — Showing cached screens</span>
+      <span>{t('pwa.offlineMode', 'Offline Mode — Showing cached screens')}</span>
       <button
         type="button"
         onClick={() => window.location.reload()}
         className="np-offline-retry-btn"
       >
-        <RefreshCw size={12} /> Retry
+        <RefreshCw size={12} /> {t('pwa.retry', 'Retry')}
       </button>
     </div>
   );

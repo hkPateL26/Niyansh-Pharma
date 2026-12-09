@@ -256,7 +256,7 @@ function Header({
         <div className="main-header" style={{ borderBottom: 'none' }}>
           <div className="container main-header-content" style={{ gap: '16px' }}>
             {/* Brand Logo */}
-            <Link to="/admin" className="logo-container" aria-label="Niyansh Pharma Admin Console" style={{ textDecoration: 'none' }}>
+            <Link to="/admin" className="logo-container" aria-label={t('nav.adminConsoleAria', 'Niyansh Pharma Admin Console')} style={{ textDecoration: 'none' }}>
               <img 
                 src={headerLogo} 
                 alt="Niyansh Pharma" 
@@ -297,7 +297,7 @@ function Header({
                     boxShadow: isDark ? '0 2px 8px rgba(0,0,0,0.35)' : '0 1px 4px rgba(0,0,0,0.05)',
                     transition: 'transform 0.16s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.18s ease, border-color 0.18s ease'
                   }}
-                  title="My Admin Account"
+                  title={t('nav.myAdminAccount', 'My Admin Account')}
                 >
                   <img
                     src={adminUser?.avatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(adminUser?.name || ((adminUser?.role === 'superadmin' || adminUser?.email === 'info@niyanshpharma.com') ? 'Super Admin' : 'Admin'))}&background=${(adminUser?.role === 'superadmin' || adminUser?.email === 'info@niyanshpharma.com') ? 'f59e0b' : '0284c7'}&color=ffffff&bold=true`}
@@ -445,8 +445,8 @@ function Header({
               type="button"
               className="mobile-menu-btn hide-desktop admin-header-menu-btn"
               onClick={() => window.dispatchEvent(new CustomEvent('niyansh:open-admin-drawer'))}
-              aria-label="Open Admin Menu"
-              title="Open Admin Menu"
+              aria-label={t('nav.openAdminMenu', 'Open Admin Menu')}
+              title={t('nav.openAdminMenu', 'Open Admin Menu')}
             >
               <Menu size={20} />
             </button>
@@ -472,7 +472,7 @@ function Header({
             
             {/* Top Row on Mobile: Logo (Left) + Cart, Theme, Hamburger (Right) */}
             <div className="hide-desktop" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%', gap: '8px' }}>
-              <Link to="/dashboard" aria-label="Niyansh Pharma B2B Dashboard" style={{ display: 'flex', alignItems: 'center', textDecoration: 'none' }}>
+              <Link to="/dashboard" aria-label={t('nav.b2bDashboardAria', 'Niyansh Pharma B2B Dashboard')} style={{ display: 'flex', alignItems: 'center', textDecoration: 'none' }}>
                 <img 
                   src={headerLogo} 
                   alt="Niyansh Pharma" 
@@ -488,7 +488,7 @@ function Header({
                 <button 
                   className="mobile-menu-btn" 
                   onClick={(e) => { e.currentTarget.blur(); setIsMobileMenuOpen(!isMobileMenuOpen); }}
-                  aria-label={isMobileMenuOpen ? "Close menu" : "Open menu"}
+                  aria-label={isMobileMenuOpen ? t('nav.closeMenu', 'Close menu') : t('nav.openMenu', 'Open menu')}
                   aria-expanded={isMobileMenuOpen}
                   style={{ 
                     width: '38px',
@@ -511,7 +511,7 @@ function Header({
 
             {/* Left: Brand Logo on Desktop */}
             <div className="hide-mobile" style={{ display: 'flex', alignItems: 'center', flexShrink: 0 }}>
-              <Link to="/dashboard" className="logo-container" aria-label="Niyansh Pharma B2B Dashboard" style={{ textDecoration: 'none' }}>
+              <Link to="/dashboard" className="logo-container" aria-label={t('nav.b2bDashboardAria', 'Niyansh Pharma B2B Dashboard')} style={{ textDecoration: 'none' }}>
                 <img 
                   src={headerLogo} 
                   alt="Niyansh Pharma" 
@@ -543,7 +543,7 @@ function Header({
                   type="text"
                   className="no-uppercase header-search-input"
                   data-no-uppercase="true"
-                  placeholder="Search medicines, compositions..."
+                  placeholder={t('nav.searchPlaceholder', 'Search medicines, compositions...')}
                   value={searchTerm}
                   onChange={(e) => {
                     setSearchTerm(e.target.value);
@@ -565,14 +565,14 @@ function Header({
                     fontWeight: '500',
                     textTransform: 'none'
                   }}
-                  aria-label="Fast search for wholesale medicines"
+                  aria-label={t('nav.fastSearchAria', 'Fast search for wholesale medicines')}
                 />
                 <button
                   type="button"
                   onClick={openCommandPalette}
                   className="np-header-kbd-trigger"
-                  title="Open Quick Command Menu (Ctrl+K)"
-                  aria-label="Open Quick Command Menu"
+                  title={t('nav.openCommandMenuTitle', 'Open Quick Command Menu (Ctrl+K)')}
+                  aria-label={t('nav.openCommandMenuAria', 'Open Quick Command Menu')}
                 >
                   Ctrl+K
                 </button>
@@ -742,10 +742,10 @@ function Header({
                   fontWeight: '700',
                   whiteSpace: 'nowrap'
                 }}
-                title="Allocated Wholesale Credit Line: ₹1,00,000"
+                title={t('nav.creditTitle', { amount: '₹1,00,000' })}
               >
                 <CreditCard size={15} />
-                <span>Credit: ₹1.00L</span>
+                <span>{t('nav.creditLabel', { amount: '₹1.00L' })}</span>
               </div>
 
               {/* Single Theme Toggle Button (Light ☀️ / Dark 🌙 Only) */}
@@ -942,7 +942,7 @@ function Header({
                 type="text"
                 className="no-uppercase header-search-input"
                 data-no-uppercase="true"
-                placeholder="Search medicines & salts..."
+                placeholder={t('nav.searchSaltsPlaceholder', 'Search medicines & salts...')}
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 style={{
@@ -1004,13 +1004,13 @@ function Header({
               data-lenis-prevent
               role="dialog"
               aria-modal="true"
-              aria-label="B2B Workstation Navigation Menu"
+              aria-label={t('nav.b2bWorkstationMenuAria', 'B2B Workstation Navigation Menu')}
               className="mobile-nav-drawer np-clean-side-drawer"
               onClick={(e) => e.stopPropagation()}
             >
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingBottom: '14px', borderBottom: '1px solid var(--border-light)' }}>
                 <span style={{ fontWeight: '800', color: 'var(--primary-blue)', fontSize: '1rem' }}>{t('nav.b2bWorkstation', 'B2B Workstation')}</span>
-                <button type="button" onClick={() => setIsMobileMenuOpen(false)} style={{ width: '40px', height: '40px', borderRadius: '50%', border: '1px solid var(--border-light)', background: 'var(--bg-main)', color: 'var(--text-dark)', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }} aria-label="Close menu"><X size={20} /></button>
+                <button type="button" onClick={() => setIsMobileMenuOpen(false)} style={{ width: '40px', height: '40px', borderRadius: '50%', border: '1px solid var(--border-light)', background: 'var(--bg-main)', color: 'var(--text-dark)', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }} aria-label={t('nav.closeMenu', 'Close menu')}><X size={20} /></button>
               </div>
 
               {/* Chemist Profile Card in mobile */}
@@ -1100,7 +1100,7 @@ function Header({
                 type="text"
                 className="no-uppercase header-search-input"
                 data-no-uppercase="true"
-                placeholder="Search medicines & salts..."
+                placeholder={t('nav.searchSaltsPlaceholder', 'Search medicines & salts...')}
                 value={searchTerm}
                 onChange={(e) => {
                   setSearchTerm(e.target.value);
@@ -1109,9 +1109,9 @@ function Header({
                 onFocus={() => {
                   if (searchTerm && searchTerm.trim().length >= 2) setIsTypeaheadOpen(true);
                 }}
-                aria-label="Search pharmaceutical products"
+                aria-label={t('nav.searchProductsAria', 'Search pharmaceutical products')}
               />
-              <button type="submit" className="search-button" aria-label="Submit search">
+              <button type="submit" className="search-button" aria-label={t('nav.submitSearchAria', 'Submit search')}>
                 <Search size={18} aria-hidden="true" />
               </button>
             </form>
@@ -1225,8 +1225,8 @@ function Header({
                   )}
 
                   <div style={{ padding: '8px 14px', backgroundColor: 'var(--bg-surface-alt)', borderTop: '1px solid var(--border-light)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.74rem', color: 'var(--text-light)' }}>
-                    <span>Press <strong>Enter</strong> to view all results</span>
-                    <span className="kbd-shortcut">ESC to close</span>
+                    <span>{t('nav.pressEnterAll', 'Press Enter to view all results')}</span>
+                    <span className="kbd-shortcut">{t('nav.escToClose', 'ESC to close')}</span>
                   </div>
                 </div>
               )}
@@ -1246,7 +1246,7 @@ function Header({
               target="_blank"
               rel="noopener noreferrer"
               className="admin-nav-pill hide-mobile"
-              title="Admin & Operations Console"
+              title={t('nav.adminConsoleTitle', 'Admin & Operations Console')}
               style={{
                 display: 'inline-flex',
                 alignItems: 'center',
@@ -1267,7 +1267,7 @@ function Header({
               }}
             >
               <Shield size={14} style={{ color: 'var(--primary-blue, #0a365c)', flexShrink: 0 }} />
-              <span style={{ lineHeight: 1 }}>Admin</span>
+              <span style={{ lineHeight: 1 }}>{t('nav.adminShort', 'Admin')}</span>
             </Link>
 
             {/* PUBLIC WEBSITE ACCESS: Logged-In Chemist Profile (Focuses existing portal tab) OR Login / Register Button */}
@@ -1294,8 +1294,8 @@ function Header({
                   <button
                     type="button"
                     onClick={() => openChemistPortal('/dashboard', false)}
-                    title={`Switch to ${chemistName} B2B Portal tab`}
-                    aria-label={`Open ${chemistName} Chemist Portal`}
+                    title={t('nav.switchToPortalTitle', { name: chemistName })}
+                    aria-label={t('nav.openPortalAria', { name: chemistName })}
                     style={{
                       display: 'inline-flex',
                       alignItems: 'center',
@@ -1336,7 +1336,7 @@ function Header({
                   <button
                     type="button"
                     onClick={() => setIsUserMenuOpen((prev) => !prev)}
-                    aria-label="Toggle chemist account menu"
+                    aria-label={t('nav.toggleAccountMenu', 'Toggle chemist account menu')}
                     aria-expanded={isUserMenuOpen}
                     aria-haspopup="true"
                     style={{
@@ -1492,7 +1492,7 @@ function Header({
                 type="button"
                 onClick={() => openChemistPortal('/dashboard', false)}
                 className="chemist-header-btn hide-mobile"
-                aria-label="Open Chemist Login or Portal"
+                aria-label={t('nav.openLoginOrPortal', 'Open Chemist Login or Portal')}
                 style={{ height: '36px', boxSizing: 'border-box' }}
               >
                 <LogIn size={15} aria-hidden="true" /> <span>{t('nav.login', 'Chemist Login / Register')}</span>
@@ -1502,7 +1502,7 @@ function Header({
             <button 
               className="mobile-menu-btn" 
               onClick={(e) => { e.currentTarget.blur(); setIsMobileMenuOpen(!isMobileMenuOpen); }}
-              aria-label={isMobileMenuOpen ? "Close navigation menu" : "Open navigation menu"}
+              aria-label={isMobileMenuOpen ? t('nav.closeMenu', 'Close navigation menu') : t('nav.openMenu', 'Open navigation menu')}
               aria-expanded={isMobileMenuOpen}
             >
               {isMobileMenuOpen ? <X size={26} aria-hidden="true" /> : <Menu size={26} aria-hidden="true" />}
@@ -1512,7 +1512,7 @@ function Header({
       </div>
 
       {/* Desktop Navigation Bar - Clean, balanced, NO DUPLICATE BUTTONS */}
-      <nav className="nav-bar" aria-label="Main Navigation">
+      <nav className="nav-bar" aria-label={t('nav.mainNavAria', 'Main Navigation')}>
         <div className="container nav-bar-content">
           
           {/* Left Core Catalog Links */}
@@ -1588,7 +1588,7 @@ function Header({
                   textDecoration: 'none',
                   marginLeft: '4px'
                 }}
-                title="Direct WhatsApp Wholesale Desk"
+                title={t('nav.directWhatsappTitle', 'Direct WhatsApp Wholesale Desk')}
               >
                 <MessageCircle size={14} /> {t('nav.whatsappDesk', 'WhatsApp Desk')}
               </a>
@@ -1609,7 +1609,7 @@ function Header({
             data-lenis-prevent
             role="dialog"
             aria-modal="true"
-            aria-label="Mobile Navigation Menu"
+            aria-label={t('nav.mobileMenuAria', 'Mobile Navigation Menu')}
             className="mobile-nav-drawer np-clean-side-drawer"
             onClick={(e) => e.stopPropagation()}
           >
@@ -1625,7 +1625,7 @@ function Header({
                 type="button"
                 onClick={() => setIsMobileMenuOpen(false)} 
                 style={{ width: '38px', height: '38px', borderRadius: '50%', backgroundColor: 'var(--bg-main)', border: '1px solid var(--border-light)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-medium)', cursor: 'pointer' }}
-                aria-label="Close navigation menu"
+                aria-label={t('nav.closeMenu', 'Close navigation menu')}
               >
                 <X size={20} aria-hidden="true" />
               </button>
@@ -1661,7 +1661,7 @@ function Header({
                     </span>
                     <div style={{ minWidth: 0 }}>
                       <div style={{ fontSize: '0.66rem', color: '#059669', fontWeight: '800', textTransform: 'uppercase' }}>
-                        ● Verified B2B Chemist
+                        ● {t('nav.verifiedB2BChemist', 'Verified B2B Chemist')}
                       </div>
                       <div style={{ fontSize: '0.88rem', fontWeight: '800', color: 'var(--text-dark)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                         {chemistName}
@@ -1675,7 +1675,7 @@ function Header({
                       onLogout?.();
                     }}
                     title={t('nav.logout', 'Sign Out')}
-                    aria-label="Sign Out"
+                    aria-label={t('nav.logout', 'Sign Out')}
                     style={{
                       width: '32px',
                       height: '32px',
