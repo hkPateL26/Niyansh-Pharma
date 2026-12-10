@@ -1,12 +1,14 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import SecurityVerification from '../components/SecurityVerification';
+import usePageSeo from '../hooks/usePageSeo';
 
 /**
  * Dedicated Security Verification Preview & Test Page
  * Accessible via `/security-check`
  */
 export default function SecurityCheck() {
+  usePageSeo({ title: 'Security Verification | Niyansh Pharma', path: '/security-check', noindex: true });
   const navigate = useNavigate();
   const [completed, setCompleted] = useState(false);
 

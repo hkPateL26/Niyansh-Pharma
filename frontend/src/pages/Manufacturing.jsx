@@ -8,9 +8,16 @@ import {
   ScrollProgressBar,
 } from '../components/EnterpriseMotion';
 import { gsap, ensureScrollTrigger, isReducedMotion } from '../utils/scrollEngine';
+import usePageSeo from '../hooks/usePageSeo';
 
 function Manufacturing() {
   const { t, language } = useLanguage();
+  usePageSeo({
+    title: 'Third-Party Pharma Manufacturing & PCD Franchise | Niyansh Pharma',
+    description:
+      'WHO-GMP & ISO-certified third-party pharmaceutical manufacturing and PCD pharma franchise services by Niyansh Pharma in Gujarat.',
+    path: '/manufacturing',
+  });
   const mfgRootRef = useRef(null);
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');

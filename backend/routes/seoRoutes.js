@@ -52,14 +52,12 @@ router.get('/sitemap.xml', async (req, res) => {
       { loc: `${BASE_URL}/supplier`, priority: '0.8', changefreq: 'monthly', lastmod: today },
       { loc: `${BASE_URL}/manufacturing`, priority: '0.8', changefreq: 'monthly', lastmod: today },
       { loc: `${BASE_URL}/career`, priority: '0.6', changefreq: 'monthly', lastmod: today },
-      { loc: `${BASE_URL}/news`, priority: '0.7', changefreq: 'daily', lastmod: today },
     ];
 
-    // Dynamic Product Routes (Published products)
+    // Dynamic Product Routes (Published active products)
     let productRoutes = [];
     try {
       const products = await Product.find({
-        isPublic: { $ne: false },
         isActive: { $ne: false },
         verificationStatus: { $ne: 'pending_review' },
       })
@@ -78,10 +76,10 @@ router.get('/sitemap.xml', async (req, res) => {
       console.error('Error fetching products for sitemap:', e.message);
     }
 
-    // Dynamic Company Routes (Active manufacturers/brands)
+    // Dynamic Company Routes (Published manufacturers/brands)
     let companyRoutes = [];
     try {
-      const companies = await Company.find({ status: { $ne: 'Draft' } })
+      const companies = await Company.find({ isPublished: { $ne: false } })
         .select('_id updatedAt createdAt')
         .sort({ updatedAt: -1 })
         .limit(500)
@@ -139,7 +137,6 @@ Allow: /contact
 Allow: /partner
 Allow: /supplier
 Allow: /manufacturing
-Allow: /news
 Disallow: /admin
 Disallow: /admin/
 Disallow: /api/

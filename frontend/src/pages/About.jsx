@@ -21,6 +21,7 @@ import {
 import { useLanguage } from '../context/LanguageContext';
 import AnimatedCounter from '../components/AnimatedCounter';
 import useScrollReveal from '../hooks/useScrollReveal';
+import usePageSeo from '../hooks/usePageSeo';
 import {
   EnterpriseReveal,
   EnterpriseStaggerItem,
@@ -35,6 +36,12 @@ function About() {
   const { t, language } = useLanguage();
   const aboutRootRef = useRef(null);
   useScrollReveal();
+  usePageSeo({
+    title: 'About Niyansh Pharma | Wholesale Pharma Distributor Since Rajkot',
+    description:
+      'Learn about Niyansh Pharma — trusted B2B pharmaceutical wholesale distributor in Rajkot, Gujarat delivering genuine WHO-GMP medicines and cold-chain supplies.',
+    path: '/about',
+  });
 
   useEffect(() => {
     if (typeof window === 'undefined' || isReducedMotion() || !aboutRootRef.current) return undefined;

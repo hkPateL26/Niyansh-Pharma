@@ -18,6 +18,7 @@ import {
 import { broadcastLiveEvent, SYNC_EVENTS } from '../utils/liveSync';
 import { translateServerMessage } from '../utils/i18nErrors';
 import { useLanguage } from '../context/LanguageContext';
+import usePageSeo from '../hooks/usePageSeo';
 import SkeletonLoader from '../components/SkeletonLoader';
 import AdminChemistApprovals from '../components/AdminChemistApprovals';
 import AdminHeroSliderManager from '../components/AdminHeroSliderManager';
@@ -316,6 +317,7 @@ function SmartCombobox({
 }
 
 function Admin() {
+  usePageSeo({ title: 'Admin Portal | Niyansh Pharma', path: '/admin', noindex: true });
   const { t, formatCurrency, formatNumber, formatDate, formatDateTime, translateStatus, translatePaymentStatus, translateCategory } = useLanguage();
   // Authentication & Role State (synchronous init prevents login page flash on hard refresh)
   const [isAuthenticated, setIsAuthenticated] = useState(() => {

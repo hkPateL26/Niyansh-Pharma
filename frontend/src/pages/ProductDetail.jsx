@@ -16,6 +16,7 @@ import {
 import { useLanguage } from '../context/LanguageContext';
 import { cleanPharmaText, getEffectiveMrp, getEffectivePtr, getMarginPercent } from '../utils/pricing';
 import { EnterpriseReveal, ScrollStickyRail, ScrollProgressBar } from '../components/EnterpriseMotion';
+import usePageSeo from '../hooks/usePageSeo';
 
 function ProductDetail({ addToCart }) {
   const { t, translateCategory, translateDosageForm, formatCurrency } = useLanguage();
@@ -87,30 +88,69 @@ function ProductDetail({ addToCart }) {
     }
   }, [fetchProduct, id]);
 
-  // Apply dynamic SEO title and meta description when product is loaded
-  useEffect(() => {
-    if (!product || typeof document === 'undefined') return undefined;
-    const prevTitle = document.title;
-    const metaDescEl = document.querySelector('meta[name="description"]');
-    const prevMetaDesc = metaDescEl ? metaDescEl.getAttribute('content') : null;
-
-    if (product.seoTitle && product.seoTitle.trim()) {
-      document.title = product.seoTitle.trim();
-    } else if (product.name) {
-      document.title = `${product.name} | Niyansh Pharma`;
-    }
-
-    if (metaDescEl && product.seoDescription && product.seoDescription.trim()) {
-      metaDescEl.setAttribute('content', product.seoDescription.trim());
-    }
-
-    return () => {
-      document.title = prevTitle;
-      if (metaDescEl && prevMetaDesc !== null) {
-        metaDescEl.setAttribute('content', prevMetaDesc);
+  // Apply dynamic SEO title, meta description, canonical, OG tags, and Product + BreadcrumbList JSON-LD
+  const productSeoImage = product?.imageUrl || (Array.isArray(product?.images) && product.images[0]) || undefined;
+  const productJsonLd = product
+    ? {
+        '@context': 'https://schema.org',
+        '@graph': [
+          {
+            '@type': 'Product',
+            name: product.name,
+            description:
+              (product.seoDescription && product.seoDescription.trim()) ||
+              product.description ||
+              `${product.name} (${product.composition || product.form || 'Pharmaceutical formulation'}) wholesale supply by Niyansh Pharma.`,
+            sku: product.sku || product._id,
+            brand: {
+              '@type': 'Brand',
+              name: product.brand || product.company || 'Niyansh Pharma',
+            },
+            image: productSeoImage
+              ? (/^https?:\/\//i.test(productSeoImage) ? productSeoImage : `https://niyanshpharma.com${productSeoImage}`)
+              : 'https://niyanshpharma.com/logo.jpg',
+            offers: {
+              '@type': 'Offer',
+              url: `https://niyanshpharma.com/products/${id}`,
+              priceCurrency: 'INR',
+              price: Number(getEffectiveMrp(product) || 0).toFixed(2),
+              availability:
+                product.inStock === false
+                  ? 'https://schema.org/OutOfStock'
+                  : 'https://schema.org/InStock',
+              seller: {
+                '@type': 'Organization',
+                name: 'Niyansh Pharma',
+              },
+            },
+          },
+          {
+            '@type': 'BreadcrumbList',
+            itemListElement: [
+              { '@type': 'ListItem', position: 1, name: 'Home', item: 'https://niyanshpharma.com/' },
+              { '@type': 'ListItem', position: 2, name: 'Products', item: 'https://niyanshpharma.com/products' },
+              { '@type': 'ListItem', position: 3, name: product.name, item: `https://niyanshpharma.com/products/${id}` },
+            ],
+          },
+        ],
       }
-    };
-  }, [product]);
+    : null;
+
+  usePageSeo({
+    title: product
+      ? ((product.seoTitle && product.seoTitle.trim()) || `${product.name} | Niyansh Pharma`)
+      : (!loading ? 'Product Not Found | Niyansh Pharma' : 'Medicine Details | Niyansh Pharma'),
+    description: product
+      ? ((product.seoDescription && product.seoDescription.trim()) ||
+         product.description ||
+         `${product.name}${product.composition ? ` (${product.composition})` : ''} wholesale medicine by ${product.brand || product.company || 'Niyansh Pharma'}.`)
+      : undefined,
+    path: `/products/${id}`,
+    image: productSeoImage,
+    type: 'product',
+    noindex: !loading && !product,
+    jsonLd: productJsonLd,
+  });
 
   if (loading) {
     return <SkeletonLoader variant="product-detail" />;

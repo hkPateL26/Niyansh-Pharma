@@ -11,9 +11,16 @@ import {
 import { useLiveSync, SYNC_EVENTS } from '../utils/liveSync';
 import { useLanguage } from '../context/LanguageContext';
 import { EnterpriseReveal, SplitWordReveal, ScrollProgressBar } from '../components/EnterpriseMotion';
+import usePageSeo from '../hooks/usePageSeo';
 
 export default function OurProducts({ addToCart, searchTerm, setSearchTerm }) {
   const { t, language } = useLanguage();
+  usePageSeo({
+    title: 'Daxia Healthcare & House Brands | Niyansh Pharma',
+    description:
+      'Explore exclusive wholesale formulations, WHO-GMP certified tablets, syrups, and critical care products by Daxia Healthcare & Niyansh Pharma.',
+    path: '/our-products',
+  });
   const [searchParams, setSearchParams] = useSearchParams();
   const [gridRef] = useAutoAnimate({ duration: 220, easing: 'ease-out' });
   const [products, setProducts] = useState([]);

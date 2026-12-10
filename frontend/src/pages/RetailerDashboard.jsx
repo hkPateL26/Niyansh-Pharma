@@ -51,8 +51,10 @@ import {
 } from '../utils/dispatchUtils';
 import { buildReorderWhatsAppMessage } from '../utils/whatsappTemplates';
 import { toast } from 'sonner';
+import usePageSeo from '../hooks/usePageSeo';
 
 export default function RetailerDashboard({ reorderToCart }) {
+  usePageSeo({ title: 'Chemist Portal | Niyansh Pharma', path: '/dashboard', noindex: true });
   const { t, formatCurrency, formatDate, formatDateTime, translateStatus, translatePaymentStatus } = useLanguage();
   const { user, token, logout, openAuth, isLoggedIn } = useAuth();
   const navigate = useNavigate();

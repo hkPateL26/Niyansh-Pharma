@@ -8,7 +8,6 @@ Allow: /contact
 Allow: /partner
 Allow: /supplier
 Allow: /manufacturing
-Allow: /news
 Disallow: /admin
 Disallow: /admin/
 Disallow: /api/

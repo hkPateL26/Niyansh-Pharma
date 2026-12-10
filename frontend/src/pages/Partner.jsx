@@ -2,9 +2,16 @@ import React, { useState } from 'react';
 import { Send, CheckCircle2, ShieldCheck, Award, Handshake, AlertCircle, Building, User, Briefcase, Mail } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 import { EnterpriseReveal, EnterpriseStaggerItem, SplitWordReveal, ScrollProgressBar } from '../components/EnterpriseMotion';
+import usePageSeo from '../hooks/usePageSeo';
 
 function Partner() {
   const { t, language } = useLanguage();
+  usePageSeo({
+    title: 'Become a Wholesale Partner & Chemist | Niyansh Pharma',
+    description:
+      'Register your medical store or pharmacy with Niyansh Pharma for wholesale PTR rates, B2B credit ledger, and fast dispatch across Gujarat.',
+    path: '/partner',
+  });
   const [distributorName, setDistributorName] = useState('');
   const [storeName, setStoreName] = useState('');
   const [ownerName, setOwnerName] = useState('');

@@ -7,6 +7,7 @@ const fs = require('fs');
 const dotenv = require('dotenv');
 const connectDB = require('./config/db');
 const initDefaults = require('./config/initDefaults');
+const { sendSeoHtml } = require('./utils/seoHtmlInjector');
 
 // Load environment variables (supports starting from repo root or backend/)
 dotenv.config({ path: path.join(__dirname, '../.env') });
@@ -245,6 +246,12 @@ if (fs.existsSync(frontendDist) && !isPassengerMounted) {
     res.setHeader('Expires', '0');
   };
 
+  // Server-side SEO & social preview meta injection for dynamic product & company routes
+  app.get(['/products/:id', '/companies/:id'], (req, res) => {
+    applyNoCacheHeaders(res);
+    return sendSeoHtml(req, res, frontendDist);
+  });
+
   app.use(
     express.static(frontendDist, {
       setHeaders: (res, filePath) => {
@@ -271,7 +278,7 @@ if (fs.existsSync(frontendDist) && !isPassengerMounted) {
       return next();
     }
     applyNoCacheHeaders(res);
-    res.sendFile(path.join(frontendDist, 'index.html'));
+    return sendSeoHtml(req, res, frontendDist);
   });
 } else {
   // GoDaddy cPanel Passenger / API-only mode: also mount apiRouter at root in case PassengerBaseURI "/api" strips /api

@@ -13,6 +13,7 @@ import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { cleanPharmaText, getEffectiveMrp, getEffectivePtr } from '../utils/pricing';
 import { EnterpriseReveal, ScrollProgressBar } from '../components/EnterpriseMotion';
+import usePageSeo from '../hooks/usePageSeo';
 
 function CompanyDetail({ addToCart }) {
   const { id } = useParams();
@@ -22,6 +23,48 @@ function CompanyDetail({ addToCart }) {
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+
+  const companyJsonLd = useMemo(() => {
+    if (!company) return null;
+    const companyUrl = `https://niyanshpharma.com/companies/${id}`;
+    return {
+      '@context': 'https://schema.org',
+      '@graph': [
+        {
+          '@type': 'Brand',
+          name: company.name,
+          url: companyUrl,
+          logo: company.logoUrl
+            ? (/^https?:\/\//i.test(company.logoUrl) ? company.logoUrl : `https://niyanshpharma.com${company.logoUrl}`)
+            : undefined,
+          description: company.description || `Wholesale ${company.name} pharmaceutical products distributed by Niyansh Pharma.`,
+        },
+        {
+          '@type': 'BreadcrumbList',
+          itemListElement: [
+            { '@type': 'ListItem', position: 1, name: 'Home', item: 'https://niyanshpharma.com/' },
+            { '@type': 'ListItem', position: 2, name: 'Companies', item: 'https://niyanshpharma.com/companies' },
+            { '@type': 'ListItem', position: 3, name: company.name, item: companyUrl },
+          ],
+        },
+      ],
+    };
+  }, [company, id]);
+
+  usePageSeo({
+    title: company
+      ? `${company.name} Wholesale Products | Niyansh Pharma`
+      : (!loading ? 'Company Not Found | Niyansh Pharma' : 'Pharmaceutical Brand Directory | Niyansh Pharma'),
+    description: company?.description
+      ? company.description
+      : company
+      ? `Order genuine ${company.name} wholesale medicines, tablets, syrups, and injectables from Niyansh Pharma, Rajkot.`
+      : 'Browse authorized pharmaceutical brands and wholesale medicine catalog at Niyansh Pharma.',
+    path: `/companies/${id}`,
+    image: company?.logoUrl || company?.coverImageUrl || undefined,
+    noindex: !loading && !company,
+    jsonLd: companyJsonLd,
+  });
   
   // Local filtering & search
   const [productSearch, setProductSearch] = useState('');

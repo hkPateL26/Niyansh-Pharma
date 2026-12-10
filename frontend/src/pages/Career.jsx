@@ -2,9 +2,16 @@ import React, { useState } from 'react';
 import { Briefcase, Upload, Send, CheckCircle2, Clock, AlertCircle, Mail } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 import { EnterpriseReveal, EnterpriseStaggerItem, SplitWordReveal, ScrollProgressBar } from '../components/EnterpriseMotion';
+import usePageSeo from '../hooks/usePageSeo';
 
 function Career() {
   const { t, language } = useLanguage();
+  usePageSeo({
+    title: 'Careers at Niyansh Pharma | Join Our Pharma Distribution Team',
+    description:
+      'Explore job openings in pharmaceutical sales, warehouse dispatch, billing, and B2B operations at Niyansh Pharma, Rajkot.',
+    path: '/career',
+  });
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');

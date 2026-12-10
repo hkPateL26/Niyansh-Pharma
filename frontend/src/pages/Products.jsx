@@ -9,9 +9,16 @@ import { useLiveSync, SYNC_EVENTS } from '../utils/liveSync';
 import { useLanguage } from '../context/LanguageContext';
 import { queryClient } from '../utils/queryClient';
 import { ScrollProgressBar } from '../components/EnterpriseMotion';
+import usePageSeo from '../hooks/usePageSeo';
 
 function Products({ addToCart, searchTerm, setSearchTerm }) {
   const { t, translateCategory, translateDosageForm } = useLanguage();
+  usePageSeo({
+    title: 'Wholesale Medicine Catalog | Niyansh Pharma',
+    description:
+      'Browse 5,000+ genuine wholesale pharmaceuticals, tablets, capsules, injectables, syrups, OTC and surgical medical supplies at Niyansh Pharma, Rajkot.',
+    path: '/products',
+  });
   const [searchParams, setSearchParams] = useSearchParams();
   const [gridRef] = useAutoAnimate({ duration: 220, easing: 'ease-out' });
   const [products, setProducts] = useState([]);

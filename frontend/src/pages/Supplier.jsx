@@ -2,9 +2,16 @@ import React, { useState } from 'react';
 import { Send, CheckCircle2, Factory, ShieldCheck, TrendingUp, AlertCircle, Upload, FileSpreadsheet, FileText, X, Check, Mail, Clock } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 import { EnterpriseReveal, EnterpriseStaggerItem, SplitWordReveal, ScrollProgressBar } from '../components/EnterpriseMotion';
+import usePageSeo from '../hooks/usePageSeo';
 
 function Supplier() {
   const { t, language } = useLanguage();
+  usePageSeo({
+    title: 'Become a Pharma Supplier / C&F Partner | Niyansh Pharma',
+    description:
+      'Partner with Niyansh Pharma as a pharmaceutical manufacturer or supplier to expand wholesale distribution across Saurashtra and Gujarat.',
+    path: '/supplier',
+  });
   const [companyName, setCompanyName] = useState('');
   const [contactName, setContactName] = useState('');
   const [designation, setDesignation] = useState('');

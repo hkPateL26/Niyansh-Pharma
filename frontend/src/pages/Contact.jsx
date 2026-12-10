@@ -3,9 +3,16 @@ import { Phone, Mail, MapPin, Send, CheckCircle2, Clock, AlertCircle, ShieldChec
 import { useLanguage } from '../context/LanguageContext';
 import { useLiveSync, SYNC_EVENTS } from '../utils/liveSync';
 import { EnterpriseReveal, SplitWordReveal, ScrollProgressBar } from '../components/EnterpriseMotion';
+import usePageSeo from '../hooks/usePageSeo';
 
 function Contact() {
   const { t, language } = useLanguage();
+  usePageSeo({
+    title: 'Contact Niyansh Pharma | Rajkot Wholesale Dispatch Hub',
+    description:
+      'Contact Niyansh Pharma in Rajkot, Gujarat for wholesale medicine orders, chemist account registration, and bulk pharmaceutical enquiries.',
+    path: '/contact',
+  });
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');

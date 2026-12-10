@@ -19,6 +19,7 @@ import {
 } from '../components/EnterpriseMotion';
 import { gsap, ScrollTrigger, ensureScrollTrigger, isReducedMotion } from '../utils/scrollEngine';
 import useScrollReveal from '../hooks/useScrollReveal';
+import usePageSeo from '../hooks/usePageSeo';
 import { useLiveSync, SYNC_EVENTS } from '../utils/liveSync';
 import {
   getCachedBanners,
@@ -34,6 +35,17 @@ function Home({ addToCart }) {
   const navigate = useNavigate();
   const homeRootRef = useRef(null);
   useScrollReveal();
+  usePageSeo({
+    title:
+      language === 'gu'
+        ? 'નિયાંશ ફાર્મા - જથ્થાબંધ ફાર્માસ્યુટિકલ વિતરક | રાજકોટ, ગુજરાત'
+        : language === 'hi'
+        ? 'नियांश फार्मा - थोक दवा वितरक | राजकोट, गुजरात'
+        : 'Niyansh Pharma - Wholesale Pharmaceutical Distributor | Gujarat',
+    description:
+      'Niyansh Pharma is a leading pharmaceutical wholesale distributor in Rajkot, Gujarat. Distributing genuine WHO-GMP medicines, OTC products, critical care injectables, and surgical medical supplies across Gujarat with fast dispatch.',
+    path: '/',
+  });
 
   // Phase 1: Desktop-only GSAP ScrollTrigger choreography (deferred past first paint to avoid forced reflow)
   useEffect(() => {

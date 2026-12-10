@@ -4,6 +4,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import SkeletonLoader from '../components/SkeletonLoader';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
+import usePageSeo from '../hooks/usePageSeo';
 import { useLiveSync, SYNC_EVENTS } from '../utils/liveSync';
 import { openWholesaleInvoiceWindow } from '../utils/invoiceTemplate';
 import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
@@ -607,6 +608,7 @@ const DEFAULT_COMPANIES = [
 ];
 
 function QuickOrder() {
+  usePageSeo({ title: 'Quick Order Pad | Niyansh Pharma', path: '/quick-order', noindex: true });
   const { t, formatCurrency, formatDate, translatePaymentStatus, translateDosageForm } = useLanguage();
   const { isLoggedIn, user, openAuth } = useAuth();
   const navigate = useNavigate();

@@ -11,9 +11,16 @@ import {
 } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 import { queryClient } from '../utils/queryClient';
+import usePageSeo from '../hooks/usePageSeo';
 
 function CompanyDirectory() {
   const { t } = useLanguage();
+  usePageSeo({
+    title: 'Pharmaceutical Manufacturers & Brands Directory | Niyansh Pharma',
+    description:
+      'Authorized wholesale stockist for top Indian & multinational pharma companies including Abbott, Cipla, Sun Pharma, Mankind, Alkem, Zydus, and Lupin.',
+    path: '/companies',
+  });
   const dirRootRef = useRef(null);
   const [companies, setCompanies] = useState([]);
   const [loading, setLoading] = useState(true);

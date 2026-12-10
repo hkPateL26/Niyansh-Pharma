@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { useSearchParams, Link } from 'react-router-dom';
 import SkeletonLoader from '../components/SkeletonLoader';
 import { useLanguage } from '../context/LanguageContext';
+import usePageSeo from '../hooks/usePageSeo';
 import { useAuth } from '../context/AuthContext';
 import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
 import {
@@ -39,6 +40,7 @@ import PaymentGatewayModal from '../components/PaymentGatewayModal';
 import { getPaymentStatusMeta, getMethodLabel, isPaymentCleared, isPaymentPending } from '../utils/paymentStatusBadge';
 
 export default function OutstandingLedger({ user }) {
+  usePageSeo({ title: 'Outstanding Ledger | Niyansh Pharma', path: '/ledger', noindex: true });
   const { t, formatCurrency, formatDate: intlFormatDate, formatDateTime } = useLanguage();
   const { token, user: authUser } = useAuth();
   const effectiveUser = user || authUser;
