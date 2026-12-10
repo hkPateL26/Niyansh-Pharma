@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const fs = require('fs');
 const path = require('path');
+const crypto = require('crypto');
 const SiteSetting = require('../models/SiteSetting');
 const { protect, adminOnly } = require('../middleware/authMiddleware');
 const {
@@ -66,14 +67,51 @@ const DEFAULT_BANNER_SETTINGS = {
   heroSlides: DEFAULT_HERO_SLIDES
 };
 
+const BANNERS_UPLOAD_DIR = path.join(__dirname, '../uploads/banners');
+
+/**
+ * Extracts inline base64 data:image URIs to static files under uploads/banners
+ * so /api/settings/banners stays a tiny JSON payload instead of multi-MB base64.
+ */
+const persistBase64BannerImage = (value, prefix = 'slide') => {
+  if (typeof value !== 'string') return value;
+  const trimmed = value.trim();
+  const match = trimmed.match(/^data:image\/([a-zA-Z0-9+.-]+);base64,([A-Za-z0-9+/=\s]+)$/);
+  if (!match) return trimmed;
+
+  try {
+    const rawExt = match[1].toLowerCase().replace('jpeg', 'jpg').replace('svg+xml', 'svg');
+    const ext = ['jpg', 'png', 'webp', 'gif', 'avif', 'svg'].includes(rawExt) ? rawExt : 'png';
+    const base64Data = match[2].replace(/\s+/g, '');
+    const buffer = Buffer.from(base64Data, 'base64');
+    if (!buffer.length) return trimmed;
+
+    const hash = crypto.createHash('sha256').update(buffer).digest('hex').slice(0, 12);
+    const safePrefix = String(prefix || 'slide').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 24) || 'slide';
+    const fileName = `${safePrefix}-${hash}.${ext}`;
+
+    fs.mkdirSync(BANNERS_UPLOAD_DIR, { recursive: true });
+    const filePath = path.join(BANNERS_UPLOAD_DIR, fileName);
+    if (!fs.existsSync(filePath)) {
+      fs.writeFileSync(filePath, buffer);
+    }
+    return `/api/uploads/banners/${fileName}`;
+  } catch (err) {
+    console.warn('Failed to extract base64 banner image:', err.message);
+    return trimmed;
+  }
+};
+
 const sanitizeHeroSlides = (slides) => {
   if (!Array.isArray(slides)) return DEFAULT_HERO_SLIDES;
   return slides
     .filter((s) => s && typeof s === 'object' && typeof s.image === 'string' && s.image.trim().length > 0)
     .slice(0, 20)
-    .map((s, idx) => ({
-      id: String(s.id || `slide-${Date.now()}-${idx}`),
-      image: s.image.trim(),
+    .map((s, idx) => {
+      const slideId = String(s.id || `slide-${Date.now()}-${idx}`);
+      return {
+      id: slideId,
+      image: persistBase64BannerImage(s.image.trim(), `hero-${idx}`),
       badge: typeof s.badge === 'string' ? s.badge.trim().slice(0, 80) : '',
       title: typeof s.title === 'string' ? s.title.trim().slice(0, 140) : '',
       subtitle: typeof s.subtitle === 'string' ? s.subtitle.trim().slice(0, 280) : '',
@@ -91,7 +129,8 @@ const sanitizeHeroSlides = (slides) => {
       ctaLink: typeof s.ctaLink === 'string' && s.ctaLink.trim() ? s.ctaLink.trim().slice(0, 200) : '/products',
       fitMode: ['cover', 'fit', 'smart16x9'].includes(s.fitMode) ? s.fitMode : 'fit',
       enabled: s.enabled !== false
-    }));
+    };
+    });
 };
 
 const DEFAULT_NEW_LAUNCH_SETTINGS = {
@@ -356,23 +395,61 @@ const upgradeLegacyDefaultSlides = (slides) => {
 };
 
 router.get('/banners', async (req, res) => {
-  const buildBannersResponse = (raw = {}) => ({
-    ...DEFAULT_BANNER_SETTINGS,
-    ...raw,
-    heroSlides: Array.isArray(raw?.heroSlides) ? upgradeLegacyDefaultSlides(raw.heroSlides) : DEFAULT_HERO_SLIDES
-  });
+  const extractBannerAssets = (raw = {}) => {
+    const slides = Array.isArray(raw?.heroSlides) ? upgradeLegacyDefaultSlides(raw.heroSlides) : DEFAULT_HERO_SLIDES;
+    let changed = false;
+    const cleanedSlides = slides.map((s, idx) => {
+      if (s && typeof s.image === 'string' && s.image.startsWith('data:image/')) {
+        const extracted = persistBase64BannerImage(s.image, `hero-${idx}`);
+        if (extracted !== s.image) {
+          changed = true;
+          return { ...s, image: extracted };
+        }
+      }
+      return s;
+    });
+    const cleanField = (val, prefix) => {
+      if (typeof val === 'string' && val.startsWith('data:image/')) {
+        const extracted = persistBase64BannerImage(val, prefix);
+        if (extracted !== val) changed = true;
+        return extracted;
+      }
+      return val;
+    };
+    const result = {
+      ...DEFAULT_BANNER_SETTINGS,
+      ...raw,
+      homeHeroImage: cleanField(raw?.homeHeroImage || DEFAULT_BANNER_SETTINGS.homeHeroImage, 'home-hero'),
+      aboutHeroImage: cleanField(raw?.aboutHeroImage || DEFAULT_BANNER_SETTINGS.aboutHeroImage, 'about-hero'),
+      quickOrderBannerImage: cleanField(raw?.quickOrderBannerImage ?? DEFAULT_BANNER_SETTINGS.quickOrderBannerImage, 'quick-order'),
+      heroSlides: cleanedSlides
+    };
+    return { result, changed };
+  };
 
   try {
     const setting = await SiteSetting.findOne({ key: 'banners' });
     if (setting && setting.value) {
-      return res.json({ success: true, banners: buildBannersResponse(setting.value) });
+      const { result, changed } = extractBannerAssets(setting.value);
+      if (changed) {
+        SiteSetting.findOneAndUpdate({ key: 'banners' }, { value: result }).catch(() => {});
+      }
+      return res.json({ success: true, banners: result });
     }
     const local = readLocalSettings();
-    return res.json({ success: true, banners: buildBannersResponse(local?.banners) });
+    const { result, changed } = extractBannerAssets(local?.banners);
+    if (changed) {
+      try {
+        local.banners = result;
+        writeLocalSettings(local);
+      } catch (_) {}
+    }
+    return res.json({ success: true, banners: result });
   } catch (err) {
     console.warn('DB error fetching banner settings, using fallback:', err.message);
     const local = readLocalSettings();
-    return res.json({ success: true, banners: buildBannersResponse(local?.banners) });
+    const { result } = extractBannerAssets(local?.banners);
+    return res.json({ success: true, banners: result });
   }
 });
 

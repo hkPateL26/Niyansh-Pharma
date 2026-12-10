@@ -145,7 +145,7 @@ export default function HeroSlider({
                     alt=""
                     aria-hidden="true"
                     className="np-slide-bg-blur"
-                    loading="eager"
+                    loading={idx === 0 ? 'eager' : 'lazy'}
                     decoding="async"
                     onError={(e) => {
                       e.currentTarget.style.display = 'none';
@@ -156,9 +156,16 @@ export default function HeroSlider({
                 {/* Foreground Photo */}
                 <img
                   src={slide.image}
-                  alt={slide.title || t('hero.bannerAlt', { num: idx + 1 })}
+                  alt={
+                    slide.title === 'Genuine Formulations & Critical Care'
+                      ? t('hero.defaultSlideTitle', slide.title)
+                      : slide.title === '10+1 & 15+2 Chemist Bonus Deals'
+                        ? t('hero.defaultSlideBonusTitle', slide.title)
+                        : (slide.title || t('hero.bannerAlt', { num: idx + 1 }))
+                  }
                   className={isCover ? 'np-slide-fg-cover' : 'np-slide-fg-fit'}
-                  loading="eager"
+                  loading={idx === 0 ? 'eager' : 'lazy'}
+                  fetchPriority={idx === 0 ? 'high' : 'low'}
                   decoding="async"
                   onError={(e) => {
                     e.currentTarget.onerror = null;

@@ -56,10 +56,13 @@ export default function PharmaMoleculesCanvas({
     const activeCount = isMobile ? Math.min(particleCount, 22) : particleCount;
     const activeDistance = isMobile ? connectionDistance * 0.8 : connectionDistance;
 
+    let cachedRect = { left: 0, top: 0, width: 1200, height: 560 };
+
     const resize = () => {
       if (!canvas) return;
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       const rect = canvas.getBoundingClientRect();
+      cachedRect = rect;
       width = rect.width || canvas.parentElement?.clientWidth || (typeof window !== 'undefined' ? window.innerWidth : 1200);
       height = rect.height || canvas.parentElement?.clientHeight || 560;
       canvas.width = width * dpr;
@@ -572,26 +575,31 @@ export default function PharmaMoleculesCanvas({
 
     observer.observe(canvas);
 
-    // Initial setup
-    resize();
-    initParticles();
-    animationFrameId = requestAnimationFrame(animate);
-
-    const settleTimer = setTimeout(() => {
+    // Initial setup deferred to animation frame to prevent synchronous forced reflow on mount
+    let settleTimer = null;
+    animationFrameId = requestAnimationFrame(() => {
       resize();
       initParticles();
-    }, 90);
+      animationFrameId = requestAnimationFrame(animate);
+      settleTimer = setTimeout(() => {
+        requestAnimationFrame(() => {
+          resize();
+          initParticles();
+        });
+      }, 120);
+    });
 
     const handleResize = () => {
-      resize();
-      initParticles();
+      requestAnimationFrame(() => {
+        resize();
+        initParticles();
+      });
     };
 
     const handleMouseMove = (e) => {
       if (!interactive) return;
-      const rect = canvas.getBoundingClientRect();
-      mouse.x = e.clientX - rect.left;
-      mouse.y = e.clientY - rect.top;
+      mouse.x = e.clientX - cachedRect.left;
+      mouse.y = e.clientY - cachedRect.top;
 
       // Trigger ripple if mouse approaches nucleus
       const nucleus = getNucleus();
@@ -610,9 +618,8 @@ export default function PharmaMoleculesCanvas({
 
     const handleTouchMove = (e) => {
       if (!interactive || !e.touches[0]) return;
-      const rect = canvas.getBoundingClientRect();
-      mouse.x = e.touches[0].clientX - rect.left;
-      mouse.y = e.touches[0].clientY - rect.top;
+      mouse.x = e.touches[0].clientX - cachedRect.left;
+      mouse.y = e.touches[0].clientY - cachedRect.top;
     };
 
     window.addEventListener('resize', handleResize);

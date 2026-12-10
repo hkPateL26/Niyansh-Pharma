@@ -267,12 +267,20 @@ function AppContent() {
       }
     };
 
-    if ('requestIdleCallback' in window) {
-      const id = window.requestIdleCallback(prefetchTopRoutes, { timeout: 2500 });
-      return () => window.cancelIdleCallback(id);
-    }
-    const timer = setTimeout(prefetchTopRoutes, 1800);
-    return () => clearTimeout(timer);
+    let idleId = null;
+    const timer = setTimeout(() => {
+      if ('requestIdleCallback' in window) {
+        idleId = window.requestIdleCallback(prefetchTopRoutes, { timeout: 2000 });
+      } else {
+        prefetchTopRoutes();
+      }
+    }, 4500);
+    return () => {
+      clearTimeout(timer);
+      if (idleId !== null && 'cancelIdleCallback' in window) {
+        window.cancelIdleCallback(idleId);
+      }
+    };
   }, [user]);
 
   const isAdminRoute = location.pathname.startsWith('/admin');
