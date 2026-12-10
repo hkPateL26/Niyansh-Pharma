@@ -19,6 +19,7 @@ import { broadcastLiveEvent, SYNC_EVENTS } from '../utils/liveSync';
 import { translateServerMessage } from '../utils/i18nErrors';
 import { useLanguage } from '../context/LanguageContext';
 import usePageSeo from '../hooks/usePageSeo';
+import { useIdleAutoLogout } from '../hooks/useIdleAutoLogout';
 import SkeletonLoader from '../components/SkeletonLoader';
 import AdminChemistApprovals from '../components/AdminChemistApprovals';
 import AdminHeroSliderManager from '../components/AdminHeroSliderManager';
@@ -1998,18 +1999,32 @@ function Admin() {
     setLoginError('Invalid email or password. SuperAdmin: info@niyanshpharma.com / NiyanshSuper@2026 or Admin: admin@niyanshpharma.com / admin123');
   };
 
-  const handleLogout = () => {
+  const handleLogout = (reasonMsg = 'Logged out successfully.') => {
     setIsAuthenticated(false);
     setAdminToken('');
     setCurrentUser(null);
     localStorage.removeItem('niyansh_admin_session');
     localStorage.removeItem('niyansh_admin_token');
     localStorage.removeItem('niyansh_admin_user');
+    localStorage.removeItem('niyansh_admin_last_activity');
     sessionStorage.clear();
-    showToast('Logged out successfully.');
+    showToast(typeof reasonMsg === 'string' ? reasonMsg : 'Logged out successfully.');
     // Invalidate history so pressing browser Back always requires Admin login
     window.history.replaceState(null, '', '/admin');
   };
+
+  useIdleAutoLogout({
+    enabled: Boolean(isAuthenticated),
+    timeoutMs: 30 * 60 * 1000, // 30 minutes inactivity auto-logout for Admin Portal
+    warningBeforeMs: 60 * 1000,
+    storageKey: 'niyansh_admin_last_activity',
+    onWarn: () => {
+      showToast('Admin session will auto-logout in 60s due to inactivity. Move mouse or click to stay signed in.', 'warning');
+    },
+    onTimeout: () => {
+      handleLogout('Session locked due to 30 minutes of inactivity. Please sign in again.');
+    },
+  });
 
   // ==========================================
   // SUPERADMIN: ADMIN & STAFF MANAGEMENT HANDLERS

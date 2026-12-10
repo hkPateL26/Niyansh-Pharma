@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
 import { useLanguage } from './LanguageContext';
+import { useIdleAutoLogout } from '../hooks/useIdleAutoLogout';
 
 const AuthContext = createContext();
 
@@ -64,6 +65,7 @@ export function AuthProvider({ children }) {
     try {
       localStorage.setItem('niyansh_user', JSON.stringify(userData));
       if (userToken) localStorage.setItem('niyansh_token', userToken);
+      localStorage.setItem('niyansh_user_last_activity', String(Date.now()));
     } catch (e) {
       console.error('Error saving auth to storage', e);
     }
@@ -76,6 +78,7 @@ export function AuthProvider({ children }) {
     try {
       localStorage.removeItem('niyansh_user');
       localStorage.removeItem('niyansh_token');
+      localStorage.removeItem('niyansh_user_last_activity');
       sessionStorage.clear();
     } catch (e) {
       console.error('Error clearing auth from storage', e);
@@ -268,6 +271,25 @@ export function AuthProvider({ children }) {
       window.fetch = originalFetch;
     };
   }, []);
+
+  const isRetailerSessionActive = Boolean(
+    user &&
+    (token || user.token) &&
+    user.role !== 'admin' &&
+    user.role !== 'superadmin' &&
+    !(typeof window !== 'undefined' && window.location.pathname.startsWith('/admin'))
+  );
+
+  useIdleAutoLogout({
+    enabled: isRetailerSessionActive,
+    timeoutMs: 60 * 60 * 1000, // 60 minutes inactivity auto-logout for Retailer Portal
+    warningBeforeMs: 0,
+    storageKey: 'niyansh_user_last_activity',
+    onTimeout: () => {
+      console.warn('[Session] Retailer session auto-logged out after 60 minutes of inactivity.');
+      logout();
+    },
+  });
 
   const openAuth = () => setIsAuthOpen(true);
   const closeAuth = () => setIsAuthOpen(false);
