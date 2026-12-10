@@ -368,7 +368,7 @@ function AuthModal({ isOpen, onClose, onSuccess }) {
             });
             const data = await res.json().catch(() => ({}));
             if (!res.ok) {
-              setError(data.message || 'Google authentication failed.');
+              setError(data.message || `Google authentication failed (HTTP ${res.status}). Please try again.`);
               setGoogleLoading(false);
               return;
             }

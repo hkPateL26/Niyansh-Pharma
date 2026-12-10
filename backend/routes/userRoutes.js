@@ -189,7 +189,12 @@ router.post('/register', async (req, res) => {
       panDoc,
       drugLicense1Doc,
       drugLicense2Doc,
-      phone 
+      phone,
+      googleId,
+      address,
+      city,
+      state,
+      pincode
     } = req.body;
 
     if (!name || !name.trim()) {
@@ -198,7 +203,15 @@ router.post('/register', async (req, res) => {
     if (!email || !email.trim()) {
       return res.status(400).json({ message: 'Email Address is required' });
     }
-    if (!password || password.length < 6) {
+    const cleanGoogleId = googleId ? String(googleId).trim() : '';
+    const effectivePassword =
+      password && String(password).length >= 6
+        ? String(password)
+        : cleanGoogleId
+        ? require('crypto').randomBytes(24).toString('hex')
+        : '';
+
+    if (!effectivePassword || effectivePassword.length < 6) {
       return res.status(400).json({ message: 'Password is required and must be at least 6 characters' });
     }
     if (!companyName || !companyName.trim()) {
@@ -267,7 +280,12 @@ router.post('/register', async (req, res) => {
     let user;
     if (userExists && userExists.status === 'rejected') {
       userExists.name = name.trim();
-      userExists.password = password;
+      userExists.password = effectivePassword;
+      if (cleanGoogleId) userExists.googleId = cleanGoogleId;
+      if (address) userExists.address = String(address).trim();
+      if (city) userExists.city = String(city).trim();
+      if (state) userExists.state = String(state).trim();
+      if (pincode) userExists.pincode = String(pincode).trim();
       userExists.companyName = companyName.trim();
       userExists.gstin = normalizedGstin;
       userExists.pan = normalizedPan;
@@ -288,7 +306,12 @@ router.post('/register', async (req, res) => {
       user = await User.create({
         name: name.trim(),
         email: normalizedEmail,
-        password,
+        password: effectivePassword,
+        ...(cleanGoogleId ? { googleId: cleanGoogleId } : {}),
+        ...(address ? { address: String(address).trim() } : {}),
+        ...(city ? { city: String(city).trim() } : {}),
+        ...(state ? { state: String(state).trim() } : {}),
+        ...(pincode ? { pincode: String(pincode).trim() } : {}),
         companyName: companyName.trim(),
         gstin: normalizedGstin,
         pan: normalizedPan,
@@ -584,6 +607,134 @@ router.post('/login', async (req, res) => {
   } catch (error) {
     console.error('Login error:', error);
     return res.status(500).json({ message: 'Server error during login' });
+  }
+});
+
+// @desc    Verify Google OAuth idToken or accessToken for Chemist Login / Registration
+// @route   POST /api/users/google-auth
+// @access  Public
+router.post('/google-auth', async (req, res) => {
+  try {
+    const { idToken, accessToken } = req.body || {};
+    if (!idToken && !accessToken) {
+      return res.status(400).json({ success: false, message: 'Google idToken or accessToken is required' });
+    }
+
+    let googleInfo = null;
+    if (idToken) {
+      const verifyRes = await fetch(
+        `https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(idToken)}`
+      );
+      if (verifyRes.ok) {
+        googleInfo = await verifyRes.json();
+      }
+    } else if (accessToken) {
+      const userInfoRes = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
+        headers: { Authorization: `Bearer ${accessToken}` },
+      });
+      if (userInfoRes.ok) {
+        googleInfo = await userInfoRes.json();
+      } else {
+        const tokenInfoRes = await fetch(
+          `https://oauth2.googleapis.com/tokeninfo?access_token=${encodeURIComponent(accessToken)}`
+        );
+        if (tokenInfoRes.ok) {
+          googleInfo = await tokenInfoRes.json();
+        } else {
+          console.warn('[GoogleAuth] userinfo & tokeninfo failed:', userInfoRes.status, tokenInfoRes.status);
+        }
+      }
+    }
+
+    if (!googleInfo || !googleInfo.email) {
+      return res.status(401).json({ success: false, message: 'Invalid or expired Google token' });
+    }
+
+    const normalizedEmail = String(googleInfo.email).toLowerCase().trim();
+    const googleId = String(googleInfo.sub || googleInfo.user_id || '').trim();
+    const googleName = String(googleInfo.name || normalizedEmail.split('@')[0] || 'Chemist').trim();
+
+    const user = await User.findOne({
+      email: normalizedEmail,
+      role: { $nin: ['admin', 'superadmin'] },
+    });
+
+    if (!user) {
+      return res.json({
+        success: true,
+        isNewUser: true,
+        googleProfile: {
+          name: googleName,
+          email: normalizedEmail,
+          googleId,
+        },
+      });
+    }
+
+    if (user.isApproved === false || user.status === 'pending') {
+      return res.status(403).json({
+        success: false,
+        isApproved: false,
+        status: 'pending',
+        message: 'Your Drug Licenses (Form 20 & 21) and KYC credentials are currently under verification. Approval will be granted by SuperAdmin within 24 hours, and your Wholesale login details will be sent to your email.',
+      });
+    }
+
+    if (user.status === 'rejected') {
+      return res.status(403).json({
+        success: false,
+        isApproved: false,
+        status: 'rejected',
+        rejectionReason: user.rejectionReason || '',
+        message: user.rejectionReason
+          ? `Your chemist registration could not be approved: ${user.rejectionReason}`
+          : 'Your chemist registration could not be approved.',
+      });
+    }
+
+    if (user.isActive === false) {
+      return res.status(403).json({
+        success: false,
+        message: 'Your account is deactivated. Please contact Niyansh Pharma Wholesale Desk.',
+      });
+    }
+
+    if (googleId && !user.googleId) {
+      user.googleId = googleId;
+      await user.save().catch(() => {});
+    }
+
+    const token = generateToken(user._id);
+    const userPayload = {
+      _id: user._id,
+      name: user.name,
+      email: user.email,
+      companyName: user.companyName,
+      gstin: user.gstin,
+      pan: user.pan || '',
+      drugLicense: user.drugLicense,
+      drugLicense1: user.drugLicense1 || user.drugLicense,
+      drugLicense2: user.drugLicense2 || '',
+      phone: user.phone,
+      role: user.role,
+      creditLimit: user.creditLimit || 0,
+      billingHold: Boolean(user.billingHold),
+      isActive: user.isActive !== false,
+      isApproved: user.isApproved !== false,
+      status: user.status || 'approved',
+      token,
+    };
+
+    return res.json({
+      success: true,
+      isNewUser: false,
+      token,
+      user: userPayload,
+      ...userPayload,
+    });
+  } catch (error) {
+    console.error('Google auth error:', error);
+    return res.status(500).json({ success: false, message: 'Server error during Google authentication' });
   }
 });
 
