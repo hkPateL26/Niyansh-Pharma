@@ -222,14 +222,14 @@ export default function AdminProductAIReview({
               </div>
               <div style={{ fontSize: '0.78rem', color: '#475569', marginTop: '2px' }}>
                 {isAnalyzing
-                  ? 'Running Vision AI, OCR text extraction, medical reference check & duplicate scan...'
+                  ? t('admin.productAi.runningStatus', 'Running Vision AI, OCR text extraction, medical reference check & duplicate scan...')
                   : aiApprovalStatus === 'approved'
-                  ? 'AI-generated medicine info approved by Admin. Ready to save and publish.'
+                  ? t('admin.productAi.approvedStatus', 'AI-generated medicine info approved by Admin. Ready to save and publish.')
                   : aiApprovalStatus === 'pending_review'
-                  ? 'Review & edit extracted details below. Product cannot publish live until approved.'
+                  ? t('admin.productAi.pendingStatus', 'Review & edit extracted details below. Product cannot publish live until approved.')
                   : aiApprovalStatus === 'rejected'
-                  ? 'AI suggestions rejected. Enter or verify product details manually.'
-                  : 'Upload a product photo on the left or click "AI Analyze Photo" to auto-fill medicine details.'}
+                  ? t('admin.productAi.rejectedStatus', 'AI suggestions rejected. Enter or verify product details manually.')
+                  : t('admin.productAi.idleHint', 'Upload a product photo on the left or click "AI Analyze Photo" to auto-fill medicine details.')}
               </div>
             </div>
           </div>
