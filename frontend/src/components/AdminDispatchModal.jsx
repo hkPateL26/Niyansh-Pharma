@@ -559,8 +559,8 @@ export default function AdminDispatchModal({
             )}
 
             {mode === 'courier' && (
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: '12px' }}>
-                <div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: '12px' }}>
+                <div style={{ minWidth: 0 }}>
                   <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: '700', marginBottom: '5px', color: 'var(--text-dark, #1e293b)' }}>
                     {t('admin.dispatchModal.courierNameLabel', 'Courier Name')} <span style={{ color: '#dc2626' }}>*</span>
                   </label>
@@ -646,12 +646,12 @@ export default function AdminDispatchModal({
                   })()}
                 </div>
 
-                <div className="admin-form-grid-2" style={{ gap: '12px' }}>
-                  <div>
+                <div className="admin-form-grid-2" style={{ gap: '12px', minWidth: 0 }}>
+                  <div style={{ minWidth: 0 }}>
                     <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: '700', marginBottom: '5px', color: 'var(--text-dark, #1e293b)' }}>
                       {t('admin.dispatchModal.trackingAwbLabel', 'Tracking ID / AWB No')} <span style={{ color: '#dc2626' }}>*</span>
                     </label>
-                    <div style={{ display: 'flex', gap: '6px' }}>
+                    <div style={{ display: 'flex', gap: '6px', maxWidth: '100%', minWidth: 0 }}>
                       <input
                         type="text"
                         value={courierTrackingId}
@@ -661,6 +661,8 @@ export default function AdminDispatchModal({
                         style={{
                           flex: 1,
                           minWidth: 0,
+                          width: '100%',
+                          boxSizing: 'border-box',
                           padding: '10px 12px',
                           borderRadius: '8px',
                           border: '1px solid #cbd5e1',
@@ -673,7 +675,7 @@ export default function AdminDispatchModal({
                         type="button"
                         onClick={handleGenerateCourierTrackId}
                         className="btn btn-outline btn-sm"
-                        style={{ padding: '0 10px', fontSize: '0.74rem', whiteSpace: 'nowrap', gap: '4px', display: 'inline-flex', alignItems: 'center' }}
+                        style={{ padding: '0 10px', fontSize: '0.74rem', whiteSpace: 'nowrap', flexShrink: 0, gap: '4px', display: 'inline-flex', alignItems: 'center' }}
                         title={t('admin.dispatchModal.autoGenTitle', 'Auto-generate Tracking ID')}
                       >
                         <RefreshCw size={13} /> {t('admin.dispatchModal.autoBtn', 'Auto')}
