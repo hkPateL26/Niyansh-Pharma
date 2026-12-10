@@ -14177,7 +14177,6 @@ function Admin() {
                           : t('admin.productModal.readPhotoBtn', 'Read Photo & Fill Details')}
                       </button>
                     </div>
-
                     {/* Instant In-Modal Photo Picker Grid (Click any photo to attach instantly) */}
                     {webImageResults.length > 0 && (
                       <div style={{
