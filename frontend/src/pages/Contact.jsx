@@ -245,7 +245,7 @@ function Contact() {
                     <Phone size={22} />
                   </div>
                   <div>
-                    <h3 style={{ fontSize: '1.05rem', marginBottom: '4px', color: 'var(--text-dark)' }}>Direct Calling</h3>
+                    <h3 style={{ fontSize: '1.05rem', marginBottom: '4px', color: 'var(--text-dark)' }}>{t('contact.directCalling', 'Direct Calling')}</h3>
                     <div style={{ color: 'var(--text-dark)', fontSize: '0.95rem', fontWeight: '700', display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                       <a href={`tel:${(contactInfo.primaryPhone || '+919909923130').replace(/\s+/g, '')}`} style={{ color: 'var(--primary-blue)', textDecoration: 'none' }}>
                         {contactInfo.primaryPhone || '+91 99099 23130'}
@@ -289,7 +289,7 @@ function Contact() {
                         {contactInfo.workingHours}
                       </strong>
                       <span style={{ fontSize: '0.78rem', backgroundColor: '#e0f2fe', color: '#0369a1', padding: '2px 8px', borderRadius: '12px', fontWeight: '700' }}>
-                        ({contactInfo.workingDays})
+                        ({contactInfo.workingDays === 'Monday – Saturday' ? t('contact.workingDays', 'Monday – Saturday') : contactInfo.workingDays})
                       </span>
                     </div>
 
@@ -297,7 +297,7 @@ function Contact() {
                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
                       <span style={{ fontSize: '0.8rem', backgroundColor: '#fee2e2', color: '#b91c1c', border: '1px solid #fecaca', padding: '3px 10px', borderRadius: '14px', fontWeight: '800', display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
                         <span style={{ width: '7px', height: '7px', borderRadius: '50%', backgroundColor: '#ef4444' }}></span>
-                        {contactInfo.sundayStatus}
+                        {contactInfo.sundayStatus === 'Sunday: Holiday' ? t('contact.sundayStatus', 'Sunday: Holiday') : contactInfo.sundayStatus}
                       </span>
                     </div>
 

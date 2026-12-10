@@ -136,8 +136,8 @@ export default function FloatingOrderWidget() {
         type="button"
         onClick={() => setIsOpen(!isOpen)}
         className="b2b-pulse-trigger"
-        aria-label="Open B2B Quick Order & WhatsApp Desk"
-        title="Quick Wholesale Order / WhatsApp"
+        aria-label={t('floatingWidget.ariaLabel', 'Open B2B Quick Order & WhatsApp Desk')}
+        title={t('floatingWidget.title', 'Quick Wholesale Order / WhatsApp')}
         style={{
           width: '48px',
           height: '48px',

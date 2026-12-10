@@ -377,7 +377,7 @@
     "Injectable": "इंजेक्टेबल",
     "Injection": "इंजेक्शन",
     "IV Fluid": "IV फ्लूइड",
-    "Ointment": "मलहम (Ointment)",
+    "Ointment": "मलहम",
     "Cream": "क्रीम",
     "Gel": "जेल",
     "Drops": "ड्रॉप्स",
@@ -420,11 +420,14 @@
     "Unpaid": "बकाया",
     "PartiallyPaid": "आंशिक भुगतान",
     "Partially Paid": "आंशिक भुगतान",
-    "Paid": "पूर्ण भुगतान",
-    "Overdue": "अवधि पार",
+    "Paid": "भुगतान किया गया",
+    "Overdue": "अतिदेय",
     "Pending Verification": "सत्यापन लंबित",
     "Cleared": "निपटान पूर्ण",
-    "Rejected": "अस्वीकृत"
+    "Rejected": "अस्वीकृत",
+    "Pending": "बकाया",
+    "In Clearing": "क्लियरिंग में",
+    "Bounced": "बाउंस"
   },
   "categoriesList": {
     "Pharma Products": "फार्मा उत्पाद",
@@ -543,6 +546,64 @@
     "switchLanguagePrefix": "भाषा बदलें:",
     "footerNavigate": "↑ ↓ से नेविगेट करें • ↵ से चुनें",
     "footerClose": "बंद करें"
+  },
+  "errors": {
+    "server": {
+      "invalidCredentials": "अमान्य प्रमाण-पत्र या सत्यापन कोड।",
+      "unauthorized": "सत्र समाप्त हो गया है या अनधिकृत है। कृपया पुनः साइन इन करें।",
+      "forbidden": "आपको यह कार्य करने की अनुमति नहीं है।",
+      "alreadyExists": "यह रिकॉर्ड पहले से मौजूद है।",
+      "notFound": "अनुरोधित रिकॉर्ड नहीं मिला।",
+      "insufficientStock": "पर्याप्त स्टॉक उपलब्ध नहीं है।",
+      "network": "नेटवर्क त्रुटि। कृपया अपना कनेक्शन जांचें और पुनः प्रयास करें।",
+      "rateLimit": "बहुत अधिक अनुरोध। कृपया थोड़ी देर प्रतीक्षा करें और पुनः प्रयास करें।",
+      "validation": "कृपया सभी आवश्यक फ़ील्ड जांचें और पुनः प्रयास करें।",
+      "internal": "सर्वर त्रुटि हुई। कृपया थोड़ी देर बाद पुनः प्रयास करें।"
+    }
+  },
+  "header": {
+    "logoAriaLabel": "नियांश फार्मा होम",
+    "logoAlt": "नियांश फार्मा थोक वितरण लोगो"
+  },
+  "floatingWidget": {
+    "ariaLabel": "B2B क्विक ऑर्डर और WhatsApp डेस्क खोलें",
+    "title": "त्वरित थोक ऑर्डर / WhatsApp"
+  },
+  "services": {
+    "contractManufacturing": "मैन्युफैक्चरिंग",
+    "distributionSupply": "हमारे साथ व्यापार",
+    "thirdPartyManufacturing": "सप्लायर पंजीकरण"
+  },
+  "hero": {
+    "browseBrandTitle": "{{brand}} द्वारा निर्मित दवाएं देखें"
+  },
+  "cart": {
+    "fullName": "पूरा नाम",
+    "phone": "फ़ोन नंबर",
+    "email": "ईमेल पता"
+  },
+  "statuses": {
+    "order": {
+      "all": "सभी",
+      "booked": "बुक किया गया",
+      "confirmed": "पुष्ट",
+      "dispatched": "भेजा गया",
+      "delivered": "डिलीवर किया गया"
+    },
+    "payment": {
+      "all": "सभी",
+      "pending": "बकाया",
+      "overdue": "अतिदेय",
+      "paid": "भुगतान किया गया"
+    }
+  },
+  "categories": {
+    "Biosimilars & Critical Care": "बायोसिमिलर और क्रिटिकल केयर",
+    "Formulations & Cosmeceuticals": "फॉर्मूलेशन और कॉस्मेस्यूटिकल्स",
+    "Hospital Care & Generics": "हॉस्पिटल केयर और जेनेरिक्स",
+    "IV Fluids & Antibiotics": "IV फ्लुइड्स और एंटीबायोटिक्स",
+    "NDDS & Pain Management": "NDDS और दर्द प्रबंधन",
+    "Pain Management & Anesthesia": "दर्द प्रबंधन और एनेस्थीसिया"
   },
   "errors": {
     "server": {

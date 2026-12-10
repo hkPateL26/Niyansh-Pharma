@@ -62,7 +62,7 @@ export default function OurProducts({ addToCart, searchTerm, setSearchTerm }) {
       }
     } catch (err) {
       console.warn('OurProducts load error:', err);
-      setError(err.message || 'Unable to load products');
+      setError(err.message || t('products.unableToLoad', 'Unable to load products'));
       setProducts([]);
     } finally {
       if (!isSilent) setLoading(false);
@@ -173,7 +173,7 @@ export default function OurProducts({ addToCart, searchTerm, setSearchTerm }) {
             className="btn btn-outline btn-sm"
             style={{ borderRadius: '8px', padding: '8px 16px', fontWeight: '700', fontSize: '0.84rem', display: 'inline-flex', alignItems: 'center', gap: '6px' }}
           >
-            <span>{language === 'gu' ? 'તમામ દવાઓ જુઓ' : 'Browse Full Catalog'}</span>
+            <span>{t('products.browseFullCatalog', 'Browse Full Catalog')}</span>
             <ArrowRight size={14} />
           </Link>
         </div>
@@ -258,10 +258,10 @@ export default function OurProducts({ addToCart, searchTerm, setSearchTerm }) {
                     fontWeight: '600'
                   }}
                 >
-                  <option value="featured">{language === 'gu' ? 'શ્રેષ્ઠ પ્રથમ' : 'Featured First'}</option>
-                  <option value="name-asc">{language === 'gu' ? 'નામ (A to Z)' : 'Name (A to Z)'}</option>
-                  <option value="price-low">{language === 'gu' ? 'કિંમત (ઓછી થી વધુ)' : 'Price: Low to High'}</option>
-                  <option value="price-high">{language === 'gu' ? 'કિંમત (વધુ થી ઓછી)' : 'Price: High to Low'}</option>
+                  <option value="featured">{t('products.sortFeatured', 'Featured First')}</option>
+                  <option value="name-asc">{t('products.sortNameAsc', 'Name (A-Z)')}</option>
+                  <option value="price-low">{t('products.sortPriceLow', 'Price: Low to High')}</option>
+                  <option value="price-high">{t('products.sortPriceHigh', 'Price: High to Low')}</option>
                 </select>
               </div>
             </div>
@@ -271,7 +271,7 @@ export default function OurProducts({ addToCart, searchTerm, setSearchTerm }) {
           <LayoutGroup id="our-products-forms">
           <div style={{ display: 'flex', alignItems: 'center', gap: '6px', overflowX: 'auto', paddingBottom: '2px' }}>
             <span style={{ fontSize: '0.78rem', fontWeight: '700', color: 'var(--text-medium)', textTransform: 'uppercase', whiteSpace: 'nowrap' }}>
-              {language === 'gu' ? 'સ્વરૂપ:' : 'Form:'}
+              {t('products.formLabel', 'Form:')}
             </span>
             {formsList.map((form) => {
               const isSelected = selectedForm === form;
@@ -303,7 +303,7 @@ export default function OurProducts({ addToCart, searchTerm, setSearchTerm }) {
                       aria-hidden="true"
                     />
                   )}
-                  {form === 'All' ? (language === 'gu' ? 'તમામ' : language === 'hi' ? 'सभी' : 'All Forms') : form}
+                  {form === 'All' ? t('products.allForms', 'All Forms') : t(`products.forms.${form.toLowerCase()}`, form)}
                 </button>
               );
             })}
@@ -329,7 +329,7 @@ export default function OurProducts({ addToCart, searchTerm, setSearchTerm }) {
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.82rem', color: 'var(--text-medium)' }}>
-            <span>{language === 'gu' ? 'પ્રતિ પેજ:' : 'Per page:'}</span>
+            <span>{t('products.perPageLabel', 'Per page:')}</span>
             <select
               value={pageSize}
               onChange={(e) => setPageSize(Number(e.target.value))}

@@ -424,7 +424,10 @@
     "Overdue": "Overdue",
     "Pending Verification": "Pending Verification",
     "Cleared": "Cleared",
-    "Rejected": "Rejected"
+    "Rejected": "Rejected",
+    "Pending": "Pending",
+    "In Clearing": "In Clearing",
+    "Bounced": "Bounced"
   },
   "categoriesList": {
     "Pharma Products": "Pharma Products",
@@ -543,6 +546,64 @@
     "switchLanguagePrefix": "Switch Language:",
     "footerNavigate": "Navigate with ↑ ↓ • Select with ↵",
     "footerClose": "Close"
+  },
+  "errors": {
+    "server": {
+      "invalidCredentials": "Invalid credentials or verification code.",
+      "unauthorized": "Session expired or unauthorized. Please sign in again.",
+      "forbidden": "You do not have permission to perform this action.",
+      "alreadyExists": "This record already exists.",
+      "notFound": "Requested record was not found.",
+      "insufficientStock": "Insufficient stock available.",
+      "network": "Network error. Please check your connection and try again.",
+      "rateLimit": "Too many requests. Please wait a moment and try again.",
+      "validation": "Please check all required fields and try again.",
+      "internal": "Server error occurred. Please try again shortly."
+    }
+  },
+  "header": {
+    "logoAriaLabel": "Niyansh Pharma Home",
+    "logoAlt": "Niyansh Pharma Wholesale Distribution Logo"
+  },
+  "floatingWidget": {
+    "ariaLabel": "Open B2B Quick Order & WhatsApp Desk",
+    "title": "Quick Wholesale Order / WhatsApp"
+  },
+  "services": {
+    "contractManufacturing": "Manufacturing",
+    "distributionSupply": "Business With Us",
+    "thirdPartyManufacturing": "Supplier Registration"
+  },
+  "hero": {
+    "browseBrandTitle": "Browse medicines manufactured by {{brand}}"
+  },
+  "cart": {
+    "fullName": "Full Name",
+    "phone": "Phone Number",
+    "email": "Email Address"
+  },
+  "statuses": {
+    "order": {
+      "all": "All",
+      "booked": "Booked",
+      "confirmed": "Confirmed",
+      "dispatched": "Dispatched",
+      "delivered": "Delivered"
+    },
+    "payment": {
+      "all": "All",
+      "pending": "Pending",
+      "overdue": "Overdue",
+      "paid": "Paid"
+    }
+  },
+  "categories": {
+    "Biosimilars & Critical Care": "Biosimilars & Critical Care",
+    "Formulations & Cosmeceuticals": "Formulations & Cosmeceuticals",
+    "Hospital Care & Generics": "Hospital Care & Generics",
+    "IV Fluids & Antibiotics": "IV Fluids & Antibiotics",
+    "NDDS & Pain Management": "NDDS & Pain Management",
+    "Pain Management & Anesthesia": "Pain Management & Anesthesia"
   },
   "errors": {
     "server": {

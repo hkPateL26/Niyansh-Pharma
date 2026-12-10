@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useLanguage } from '../context/LanguageContext';
+import { translateServerMessage } from '../utils/i18nErrors';
 import {
   Image as ImageIcon,
   Plus,
@@ -572,11 +573,11 @@ export default function AdminHeroSliderManager({ token, showToast }) {
   const extractSlideFromImage = async (slideId, imageSource, { silentSuccess = false } = {}) => {
     const authToken = getAuthToken();
     if (!authToken) {
-      notify('Admin session token missing. Please sign in again to run AI extraction.', 'error');
+      notify(t('admin.heroSlider.tokenMissingAi', 'Admin session token missing. Please sign in again to run AI extraction.'), 'error');
       return false;
     }
     if (!imageSource || !String(imageSource).trim()) {
-      notify('Upload or select an image first before extracting content.', 'error');
+      notify(t('admin.heroSlider.uploadFirstAi', 'Upload or select an image first before extracting content.'), 'error');
       return false;
     }
 
@@ -603,9 +604,9 @@ export default function AdminHeroSliderManager({ token, showToast }) {
         if (!silentSuccess) {
           const fallbackErr =
             res.status === 404
-              ? 'Backend AI extraction endpoint not active on current API server (HTTP 404). Make sure GoDaddy MySQL backend is updated.'
-              : 'Could not auto-extract text from image. You can still type details manually.';
-          notify(data.message || fallbackErr, 'error');
+              ? t('admin.heroSlider.errEndpoint404', 'Backend AI extraction endpoint not active on current API server (HTTP 404). Make sure GoDaddy MySQL backend is updated.')
+              : t('admin.heroSlider.errExtractGeneric', 'Could not auto-extract text from image. You can still type details manually.');
+          notify(translateServerMessage(t, data.message, 'admin.heroSlider.errExtractGeneric', fallbackErr), 'error');
         }
         return false;
       }
@@ -638,14 +639,14 @@ export default function AdminHeroSliderManager({ token, showToast }) {
       if (!silentSuccess) {
         notify(
           ex.linkedProductName
-            ? `Auto-extracted poster & linked catalog product "${ex.linkedProductName}"! Review or edit below, then click "Save & Publish Live".`
-            : 'Auto-extracted poster content & benefits! You can edit or link a product manually below.'
+            ? t('admin.heroSlider.aiMatchedLinked', 'Auto-extracted poster & linked catalog product "{{name}}"! Review or edit below, then click "Save & Publish Live".', { name: ex.linkedProductName })
+            : t('admin.heroSlider.aiExtractedSuccess', 'Auto-extracted poster content & benefits! You can edit or link a product manually below.')
         );
       }
       return true;
     } catch (err) {
       if (!silentSuccess) {
-        notify(`AI extraction error: ${err.message}`, 'error');
+        notify(t('admin.heroSlider.aiExtractError', 'AI extraction error: {{msg}}', { msg: translateServerMessage(t, err.message, 'errors.server.network', err.message) }), 'error');
       }
       return false;
     } finally {
@@ -658,7 +659,7 @@ export default function AdminHeroSliderManager({ token, showToast }) {
       (s) => s && s.image && (!String(s.title || '').trim() || !String(s.subtitle || '').trim())
     );
     if (targets.length === 0) {
-      notify('All slides already have headlines and descriptions.');
+      notify(t('admin.heroSlider.allSlidesFilled', 'All slides already have headlines and descriptions.'));
       return;
     }
     setIsBulkExtracting(true);
@@ -669,9 +670,9 @@ export default function AdminHeroSliderManager({ token, showToast }) {
     }
     setIsBulkExtracting(false);
     if (updatedCount > 0) {
-      notify(`Auto-extracted content for ${updatedCount} slide${updatedCount > 1 ? 's' : ''}! Review & click "Save & Publish Live".`);
+      notify(t('admin.heroSlider.bulkExtractedCount', 'Auto-extracted content for {{count}} slide(s)! Review & click "Save & Publish Live".', { count: updatedCount }));
     } else {
-      notify('Could not extract text automatically. Please verify AI key or edit fields manually.', 'error');
+      notify(t('admin.heroSlider.extractFailedManual', 'Could not extract text automatically. Please verify AI key or edit fields manually.'), 'error');
     }
   };
 
@@ -717,18 +718,18 @@ export default function AdminHeroSliderManager({ token, showToast }) {
     setHasUnsavedChanges(true);
     setProductPickerSlideId(null);
     setProductQuery('');
-    notify(`Linked "${cleanName}" to slide! Click "Save & Publish Live" when ready.`);
+    notify(t('admin.heroSlider.linkedProductToast', 'Linked "{{name}}" to slide! Click "Save & Publish Live" when ready.', { name: cleanName }));
   };
 
   const handleSaveGeminiKey = async () => {
     const cleanKey = geminiKeyInput.trim();
     if (cleanKey.length < 12) {
-      notify('Please paste a valid Gemini API key.', 'error');
+      notify(t('admin.heroSlider.pasteGeminiKey', 'Please paste a valid Gemini API key.'), 'error');
       return;
     }
     const authToken = getAuthToken();
     if (!authToken) {
-      notify('Admin session token missing. Please log in again.', 'error');
+      notify(t('admin.heroSlider.tokenMissingRelogin', 'Admin session token missing. Please log in again.'), 'error');
       return;
     }
     setSavingKey(true);
@@ -751,12 +752,12 @@ export default function AdminHeroSliderManager({ token, showToast }) {
         });
         setGeminiKeyInput('');
         setShowKeyConfig(false);
-        notify(data.message || 'Gemini Vision API key saved! Click "Auto-Extract Content from Photo" now.');
+        notify(translateServerMessage(t, data.message, 'admin.heroSlider.geminiKeySaved', 'Gemini Vision API key saved! Click "Auto-Extract Content from Photo" now.'));
       } else {
-        notify(data.message || `Could not save API key (HTTP ${res.status}). Ensure GoDaddy MySQL backend is running.`, 'error');
+        notify(translateServerMessage(t, data.message, 'admin.heroSlider.geminiKeySaveErr', 'Could not save API key (HTTP {{status}}). Ensure GoDaddy MySQL backend is running.', { status: res.status }), 'error');
       }
     } catch (err) {
-      notify(`Failed to save API key: ${err.message}`, 'error');
+      notify(t('admin.heroSlider.failedSaveApiKey', 'Failed to save API key: {{msg}}', { msg: translateServerMessage(t, err.message, 'errors.server.network', err.message) }), 'error');
     } finally {
       setSavingKey(false);
     }
@@ -765,7 +766,7 @@ export default function AdminHeroSliderManager({ token, showToast }) {
   const handleFitSlideToHeroBox = async (slideId, imageSrc) => {
     if (!imageSrc) return;
     setFittingMap((prev) => ({ ...prev, [slideId]: true }));
-    notify('Re-generating full 16:9 Home Hero Box banner with content preserved...');
+    notify(t('admin.heroSlider.regen16x9Notice', 'Re-generating full 16:9 Home Hero Box banner with content preserved...'));
     try {
       const { dataUrl, method, aiError } = await generateHeroBoxImageSmart(imageSrc, {
         authToken: getAuthToken(),
@@ -773,16 +774,16 @@ export default function AdminHeroSliderManager({ token, showToast }) {
       });
       updateSlide(slideId, { image: dataUrl, fitMode: 'cover' });
       if (method === 'ai-outpaint') {
-        notify('AI Outpainted & re-generated a seamless full 16:9 Hero Box image! Click "Save & Publish Live".');
+        notify(t('admin.heroSlider.aiOutpaintRegenDone', 'AI Outpainted & re-generated a seamless full 16:9 Hero Box image! Click "Save & Publish Live".'));
       } else {
         notify(
           aiError
-            ? `Cleaned sidebars & fitted 16:9 Studio Gradient (AI note: ${aiError}). Click "Save & Publish Live".`
-            : 'Re-generated clean 16:9 Home Hero Box banner! Click "Save & Publish Live" to update.'
+            ? t('admin.heroSlider.cleanedSidebarsAiNote', 'Cleaned sidebars & fitted 16:9 Studio Gradient (AI note: {{note}}). Click "Save & Publish Live".', { note: aiError })
+            : t('admin.heroSlider.cleaned16x9Done', 'Re-generated clean 16:9 Home Hero Box banner! Click "Save & Publish Live" to update.')
         );
       }
     } catch (err) {
-      notify(err.message || 'Could not re-compose image (CORS restricted remote URL — upload image directly instead).', 'error');
+      notify(translateServerMessage(t, err.message, 'admin.heroSlider.errRecomposeCors', 'Could not re-compose image (CORS restricted remote URL — upload image directly instead).'), 'error');
     } finally {
       setFittingMap((prev) => ({ ...prev, [slideId]: false }));
     }
@@ -818,11 +819,11 @@ export default function AdminHeroSliderManager({ token, showToast }) {
       setHasUnsavedChanges(true);
       notify(
         aiCount > 0
-          ? `AI regenerated ${aiCount} & fitted ${converted} slide${converted > 1 ? 's' : ''} cleanly to 16:9 Home Hero Box! Click "Save & Publish Live".`
-          : `Re-generated ${converted} slide${converted > 1 ? 's' : ''} in exact 16:9 Home Hero Box dimensions! Click "Save & Publish Live".`
+          ? t('admin.heroSlider.bulkAiFitDone', 'AI regenerated {{aiCount}} & fitted {{converted}} slide(s) cleanly to 16:9 Home Hero Box! Click "Save & Publish Live".', { aiCount, converted })
+          : t('admin.heroSlider.bulkLocalFitDone', 'Re-generated {{converted}} slide(s) in exact 16:9 Home Hero Box dimensions! Click "Save & Publish Live".', { converted })
       );
     } else {
-      notify('Could not convert external image URLs due to browser CORS.', 'error');
+      notify(t('admin.heroSlider.corsExternalErr', 'Could not convert external image URLs due to browser CORS.'), 'error');
     }
     setIsBulkFitting(false);
   };
@@ -832,7 +833,7 @@ export default function AdminHeroSliderManager({ token, showToast }) {
     e.target.value = '';
     if (!file) return;
     if (!file.type.startsWith('image/')) {
-      notify('Please upload a valid JPG, PNG, or WEBP image', 'error');
+      notify(t('admin.heroSlider.invalidImageFile', 'Please upload a valid JPG, PNG, or WEBP image'), 'error');
       return;
     }
     const newSlideId = `slide-${Date.now()}`;
@@ -865,7 +866,7 @@ export default function AdminHeroSliderManager({ token, showToast }) {
       ]);
       setHasUnsavedChanges(true);
       setFittingMap((prev) => ({ ...prev, [newSlideId]: true }));
-      notify('Generating seamless 16:9 Hero Box banner & extracting poster text...');
+      notify(t('admin.heroSlider.generatingBannerExtract', 'Generating seamless 16:9 Hero Box banner & extracting poster text...'));
 
       const [smartResult] = await Promise.all([
         generateHeroBoxImageSmart(file, { authToken: getAuthToken() }).catch(() => null),
@@ -875,11 +876,11 @@ export default function AdminHeroSliderManager({ token, showToast }) {
       if (smartResult?.dataUrl) {
         updateSlide(newSlideId, { image: smartResult.dataUrl, fitMode: 'cover' });
         if (smartResult.method === 'ai-outpaint') {
-          notify('AI Outpainted a brand-new 16:9 Hero Box banner keeping all inner content intact!');
+          notify(t('admin.heroSlider.aiOutpaintCreated', 'AI Outpainted a brand-new 16:9 Hero Box banner keeping all inner content intact!'));
         }
       }
     } catch (err) {
-      notify(err.message || 'Could not process image', 'error');
+      notify(translateServerMessage(t, err.message, 'admin.heroSlider.errProcessImage', 'Could not process image'), 'error');
     } finally {
       setFittingMap((prev) => ({ ...prev, [newSlideId]: false }));
     }
@@ -912,7 +913,7 @@ export default function AdminHeroSliderManager({ token, showToast }) {
     e.target.value = '';
     if (!file) return;
     if (!file.type.startsWith('image/')) {
-      notify('Please upload a valid JPG, PNG, or WEBP image', 'error');
+      notify(t('admin.heroSlider.invalidImageFile', 'Please upload a valid JPG, PNG, or WEBP image'), 'error');
       return;
     }
     setFittingMap((prev) => ({ ...prev, [id]: true }));
@@ -922,7 +923,7 @@ export default function AdminHeroSliderManager({ token, showToast }) {
         compressImageForAi(file)
       ]);
       updateSlide(id, { image: instantCanvasUrl, fitMode: 'cover' });
-      notify('Generating seamless 16:9 Hero Box image & reading poster...');
+      notify(t('admin.heroSlider.generatingBannerReading', 'Generating seamless 16:9 Hero Box image & reading poster...'));
 
       const [smartResult] = await Promise.all([
         generateHeroBoxImageSmart(file, { authToken: getAuthToken() }).catch(() => null),
@@ -932,11 +933,11 @@ export default function AdminHeroSliderManager({ token, showToast }) {
       if (smartResult?.dataUrl) {
         updateSlide(id, { image: smartResult.dataUrl, fitMode: 'cover' });
         if (smartResult.method === 'ai-outpaint') {
-          notify('AI Outpainted a brand-new 16:9 Hero Box banner with inner content preserved!');
+          notify(t('admin.heroSlider.aiOutpaintPreserved', 'AI Outpainted a brand-new 16:9 Hero Box banner with inner content preserved!'));
         }
       }
     } catch (err) {
-      notify(err.message || 'Could not process image', 'error');
+      notify(translateServerMessage(t, err.message, 'admin.heroSlider.errProcessImage', 'Could not process image'), 'error');
     } finally {
       setFittingMap((prev) => ({ ...prev, [id]: false }));
     }
@@ -946,7 +947,7 @@ export default function AdminHeroSliderManager({ token, showToast }) {
     const validSlides = slides.filter((s) => s.image && s.image.trim().length > 0);
     const authToken = getAuthToken();
     if (!authToken) {
-      notify('Admin session token missing. Please sign out and log in again.', 'error');
+      notify(t('admin.heroSlider.tokenMissingSave', 'Admin session token missing. Please sign out and log in again.'), 'error');
       return;
     }
     setSaving(true);
@@ -979,12 +980,12 @@ export default function AdminHeroSliderManager({ token, showToast }) {
         }
         setHasUnsavedChanges(false);
         broadcastLiveEvent(SYNC_EVENTS.SETTINGS_UPDATED, { source: 'hero-slider' });
-        notify('Hero Slider saved and published live!');
+        notify(t('admin.heroSlider.savedPublished', 'Hero Slider saved and published live!'));
       } else {
-        notify(data.message || `Failed to save Hero Slider (HTTP ${res.status})`, 'error');
+        notify(translateServerMessage(t, data.message, 'admin.heroSlider.errSaveHttp', 'Failed to save Hero Slider (HTTP {{status}})', { status: res.status }), 'error');
       }
     } catch (err) {
-      notify('Network error while saving slides: ' + err.message, 'error');
+      notify(t('admin.heroSlider.errSaveNetwork', 'Network error while saving slides: {{msg}}', { msg: translateServerMessage(t, err.message, 'errors.server.network', err.message) }), 'error');
     } finally {
       setSaving(false);
     }
@@ -993,7 +994,7 @@ export default function AdminHeroSliderManager({ token, showToast }) {
   const handleResetDefaults = () => {
     setSlides(DEFAULT_SLIDES);
     setHasUnsavedChanges(true);
-    notify('Default banners restored in editor. Click "Save & Publish Live" to apply.');
+    notify(t('admin.heroSlider.defaultsRestored', 'Default banners restored in editor. Click "Save & Publish Live" to apply.'));
   };
 
   return (
@@ -1003,14 +1004,14 @@ export default function AdminHeroSliderManager({ token, showToast }) {
         <div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap', marginBottom: '6px' }}>
             <h2 style={{ fontSize: '1.55rem', color: 'var(--primary-blue)', margin: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <ImageIcon size={24} /> Home Hero Slider Manager
+              <ImageIcon size={24} /> {t('admin.heroSlider.heading', 'Home Hero Slider Manager')}
             </h2>
             <span style={{ fontSize: '0.74rem', backgroundColor: '#dcfce7', color: '#15803d', border: '1px solid #bbf7d0', padding: '3px 10px', borderRadius: '12px', fontWeight: '700' }}>
-              Auto-Generate 16:9 Hero Box
+              {t('admin.heroSlider.autoGenBadge', 'Auto-Generate 16:9 Hero Box')}
             </span>
           </div>
           <p style={{ color: 'var(--text-medium)', fontSize: '0.88rem', margin: 0, maxWidth: '720px' }}>
-            Upload any pharma poster (square, portrait, or wide). It automatically generates a seamless <strong>1280&times;720 (16:9)</strong> Home Hero Box banner with zero ugly sidebars and reads text via AI Vision.
+            {t('admin.heroSlider.subtitleDesc', 'Upload any pharma poster (square, portrait, or wide). It automatically generates a seamless 1280×720 (16:9) Home Hero Box banner with zero ugly sidebars and reads text via AI Vision.')}
           </p>
         </div>
 
@@ -1031,7 +1032,7 @@ export default function AdminHeroSliderManager({ token, showToast }) {
             title={t('admin.heroSlider.apiKeyTitle', 'Configure Gemini Vision API Key for AI poster text extraction')}
           >
             <KeyRound size={15} />
-            <span>{aiConfig.geminiConfigured ? 'AI Key' : 'Set AI Key'}</span>
+            <span>{aiConfig.geminiConfigured ? t('admin.heroSlider.aiKeyBtn', 'AI Key') : t('admin.heroSlider.setAiKeyBtn', 'Set AI Key')}</span>
           </button>
           {slides.length > 0 && (
             <button
@@ -1051,7 +1052,7 @@ export default function AdminHeroSliderManager({ token, showToast }) {
               title={t('admin.heroSlider.regenAllTitle', 'Re-generate all existing slides into exact 16:9 (1280x720) Home Hero Box fit')}
             >
               {isBulkFitting ? <RefreshCw size={15} className="animate-spin" /> : <Maximize2 size={15} />}
-              <span>{isBulkFitting ? 'Fitting...' : 'Fit All to 16:9 Box'}</span>
+              <span>{isBulkFitting ? t('admin.heroSlider.fittingBtn', 'Fitting...') : t('admin.heroSlider.fitAllBtn', 'Fit All to 16:9 Box')}</span>
             </button>
           )}
           {slides.some((s) => s.image && (!String(s.title || '').trim() || !String(s.subtitle || '').trim())) && (
@@ -1074,23 +1075,25 @@ export default function AdminHeroSliderManager({ token, showToast }) {
               {isBulkExtracting ? <RefreshCw size={15} className="animate-spin" /> : <Sparkles size={15} />}
               <span>
                 {isBulkExtracting
-                  ? 'AI Extracting...'
-                  : `Auto-Fill Blank Slides (${slides.filter((s) => s.image && (!String(s.title || '').trim() || !String(s.subtitle || '').trim())).length})`}
+                  ? t('admin.heroSlider.aiExtractingBtn', 'AI Extracting...')
+                  : t('admin.heroSlider.autoFillBlankBtn', 'Auto-Fill Blank Slides ({{count}})', {
+                      count: slides.filter((s) => s.image && (!String(s.title || '').trim() || !String(s.subtitle || '').trim())).length,
+                    })}
               </span>
             </button>
           )}
           <button type="button" onClick={handleResetDefaults} className="btn btn-outline btn-sm" style={{ padding: '9px 14px', borderRadius: '10px', gap: '6px' }}>
-            <RotateCcw size={15} /> Reset Defaults
+            <RotateCcw size={15} /> {t('admin.heroSlider.resetDefaultsBtn', 'Reset Defaults')}
           </button>
           <label
             className="btn btn-outline btn-sm"
             style={{ padding: '9px 14px', borderRadius: '10px', gap: '6px', borderColor: '#059669', color: '#059669', cursor: 'pointer', margin: 0 }}
           >
-            <Upload size={15} /> Upload Photo Slide
+            <Upload size={15} /> {t('admin.heroSlider.uploadPhotoSlideBtn', 'Upload Photo Slide')}
             <input type="file" accept="image/*" onChange={handleUploadAndAddSlide} style={{ display: 'none' }} />
           </label>
           <button type="button" onClick={handleAddSlide} className="btn btn-outline btn-sm" style={{ padding: '9px 14px', borderRadius: '10px', gap: '6px', borderColor: 'var(--primary-blue)', color: 'var(--primary-blue)' }}>
-            <Plus size={16} /> Add Slide
+            <Plus size={16} /> {t('admin.heroSlider.addSlideBtn', 'Add Slide')}
           </button>
           <button
             type="button"
@@ -1106,7 +1109,12 @@ export default function AdminHeroSliderManager({ token, showToast }) {
               boxShadow: hasUnsavedChanges ? '0 0 0 3px rgba(34, 197, 94, 0.35)' : undefined
             }}
           >
-            <Save size={16} /> {saving ? 'Publishing...' : (hasUnsavedChanges ? 'Save & Publish Live *' : 'Save & Publish Live')}
+            <Save size={16} />{' '}
+            {saving
+              ? t('admin.heroSlider.publishingBtn', 'Publishing...')
+              : hasUnsavedChanges
+              ? t('admin.heroSlider.savePublishDirtyBtn', 'Save & Publish Live *')
+              : t('admin.heroSlider.savePublishBtn', 'Save & Publish Live')}
           </button>
         </div>
       </div>
@@ -1128,12 +1136,15 @@ export default function AdminHeroSliderManager({ token, showToast }) {
         >
           <div style={{ flex: '1 1 280px', minWidth: 0 }}>
             <div style={{ fontSize: '0.84rem', fontWeight: '800', color: 'var(--primary-blue)', display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <KeyRound size={15} /> Gemini Vision API Key (Live Server Extraction)
+              <KeyRound size={15} /> {t('admin.heroSlider.geminiKeyBoxTitle', 'Gemini Vision API Key (Live Server Extraction)')}
             </div>
             <div style={{ fontSize: '0.76rem', color: 'var(--text-medium)', marginTop: '2px' }}>
               {aiConfig.geminiConfigured
-                ? `Active key (${aiConfig.source}${aiConfig.maskedKey ? `: ${aiConfig.maskedKey}` : ''}). Paste a new key only if you want to rotate it.`
-                : 'Live backend needs a Gemini API key saved once in MySQL / .env so Auto-Extract works in production.'}
+                ? t('admin.heroSlider.geminiKeyActiveHint', 'Active key ({{source}}{{masked}}). Paste a new key only if you want to rotate it.', {
+                    source: aiConfig.source,
+                    masked: aiConfig.maskedKey ? `: ${aiConfig.maskedKey}` : '',
+                  })
+                : t('admin.heroSlider.geminiKeyMissingHint', 'Live backend needs a Gemini API key saved once in MySQL / .env so Auto-Extract works in production.')}
             </div>
           </div>
           <div style={{ display: 'flex', gap: '8px', flex: '1 1 320px', maxWidth: '460px' }}>
@@ -1162,7 +1173,7 @@ export default function AdminHeroSliderManager({ token, showToast }) {
               className="btn btn-primary btn-sm"
               style={{ borderRadius: '8px', padding: '8px 14px', whiteSpace: 'nowrap' }}
             >
-              {savingKey ? 'Saving...' : 'Save AI Key'}
+              {savingKey ? t('admin.heroSlider.savingKeyBtn', 'Saving...') : t('admin.heroSlider.saveAiKeyBtn', 'Save AI Key')}
             </button>
           </div>
         </div>
@@ -1191,17 +1202,17 @@ export default function AdminHeroSliderManager({ token, showToast }) {
 
       {loading ? (
         <div className="card" style={{ padding: '40px', textAlign: 'center', color: 'var(--text-light)' }}>
-          Loading Hero Slider settings...
+          {t('admin.heroSlider.loadingSettings', 'Loading Hero Slider settings...')}
         </div>
       ) : slides.length === 0 ? (
         <div className="card" style={{ padding: '42px 20px', textAlign: 'center' }}>
           <ImageIcon size={40} style={{ color: 'var(--text-light)', marginBottom: '10px' }} />
           <h3 style={{ margin: '0 0 6px', color: 'var(--text-dark)' }}>{t('admin.heroSlider.noSlides', 'No Custom Slides Configured')}</h3>
           <p style={{ margin: '0 0 16px', color: 'var(--text-medium)', fontSize: '0.88rem' }}>
-            Click &quot;Add Slide&quot; to upload your first custom hero photo, then save.
+            {t('admin.heroSlider.noSlidesHint', 'Click "Add Slide" to upload your first custom hero photo, then save.')}
           </p>
           <button type="button" onClick={handleAddSlide} className="btn btn-primary btn-sm">
-            <Plus size={16} /> Add First Slide
+            <Plus size={16} /> {t('admin.heroSlider.addFirstSlideBtn', 'Add First Slide')}
           </button>
         </div>
       ) : (
@@ -1220,10 +1231,10 @@ export default function AdminHeroSliderManager({ token, showToast }) {
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px', paddingBottom: '12px', marginBottom: '14px', borderBottom: '1px solid var(--border-light)' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                   <span style={{ padding: '3px 10px', borderRadius: '6px', backgroundColor: 'var(--bg-surface-alt)', border: '1px solid var(--border-light)', color: 'var(--primary-blue)', fontSize: '0.76rem', fontWeight: '700', fontFamily: 'var(--font-family-mono)' }}>
-                    Slide #{index + 1}
+                    {t('admin.heroSlider.slideNumber', 'Slide #{{num}}', { num: index + 1 })}
                   </span>
                   <span style={{ fontSize: '0.78rem', fontWeight: '700', color: slide.enabled ? '#059669' : 'var(--text-light)' }}>
-                    {slide.enabled ? '● Active on Home' : '○ Hidden'}
+                    {slide.enabled ? t('admin.heroSlider.activeOnHome', '● Active on Home') : t('admin.heroSlider.hiddenStatus', '○ Hidden')}
                   </span>
                 </div>
 
@@ -1253,7 +1264,7 @@ export default function AdminHeroSliderManager({ token, showToast }) {
                     style={{ padding: '6px 10px', borderRadius: '8px', border: '1px solid var(--border-light)', background: 'var(--bg-surface-alt)', color: 'var(--text-dark)', display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '0.76rem', fontWeight: '700' }}
                   >
                     {slide.enabled ? <Eye size={14} /> : <EyeOff size={14} />}
-                    <span>{slide.enabled ? 'Visible' : 'Hidden'}</span>
+                    <span>{slide.enabled ? t('admin.heroSlider.visibleLabel', 'Visible') : t('admin.heroSlider.hiddenLabel', 'Hidden')}</span>
                   </button>
                   <button
                     type="button"
@@ -1390,7 +1401,7 @@ export default function AdminHeroSliderManager({ token, showToast }) {
                         fontWeight: '600'
                       }}
                     >
-                      <option value="cover">16:9 Hero Box (Full Fit)</option>
+                      <option value="cover">{t('admin.heroSlider.heroBoxFullFit', '16:9 Hero Box (Full Fit)')}</option>
                       <option value="fit">{t('admin.heroSlider.autoFit', 'Auto-Fit (No Crop)')}</option>
                     </select>
                   </div>
@@ -1417,7 +1428,7 @@ export default function AdminHeroSliderManager({ token, showToast }) {
                       }}
                     >
                       {extractingMap[slide.id] ? <RefreshCw size={15} className="animate-spin" /> : <Sparkles size={15} />}
-                      <span>{extractingMap[slide.id] ? 'Reading Poster...' : '✨ Auto-Extract Text'}</span>
+                      <span>{extractingMap[slide.id] ? t('admin.heroSlider.readingPoster', 'Reading Poster...') : t('admin.heroSlider.autoExtractText', '✨ Auto-Extract Text')}</span>
                     </button>
 
                     <button
@@ -1442,7 +1453,7 @@ export default function AdminHeroSliderManager({ token, showToast }) {
                       }}
                     >
                       {fittingMap[slide.id] ? <RefreshCw size={14} className="animate-spin" /> : <Maximize2 size={14} />}
-                      <span>{fittingMap[slide.id] ? 'Generating...' : '✨ AI 16:9 Box'}</span>
+                      <span>{fittingMap[slide.id] ? t('admin.heroSlider.generatingBtn', 'Generating...') : t('admin.heroSlider.ai16x9BoxBtn', '✨ AI 16:9 Box')}</span>
                     </button>
                   </div>
                 </div>
@@ -1451,19 +1462,19 @@ export default function AdminHeroSliderManager({ token, showToast }) {
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', minWidth: 0 }}>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
                     <label style={{ fontSize: '0.78rem', fontWeight: '700', color: 'var(--text-medium)' }}>
-                      Image URL or Uploaded Data <span className="required-star">*</span>
+                      {t('admin.heroSlider.imageUrlLabel', 'Image URL or Uploaded Data')} <span className="required-star">*</span>
                     </label>
                     <input
                       type="text"
                       className="no-uppercase"
                       data-no-uppercase="true"
-                      value={slide.image?.startsWith('data:') ? '[Uploaded Custom Image]' : (slide.image || '')}
+                      value={slide.image?.startsWith('data:') ? t('admin.heroSlider.uploadedCustomImage', '[Uploaded Custom Image]') : (slide.image || '')}
                       onChange={(e) => {
-                        if (!e.target.value.startsWith('[Uploaded')) {
+                        if (!e.target.value.startsWith('[Uploaded') && e.target.value !== t('admin.heroSlider.uploadedCustomImage', '[Uploaded Custom Image]')) {
                           updateSlide(slide.id, { image: e.target.value });
                         }
                       }}
-                      placeholder="/banners/hero-banner-2.jpg or https://..."
+                      placeholder={t('admin.heroSlider.imageUrlPlaceholder', '/banners/hero-banner-2.jpg or https://...')}
                       style={{ padding: '8px 10px', borderRadius: '8px', border: '1px solid var(--border-medium)', backgroundColor: 'var(--bg-input)', color: 'var(--text-dark)', fontSize: '0.84rem' }}
                     />
                   </div>
@@ -1471,7 +1482,7 @@ export default function AdminHeroSliderManager({ token, showToast }) {
                   <div className="np-responsive-2col" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
                       <label style={{ fontSize: '0.78rem', fontWeight: '700', color: 'var(--text-medium)' }}>
-                        Badge Pill (Optional)
+                        {t('admin.heroSlider.badgePillLabel', 'Badge Pill (Optional)')}
                       </label>
                       <input
                         type="text"
@@ -1479,13 +1490,13 @@ export default function AdminHeroSliderManager({ token, showToast }) {
                         data-no-uppercase="true"
                         value={slide.badge || ''}
                         onChange={(e) => updateSlide(slide.id, { badge: e.target.value })}
-                        placeholder="E.g., NEW LAUNCH"
+                        placeholder={t('admin.heroSlider.badgePillPlaceholder', 'E.g., NEW LAUNCH')}
                         style={{ padding: '8px 10px', borderRadius: '8px', border: '1px solid var(--border-medium)', backgroundColor: 'var(--bg-input)', color: 'var(--text-dark)', fontSize: '0.84rem' }}
                       />
                     </div>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
                       <label style={{ fontSize: '0.78rem', fontWeight: '700', color: 'var(--text-medium)' }}>
-                        Headline (Optional)
+                        {t('admin.heroSlider.headlineLabel', 'Headline (Optional)')}
                       </label>
                       <input
                         type="text"
@@ -1493,7 +1504,7 @@ export default function AdminHeroSliderManager({ token, showToast }) {
                         data-no-uppercase="true"
                         value={slide.title || ''}
                         onChange={(e) => updateSlide(slide.id, { title: e.target.value })}
-                        placeholder="Leave blank for pure image banner"
+                        placeholder={t('admin.heroSlider.headlinePlaceholder', 'Leave blank for pure image banner')}
                         style={{ padding: '8px 10px', borderRadius: '8px', border: '1px solid var(--border-medium)', backgroundColor: 'var(--bg-input)', color: 'var(--text-dark)', fontSize: '0.84rem' }}
                       />
                     </div>
@@ -1501,7 +1512,7 @@ export default function AdminHeroSliderManager({ token, showToast }) {
 
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
                     <label style={{ fontSize: '0.78rem', fontWeight: '700', color: 'var(--text-medium)' }}>
-                      Subtitle (Optional)
+                      {t('admin.heroSlider.subtitleLabel', 'Subtitle (Optional)')}
                     </label>
                     <input
                       type="text"
@@ -1509,7 +1520,7 @@ export default function AdminHeroSliderManager({ token, showToast }) {
                       data-no-uppercase="true"
                       value={slide.subtitle || ''}
                       onChange={(e) => updateSlide(slide.id, { subtitle: e.target.value })}
-                      placeholder="Short description..."
+                      placeholder={t('admin.heroSlider.subtitlePlaceholder', 'Short description...')}
                       style={{ padding: '8px 10px', borderRadius: '8px', border: '1px solid var(--border-medium)', backgroundColor: 'var(--bg-input)', color: 'var(--text-dark)', fontSize: '0.84rem' }}
                     />
                   </div>
@@ -1517,7 +1528,7 @@ export default function AdminHeroSliderManager({ token, showToast }) {
                   <div className="np-responsive-2col" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
                       <label style={{ fontSize: '0.78rem', fontWeight: '700', color: 'var(--text-medium)' }}>
-                        Button Text (Optional)
+                        {t('admin.heroSlider.buttonTextLabel', 'Button Text (Optional)')}
                       </label>
                       <input
                         type="text"
@@ -1525,13 +1536,13 @@ export default function AdminHeroSliderManager({ token, showToast }) {
                         data-no-uppercase="true"
                         value={slide.ctaText || ''}
                         onChange={(e) => updateSlide(slide.id, { ctaText: e.target.value })}
-                        placeholder="E.g., Order Now"
+                        placeholder={t('admin.heroSlider.buttonTextPlaceholder', 'E.g., Order Now')}
                         style={{ padding: '8px 10px', borderRadius: '8px', border: '1px solid var(--border-medium)', backgroundColor: 'var(--bg-input)', color: 'var(--text-dark)', fontSize: '0.84rem' }}
                       />
                     </div>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
                       <label style={{ fontSize: '0.78rem', fontWeight: '700', color: 'var(--text-medium)' }}>
-                        Button Link
+                        {t('admin.heroSlider.buttonLinkLabel', 'Button Link')}
                       </label>
                       <input
                         type="text"
@@ -1539,7 +1550,7 @@ export default function AdminHeroSliderManager({ token, showToast }) {
                         data-no-uppercase="true"
                         value={slide.ctaLink || ''}
                         onChange={(e) => updateSlide(slide.id, { ctaLink: e.target.value })}
-                        placeholder="/products or /quick-order"
+                        placeholder={t('admin.heroSlider.buttonLinkPlaceholder', '/products or /quick-order')}
                         style={{ padding: '8px 10px', borderRadius: '8px', border: '1px solid var(--border-medium)', backgroundColor: 'var(--bg-input)', color: 'var(--text-dark)', fontSize: '0.84rem' }}
                       />
                     </div>
@@ -1560,11 +1571,11 @@ export default function AdminHeroSliderManager({ token, showToast }) {
                   >
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
                       <span style={{ fontSize: '0.76rem', fontWeight: '800', color: 'var(--primary-blue)', textTransform: 'uppercase', letterSpacing: '0.4px', display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-                        <Package size={14} /> Product Link &amp; Poster Metadata (Editable)
+                        <Package size={14} /> {t('admin.heroSlider.posterMetadataTitle', 'Product Link & Poster Metadata (Editable)')}
                       </span>
                       {slide.aiExtracted && (
                         <span style={{ fontSize: '0.68rem', fontWeight: '700', padding: '2px 8px', borderRadius: '10px', backgroundColor: 'rgba(15, 118, 110, 0.14)', color: '#0f766e' }}>
-                          AI Extracted
+                          {t('admin.heroSlider.aiExtractedBadge', 'AI Extracted')}
                         </span>
                       )}
                     </div>
@@ -1572,7 +1583,7 @@ export default function AdminHeroSliderManager({ token, showToast }) {
                     <div className="np-responsive-2col" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
                       <div style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
                         <label style={{ fontSize: '0.74rem', fontWeight: '700', color: 'var(--text-medium)' }}>
-                          Product / Brand Name
+                          {t('admin.heroSlider.productNameLabel', 'Product / Brand Name')}
                         </label>
                         <input
                           type="text"
@@ -1580,13 +1591,13 @@ export default function AdminHeroSliderManager({ token, showToast }) {
                           data-no-uppercase="true"
                           value={slide.productName || ''}
                           onChange={(e) => updateSlide(slide.id, { productName: e.target.value })}
-                          placeholder="E.g., Levniya-500 Tablets"
+                          placeholder={t('admin.heroSlider.productNamePlaceholder', 'E.g., Levniya-500 Tablets')}
                           style={{ padding: '7px 10px', borderRadius: '7px', border: '1px solid var(--border-medium)', backgroundColor: 'var(--bg-input)', color: 'var(--text-dark)', fontSize: '0.82rem' }}
                         />
                       </div>
                       <div style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
                         <label style={{ fontSize: '0.74rem', fontWeight: '700', color: 'var(--text-medium)' }}>
-                          Salt Composition
+                          {t('admin.heroSlider.saltCompositionLabel', 'Salt Composition')}
                         </label>
                         <input
                           type="text"
@@ -1594,7 +1605,7 @@ export default function AdminHeroSliderManager({ token, showToast }) {
                           data-no-uppercase="true"
                           value={slide.composition || ''}
                           onChange={(e) => updateSlide(slide.id, { composition: e.target.value })}
-                          placeholder="E.g., Levetiracetam I.P. 500 mg"
+                          placeholder={t('admin.heroSlider.saltCompositionPlaceholder', 'E.g., Levetiracetam I.P. 500 mg')}
                           style={{ padding: '7px 10px', borderRadius: '7px', border: '1px solid var(--border-medium)', backgroundColor: 'var(--bg-input)', color: 'var(--text-dark)', fontSize: '0.82rem' }}
                         />
                       </div>
@@ -1603,7 +1614,7 @@ export default function AdminHeroSliderManager({ token, showToast }) {
                     <div className="np-responsive-2col" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
                       <div style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
                         <label style={{ fontSize: '0.74rem', fontWeight: '700', color: 'var(--text-medium)' }}>
-                          MRP / Price Pill
+                          {t('admin.heroSlider.mrpPillLabel', 'MRP / Price Pill')}
                         </label>
                         <input
                           type="text"
@@ -1611,13 +1622,13 @@ export default function AdminHeroSliderManager({ token, showToast }) {
                           data-no-uppercase="true"
                           value={slide.mrpLabel || ''}
                           onChange={(e) => updateSlide(slide.id, { mrpLabel: e.target.value })}
-                          placeholder="E.g., MRP ₹139.60"
+                          placeholder={t('admin.heroSlider.mrpPillPlaceholder', 'E.g., MRP ₹139.60')}
                           style={{ padding: '7px 10px', borderRadius: '7px', border: '1px solid var(--border-medium)', backgroundColor: 'var(--bg-input)', color: 'var(--text-dark)', fontSize: '0.82rem' }}
                         />
                       </div>
                       <div style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
                         <label style={{ fontSize: '0.74rem', fontWeight: '700', color: 'var(--text-medium)' }}>
-                          Launch / Scheme Tag
+                          {t('admin.heroSlider.launchTagLabel', 'Launch / Scheme Tag')}
                         </label>
                         <input
                           type="text"
@@ -1625,7 +1636,7 @@ export default function AdminHeroSliderManager({ token, showToast }) {
                           data-no-uppercase="true"
                           value={slide.schemeTag || ''}
                           onChange={(e) => updateSlide(slide.id, { schemeTag: e.target.value })}
-                          placeholder="E.g., Newly Launched / 10+1 Free"
+                          placeholder={t('admin.heroSlider.launchTagPlaceholder', 'E.g., Newly Launched / 10+1 Free')}
                           style={{ padding: '7px 10px', borderRadius: '7px', border: '1px solid var(--border-medium)', backgroundColor: 'var(--bg-input)', color: 'var(--text-dark)', fontSize: '0.82rem' }}
                         />
                       </div>
@@ -1633,7 +1644,7 @@ export default function AdminHeroSliderManager({ token, showToast }) {
 
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
                       <label style={{ fontSize: '0.74rem', fontWeight: '700', color: 'var(--text-medium)' }}>
-                        Key Highlights / Benefits (comma-separated, shown as pills on Hero)
+                        {t('admin.heroSlider.highlightsLabel', 'Key Highlights / Benefits (comma-separated, shown as pills on Hero)')}
                       </label>
                       <input
                         type="text"
@@ -1662,7 +1673,7 @@ export default function AdminHeroSliderManager({ token, showToast }) {
                             return next;
                           })
                         }
-                        placeholder="E.g., Seizure Control, Epilepsy Management, WHO-GMP"
+                        placeholder={t('admin.heroSlider.highlightsPlaceholder', 'E.g., Seizure Control, Epilepsy Management, WHO-GMP')}
                         style={{ padding: '7px 10px', borderRadius: '7px', border: '1px solid var(--border-medium)', backgroundColor: 'var(--bg-input)', color: 'var(--text-dark)', fontSize: '0.82rem' }}
                       />
                     </div>
@@ -1671,7 +1682,7 @@ export default function AdminHeroSliderManager({ token, showToast }) {
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
                       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
                         <span style={{ fontSize: '0.74rem', fontWeight: '700', color: 'var(--text-medium)' }}>
-                          Linked Catalog Product:
+                          {t('admin.heroSlider.linkedCatalogProduct', 'Linked Catalog Product:')}
                         </span>
                         {slide.linkedProductId && slide.linkedProductName ? (
                           <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', backgroundColor: 'rgba(2, 132, 199, 0.12)', border: '1px solid rgba(2, 132, 199, 0.35)', color: '#0284c7', padding: '3px 9px', borderRadius: '8px', fontSize: '0.76rem', fontWeight: '700' }}>
@@ -1687,7 +1698,7 @@ export default function AdminHeroSliderManager({ token, showToast }) {
                             </button>
                           </div>
                         ) : (
-                          <span style={{ fontSize: '0.74rem', color: 'var(--text-light)' }}>Not linked to a specific catalog item</span>
+                          <span style={{ fontSize: '0.74rem', color: 'var(--text-light)' }}>{t('admin.heroSlider.notLinkedCatalog', 'Not linked to a specific catalog item')}</span>
                         )}
                         <button
                           type="button"
@@ -1699,7 +1710,11 @@ export default function AdminHeroSliderManager({ token, showToast }) {
                           style={{ padding: '4px 10px', fontSize: '0.74rem', borderRadius: '7px', gap: '5px' }}
                         >
                           <Search size={12} />
-                          {productPickerSlideId === slide.id ? 'Close Picker' : (slide.linkedProductId ? 'Change Product' : 'Link Catalog Product')}
+                          {productPickerSlideId === slide.id
+                            ? t('admin.heroSlider.closePicker', 'Close Picker')
+                            : slide.linkedProductId
+                            ? t('admin.heroSlider.changeProduct', 'Change Product')
+                            : t('admin.heroSlider.linkCatalogProductBtn', 'Link Catalog Product')}
                         </button>
                       </div>
 
@@ -1719,10 +1734,10 @@ export default function AdminHeroSliderManager({ token, showToast }) {
                           </div>
                           <div style={{ maxHeight: '160px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '4px' }}>
                             {isSearchingProducts ? (
-                              <div style={{ fontSize: '0.78rem', color: 'var(--text-light)', padding: '6px' }}>Searching live catalog...</div>
+                              <div style={{ fontSize: '0.78rem', color: 'var(--text-light)', padding: '6px' }}>{t('admin.heroSlider.searchingCatalog', 'Searching live catalog...')}</div>
                             ) : productResults.length === 0 ? (
                               <div style={{ fontSize: '0.78rem', color: 'var(--text-light)', padding: '6px' }}>
-                                No matching product found in catalog — you can still type product info &amp; link manually.
+                                {t('admin.heroSlider.noMatchingProduct', 'No matching product found in catalog — you can still type product info & link manually.')}
                               </div>
                             ) : (
                               productResults.map((prod) => (

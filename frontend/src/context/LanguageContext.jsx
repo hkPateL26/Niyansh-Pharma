@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useRef, useCallback } from 'react';
+import React, { createContext, useContext, useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react';
 import { useLocation } from 'react-router-dom';
 import { Globe, Check, ChevronDown } from 'lucide-react';
 import enCommon from '../locales/en/common.json';
@@ -94,10 +94,10 @@ function getNamespacesForPath(pathname) {
     p.startsWith('/dashboard') ||
     p.startsWith('/ledger')
   ) {
-    return ['common', 'b2b', 'products'];
+    return ['common', 'b2b', 'products', 'home', 'pages'];
   }
   if (p.startsWith('/products') || p.startsWith('/our-products') || p.startsWith('/companies')) {
-    return ['common', 'products'];
+    return ['common', 'products', 'home', 'pages'];
   }
   if (
     p.startsWith('/about') ||
@@ -108,9 +108,25 @@ function getNamespacesForPath(pathname) {
     p.startsWith('/manufacturing') ||
     p.startsWith('/news')
   ) {
-    return ['common', 'pages'];
+    return ['common', 'pages', 'home', 'products'];
   }
-  return ['common', 'home', 'products'];
+  return ['common', 'home', 'products', 'pages', 'b2b'];
+}
+
+function deepMerge(target, source) {
+  if (!source || typeof source !== 'object') return target;
+  for (const key of Object.keys(source)) {
+    const val = source[key];
+    if (val && typeof val === 'object' && !Array.isArray(val)) {
+      if (!target[key] || typeof target[key] !== 'object' || Array.isArray(target[key])) {
+        target[key] = {};
+      }
+      deepMerge(target[key], val);
+    } else {
+      target[key] = val;
+    }
+  }
+  return target;
 }
 
 async function loadNamespace(lang, ns) {
@@ -126,7 +142,7 @@ async function loadNamespace(lang, ns) {
   const promise = loader()
     .then((mod) => {
       const data = mod?.default || mod || {};
-      Object.assign(loadedLocales[lang], data);
+      deepMerge(loadedLocales[lang], data);
       loadedFlags[lang].add(ns);
     })
     .catch((err) => {
@@ -260,6 +276,13 @@ export function LanguageProvider({ children }) {
   const [, setLocaleTick] = useState(0);
   const [isReady, setIsReady] = useState(() => initialLang === 'en');
 
+  // Sync SEO tags synchronously in the same tick when locale is already cached
+  useLayoutEffect(() => {
+    if (loadedFlags[language]?.has('common')) {
+      syncSeoTags(language, location.pathname);
+    }
+  }, [language, location.pathname]);
+
   // Load required namespaces for active language and route without flashing raw keys
   useEffect(() => {
     let cancelled = false;
@@ -312,13 +335,18 @@ export function LanguageProvider({ children }) {
   const t = useCallback(
     (path, paramsOrFallback = {}, maybeParams = {}) => {
       if (!path) return '';
-      const fallback = typeof paramsOrFallback === 'string' ? paramsOrFallback : '';
+      const fallback =
+        typeof paramsOrFallback === 'string'
+          ? paramsOrFallback
+          : typeof maybeParams === 'string'
+            ? maybeParams
+            : '';
       const params =
         typeof paramsOrFallback === 'object' && paramsOrFallback !== null
           ? paramsOrFallback
-          : typeof maybeParams === 'object' && maybeParams !== null
-          ? maybeParams
-          : {};
+          : maybeParams && typeof maybeParams === 'object'
+            ? maybeParams
+            : {};
 
       const candidateKeys = [];
       if (typeof params.count === 'number') {

@@ -607,7 +607,7 @@ const DEFAULT_COMPANIES = [
 ];
 
 function QuickOrder() {
-  const { t, formatCurrency, formatDate, translatePaymentStatus } = useLanguage();
+  const { t, formatCurrency, formatDate, translatePaymentStatus, translateDosageForm } = useLanguage();
   const { isLoggedIn, user, openAuth } = useAuth();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -1044,18 +1044,18 @@ function QuickOrder() {
       return false;
     }
     if (!shopName.trim()) {
-      alert('Please enter your Medical Store / Chemist Name.');
+      alert(t('quickOrder.errStoreName', 'Please enter your Medical Store / Chemist Name.'));
       setShowConfig(true);
       return false;
     }
     const cleanMobile = retailerMobile.replace(/\D/g, '');
     if (!cleanMobile || cleanMobile.length !== 10) {
-      alert('Retailer mobile number must contain exactly 10 numeric digits.');
+      alert(t('quickOrder.errMobile10', 'Retailer mobile number must contain exactly 10 numeric digits.'));
       setShowConfig(true);
       return false;
     }
     if (commercialBilling.totalSelectedItems === 0) {
-      alert('Your order grid is empty. Please select at least 1 product box quantity.');
+      alert(t('quickOrder.errEmptyGrid', 'Your order grid is empty. Please select at least 1 product box quantity.'));
       return false;
     }
     return true;
@@ -1171,7 +1171,7 @@ function QuickOrder() {
   // 2. CSV / Excel Export
   const handleExportCSV = () => {
     if (commercialBilling.totalSelectedItems === 0) {
-      alert('Please select items in the matrix before downloading CSV.');
+      alert(t('quickOrder.errNoCsvItems', 'Please select items in the matrix before downloading CSV.'));
       return;
     }
 
@@ -1281,7 +1281,7 @@ function QuickOrder() {
   // 3. Email Dispatch Helper
   const handleSendEmail = () => {
     if (commercialBilling.totalSelectedItems === 0) {
-      alert('Please select items before composing email.');
+      alert(t('quickOrder.errNoEmailItems', 'Please select items before composing email.'));
       return;
     }
     const orderNo = `NP-ORD-${Date.now().toString().slice(-6)}`;
@@ -1294,7 +1294,7 @@ function QuickOrder() {
   // 4. Print Wholesale Tax Invoice using shared GST Bill Template
   const handlePrintInvoice = () => {
     if (commercialBilling.totalSelectedItems === 0) {
-      alert('Please select items to generate printable invoice.');
+      alert(t('quickOrder.errNoInvoiceItems', 'Please select items to generate printable invoice.'));
       return;
     }
 
@@ -1324,7 +1324,7 @@ function QuickOrder() {
     const targetMobile = (mobileNumberToFetch || retailerMobile || '').trim();
     const cleanMobile = targetMobile.replace(/\D/g, '');
     if (!cleanMobile || cleanMobile.length !== 10) {
-      alert('Retailer mobile number must contain exactly 10 numeric digits.');
+      alert(t('quickOrder.errMobile10', 'Retailer mobile number must contain exactly 10 numeric digits.'));
       setShowConfig(true);
       return;
     }
@@ -1489,7 +1489,7 @@ function QuickOrder() {
                     {shopName.trim() ? shopName : t('quickOrder.storeProfile', 'Set Retailer Store Profile')}
                   </span>
                   <span style={{ fontSize: '0.7rem', backgroundColor: '#dcfce7', color: '#15803d', fontWeight: '700', padding: '1px 6px', borderRadius: '10px' }}>
-                    Wholesale B2B
+                    {t('quickOrder.wholesaleB2bBadge', 'Wholesale B2B')}
                   </span>
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '12px', fontSize: '0.78rem', color: '#64748b', marginTop: '1px', flexWrap: 'wrap' }}>
@@ -1541,7 +1541,7 @@ function QuickOrder() {
                 </label>
                 <input
                   type="text"
-                  placeholder="e.g. Shanti Medical Store"
+                  placeholder={t('quickOrder.storePlaceholder', 'e.g. Shanti Medical Store')}
                   value={shopName}
                   onChange={(e) => setShopName(e.target.value)}
                   style={{
@@ -1562,7 +1562,7 @@ function QuickOrder() {
                   type="tel"
                   inputMode="tel"
                   maxLength={10}
-                  placeholder="10-digit mobile number"
+                  placeholder={t('quickOrder.mobilePlaceholder', '10-digit mobile number')}
                   value={retailerMobile}
                   onChange={(e) => setRetailerMobile(e.target.value.replace(/\D/g, '').slice(0, 10))}
                   style={{
@@ -1581,7 +1581,7 @@ function QuickOrder() {
                 </label>
                 <input
                   type="email"
-                  placeholder="e.g. pharmacy@gmail.com"
+                  placeholder={t('quickOrder.emailPlaceholder', 'e.g. pharmacy@gmail.com')}
                   value={retailerEmail}
                   onChange={(e) => setRetailerEmail(e.target.value.toLowerCase())}
                   style={{
@@ -1600,7 +1600,7 @@ function QuickOrder() {
                 </label>
                 <input
                   type="text"
-                  placeholder="e.g. 24AAACS1234F1Z5"
+                  placeholder={t('quickOrder.gstinPlaceholder', 'e.g. 24AAACS1234F1Z5')}
                   value={gstin}
                   onChange={(e) => setGstin(e.target.value.toUpperCase())}
                   style={{
@@ -1660,7 +1660,7 @@ function QuickOrder() {
                 type="text"
                 className="no-uppercase quickorder-search-input"
                 data-no-uppercase="true"
-                placeholder="Search medicine, brand, composition..."
+                placeholder={t('quickOrder.searchPlaceholder', 'Search medicine, brand, composition...')}
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 style={{
@@ -1763,7 +1763,7 @@ function QuickOrder() {
           {/* Formulation Form Filter Pills */}
           <div style={{ minWidth: 0, maxWidth: '100%' }}>
             <div style={{ fontSize: '0.72rem', fontWeight: '700', color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '6px' }}>
-              Filter by Formulation Form:
+              {t('quickOrder.filterByForm', 'Filter by Formulation Form:')}
             </div>
             <div
               className="touch-scroll-row no-scrollbar"
@@ -1798,7 +1798,7 @@ function QuickOrder() {
                       transition: 'all 0.15s ease'
                     }}
                   >
-                    {formName}
+                    {formName === 'All' ? t('quickOrder.allOption', 'All') : translateDosageForm(formName)}
                   </button>
                 );
               })}
@@ -1814,12 +1814,12 @@ function QuickOrder() {
             {/* Filter Count Subtitle */}
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px', flexWrap: 'wrap', gap: '8px' }}>
               <div style={{ fontSize: '0.85rem', color: '#475569', fontWeight: '600' }}>
-                Showing <strong>{pageSize === 'all' ? totalFilteredCount : `${(currentPage - 1) * pageSize + 1} - ${Math.min(currentPage * pageSize, totalFilteredCount)} of ${totalFilteredCount}`}</strong> products
-                {selectedCompany !== 'All' && <span> • Company: <strong>{selectedCompany}</strong></span>}
-                {selectedForm !== 'All' && <span> • Form: <strong>{selectedForm}</strong></span>}
+                {t('quickOrder.showingPrefix', 'Showing')} <strong>{pageSize === 'all' ? totalFilteredCount : `${(currentPage - 1) * pageSize + 1} - ${Math.min(currentPage * pageSize, totalFilteredCount)} ${t('quickOrder.ofWord', 'of')} ${totalFilteredCount}`}</strong> {t('quickOrder.showingProducts', 'products')}
+                {selectedCompany !== 'All' && <span> {t('quickOrder.companyPrefix', '• Company:')} <strong>{selectedCompany}</strong></span>}
+                {selectedForm !== 'All' && <span> {t('quickOrder.formPrefix', '• Form:')} <strong>{translateDosageForm(selectedForm)}</strong></span>}
               </div>
               <div style={{ fontSize: '0.8rem', color: '#64748b' }}>
-                Box Stepper: Direct type or click <strong>+5 / +10</strong>
+                {t('quickOrder.boxStepperHint', 'Box Stepper: Direct type or click +5 / +10')}
               </div>
             </div>
 
@@ -1841,7 +1841,7 @@ function QuickOrder() {
                 <Package size={48} color="#94a3b8" style={{ margin: '0 auto 12px auto' }} />
                 <h3 style={{ fontSize: '1.2rem', color: 'var(--text-dark)', marginBottom: '6px' }}>{t('quickOrder.noMedicinesFound', 'No medicines found')}</h3>
                 <p style={{ fontSize: '0.88rem', color: '#64748b', maxWidth: '400px', margin: '0 auto 16px auto' }}>
-                  No pharmaceutical formulations matched your current search filters. Try adjusting your query or resetting filters.
+                  {t('quickOrder.noMatchDesc', 'No pharmaceutical formulations matched your current search filters. Try adjusting your query or resetting filters.')}
                 </p>
                 <button
                   onClick={() => {
@@ -1852,7 +1852,7 @@ function QuickOrder() {
                   }}
                   className="btn btn-primary btn-sm"
                 >
-                  Clear All Filters
+                  {t('quickOrder.clearAllFilters', 'Clear All Filters')}
                 </button>
               </div>
             ) : null}
@@ -2024,7 +2024,7 @@ function QuickOrder() {
                                       padding: '2px 6px',
                                       cursor: 'pointer'
                                     }}
-                                    title="Login to view wholesale PTR rate"
+                                    title={t('quickOrder.loginPtrTitle', 'Login to view wholesale PTR rate')}
                                   >
                                     <Lock size={10} /> Login for PTR
                                   </button>
@@ -2117,7 +2117,7 @@ function QuickOrder() {
                                 {/* Quick Add Badges */}
                                 <button
                                   onClick={() => incrementBoxQty(product._id, 5)}
-                                  title="Add +5 Boxes"
+                                  title={t('quickOrder.add5Title', 'Add +5 Boxes')}
                                   style={{
                                     height: '30px',
                                     padding: '0 10px',
@@ -2137,7 +2137,7 @@ function QuickOrder() {
                                 </button>
                                 <button
                                   onClick={() => incrementBoxQty(product._id, 10)}
-                                  title="Add +10 Boxes"
+                                  title={t('quickOrder.add10Title', 'Add +10 Boxes')}
                                   style={{
                                     height: '30px',
                                     padding: '0 10px',
@@ -2345,7 +2345,7 @@ function QuickOrder() {
                               onClick={() => decrementBoxQty(product._id)}
                               disabled={boxQty === 0}
                               style={{ width: '32px', height: '34px', minHeight: '34px', padding: 0, border: 'none', backgroundColor: boxQty === 0 ? '#f1f5f9' : '#e2e8f0', color: '#0f172a', cursor: boxQty === 0 ? 'not-allowed' : 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}
-                              aria-label="Decrease boxes"
+                              aria-label={t('quickOrder.decreaseBoxesAria', 'Decrease boxes')}
                             >
                               <Minus size={13} />
                             </button>
@@ -2358,13 +2358,13 @@ function QuickOrder() {
                               placeholder="0"
                               onChange={(e) => setBoxQty(product._id, e.target.value)}
                               style={{ width: '44px', height: '34px', minHeight: '34px', lineHeight: '34px', padding: 0, margin: 0, textAlign: 'center', border: 'none', fontWeight: '800', fontSize: '0.9rem', outline: 'none', color: '#0c3d6c', backgroundColor: '#ffffff' }}
-                              aria-label="Box quantity"
+                              aria-label={t('quickOrder.boxQuantityAria', 'Box quantity')}
                             />
                             <button
                               type="button"
                               onClick={() => incrementBoxQty(product._id)}
                               style={{ width: '32px', height: '34px', minHeight: '34px', padding: 0, border: 'none', backgroundColor: '#0c3d6c', color: '#ffffff', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}
-                              aria-label="Increase boxes"
+                              aria-label={t('quickOrder.increaseBoxesAria', 'Increase boxes')}
                             >
                               <Plus size={13} />
                             </button>
@@ -2573,13 +2573,13 @@ function QuickOrder() {
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                   <ShoppingCart size={20} color="var(--primary-blue)" />
                   <h3 style={{ fontSize: '1.1rem', fontWeight: '800', color: 'var(--primary-blue)', margin: 0 }}>
-                    Commercial Billing
+                    {t('quickOrder.commercialBilling', 'Commercial Billing')}
                   </h3>
                 </div>
                 {commercialBilling.totalSelectedItems > 0 && (
                   <button
                     onClick={() => setShowClearConfirm(true)}
-                    title="Reset order"
+                    title={t('quickOrder.resetOrderTitle', 'Reset order')}
                     style={{ fontSize: '0.75rem', color: '#dc2626', fontWeight: '700', background: 'none', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '3px' }}
                   >
                     <RotateCcw size={12} /> {t('quickOrder.clearOrder', 'Clear')}
@@ -2612,14 +2612,14 @@ function QuickOrder() {
 
                 {commercialBilling.gst12Amount > 0 && (
                   <div style={{ display: 'flex', justifyContent: 'space-between', gap: '8px', fontSize: '0.8rem', color: '#64748b', marginBottom: '4px' }}>
-                    <span>GST @ 12%</span>
+                    <span>{t('quickOrder.gst12', 'GST @ 12%')}</span>
                     <span style={{ flexShrink: 0 }} className="tabular-nums">+₹{commercialBilling.gst12Amount.toFixed(2)}</span>
                   </div>
                 )}
 
                 {commercialBilling.gst18Amount > 0 && (
                   <div style={{ display: 'flex', justifyContent: 'space-between', gap: '8px', fontSize: '0.8rem', color: '#64748b', marginBottom: '4px' }}>
-                    <span>GST @ 18%</span>
+                    <span>{t('quickOrder.gst18', 'GST @ 18%')}</span>
                     <span style={{ flexShrink: 0 }} className="tabular-nums">+₹{commercialBilling.gst18Amount.toFixed(2)}</span>
                   </div>
                 )}
@@ -2643,13 +2643,13 @@ function QuickOrder() {
                   }}
                 >
                   <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: '#047857', fontWeight: '800' }}>
-                    <Tag size={15} /> Trade Scheme Bonus Earned
+                    <Tag size={15} /> {t('quickOrder.schemeBonusTitle', 'Trade Scheme Bonus Earned')}
                   </div>
                   <div style={{ color: '#065f46', marginTop: '3px', fontSize: '0.78rem' }}>
-                    • Free Bonus Units: <strong>+{commercialBilling.totalSchemeBonusUnits} Units</strong> ({commercialBilling.totalSchemeBonusBoxes} Free Boxes)
+                    • {t('quickOrder.freeBonusUnits', 'Free Bonus Units:')} <strong>+{commercialBilling.totalSchemeBonusUnits} {t('quickOrder.units', 'Units')}</strong> ({commercialBilling.totalSchemeBonusBoxes} {t('quickOrder.freeBoxesSuffix', 'Free Boxes')})
                   </div>
                   <div style={{ color: '#065f46', fontSize: '0.78rem' }}>
-                    • Estimated Scheme Benefit: <strong>₹{commercialBilling.totalSchemeSavings.toFixed(2)}</strong>
+                    • {t('quickOrder.estSchemeBenefit', 'Estimated Scheme Benefit:')} <strong>{formatCurrency(commercialBilling.totalSchemeSavings)}</strong>
                   </div>
                 </div>
               )}
@@ -2668,7 +2668,7 @@ function QuickOrder() {
                   }}
                 >
                   <div style={{ display: 'flex', alignItems: 'center', gap: '5px', fontWeight: '700', marginBottom: '4px' }}>
-                    <AlertTriangle size={14} color="#d97706" /> MOQ Minimum Order Alerts ({commercialBilling.moqWarnings.length})
+                    <AlertTriangle size={14} color="#d97706" /> {t('quickOrder.moqAlertTitle', 'MOQ Minimum Order Alerts')} ({commercialBilling.moqWarnings.length})
                   </div>
                   {commercialBilling.moqWarnings.slice(0, 2).map((w) => (
                     <div key={w.productId} style={{ fontSize: '0.72rem', marginTop: '2px' }}>
@@ -2695,7 +2695,7 @@ function QuickOrder() {
               >
                 <div style={{ minWidth: 0 }}>
                   <div style={{ fontSize: '0.74rem', color: '#166534', fontWeight: '700', textTransform: 'uppercase' }}>
-                    Grand Commercial Total
+                    {t('quickOrder.grandCommercialTotal', 'Grand Commercial Total')}
                   </div>
                   <div style={{ fontSize: '0.7rem', color: '#15803d' }}>{t('quickOrder.inclusiveTaxes', 'Inclusive of all Taxes')}</div>
                 </div>
@@ -2735,7 +2735,7 @@ function QuickOrder() {
                     transition: 'all 0.2s ease'
                   }}
                 >
-                  <CreditCard size={16} /> Proceed to Checkout →
+                  <CreditCard size={16} /> {t('quickOrder.proceedToCheckout', 'Proceed to Checkout →')}
                 </button>
 
                 {/* 2. Download CSV / Excel */}
@@ -2807,7 +2807,7 @@ function QuickOrder() {
                       minWidth: 0
                     }}
                   >
-                    <Mail size={14} style={{ flexShrink: 0 }} /> <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>Email PO</span>
+                    <Mail size={14} style={{ flexShrink: 0 }} /> <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t('quickOrder.emailPo', 'Email PO')}</span>
                   </button>
                 </div>
               </div>
@@ -2815,9 +2815,9 @@ function QuickOrder() {
               {/* Delivery / Wholesale Trust Strip */}
               <div style={{ marginTop: '16px', paddingTop: '12px', borderTop: '1px solid #f1f5f9', fontSize: '0.72rem', color: '#64748b', lineHeight: '1.4' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '5px', marginBottom: '3px', color: '#0c3d6c', fontWeight: '700' }}>
-                  <ShieldCheck size={14} color="#16a34a" /> 100% Genuine Wholesale Guarantee
+                  <ShieldCheck size={14} color="#16a34a" /> {t('quickOrder.genuineGuaranteeTitle', '100% Genuine Wholesale Guarantee')}
                 </div>
-                Orders are processed directly from Niyansh Pharma Rajkot Warehouse with complete batch documentation and GST tax invoice.
+                {t('quickOrder.genuineGuaranteeDesc', 'Orders are processed directly from Niyansh Pharma Rajkot Warehouse with complete batch documentation and GST tax invoice.')}
               </div>
             </div>
           </div>
@@ -2877,7 +2877,7 @@ function QuickOrder() {
                   boxShadow: '0 4px 12px rgba(234, 88, 12, 0.28)'
                 }}
               >
-                <CreditCard size={15} /> Proceed to Checkout →
+                <CreditCard size={15} /> {t('quickOrder.proceedToCheckout', 'Proceed to Checkout →')}
               </button>
             </div>
           </div>
@@ -2979,7 +2979,7 @@ function QuickOrder() {
                         </div>
                         <button
                           onClick={() => setBoxQty(item.product, 0)}
-                          title="Remove item"
+                          title={t('quickOrder.removeItemTitle', 'Remove item')}
                           style={{ border: 'none', background: 'none', color: '#ef4444', cursor: 'pointer', padding: '4px' }}
                         >
                           <Trash2 size={15} />
@@ -2994,33 +2994,33 @@ function QuickOrder() {
             {/* Financial Summary & Action Panel */}
             <div style={{ borderTop: '1px solid #e2e8f0', padding: '14px 20px', backgroundColor: '#ffffff' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.82rem', color: '#64748b', marginBottom: '4px' }}>
-                <span>Taxable PTR Subtotal:</span>
-                <span style={{ fontWeight: '700', color: '#0f172a' }}>₹{commercialBilling.taxableSubtotal.toFixed(2)}</span>
+                <span>{t('quickOrder.taxablePtrSubtotal', 'Taxable PTR Subtotal:')}</span>
+                <span style={{ fontWeight: '700', color: '#0f172a' }}>{formatCurrency(commercialBilling.taxableSubtotal)}</span>
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8rem', color: '#64748b', marginBottom: '8px' }}>
-                <span>Total GST (12% & 18%):</span>
-                <span>+₹{commercialBilling.totalGstAmount.toFixed(2)}</span>
+                <span>{t('quickOrder.totalGstPair', 'Total GST (12% & 18%):')}</span>
+                <span>+{formatCurrency(commercialBilling.totalGstAmount)}</span>
               </div>
 
               {commercialBilling.totalSchemeSavings > 0 && (
                 <div style={{ backgroundColor: '#ecfdf5', padding: '6px 10px', borderRadius: '6px', fontSize: '0.75rem', color: '#065f46', marginBottom: '10px', display: 'flex', justifyContent: 'space-between' }}>
-                  <span>Free Scheme Benefit:</span>
-                  <span style={{ fontWeight: '800' }}>+{commercialBilling.totalSchemeBonusUnits} Units (₹{commercialBilling.totalSchemeSavings.toFixed(2)})</span>
+                  <span>{t('quickOrder.freeSchemeBenefit', 'Free Scheme Benefit:')}</span>
+                  <span style={{ fontWeight: '800' }}>+{commercialBilling.totalSchemeBonusUnits} {t('quickOrder.units', 'Units')} ({formatCurrency(commercialBilling.totalSchemeSavings)})</span>
                 </div>
               )}
 
               {/* Grand Total */}
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '8px 12px', backgroundColor: '#f0fdf4', border: '1px solid #86efac', borderRadius: '8px', marginBottom: '12px' }}>
                 <div>
-                  <div style={{ fontSize: '0.72rem', color: '#166534', fontWeight: '800', textTransform: 'uppercase' }}>Grand Commercial Total</div>
-                  <div style={{ fontSize: '0.68rem', color: '#15803d' }}>{commercialBilling.totalBoxes} Boxes ({commercialBilling.totalUnits} Units)</div>
+                  <div style={{ fontSize: '0.72rem', color: '#166534', fontWeight: '800', textTransform: 'uppercase' }}>{t('quickOrder.grandCommercialTotal', 'Grand Commercial Total')}</div>
+                  <div style={{ fontSize: '0.68rem', color: '#15803d' }}>{commercialBilling.totalBoxes} {t('quickOrder.boxes', 'Boxes')} ({commercialBilling.totalUnits} {t('quickOrder.units', 'Units')})</div>
                 </div>
                 <div style={{ fontSize: isLoggedIn ? '1.35rem' : '0.95rem', fontWeight: '900', color: '#15803d' }}>
                   {isLoggedIn ? (
-                    `₹${commercialBilling.grandTotal.toFixed(2)}`
+                    formatCurrency(commercialBilling.grandTotal)
                   ) : (
                     <button onClick={openAuth} style={{ border: 'none', background: '#dcfce7', color: '#166534', padding: '4px 10px', borderRadius: '6px', fontSize: '0.78rem', fontWeight: '800', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                      <Lock size={11} /> Login for Total
+                      <Lock size={11} /> {t('quickOrder.loginForTotal', 'Login for Total')}
                     </button>
                   )}
                 </div>
@@ -3051,7 +3051,7 @@ function QuickOrder() {
                     boxShadow: '0 4px 12px rgba(234, 88, 12, 0.25)'
                   }}
                 >
-                  <CreditCard size={16} /> Proceed to Checkout →
+                  <CreditCard size={16} /> {t('quickOrder.proceedToCheckout', 'Proceed to Checkout →')}
                 </button>
 
                 <div className="np-responsive-2col" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
@@ -3592,7 +3592,7 @@ function QuickOrder() {
             }}
           >
             <AlertTriangle size={36} color="#dc2626" style={{ margin: '0 auto 10px auto' }} />
-            <h3 style={{ fontSize: '1.15rem', color: '#0f172a', marginBottom: '6px' }}>Reset Order Quantities?</h3>
+            <h3 style={{ fontSize: '1.15rem', color: '#0f172a', marginBottom: '6px' }}>{t('quickOrder.resetConfirmTitle', 'Reset Order Quantities?')}</h3>
             <p style={{ fontSize: '0.85rem', color: '#64748b', marginBottom: '20px' }}>
               Are you sure you want to clear all box quantities selected in the matrix? This action cannot be undone.
             </p>
