@@ -31,7 +31,7 @@ function Header({
   const { isDark } = useTheme();
   const { isStandalone, canInstall, triggerInstall } = usePwaInstall();
   const brandLogo = isDark ? '/logo-dark.png' : '/logo.jpg';
-  const headerLogo = isDark ? '/logo-header-dark.png' : '/logo-header.png';
+  const headerLogo = isDark ? '/logo-header-dark.webp' : '/logo-header.webp';
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const [isMoreOpen, setIsMoreOpen] = useState(false);
   const [localIsMobileMenuOpen, setLocalIsMobileMenuOpen] = useState(false);
@@ -261,6 +261,8 @@ function Header({
                 src={headerLogo} 
                 alt="Niyansh Pharma" 
                 className="header-brand-logo"
+                width="75"
+                height="58"
               />
             </Link>
 
@@ -477,6 +479,8 @@ function Header({
                   src={headerLogo} 
                   alt="Niyansh Pharma" 
                   className="header-brand-logo"
+                  width="54"
+                  height="42"
                   style={{ height: '42px', width: 'auto', maxWidth: '150px', display: 'block', objectFit: 'contain' }} 
                 />
               </Link>
@@ -516,6 +520,8 @@ function Header({
                   src={headerLogo} 
                   alt="Niyansh Pharma" 
                   className="header-brand-logo"
+                  width="75"
+                  height="58"
                 />
               </Link>
             </div>
@@ -1089,6 +1095,8 @@ function Header({
               src={headerLogo} 
               alt={t('header.logoAlt', 'Niyansh Pharma Wholesale Distribution Logo')} 
               className="header-brand-logo"
+              width="75"
+              height="58"
             />
           </Link>
 

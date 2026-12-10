@@ -41,7 +41,7 @@ const H2SIX_DEVELOPERS = [
 function Footer({ compact = false }) {
   const { t } = useLanguage();
   useTheme();
-  const brandLogo = '/logo-header-dark.png';
+  const brandLogo = '/logo-header-dark.webp';
   const [newsletterEmail, setNewsletterEmail] = useState('');
   const [subscribed, setSubscribed] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
@@ -240,6 +240,8 @@ function Footer({ compact = false }) {
                 src={brandLogo} 
                 alt="Niyansh Pharma" 
                 className="footer-logo-img" 
+                width="150"
+                height="116"
                 loading="lazy"
               />
             </div>

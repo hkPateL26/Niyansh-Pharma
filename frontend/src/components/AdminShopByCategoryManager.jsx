@@ -597,13 +597,13 @@ const AdminShopByCategoryManager = React.memo(function AdminShopByCategoryManage
   }, [notify]);
 
   const handleResetDefaults = useCallback(() => {
-    if (!window.confirm('Reset Shop By Category section and cards back to the 4 default categories? Click Save & Publish Live afterward to publish.')) {
+    if (!window.confirm(t('admin.shopByCategory.confirmResetDefaults', 'Reset Shop By Category section and cards back to the 4 default categories? Click Save & Publish Live afterward to publish.'))) {
       return;
     }
     setCategorySection(DEFAULT_SECTION);
     setCategories(DEFAULT_CATEGORIES);
     setDirty(true);
-    setFeedback({ msg: 'Defaults restored in editor. Click "Save & Publish Live" to update the live website.', type: 'success' });
+    setFeedback({ msg: t('admin.shopByCategory.defaultsRestored', 'Defaults restored in editor. Click "Save & Publish Live" to update the live website.'), type: 'success' });
   }, []);
 
   const handleSave = async () => {

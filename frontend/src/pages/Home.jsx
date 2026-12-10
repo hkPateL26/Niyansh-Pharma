@@ -35,11 +35,14 @@ function Home({ addToCart }) {
   const homeRootRef = useRef(null);
   useScrollReveal();
 
-  // Phase 1: Desktop-only GSAP ScrollTrigger choreography (hero crest depth, step connector, action band)
+  // Phase 1: Desktop-only GSAP ScrollTrigger choreography (deferred past first paint to avoid forced reflow)
   useEffect(() => {
     if (typeof window === 'undefined' || isReducedMotion() || !homeRootRef.current) return undefined;
-    ensureScrollTrigger();
-    const mm = gsap.matchMedia();
+    let mm = null;
+    const rafId = window.requestAnimationFrame(() => {
+      if (!homeRootRef.current) return;
+      ensureScrollTrigger();
+      mm = gsap.matchMedia();
 
     mm.add('(min-width: 1024px) and (prefers-reduced-motion: no-preference)', () => {
       const ctx = gsap.context(() => {
@@ -162,8 +165,12 @@ function Home({ addToCart }) {
 
       return () => ctx.revert();
     });
+    });
 
-    return () => mm.revert();
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      mm?.revert();
+    };
   }, []);
   const initialBanners = useMemo(() => getCachedBanners(), []);
   const initialHome = useMemo(() => getCachedHomeContent(), []);
@@ -201,28 +208,28 @@ function Home({ addToCart }) {
             name: 'Pharma Products',
             title: t('categories.pharmaTitle', 'Pharma Medicines'),
             desc: t('categories.pharmaDesc', 'Tablets, Capsules, Syrups, Ointments & more.'),
-            image: '/pharma-products.jpg',
+            image: '/pharma-products.webp',
             link: '/products?category=Pharma Products'
           },
           {
             name: 'OTC Products',
             title: t('categories.otcTitle', 'OTC Products'),
             desc: t('categories.otcDesc', 'Over-the-counter medicines & wellness supplies.'),
-            image: '/otc-products.jpg',
+            image: '/otc-products.webp',
             link: '/products?category=OTC Products'
           },
           {
             name: 'Injectables',
             title: t('categories.injectablesTitle', 'Injectables'),
             desc: t('categories.injectablesDesc', 'Critical care vials, ampoules, and IV infusions.'),
-            image: '/injectables.jpg',
+            image: '/injectables.webp',
             link: '/products?category=Injectables'
           },
           {
             name: 'Surgical & Medical Supplies',
             title: t('categories.surgicalTitle', 'Surgical & Medical'),
             desc: t('categories.surgicalDesc', 'Gloves, syringes, needles, dressings & consumables.'),
-            image: '/surgical-supplies.jpg',
+            image: '/surgical-supplies.webp',
             link: '/products?category=Surgical %26 Medical Supplies'
           }
         ]
@@ -573,7 +580,7 @@ function Home({ addToCart }) {
         {/* Subtle Niyansh Pharma Circular Emblem Watermark Behind Hero */}
         <div className="np-hero-logo-crest" aria-hidden="true">
           <div className="np-hero-logo-ring">
-            <img src="/np-hero-logo.png" alt="" loading="eager" />
+            <img src="/np-hero-logo.webp" alt="" width="230" height="184" loading="eager" fetchPriority="high" />
           </div>
         </div>
 

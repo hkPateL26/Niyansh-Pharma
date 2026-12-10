@@ -90,10 +90,14 @@ export default function NewLaunchSpotlight() {
   // 3D Card Tilt State
   const [tilt, setTilt] = useState({ rotateX: 0, rotateY: 0, glareX: 50, glareY: 50 });
   const cardRef = useRef(null);
+  const cardRectRef = useRef(null);
 
   const handleMouseMove = (e) => {
     if (!cardRef.current) return;
-    const rect = cardRef.current.getBoundingClientRect();
+    if (!cardRectRef.current) {
+      cardRectRef.current = cardRef.current.getBoundingClientRect();
+    }
+    const rect = cardRectRef.current;
     const x = e.clientX - rect.left;
     const y = e.clientY - rect.top;
     const centerX = rect.width / 2;
@@ -111,6 +115,7 @@ export default function NewLaunchSpotlight() {
   };
 
   const handleMouseLeave = () => {
+    cardRectRef.current = null;
     setTilt({ rotateX: 0, rotateY: 0, glareX: 50, glareY: 50 });
   };
 
@@ -153,7 +158,7 @@ export default function NewLaunchSpotlight() {
   };
 
   const handleResetDefaults = () => {
-    if (window.confirm('Reset New Launch section to original defaults?')) {
+    if (window.confirm(t('home.newLaunch.confirmReset', 'Reset New Launch section to original defaults?'))) {
       setEditForm(DEFAULT_SPOTLIGHT_DATA);
     }
   };

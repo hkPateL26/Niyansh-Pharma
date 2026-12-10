@@ -203,7 +203,7 @@ export default function Checkout({ cartItems = [], updateQuantity, removeFromCar
 
   const handleSaveAddressForReuse = () => {
     if (!deliveryAddress.trim() || !city.trim()) {
-      toast.error('Please enter delivery address and city before saving.');
+      toast.error(t('b2b.checkout.toastEnterAddrCity', 'Please enter delivery address and city before saving.'));
       addressSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
       return;
     }
@@ -232,7 +232,11 @@ export default function Checkout({ cartItems = [], updateQuantity, removeFromCar
       localStorage.setItem(key, JSON.stringify(next));
     } catch (_) {}
     persistCheckoutAddress();
-    toast.success(editingAddressId ? 'Saved address updated!' : 'Delivery address & map pin saved!');
+    toast.success(
+      editingAddressId
+        ? t('b2b.checkout.toastAddrUpdated', 'Saved address updated!')
+        : t('b2b.checkout.toastAddrSaved', 'Delivery address & map pin saved!')
+    );
   };
 
   const handleEditSavedAddress = (addr) => {
@@ -243,7 +247,7 @@ export default function Checkout({ cartItems = [], updateQuantity, removeFromCar
     if (addr.pincode) setPincode(addr.pincode);
     setLocationPin(addr.locationPin || null);
     setShowMapPicker(true);
-    toast.info('Editing saved address — update details or map pin and click Save.');
+    toast.info(t('b2b.checkout.toastEditingAddr', 'Editing saved address — update details or map pin and click Save.'));
   };
 
   const handleDeleteSavedAddress = (addrId) => {
@@ -255,7 +259,7 @@ export default function Checkout({ cartItems = [], updateQuantity, removeFromCar
     try {
       localStorage.setItem(key, JSON.stringify(next));
     } catch (_) {}
-    toast.success('Saved address removed.');
+    toast.success(t('b2b.checkout.toastAddrRemoved', 'Saved address removed.'));
   };
 
   const handleApplySavedAddress = (addr) => {
@@ -265,7 +269,12 @@ export default function Checkout({ cartItems = [], updateQuantity, removeFromCar
     if (addr.city) setCity(addr.city);
     if (addr.pincode) setPincode(addr.pincode);
     setLocationPin(addr.locationPin || null);
-    toast.success(`Selected address: ${addr.city}${addr.pincode ? ` - ${addr.pincode}` : ''}`);
+    toast.success(
+      t('b2b.checkout.toastSelectedAddr', 'Selected address: {{city}}{{pin}}', {
+        city: addr.city,
+        pin: addr.pincode ? ` - ${addr.pincode}` : '',
+      })
+    );
   };
 
   const formatINR = (val) => formatCurrency(val);
@@ -278,38 +287,38 @@ export default function Checkout({ cartItems = [], updateQuantity, removeFromCar
       return false;
     }
     if (cartItems.length === 0) {
-      toast.error('Your wholesale cart is empty.');
+      toast.error(t('b2b.checkout.toastCartEmpty', 'Your wholesale cart is empty.'));
       return false;
     }
     if (!shopName.trim()) {
-      toast.error('Please enter your Medical Store / Pharmacy Name.');
+      toast.error(t('b2b.checkout.toastShopRequired', 'Please enter your Medical Store / Pharmacy Name.'));
       addressSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
       return false;
     }
     const cleanMob = mobile.replace(/\D/g, '');
     if (cleanMob.length !== 10) {
-      toast.error('Please enter a valid 10-digit mobile number.');
+      toast.error(t('b2b.checkout.toastMobile10', 'Please enter a valid 10-digit mobile number.'));
       addressSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
       return false;
     }
     if (!deliveryAddress.trim()) {
-      toast.error('Please enter or pin your complete delivery address.');
+      toast.error(t('b2b.checkout.toastAddrRequired', 'Please enter or pin your complete delivery address.'));
       addressSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
       return false;
     }
     if (!city.trim()) {
-      toast.error('Please enter your city or town.');
+      toast.error(t('b2b.checkout.toastCityRequired', 'Please enter your city or town.'));
       addressSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
       return false;
     }
     const cleanPin = pincode.replace(/\D/g, '');
     if (cleanPin.length !== 6) {
-      toast.error('Please enter a valid 6-digit delivery pincode.');
+      toast.error(t('b2b.checkout.toastPin6', 'Please enter a valid 6-digit delivery pincode.'));
       addressSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
       return false;
     }
     if (!dispatchTermsAccepted) {
-      const msg = 'Please accept the dispatch terms confirming that dispatch mode cannot be changed once confirmed.';
+      const msg = t('b2b.checkout.toastDispatchTerms', 'Please accept the dispatch terms confirming that dispatch mode cannot be changed once confirmed.');
       setDispatchTermsError(msg);
       toast.error(msg);
       dispatchTermsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -408,7 +417,7 @@ export default function Checkout({ cartItems = [], updateQuantity, removeFromCar
       }
 
       if (clearCart) clearCart();
-      toast.success(`Order ${data.order.orderNumber || ''} confirmed!`);
+      toast.success(t('b2b.checkout.toastOrderConfirmed', 'Order {{orderNumber}} confirmed!', { orderNumber: data.order.orderNumber || '' }).trim());
 
       navigate(`/order-confirmation/${encodeURIComponent(data.order.orderNumber || data.order._id)}`, {
         replace: true,

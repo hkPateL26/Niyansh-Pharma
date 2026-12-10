@@ -87,8 +87,16 @@ try {
 } catch (e) {
   // Ignore in read-only environments
 }
-app.use('/uploads', express.static(uploadDir));
-app.use('/api/uploads', express.static(uploadDir));
+const uploadsStaticOptions = {
+  maxAge: '30d',
+  setHeaders: (res, filePath) => {
+    if (filePath.includes(`${path.sep}banners${path.sep}`)) {
+      res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+    }
+  },
+};
+app.use('/uploads', express.static(uploadDir, uploadsStaticOptions));
+app.use('/api/uploads', express.static(uploadDir, uploadsStaticOptions));
 
 // Centralized API router (supports both /api/* and root /* if Passenger strips PassengerBaseURI "/api")
 const apiRouter = express.Router();
@@ -176,11 +184,21 @@ apiRouter.use('/careers', publicFormLimiter);
 // Database readiness & cache-busting middleware for all API routes
 let isDefaultsInitialized = false;
 apiRouter.use(async (req, res, next) => {
-  // Ensure all API responses return fresh data and are never cached by browser or CDN
-  res.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+  // Public GET endpoints use no-cache (revalidates without blocking bfcache);
+  // mutating or authenticated/sensitive endpoints use no-store.
+  const isSensitiveApi =
+    req.method !== 'GET' ||
+    hasBearerToken(req) ||
+    /^\/(users|orders|ledger|audit)(\/|$)/.test(req.path);
+
+  if (isSensitiveApi) {
+    res.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+    res.set('Surrogate-Control', 'no-store');
+  } else {
+    res.set('Cache-Control', 'no-cache, must-revalidate');
+  }
   res.set('Pragma', 'no-cache');
   res.set('Expires', '0');
-  res.set('Surrogate-Control', 'no-store');
   try {
     await connectDB();
     if (!isDefaultsInitialized) {
@@ -222,7 +240,7 @@ const isPassengerMounted = Boolean(process.env.IN_PASSENGER || process.env.PASSE
 
 if (fs.existsSync(frontendDist) && !isPassengerMounted) {
   const applyNoCacheHeaders = (res) => {
-    res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+    res.setHeader('Cache-Control', 'no-cache, must-revalidate');
     res.setHeader('Pragma', 'no-cache');
     res.setHeader('Expires', '0');
   };

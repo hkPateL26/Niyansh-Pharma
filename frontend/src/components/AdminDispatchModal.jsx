@@ -146,7 +146,7 @@ export default function AdminDispatchModal({
     setErrorMsg('');
 
     if (!dispatchDate) {
-      setErrorMsg('Please select a Dispatch Date.');
+      setErrorMsg(t('admin.dispatchModal.errDispatchDate', 'Please select a Dispatch Date.'));
       return;
     }
 
@@ -159,11 +159,11 @@ export default function AdminDispatchModal({
       const trimmedName = personName.trim();
       const cleanContact = contact.replace(/\D/g, '').replace(/^91(?=\d{10}$)/, '');
       if (!trimmedName) {
-        setErrorMsg('Please enter the Person Name for In Person dispatch.');
+        setErrorMsg(t('admin.dispatchModal.errPersonName', 'Please enter the Person Name for In Person dispatch.'));
         return;
       }
       if (cleanContact.length !== 10) {
-        setErrorMsg('Please enter a valid 10-digit Contact number.');
+        setErrorMsg(t('admin.dispatchModal.errContact10', 'Please enter a valid 10-digit Contact number.'));
         return;
       }
       dispatchDetails.personName = trimmedName;
@@ -172,11 +172,11 @@ export default function AdminDispatchModal({
       const trimmedCourier = courierName.trim();
       const finalTrackId = courierTrackingId.trim() || orderTrackingId || generateTrackingId();
       if (!trimmedCourier) {
-        setErrorMsg('Please enter the Courier Name.');
+        setErrorMsg(t('admin.dispatchModal.errCourierName', 'Please enter the Courier Name.'));
         return;
       }
       if (!finalTrackId) {
-        setErrorMsg('Please enter or generate a Courier Tracking ID.');
+        setErrorMsg(t('admin.dispatchModal.errCourierTrackId', 'Please enter or generate a Courier Tracking ID.'));
         return;
       }
       dispatchDetails.courierName = trimmedCourier;
@@ -186,11 +186,11 @@ export default function AdminDispatchModal({
       const trimmedTransport = transportName.trim();
       const trimmedBilty = biltyNo.trim();
       if (!trimmedTransport) {
-        setErrorMsg('Please enter the Transport Name.');
+        setErrorMsg(t('admin.dispatchModal.errTransportName', 'Please enter the Transport Name.'));
         return;
       }
       if (!trimmedBilty) {
-        setErrorMsg('Please enter the Bilty No / LR Number.');
+        setErrorMsg(t('admin.dispatchModal.errBiltyNo', 'Please enter the Bilty No / LR Number.'));
         return;
       }
       dispatchDetails.transportName = trimmedTransport;
@@ -296,16 +296,16 @@ export default function AdminDispatchModal({
                 gap: '5px',
               }}
             >
-              <Truck size={14} /> Order Dispatch &amp; Tracking
+              <Truck size={14} /> {t('admin.dispatchModal.eyebrow', 'Order Dispatch & Tracking')}
             </span>
             <h2
               id="dispatch-modal-title"
               style={{ fontSize: '1.25rem', fontWeight: '800', color: 'var(--text-dark, #0f172a)', margin: '3px 0 2px' }}
             >
-              Dispatch #{order.orderNumber}
+              {t('admin.dispatchModal.title', 'Dispatch #{{orderNumber}}', { orderNumber: order.orderNumber })}
             </h2>
             <div style={{ fontSize: '0.82rem', color: 'var(--text-medium, #475569)' }}>
-              {order.shopName} • Ph: {order.retailerMobile}
+              {order.shopName} • {t('admin.dispatchModal.phPrefix', 'Ph:')} {order.retailerMobile}
             </div>
           </div>
           <button
@@ -342,7 +342,7 @@ export default function AdminDispatchModal({
         >
           <div>
             <div style={{ fontSize: '0.7rem', fontWeight: '700', color: 'var(--text-light, #64748b)', textTransform: 'uppercase' }}>
-              Order Tracking ID
+              {t('admin.dispatchModal.orderTrackingId', 'Order Tracking ID')}
             </div>
             <div style={{ fontSize: '0.95rem', fontWeight: '800', color: 'var(--primary-blue, #0c3d6c)', fontFamily: 'monospace' }}>
               {orderTrackingId}
@@ -356,7 +356,7 @@ export default function AdminDispatchModal({
               style={{ padding: '5px 10px', fontSize: '0.76rem', gap: '5px', display: 'inline-flex', alignItems: 'center' }}
             >
               {copiedId ? <CheckCheck size={13} color="#16a34a" /> : <Copy size={13} />}
-              {copiedId ? 'Copied' : 'Copy ID'}
+              {copiedId ? t('admin.dispatchModal.copied', 'Copied') : t('admin.dispatchModal.copyId', 'Copy ID')}
             </button>
             <button
               type="button"
@@ -365,7 +365,7 @@ export default function AdminDispatchModal({
               style={{ padding: '5px 10px', fontSize: '0.76rem', gap: '5px', display: 'inline-flex', alignItems: 'center' }}
               title={t('admin.dispatchModal.generateFreshTitle', 'Generate a fresh Tracking ID')}
             >
-              <RefreshCw size={13} /> Regenerate
+              <RefreshCw size={13} /> {t('admin.dispatchModal.regenerate', 'Regenerate')}
             </button>
           </div>
         </div>
@@ -384,7 +384,7 @@ export default function AdminDispatchModal({
                 marginBottom: '10px',
               }}
             >
-              1. Select Dispatch Option
+              {t('admin.dispatchModal.step1Title', '1. Select Dispatch Option')}
             </label>
             <div
               style={{
@@ -397,6 +397,8 @@ export default function AdminDispatchModal({
               {DISPATCH_MODES.map((item) => {
                 const Icon = MODE_ICONS[item.key];
                 const isSelected = mode === item.key;
+                const modeLabel = t(`admin.dispatchModal.mode_${item.key}_label`, item.label);
+                const modeDesc = t(`admin.dispatchModal.mode_${item.key}_desc`, item.shortDesc);
                 return (
                   <button
                     key={item.key}
@@ -436,10 +438,10 @@ export default function AdminDispatchModal({
                       {isSelected && <CheckCircle2 size={16} color={item.accent} />}
                     </div>
                     <div style={{ fontWeight: '800', fontSize: '0.9rem', color: 'var(--text-dark, #0f172a)' }}>
-                      {item.label}
+                      {modeLabel}
                     </div>
                     <div style={{ fontSize: '0.72rem', color: 'var(--text-light, #64748b)', lineHeight: 1.3 }}>
-                      {item.shortDesc}
+                      {modeDesc}
                     </div>
                   </button>
                 );
@@ -469,14 +471,16 @@ export default function AdminDispatchModal({
               }}
             >
               {React.createElement(MODE_ICONS[mode], { size: 15 })}
-              2. {activeModeMeta.label} Dispatch Details
+              {t('admin.dispatchModal.step2Title', '2. {{mode}} Dispatch Details', {
+                mode: t(`admin.dispatchModal.mode_${activeModeMeta.key}_label`, activeModeMeta.label),
+              })}
             </div>
 
             {mode === 'in_person' && (
               <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: '12px' }}>
                 <div>
                   <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: '700', marginBottom: '5px', color: 'var(--text-dark, #1e293b)' }}>
-                    Person Name <span style={{ color: '#dc2626' }}>*</span>
+                    {t('admin.dispatchModal.personNameLabel', 'Person Name')} <span style={{ color: '#dc2626' }}>*</span>
                   </label>
                   <div style={{ position: 'relative' }}>
                     <User size={15} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: '#94a3b8' }} />
@@ -502,7 +506,7 @@ export default function AdminDispatchModal({
                 <div className="admin-form-grid-2" style={{ gap: '12px' }}>
                   <div>
                     <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: '700', marginBottom: '5px', color: 'var(--text-dark, #1e293b)' }}>
-                      Contact Number <span style={{ color: '#dc2626' }}>*</span>
+                      {t('admin.dispatchModal.contactNumberLabel', 'Contact Number')} <span style={{ color: '#dc2626' }}>*</span>
                     </label>
                     <div style={{ position: 'relative' }}>
                       <Phone size={15} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: '#94a3b8' }} />
@@ -529,7 +533,7 @@ export default function AdminDispatchModal({
 
                   <div>
                     <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: '700', marginBottom: '5px', color: 'var(--text-dark, #1e293b)' }}>
-                      Dispatch Date <span style={{ color: '#dc2626' }}>*</span>
+                      {t('admin.dispatchModal.dispatchDateLabel', 'Dispatch Date')} <span style={{ color: '#dc2626' }}>*</span>
                     </label>
                     <div style={{ position: 'relative' }}>
                       <Calendar size={15} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: '#94a3b8' }} />
@@ -558,7 +562,7 @@ export default function AdminDispatchModal({
               <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: '12px' }}>
                 <div>
                   <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: '700', marginBottom: '5px', color: 'var(--text-dark, #1e293b)' }}>
-                    Courier Name <span style={{ color: '#dc2626' }}>*</span>
+                    {t('admin.dispatchModal.courierNameLabel', 'Courier Name')} <span style={{ color: '#dc2626' }}>*</span>
                   </label>
                   <div style={{ position: 'relative' }}>
                     <Package size={15} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: '#94a3b8' }} />
@@ -609,7 +613,7 @@ export default function AdminDispatchModal({
                               cursor: 'pointer',
                             }}
                           >
-                            + Add "{courierName.trim()}"
+                            {t('admin.dispatchModal.addCourierPrefix', '+ Add "{{name}}"', { name: courierName.trim() })}
                           </button>
                         )}
                         {orderedCouriers.map((cName) => {
@@ -645,7 +649,7 @@ export default function AdminDispatchModal({
                 <div className="admin-form-grid-2" style={{ gap: '12px' }}>
                   <div>
                     <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: '700', marginBottom: '5px', color: 'var(--text-dark, #1e293b)' }}>
-                      Tracking ID / AWB No <span style={{ color: '#dc2626' }}>*</span>
+                      {t('admin.dispatchModal.trackingAwbLabel', 'Tracking ID / AWB No')} <span style={{ color: '#dc2626' }}>*</span>
                     </label>
                     <div style={{ display: 'flex', gap: '6px' }}>
                       <input
@@ -672,14 +676,14 @@ export default function AdminDispatchModal({
                         style={{ padding: '0 10px', fontSize: '0.74rem', whiteSpace: 'nowrap', gap: '4px', display: 'inline-flex', alignItems: 'center' }}
                         title={t('admin.dispatchModal.autoGenTitle', 'Auto-generate Tracking ID')}
                       >
-                        <RefreshCw size={13} /> Auto
+                        <RefreshCw size={13} /> {t('admin.dispatchModal.autoBtn', 'Auto')}
                       </button>
                     </div>
                   </div>
 
                   <div>
                     <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: '700', marginBottom: '5px', color: 'var(--text-dark, #1e293b)' }}>
-                      Dispatch Date <span style={{ color: '#dc2626' }}>*</span>
+                      {t('admin.dispatchModal.dispatchDateLabel', 'Dispatch Date')} <span style={{ color: '#dc2626' }}>*</span>
                     </label>
                     <div style={{ position: 'relative' }}>
                       <Calendar size={15} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: '#94a3b8' }} />
@@ -708,7 +712,7 @@ export default function AdminDispatchModal({
               <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: '12px' }}>
                 <div>
                   <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: '700', marginBottom: '5px', color: 'var(--text-dark, #1e293b)' }}>
-                    Transport Name <span style={{ color: '#dc2626' }}>*</span>
+                    {t('admin.dispatchModal.transportNameLabel', 'Transport Name')} <span style={{ color: '#dc2626' }}>*</span>
                   </label>
                   <div style={{ position: 'relative' }}>
                     <Truck size={15} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: '#94a3b8' }} />
@@ -734,7 +738,7 @@ export default function AdminDispatchModal({
                 <div className="admin-form-grid-2" style={{ gap: '12px' }}>
                   <div>
                     <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: '700', marginBottom: '5px', color: 'var(--text-dark, #1e293b)' }}>
-                      Bilty No / LR No <span style={{ color: '#dc2626' }}>*</span>
+                      {t('admin.dispatchModal.biltyNoLabel', 'Bilty No / LR No')} <span style={{ color: '#dc2626' }}>*</span>
                     </label>
                     <div style={{ position: 'relative' }}>
                       <FileText size={15} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: '#94a3b8' }} />
@@ -760,7 +764,7 @@ export default function AdminDispatchModal({
 
                   <div>
                     <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: '700', marginBottom: '5px', color: 'var(--text-dark, #1e293b)' }}>
-                      Dispatch Date <span style={{ color: '#dc2626' }}>*</span>
+                      {t('admin.dispatchModal.dispatchDateLabel', 'Dispatch Date')} <span style={{ color: '#dc2626' }}>*</span>
                     </label>
                     <div style={{ position: 'relative' }}>
                       <Calendar size={15} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: '#94a3b8' }} />
@@ -832,7 +836,7 @@ export default function AdminDispatchModal({
               style={{ accentColor: '#16a34a', width: '16px', height: '16px', cursor: 'pointer' }}
             />
             <span>
-              Send formatted Dispatch &amp; Tracking update to chemist on WhatsApp automatically (+91 {order.retailerMobile})
+              {t('admin.dispatchModal.whatsappAutoSend', 'Send formatted Dispatch & Tracking update to chemist on WhatsApp automatically (+91 {{mobile}})', { mobile: order.retailerMobile })}
             </span>
           </label>
 
@@ -845,7 +849,7 @@ export default function AdminDispatchModal({
               className="btn btn-outline btn-sm"
               style={{ padding: '9px 16px', fontSize: '0.86rem' }}
             >
-              Cancel
+              {t('admin.dispatchModal.cancelBtn', 'Cancel')}
             </button>
             <button
               type="submit"
@@ -862,10 +866,10 @@ export default function AdminDispatchModal({
             >
               <Truck size={15} />
               {isSubmitting
-                ? 'Saving Dispatch...'
+                ? t('admin.dispatchModal.savingBtn', 'Saving Dispatch...')
                 : order.orderStatus === 'Dispatched'
-                ? 'Update Dispatch Details'
-                : 'Confirm & Mark Dispatched'}
+                ? t('admin.dispatchModal.updateBtn', 'Update Dispatch Details')
+                : t('admin.dispatchModal.confirmBtn', 'Confirm & Mark Dispatched')}
             </button>
           </div>
         </form>

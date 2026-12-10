@@ -23,6 +23,7 @@ import {
   Trash2
 } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
+import { translateServerMessage } from '../utils/i18nErrors';
 import { useAuth } from '../context/AuthContext';
 import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
 
@@ -105,10 +106,10 @@ function ProofUploadBox({ proofUrl, proofName, onUploadSuccess, onClear, label, 
       if (res.ok && data?.success && data?.url) {
         onUploadSuccess(data.url, rawFile.name);
       } else {
-        onError(data?.message || 'Could not upload payment proof photo.');
+        onError(translateServerMessage(t, data?.message, 'b2b.paymentModal.errUploadProof', 'Could not upload payment proof photo.'));
       }
     } catch (_) {
-      onError('Network error while uploading payment proof.');
+      onError(t('b2b.paymentModal.errUploadNetwork', 'Network error while uploading payment proof.'));
     } finally {
       setUploading(false);
       if (inputRef.current) inputRef.current.value = '';
@@ -535,11 +536,11 @@ export default function PaymentGatewayModal({
           onPaymentSuccess(receiptData, data.ledger);
         }
       } else {
-        setErrorMessage(data?.message || 'Unable to submit payment details. Please verify inputs and try again.');
+        setErrorMessage(translateServerMessage(t, data?.message, 'b2b.paymentModal.errSubmitPayment', 'Unable to submit payment details. Please verify inputs and try again.'));
         setGatewayStage('error');
       }
     } catch (err) {
-      setErrorMessage('Network error submitting payment to server. Please check connection and retry.');
+      setErrorMessage(t('b2b.paymentModal.errSubmitNetwork', 'Network error submitting payment to server. Please check connection and retry.'));
       setGatewayStage('error');
     }
   };
