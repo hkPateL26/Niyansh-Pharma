@@ -480,6 +480,23 @@ function Admin() {
   const [isSidebarHovered, setIsSidebarHovered] = useState(false);
   const [isSidebarPinned, setIsSidebarPinned] = useState(false);
   const [collapsedSections, setCollapsedSections] = useState({});
+  const sidebarHoverTimerRef = useRef(null);
+
+  const handleSidebarMouseEnter = () => {
+    if (sidebarHoverTimerRef.current) {
+      clearTimeout(sidebarHoverTimerRef.current);
+      sidebarHoverTimerRef.current = null;
+    }
+    setIsSidebarHovered(true);
+  };
+
+  const handleSidebarMouseLeave = () => {
+    if (sidebarHoverTimerRef.current) clearTimeout(sidebarHoverTimerRef.current);
+    sidebarHoverTimerRef.current = setTimeout(() => {
+      setIsSidebarHovered(false);
+      sidebarHoverTimerRef.current = null;
+    }, 90);
+  };
 
   const isSidebarExpanded = isSidebarPinned || isSidebarHovered;
   const toggleSection = (title) => {
@@ -6417,8 +6434,8 @@ function Admin() {
           ref={adminSidebarRef}
           data-lenis-prevent="true"
           className={`admin-glass-sidebar admin-desktop-sidebar ${isSidebarExpanded ? 'expanded' : 'collapsed'}`}
-          onMouseEnter={() => setIsSidebarHovered(true)}
-          onMouseLeave={() => setIsSidebarHovered(false)}
+          onMouseEnter={handleSidebarMouseEnter}
+          onMouseLeave={handleSidebarMouseLeave}
         >
           {/* Sidebar Header: Role-based title without V2 */}
           <div style={{ borderBottom: isSidebarExpanded ? '1px solid var(--border-light, #e2e8f0)' : 'none', paddingBottom: isSidebarExpanded ? '12px' : '4px', width: '100%' }}>
@@ -6448,8 +6465,8 @@ function Admin() {
                 </button>
               </div>
             ) : (
-              <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', width: '44px', height: '24px', margin: '0 auto' }} title={isSuperAdmin ? t('admin.overview.superAdminConsoleTitle', 'Super Admin Console (Hover to expand)') : t('admin.overview.adminConsoleTitle', 'Admin Console (Hover to expand)')}>
-                        <div style={{ width: '9px', height: '9px', borderRadius: '50%', backgroundColor: '#0d9488' }}></div>
+              <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', width: '100%', height: '24px' }} title={isSuperAdmin ? t('admin.overview.superAdminConsoleTitle', 'Super Admin Console (Hover to expand)') : t('admin.overview.adminConsoleTitle', 'Admin Console (Hover to expand)')}>
+                <div style={{ width: '9px', height: '9px', borderRadius: '50%', backgroundColor: '#0d9488' }}></div>
               </div>
             )}
 
@@ -6481,7 +6498,7 @@ function Admin() {
                 )}
               </div>
             ) : (
-              <div style={{ display: 'flex', justifyContent: 'center', marginTop: '6px' }}>
+              <div style={{ display: 'flex', justifyContent: 'center', width: '100%', marginTop: '6px' }}>
                 <button
                   type="button"
                   onClick={() => setIsSidebarPinned(true)}

@@ -6599,7 +6599,8 @@ html, body {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  transition: width 0.22s cubic-bezier(0.16, 1, 0.3, 1), min-width 0.22s cubic-bezier(0.16, 1, 0.3, 1), padding 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: width 0.28s cubic-bezier(0.22, 1, 0.36, 1), min-width 0.28s cubic-bezier(0.22, 1, 0.36, 1), padding 0.28s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.28s ease;
+  will-change: width, min-width;
   scrollbar-width: thin;
   scrollbar-color: rgba(148, 163, 184, 0.25) transparent;
 }
@@ -6608,8 +6609,15 @@ html, body {
 .admin-glass-sidebar.collapsed {
   width: 68px !important;
   min-width: 68px !important;
-  padding: 14px 12px !important;
+  padding: 14px 0 !important;
   align-items: center !important;
+  scrollbar-width: none !important;
+}
+
+.admin-glass-sidebar.collapsed::-webkit-scrollbar {
+  width: 0 !important;
+  height: 0 !important;
+  display: none !important;
 }
 
 .admin-glass-sidebar.collapsed .admin-glass-nav-btn {
@@ -6654,6 +6662,22 @@ html, body {
   min-width: 265px !important;
   padding: 16px 14px !important;
   align-items: stretch !important;
+  box-shadow: 0 10px 30px rgba(7, 34, 59, 0.1);
+}
+
+.admin-glass-sidebar.expanded .admin-nav-label {
+  animation: adminNavLabelIn 0.22s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes adminNavLabelIn {
+  from {
+    opacity: 0;
+    transform: translateX(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
 }
 
 .admin-glass-sidebar.expanded .admin-glass-nav-btn {
