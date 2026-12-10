@@ -1111,6 +1111,8 @@ function AuthModal({ isOpen, onClose, onSuccess }) {
                       <Phone size={16} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-light)' }} />
                       <input 
                         type="tel" 
+                        inputMode="numeric"
+                        autoComplete="tel"
                         name="phone" 
                         required
                         maxLength={10}
@@ -1130,6 +1132,10 @@ function AuthModal({ isOpen, onClose, onSuccess }) {
                       <Mail size={16} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-light)' }} />
                       <input 
                         type="email" 
+                        inputMode="email"
+                        autoCapitalize="none"
+                        autoCorrect="off"
+                        autoComplete="email"
                         name="email" 
                         required 
                         value={formData.email || ''} 
@@ -1150,6 +1156,7 @@ function AuthModal({ isOpen, onClose, onSuccess }) {
                     <Lock size={16} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-light)' }} />
                     <input 
                       type={showLoginPassword ? 'text' : 'password'} 
+                      autoComplete="new-password"
                       name="password" 
                       required 
                       value={formData.password || ''} 

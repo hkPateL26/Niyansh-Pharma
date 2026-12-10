@@ -346,6 +346,7 @@
 .np-embla-viewport {
   overflow: hidden;
   width: 100%;
+  touch-action: pan-y;
 }
 
 .np-embla-container {
@@ -1088,6 +1089,9 @@ body.dark-theme.standalone-pwa .np-ios-statusbar-cap {
   font-weight: 600;
   font-size: clamp(0.66rem, 2.2vw, 0.74rem);
   cursor: pointer;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
   transition: color 0.16s ease, transform 0.12s ease;
 }
 
@@ -1854,5 +1858,29 @@ body.dark-theme.standalone-pwa .np-ios-statusbar-cap {
   textarea {
     scroll-margin-top: 110px;
     scroll-margin-bottom: 80px;
+  }
+}
+
+/* Native iOS & Android Touch Guard: Prevent Safari input auto-zoom & drawer 100vh overflow */
+@media (pointer: coarse) {
+  input:not([type="checkbox"]):not([type="radio"]),
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+
+  .mobile-nav-drawer {
+    height: 100dvh !important;
+    max-height: 100dvh !important;
+    padding-top: max(12px, env(safe-area-inset-top, 12px));
+    padding-bottom: max(16px, env(safe-area-inset-bottom, 16px));
+    overscroll-behavior: contain;
+  }
+
+  .mobile-nav-drawer button,
+  .mobile-nav-drawer a {
+    touch-action: manipulation;
+    user-select: none;
+    -webkit-user-select: none;
   }
 }

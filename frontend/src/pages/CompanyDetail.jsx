@@ -127,7 +127,7 @@ function CompanyDetail({ addToCart }) {
   }
 
   return (
-    <div style={{ backgroundColor: 'var(--bg-light)', minHeight: '85vh', padding: '16px 0 44px' }}>
+    <div style={{ backgroundColor: 'var(--bg-light)', minHeight: '85dvh', padding: '16px 0 44px' }}>
       <ScrollProgressBar />
       <div className="container">
         
@@ -245,6 +245,9 @@ function CompanyDetail({ addToCart }) {
               <Search size={16} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-light)', pointerEvents: 'none' }} />
               <input 
                 type="text" 
+                enterKeyHint="search"
+                autoCapitalize="none"
+                autoCorrect="off"
                 className="no-uppercase"
                 data-no-uppercase="true"
                 placeholder={t('products.searchFilter', `Search ${company.name} products by name, composition...`)}

@@ -157,7 +157,7 @@ function CompanyDirectory() {
   }, [loading, companies]);
 
   return (
-    <div ref={dirRootRef} style={{ backgroundColor: 'var(--bg-light)', minHeight: '80vh', padding: '16px 0 44px' }}>
+    <div ref={dirRootRef} style={{ backgroundColor: 'var(--bg-light)', minHeight: '80dvh', padding: '16px 0 44px' }}>
       <ScrollProgressBar />
       <div className="container">
         
@@ -186,6 +186,9 @@ function CompanyDirectory() {
               <Search size={18} style={{ position: 'absolute', left: '14px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-light)' }} />
               <input 
                 type="text" 
+                enterKeyHint="search"
+                autoCapitalize="none"
+                autoCorrect="off"
                 placeholder={t('companies.searchPlaceholder', 'Search companies, location, or specialty...')}
                 value={searchTerm}
                 onChange={(e) => { setSearchTerm(e.target.value); setPage(1); }}
