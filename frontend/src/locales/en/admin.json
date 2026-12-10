@@ -786,7 +786,11 @@
       "fieldSetRequired": "{{label}}: Required",
       "fieldSetOptional": "{{label}}: Optional",
       "allFieldsOptional": "All fields set to Optional",
-      "allFieldsRequired": "All fields set to Required"
+      "allFieldsRequired": "All fields set to Required",
+      "readPhotoHasImg": "Read composition, strength, manufacturer, uses & warnings from photo (keeps stock & rate safe)",
+      "readPhotoNoImg": "Upload or paste a photo above to read medicine details from it",
+      "readingPhotoBtn": "Reading Photo...",
+      "readPhotoBtn": "Read Photo & Fill Details"
     },
     "productAi": {
       "runningStatus": "Running Vision AI, OCR text extraction, medical reference check & duplicate scan...",

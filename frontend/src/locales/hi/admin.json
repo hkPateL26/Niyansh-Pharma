@@ -786,7 +786,11 @@
       "fieldSetRequired": "{{label}}: आवश्यक",
       "fieldSetOptional": "{{label}}: वैकल्पिक",
       "allFieldsOptional": "सभी फ़ील्ड वैकल्पिक (Optional) किए गए हैं",
-      "allFieldsRequired": "सभी फ़ील्ड आवश्यक (Required) किए गए हैं"
+      "allFieldsRequired": "सभी फ़ील्ड आवश्यक (Required) किए गए हैं",
+      "readPhotoHasImg": "फ़ोटो से संयोजन, स्ट्रेंथ, निर्माता, उपयोग और चेतावनियां पढ़ें (स्टॉक और दर सुरक्षित रहेगी)",
+      "readPhotoNoImg": "दवा का विवरण पढ़ने के लिए ऊपर फ़ोटो अपलोड या पेस्ट करें",
+      "readingPhotoBtn": "फ़ोटो पढ़ा जा रहा है...",
+      "readPhotoBtn": "फ़ोटो पढ़ें और विवरण भरें"
     },
     "productAi": {
       "runningStatus": "विज़न AI, OCR टेक्स्ट और डुप्लिकेट स्कैन चल रहा है...",

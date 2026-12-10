@@ -786,7 +786,11 @@
       "fieldSetRequired": "{{label}}: જરૂરી",
       "fieldSetOptional": "{{label}}: વૈકલ્પિક",
       "allFieldsOptional": "બધા ફીલ્ડ વૈકલ્પિક (Optional) કર્યા છે",
-      "allFieldsRequired": "બધા ફીલ્ડ જરૂરી (Required) કર્યા છે"
+      "allFieldsRequired": "બધા ફીલ્ડ જરૂરી (Required) કર્યા છે",
+      "readPhotoHasImg": "ફોટામાંથી સંયોજન, સ્ટ્રેન્થ, ઉત્પાદક, ઉપયોગ અને ચેતવણીઓ વાંચો (સ્ટોક અને ભાવ સુરક્ષિત રહેશે)",
+      "readPhotoNoImg": "દવાની વિગતો વાંચવા માટે ઉપર ફોટો અપલોડ અથવા પેસ્ટ કરો",
+      "readingPhotoBtn": "ફોટો વંચાઈ રહ્યો છે...",
+      "readPhotoBtn": "ફોટો વાંચો અને વિગતો ભરો"
     },
     "productAi": {
       "runningStatus": "વિઝન AI, OCR ટેક્સ્ટ અને ડુપ્લિકેટ સ્કેન ચાલી રહ્યું છે...",
