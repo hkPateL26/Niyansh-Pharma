@@ -14129,46 +14129,46 @@ function Admin() {
                     </div>
 
                     {/* Explicit 1-Click Photo Content Reader (Safe for existing Prompt ERP fields) */}
-                    {prodImages.length > 0 && (
-                      <div style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        gap: '10px',
-                        marginBottom: '10px',
-                        padding: '9px 12px',
-                        backgroundColor: '#f0fdf4',
-                        border: '1px solid #bbf7d0',
-                        borderRadius: '8px',
-                        flexWrap: 'wrap'
-                      }}>
-                        <span style={{ fontSize: '0.76rem', color: '#166534', fontWeight: '600', flex: 1, minWidth: '180px' }}>
-                          Read composition, strength, manufacturer, uses &amp; warnings from photo (keeps stock &amp; rate safe)
-                        </span>
-                        <button
-                          type="button"
-                          onClick={handleTriggerManualAiAnalyze}
-                          disabled={isAnalyzingProductImage}
-                          style={{
-                            padding: '6px 12px',
-                            borderRadius: '6px',
-                            border: 'none',
-                            backgroundColor: '#0f766e',
-                            color: '#ffffff',
-                            fontSize: '0.78rem',
-                            fontWeight: '700',
-                            cursor: isAnalyzingProductImage ? 'not-allowed' : 'pointer',
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: '5px',
-                            whiteSpace: 'nowrap'
-                          }}
-                        >
-                          <Sparkles size={13} />
-                          {isAnalyzingProductImage ? 'Reading Photo...' : 'Read Photo & Fill Details'}
-                        </button>
-                      </div>
-                    )}
+                    <div style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: '10px',
+                      marginBottom: '10px',
+                      padding: '9px 12px',
+                      backgroundColor: prodImages.length > 0 ? '#f0fdf4' : '#f8fafc',
+                      border: `1px solid ${prodImages.length > 0 ? '#bbf7d0' : '#e2e8f0'}`,
+                      borderRadius: '8px',
+                      flexWrap: 'wrap'
+                    }}>
+                      <span style={{ fontSize: '0.76rem', color: prodImages.length > 0 ? '#166534' : '#64748b', fontWeight: '600', flex: 1, minWidth: '180px' }}>
+                        {prodImages.length > 0
+                          ? 'Read composition, strength, manufacturer, uses & warnings from photo (keeps stock & rate safe)'
+                          : 'Upload or paste a photo above to read medicine details from it'}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={handleTriggerManualAiAnalyze}
+                        disabled={isAnalyzingProductImage || prodImages.length === 0}
+                        style={{
+                          padding: '6px 12px',
+                          borderRadius: '6px',
+                          border: 'none',
+                          backgroundColor: prodImages.length > 0 ? '#0f766e' : '#94a3b8',
+                          color: '#ffffff',
+                          fontSize: '0.78rem',
+                          fontWeight: '700',
+                          cursor: (isAnalyzingProductImage || prodImages.length === 0) ? 'not-allowed' : 'pointer',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '5px',
+                          whiteSpace: 'nowrap'
+                        }}
+                      >
+                        <Sparkles size={13} />
+                        {isAnalyzingProductImage ? 'Reading Photo...' : 'Read Photo & Fill Details'}
+                      </button>
+                    </div>
 
                     {/* Instant In-Modal Photo Picker Grid (Click any photo to attach instantly) */}
                     {webImageResults.length > 0 && (
