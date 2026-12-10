@@ -7662,6 +7662,7 @@ function Admin() {
                               {ord.orderStatus !== 'Cancelled' && (
                                 <button
                                   type="button"
+                                  data-testid="admin-order-dispatch-btn"
                                   onClick={() => setDispatchModalOrder(ord)}
                                   className="btn btn-outline btn-sm"
                                   style={{
