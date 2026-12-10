@@ -135,16 +135,12 @@ const persistBase64BannerImage = async (value, prefix = 'slide') => {
       const cloudUrl = await uploadBannerBufferToCloudinary(buffer, `${safePrefix}-${hash}`);
       if (cloudUrl) return cloudUrl;
     } catch (cloudErr) {
-      console.warn('Cloudinary banner upload fallback to local disk:', cloudErr.message);
+      console.warn('Cloudinary banner upload warning (keeping persistent base64 in DB):', cloudErr.message);
     }
 
-    const fileName = `${safePrefix}-${hash}.${ext}`;
-    fs.mkdirSync(BANNERS_UPLOAD_DIR, { recursive: true });
-    const filePath = path.join(BANNERS_UPLOAD_DIR, fileName);
-    if (!fs.existsSync(filePath)) {
-      fs.writeFileSync(filePath, buffer);
-    }
-    return `/api/uploads/banners/${fileName}`;
+    // Never write to ephemeral local disk (/api/uploads/banners) because cloud redeploys wipe it;
+    // keep the data:image/... URI so it persists in MySQL SiteSetting across all restarts/deploys.
+    return trimmed;
   } catch (err) {
     console.warn('Failed to extract base64 banner image:', err.message);
     return trimmed;
@@ -611,13 +607,22 @@ router.put('/home-content', protect, adminOnly, async (req, res) => {
       };
     }
 
+    const rawCategories = Array.isArray(payload.categories)
+      ? sanitizeCategories(payload.categories)
+      : (Array.isArray(existingContent.categories) ? sanitizeCategories(existingContent.categories) : DEFAULT_CATEGORIES);
+    const persistedCategories = await Promise.all(
+      rawCategories.map(async (cat, idx) => (
+        cat && typeof cat.image === 'string' && cat.image.startsWith('data:image/')
+          ? { ...cat, image: await persistBase64BannerImage(cat.image, `cat-${idx}`) }
+          : cat
+      ))
+    );
+
     const updatedContent = {
       brands: Array.isArray(payload.brands) && payload.brands.length > 0
         ? payload.brands
         : (Array.isArray(existingContent.brands) && existingContent.brands.length > 0 ? existingContent.brands : DEFAULT_BRANDS),
-      categories: Array.isArray(payload.categories)
-        ? sanitizeCategories(payload.categories)
-        : (Array.isArray(existingContent.categories) ? sanitizeCategories(existingContent.categories) : DEFAULT_CATEGORIES),
+      categories: persistedCategories,
       categorySection: payload.categorySection !== undefined
         ? sanitizeCategorySection(payload.categorySection)
         : sanitizeCategorySection(existingContent.categorySection)
@@ -688,6 +693,9 @@ router.put('/new-launch', protect, adminOnly, async (req, res) => {
       ...DEFAULT_NEW_LAUNCH_SETTINGS,
       ...payload
     };
+    if (typeof updated.image === 'string' && updated.image.startsWith('data:image/')) {
+      updated.image = await persistBase64BannerImage(updated.image, 'new-launch');
+    }
 
     try {
       await SiteSetting.findOneAndUpdate(
