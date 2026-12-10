@@ -1198,7 +1198,7 @@ export default function RetailerDashboard({ reorderToCart }) {
                               fontSize: '0.72rem',
                               fontWeight: '700'
                             }}>
-                              {order.orderStatus || 'Booked'}
+                              {translateStatus(order.orderStatus || 'Booked')}
                             </span>
                             <span style={{
                               backgroundColor: order.paymentStatus === 'Paid' ? '#ecfdf5' : ['Pending Verification', 'In Clearing'].includes(order.paymentStatus) ? '#fef3c7' : '#fef2f2',
@@ -1208,7 +1208,7 @@ export default function RetailerDashboard({ reorderToCart }) {
                               fontSize: '0.72rem',
                               fontWeight: '700'
                             }}>
-                              Payment: {order.paymentStatus || 'Pending'}
+                              {t('retailerDashboard.paymentColon', 'Payment:')} {translatePaymentStatus(order.paymentStatus || 'Pending')}
                             </span>
                             {order.trackingId && (
                               <span style={{
@@ -1221,12 +1221,12 @@ export default function RetailerDashboard({ reorderToCart }) {
                                 fontWeight: '700',
                                 fontFamily: 'var(--font-family-mono)'
                               }}>
-                                Track ID: {order.trackingId}
+                                {t('retailerDashboard.trackIdLabel', 'Track ID:')} {order.trackingId}
                               </span>
                             )}
                           </div>
                           <div style={{ fontSize: '0.78rem', color: 'var(--text-light)', marginTop: '2px' }}>
-                            Placed on {new Date(order.createdAt).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                            {t('retailerDashboard.placedOn', 'Placed on')} {formatDateTime(order.createdAt)}
                           </div>
                           {order.dispatchDetails?.mode && (
                             <div style={{
@@ -1257,7 +1257,7 @@ export default function RetailerDashboard({ reorderToCart }) {
 
                         <div style={{ display: 'flex', alignItems: 'center', gap: '14px', flexWrap: 'wrap' }}>
                           <div style={{ textAlign: 'right' }}>
-                            <div style={{ fontSize: '0.75rem', color: 'var(--text-light)', fontWeight: '600' }}>Bill Amount:</div>
+                            <div style={{ fontSize: '0.75rem', color: 'var(--text-light)', fontWeight: '600' }}>{t('retailerDashboard.billAmountLabel', 'Bill Amount:')}</div>
                             <div style={{ fontSize: '1.3rem', fontWeight: '900', color: 'var(--text-dark)' }}>
                               {formatINR(order.grandTotal)}
                             </div>
@@ -1280,9 +1280,9 @@ export default function RetailerDashboard({ reorderToCart }) {
                                 alignItems: 'center',
                                 gap: '5px'
                               }}
-                              title="Open Animated Live Dispatch Tracker"
+                              title={t('retailerDashboard.trackLiveTitle', 'Open Animated Live Dispatch Tracker')}
                             >
-                              <Truck size={14} /> Track Live
+                              <Truck size={14} /> {t('retailerDashboard.trackLiveBtn', 'Track Live')}
                             </button>
 
                             {reorderToCart && (
@@ -1304,9 +1304,9 @@ export default function RetailerDashboard({ reorderToCart }) {
                                   alignItems: 'center',
                                   gap: '5px'
                                 }}
-                                title="Load all items into Wholesale Cart & Checkout"
+                                title={t('retailerDashboard.reorderCartTitle', 'Load all items into Wholesale Cart & Checkout')}
                               >
-                                <ShoppingBag size={14} /> Re-Order to Cart
+                                <ShoppingBag size={14} /> {t('retailerDashboard.reorderCartBtn', 'Re-Order to Cart')}
                               </button>
                             )}
 
@@ -1339,9 +1339,9 @@ export default function RetailerDashboard({ reorderToCart }) {
                                 alignItems: 'center',
                                 gap: '5px'
                               }}
-                              title="View / Print GST Tax Invoice"
+                              title={t('retailerDashboard.billTitle', 'View / Print GST Tax Invoice')}
                             >
-                              <Printer size={14} /> Bill
+                              <Printer size={14} /> {t('retailerDashboard.billBtn', 'Bill')}
                             </button>
 
                             <button
@@ -1359,9 +1359,9 @@ export default function RetailerDashboard({ reorderToCart }) {
                                 alignItems: 'center',
                                 gap: '6px'
                               }}
-                              title="Re-order these exact items via WhatsApp"
+                              title={t('retailerDashboard.reorderWhatsAppTitle', 'Re-order these exact items via WhatsApp')}
                             >
-                              <RepeatIcon size={14} /> Re-Order
+                              <RepeatIcon size={14} /> {t('retailerDashboard.reorderBtn', 'Re-Order')}
                             </button>
                           </div>
                         </div>
@@ -1369,7 +1369,7 @@ export default function RetailerDashboard({ reorderToCart }) {
 
                       <div style={{ borderTop: '1px solid #f1f5f9', paddingTop: '10px' }}>
                         <div style={{ fontSize: '0.78rem', fontWeight: '700', color: 'var(--text-medium)', marginBottom: '6px' }}>
-                          Ordered Items ({order.items?.length || 0}):
+                          {t('retailerDashboard.orderedItemsCount', 'Ordered Items ({{count}}):', { count: order.items?.length || 0 })}
                         </div>
                         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
                           {(order.items || []).map((item, idx) => (
@@ -1386,7 +1386,7 @@ export default function RetailerDashboard({ reorderToCart }) {
                             >
                               <strong>{item.productName}</strong>
                               <span style={{ color: 'var(--text-light)', marginLeft: '4px' }}>
-                                × {item.boxes} Box{item.boxes > 1 ? 'es' : ''} ({formatINR(item.itemTotal)})
+                                × {item.boxes} {t('retailerDashboard.boxUnit', { count: Number(item.boxes) || 1 }, item.boxes > 1 ? 'Boxes' : 'Box')} ({formatINR(item.itemTotal)})
                               </span>
                             </div>
                           ))}

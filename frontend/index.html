@@ -132,6 +132,12 @@
           document.documentElement.setAttribute('lang', lang);
           document.documentElement.setAttribute('dir', 'ltr');
 
+          if (lang === 'gu') {
+            document.title = 'નિયાંશ ફાર્મા - જથ્થાબંધ ફાર્માસ્યુટિકલ વિતરક | રાજકોટ, ગુજરાત';
+          } else if (lang === 'hi') {
+            document.title = 'नियांश फार्मा - थोक दवा वितरक | राजकोट, गुजरात';
+          }
+
           if (lang === 'gu' || lang === 'hi') {
             var family = lang === 'gu'
               ? 'Noto+Sans+Gujarati:wght@400;500;600;700;800'

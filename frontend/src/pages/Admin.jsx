@@ -120,6 +120,7 @@ function SmartCombobox({
   required = false,
   style = {}
 }) {
+  const { t } = useLanguage();
   const [isOpen, setIsOpen] = useState(false);
   const [filterText, setFilterText] = useState(value || '');
   const containerRef = useRef(null);
@@ -233,7 +234,7 @@ function SmartCombobox({
             alignItems: 'center',
             color: '#64748b'
           }}
-          title="Toggle dropdown list"
+          title={t('admin.productModal.toggleDropdownTitle', 'Toggle dropdown list')}
         >
           <ChevronDown size={16} style={{ transform: isOpen ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s' }} />
         </button>
@@ -916,7 +917,7 @@ function Admin() {
       <button
         type="button"
         onClick={() => toggleFieldRequirement(fieldKey, labelName)}
-        title={`Click to switch between Required and Optional for ${labelName || fieldKey}`}
+        title={t('admin.productModal.toggleReqTitle', 'Click to switch between Required and Optional for {{field}}', { field: labelName || fieldKey })}
         style={{
           border: isReq ? '1px solid #fca5a5' : '1px solid #cbd5e1',
           borderRadius: '12px',
@@ -943,7 +944,7 @@ function Admin() {
           borderRadius: '50%',
           backgroundColor: isReq ? '#dc2626' : '#94a3b8'
         }}></span>
-        <span>{isReq ? (isCompact ? 'Req' : 'Required') : (isCompact ? 'Opt' : 'Optional')}</span>
+        <span>{isReq ? (isCompact ? t('admin.productModal.reqShort', 'Req') : t('admin.productModal.required', 'Required')) : (isCompact ? t('admin.productModal.optShort', 'Opt') : t('admin.productModal.optional', 'Optional'))}</span>
       </button>
     );
   };
@@ -6943,7 +6944,7 @@ function Admin() {
                                   {ord.shopName || ord.chemistStoreName || 'Chemist Store'}
                                 </div>
                                 <div style={{ fontSize: '0.72rem', color: 'var(--text-light)', marginTop: '2px' }}>
-                                  {ord.orderNumber || ord._id} • {ord.items ? `${ord.items.length} items` : 'Wholesale pack'}
+                                  {ord.orderNumber || ord._id} • {ord.items ? t('admin.overview.itemsCount', '{{count}} items', { count: ord.items.length }) : t('admin.overview.wholesalePack', 'Wholesale pack')}
                                 </div>
                               </div>
 
@@ -6960,7 +6961,7 @@ function Admin() {
                                       backgroundColor: lowerSt === 'delivered' ? '#dcfce7' : lowerSt === 'dispatched' ? '#fef3c7' : lowerSt === 'cancelled' ? '#fee2e2' : '#e0f2fe',
                                       color: lowerSt === 'delivered' ? '#15803d' : lowerSt === 'dispatched' ? '#b45309' : lowerSt === 'cancelled' ? '#b91c1c' : '#0369a1'
                                     }}>
-                                      {ordSt}
+                                      {translateStatus(ordSt)}
                                     </span>
                                   );
                                 })()}
@@ -7421,19 +7422,19 @@ function Admin() {
                                         cursor: 'pointer',
                                       }}
                                     >
-                                      <RefreshCw size={10} /> Gen Track ID
+                                      <RefreshCw size={10} /> {t('admin.orders.genTrackId', 'Gen Track ID')}
                                     </button>
                                   )}
                                 </td>
                                 <td style={{ padding: '10px 8px', verticalAlign: 'middle' }}>
                                   <div style={{ fontWeight: '600', fontSize: '0.84rem' }}>{ord.shopName}</div>
-                                  <div style={{ fontSize: '0.76rem', color: 'var(--text-medium)' }}>Mob: {ord.retailerMobile}</div>
-                                  {ord.gstin && <div style={{ fontSize: '0.71rem', color: 'var(--text-light)' }}>GST: {ord.gstin}</div>}
-                                </td>
-                                <td style={{ padding: '10px 8px', verticalAlign: 'middle' }}>
-                                  <div style={{ fontWeight: '600', fontSize: '0.82rem' }}>
-                                    {(ord.items || []).length} Line{(ord.items || []).length > 1 ? 's' : ''}
-                                  </div>
+                                    <div style={{ fontSize: '0.76rem', color: 'var(--text-medium)' }}>{t('admin.orders.mobPrefix', 'Mob:')} {ord.retailerMobile}</div>
+                                    {ord.gstin && <div style={{ fontSize: '0.71rem', color: 'var(--text-light)' }}>GST: {ord.gstin}</div>}
+                                  </td>
+                                  <td style={{ padding: '10px 8px', verticalAlign: 'middle' }}>
+                                    <div style={{ fontWeight: '600', fontSize: '0.82rem' }}>
+                                      {(ord.items || []).length} {t('admin.orders.lineUnit', { count: (ord.items || []).length || 1 }, (ord.items || []).length > 1 ? 'Lines' : 'Line')}
+                                    </div>
                                   <div style={{ fontSize: '0.74rem', color: 'var(--text-medium)', maxWidth: '170px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                                     {(ord.items || []).map(i => `${i.productName} (${i.boxes}b)`).join(', ')}
                                   </div>
@@ -7455,9 +7456,9 @@ function Admin() {
                                       opacity: ['Delivered', 'Cancelled'].includes(ord.orderStatus) ? 0.85 : 1
                                     }}
                                   >
-                                    {(ALLOWED_STATUS_TRANSITIONS[ord.orderStatus || 'Booked'] || ['Booked', 'Confirmed', 'Cancelled']).map((st) => (
-                                      <option key={st} value={st}>{st}</option>
-                                    ))}
+                                      {(ALLOWED_STATUS_TRANSITIONS[ord.orderStatus || 'Booked'] || ['Booked', 'Confirmed', 'Cancelled']).map((st) => (
+                                        <option key={st} value={st}>{translateStatus(st)}</option>
+                                      ))}
                                   </select>
                                   {ord.orderStatus === 'Cancelled' && (
                                     <div style={{ fontSize: '0.7rem', fontWeight: '700', color: '#dc2626', marginTop: '4px', lineHeight: 1.25 }}>
@@ -7481,13 +7482,13 @@ function Admin() {
                                       border: '1px solid var(--border-medium)'
                                     }}
                                   >
-                                    <option value="Pending">Pending</option>
-                                    <option value="Pending Verification">Pending Verify</option>
-                                    <option value="In Clearing">In Clearing</option>
-                                    <option value="Partially Paid">Partially Paid</option>
-                                    <option value="Paid">Paid</option>
-                                    <option value="Bounced">Bounced</option>
-                                    <option value="Rejected">Rejected</option>
+                                    <option value="Pending">{translatePaymentStatus('Pending')}</option>
+                                    <option value="Pending Verification">{t('admin.orders.pendingVerifyOpt', 'Pending Verify')}</option>
+                                    <option value="In Clearing">{translatePaymentStatus('In Clearing')}</option>
+                                    <option value="Partially Paid">{translatePaymentStatus('Partially Paid')}</option>
+                                    <option value="Paid">{translatePaymentStatus('Paid')}</option>
+                                    <option value="Bounced">{translatePaymentStatus('Bounced')}</option>
+                                    <option value="Rejected">{t('admin.orders.rejectedOpt', 'Rejected')}</option>
                                   </select>
                                 </td>
                                 <td style={{ padding: '10px 8px', textAlign: 'center', verticalAlign: 'middle' }}>
@@ -7498,7 +7499,7 @@ function Admin() {
                                       style={{ padding: '4px 9px', fontSize: '0.74rem', gap: '4px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
                                       title={t('admin.orders.viewBreakdownTitle', 'View Order Breakdown')}
                                     >
-                                      <Eye size={13} /> View
+                                      <Eye size={13} /> {t('admin.orders.viewBtn', 'View')}
                                     </button>
                                     <button
                                       type="button"
@@ -7603,7 +7604,7 @@ function Admin() {
                                       cursor: 'pointer',
                                     }}
                                   >
-                                    <RefreshCw size={10} /> Gen Track ID
+                                    <RefreshCw size={10} /> {t('admin.orders.genTrackId', 'Gen Track ID')}
                                   </button>
                                 )}
                               </div>
@@ -7622,7 +7623,7 @@ function Admin() {
                                   }}
                                 >
                                   {(ALLOWED_STATUS_TRANSITIONS[ord.orderStatus || 'Booked'] || ['Booked', 'Confirmed', 'Cancelled']).map((st) => (
-                                    <option key={st} value={st}>{st}</option>
+                                    <option key={st} value={st}>{translateStatus(st)}</option>
                                   ))}
                                 </select>
                                 {ord.orderStatus === 'Cancelled' && (
@@ -7647,7 +7648,7 @@ function Admin() {
                             {/* Items Summary & Total */}
                             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                               <div style={{ fontSize: '0.78rem', color: 'var(--text-medium)', maxWidth: '60%' }}>
-                                <strong>{(ord.items || []).length} items:</strong> {(ord.items || []).slice(0, 2).map(i => i.productName).join(', ')}{(ord.items || []).length > 2 ? '...' : ''}
+                                <strong>{t('admin.orders.itemsCountColon', '{{count}} items:', { count: (ord.items || []).length })}</strong> {(ord.items || []).slice(0, 2).map(i => i.productName).join(', ')}{(ord.items || []).length > 2 ? '...' : ''}
                               </div>
                               <div style={{ fontSize: '1.15rem', fontWeight: '800', color: 'var(--primary-blue)' }}>
                                 {formatCurrency(ord.grandTotal)}
@@ -7697,7 +7698,7 @@ function Admin() {
                                     color: ord.dispatchDetails?.mode ? 'var(--accent-teal, #0f766e)' : '#ea580c',
                                   }}
                                 >
-                                  <Truck size={13} /> {ord.dispatchDetails?.mode ? 'Edit' : 'Dispatch'}
+                                  <Truck size={13} /> {ord.dispatchDetails?.mode ? t('admin.orders.editBtn', 'Edit') : t('admin.orders.dispatchBtn', 'Dispatch')}
                                 </button>
                               )}
                               <a
@@ -7706,14 +7707,14 @@ function Admin() {
                                 style={{ padding: '6px 8px', fontSize: '0.75rem', gap: '4px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
                                 title={t('admin.orders.callChemistTitle', 'Call Chemist')}
                               >
-                                <Phone size={13} color="var(--primary-blue)" /> Call
+                                <Phone size={13} color="var(--primary-blue)" /> {t('admin.orders.callBtn', 'Call')}
                               </a>
                               <button 
                                 onClick={() => setSelectedOrder(ord)} 
                                 className="btn btn-outline btn-sm"
                                 style={{ padding: '6px 8px', fontSize: '0.75rem', gap: '4px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
                               >
-                                <Eye size={13} /> View
+                                <Eye size={13} /> {t('admin.orders.viewBtn', 'View')}
                               </button>
                               <button 
                                 type="button"
@@ -7721,7 +7722,7 @@ function Admin() {
                                 className="btn btn-outline btn-sm"
                                 style={{ padding: '6px 8px', fontSize: '0.75rem', gap: '4px', display: 'flex', alignItems: 'center', justifyContent: 'center', borderColor: 'var(--accent-teal, #0f766e)', color: 'var(--accent-teal, #0f766e)' }}
                               >
-                                <Activity size={13} /> Track
+                                <Activity size={13} /> {t('admin.orders.trackBtn', 'Track')}
                               </button>
                               <button 
                                 type="button"
@@ -7741,7 +7742,7 @@ function Admin() {
                   {filteredOrders.length > 0 && (
                     <div className="card" style={{ padding: '12px 16px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px', fontSize: '0.84rem' }}>
                       <div style={{ color: 'var(--text-medium)', fontWeight: '600' }}>
-                        Showing <strong>{((safeOrderPage - 1) * orderPageSize) + 1}</strong>–<strong>{Math.min(safeOrderPage * orderPageSize, filteredOrders.length)}</strong> of <strong>{filteredOrders.length}</strong> orders
+                        {t('admin.orders.showingRange', 'Showing {{from}}–{{to}} of {{total}} orders', { from: ((safeOrderPage - 1) * orderPageSize) + 1, to: Math.min(safeOrderPage * orderPageSize, filteredOrders.length), total: filteredOrders.length })}
                       </div>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                         <select
@@ -7749,15 +7750,15 @@ function Admin() {
                           onChange={(e) => setOrderPageSize(Number(e.target.value))}
                           style={{ padding: '5px 9px', borderRadius: '6px', border: '1px solid var(--border-medium, #cbd5e1)', fontSize: '0.8rem', backgroundColor: 'var(--bg-input, #fff)', color: 'var(--text-dark)' }}
                         >
-                          <option value={15}>15 / page</option>
-                          <option value={30}>30 / page</option>
-                          <option value={50}>50 / page</option>
+                          <option value={15}>{t('admin.orders.perPageOpt', '{{count}} / page', { count: 15 })}</option>
+                          <option value={30}>{t('admin.orders.perPageOpt', '{{count}} / page', { count: 30 })}</option>
+                          <option value={50}>{t('admin.orders.perPageOpt', '{{count}} / page', { count: 50 })}</option>
                         </select>
                         {orderTotalPages > 1 && (
                           <>
-                            <button type="button" disabled={safeOrderPage <= 1} onClick={() => setOrderPage((p) => Math.max(1, p - 1))} className="btn btn-outline btn-sm" style={{ padding: '4px 10px', fontSize: '0.8rem', opacity: safeOrderPage <= 1 ? 0.5 : 1 }}>Prev</button>
-                            <span style={{ fontWeight: '700', color: 'var(--text-dark)' }}>Page {safeOrderPage} / {orderTotalPages}</span>
-                            <button type="button" disabled={safeOrderPage >= orderTotalPages} onClick={() => setOrderPage((p) => Math.min(orderTotalPages, p + 1))} className="btn btn-outline btn-sm" style={{ padding: '4px 10px', fontSize: '0.8rem', opacity: safeOrderPage >= orderTotalPages ? 0.5 : 1 }}>Next</button>
+                            <button type="button" disabled={safeOrderPage <= 1} onClick={() => setOrderPage((p) => Math.max(1, p - 1))} className="btn btn-outline btn-sm" style={{ padding: '4px 10px', fontSize: '0.8rem', opacity: safeOrderPage <= 1 ? 0.5 : 1 }}>{t('admin.common.prev', 'Prev')}</button>
+                            <span style={{ fontWeight: '700', color: 'var(--text-dark)' }}>{t('admin.orders.pageOf', 'Page {{page}} / {{total}}', { page: safeOrderPage, total: orderTotalPages })}</span>
+                            <button type="button" disabled={safeOrderPage >= orderTotalPages} onClick={() => setOrderPage((p) => Math.min(orderTotalPages, p + 1))} className="btn btn-outline btn-sm" style={{ padding: '4px 10px', fontSize: '0.8rem', opacity: safeOrderPage >= orderTotalPages ? 0.5 : 1 }}>{t('admin.common.next', 'Next')}</button>
                           </>
                         )}
                       </div>
@@ -7915,7 +7916,7 @@ function Admin() {
                                         </span>
                                       )}
                                     </div>
-                                    <div style={{ fontSize: '0.8rem', color: 'var(--text-medium)' }}>Mobile: {ledger.retailerMobile}</div>
+                                    <div style={{ fontSize: '0.8rem', color: 'var(--text-medium)' }}>{t('admin.ledgers.mobilePrefix', 'Mobile:')} {ledger.retailerMobile}</div>
                                   </td>
                                   <td style={{ padding: '12px 14px', fontSize: '0.8rem', fontFamily: 'monospace', color: 'var(--text-medium)', verticalAlign: 'middle' }}>
                                     {ledger.gstin || 'N/A'}
@@ -7955,7 +7956,7 @@ function Admin() {
                                         style={{ padding: '4px 8px', fontSize: '0.75rem', gap: '4px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
                                         title={t('admin.ledgers.viewStatementTitle', 'View Full Invoices Statement')}
                                       >
-                                        <FileText size={12} /> Statement
+                                        <FileText size={12} /> {t('admin.ledgers.statementBtn', 'Statement')}
                                       </button>
                                       
                                       <button 
@@ -7964,7 +7965,7 @@ function Admin() {
                                         style={{ padding: '4px 8px', fontSize: '0.75rem', gap: '4px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
                                         title={t('admin.ledgers.recordPaymentTitle', 'Record Manual Payment')}
                                       >
-                                        <Plus size={12} /> Pay
+                                        <Plus size={12} /> {t('admin.ledgers.payBtn', 'Pay')}
                                       </button>
 
                                       <button 
@@ -8038,11 +8039,11 @@ function Admin() {
                                       </span>
                                     ) : hasDues ? (
                                       <span style={{ fontSize: '0.7rem', fontWeight: '700', backgroundColor: '#fef3c7', color: '#b45309', border: '1px solid #fde68a', padding: '2px 8px', borderRadius: '12px', whiteSpace: 'nowrap' }}>
-                                        PENDING DUES
+                                        {t('admin.ledgers.pendingDuesBadge', 'PENDING DUES')}
                                       </span>
                                     ) : (
                                       <span style={{ fontSize: '0.7rem', fontWeight: '700', backgroundColor: '#dcfce7', color: '#15803d', border: '1px solid #bbf7d0', padding: '2px 8px', borderRadius: '12px', whiteSpace: 'nowrap' }}>
-                                        ✓ SETTLED
+                                        ✓ {t('admin.ledgers.settledBadge', 'SETTLED')}
                                       </span>
                                     )}
                                   </div>
@@ -8053,7 +8054,7 @@ function Admin() {
                                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                                   <div>
                                     <div style={{ fontSize: '0.72rem', fontWeight: '700', color: 'var(--text-light)', textTransform: 'uppercase' }}>
-                                      Outstanding Balance
+                                      {t('admin.ledgers.title', 'Outstanding Balance')}
                                     </div>
                                     <div style={{ fontSize: '1.35rem', fontWeight: '900', color: hasOverdue ? '#dc2626' : hasDues ? '#d97706' : '#16a34a', marginTop: '2px' }}>
                                       {formatCurrency(ledger.outstandingBalance)}
@@ -8061,10 +8062,10 @@ function Admin() {
                                   </div>
                                   <div style={{ textAlign: 'right' }}>
                                     <div style={{ fontSize: '0.72rem', color: 'var(--text-light)' }}>
-                                      Total Billed: <strong>{formatCurrency(ledger.totalBilled)}</strong>
+                                      {t('admin.ledgers.totalBilledColon', 'Total Billed:')} <strong>{formatCurrency(ledger.totalBilled)}</strong>
                                     </div>
                                     <div style={{ fontSize: '0.72rem', color: '#16a34a', marginTop: '2px' }}>
-                                      Total Paid: <strong>{formatCurrency(ledger.totalPaid)}</strong>
+                                      {t('admin.ledgers.totalPaidColon', 'Total Paid:')} <strong>{formatCurrency(ledger.totalPaid)}</strong>
                                     </div>
                                   </div>
                                 </div>
@@ -8072,8 +8073,8 @@ function Admin() {
                                 {/* Credit Limit Progress */}
                                 <div style={{ marginTop: '8px' }}>
                                   <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.7rem', color: 'var(--text-medium)', marginBottom: '3px' }}>
-                                    <span>Credit Limit: {formatCurrency(creditLimit)}</span>
-                                    <span style={{ fontWeight: '700', color: creditUsedPercent > 80 ? '#dc2626' : 'var(--text-dark)' }}>{creditUsedPercent}% Used</span>
+                                    <span>{t('admin.ledgers.creditLimitColon', 'Credit Limit:')} {formatCurrency(creditLimit)}</span>
+                                    <span style={{ fontWeight: '700', color: creditUsedPercent > 80 ? '#dc2626' : 'var(--text-dark)' }}>{t('admin.ledgers.pctUsed', '{{pct}}% Used', { pct: creditUsedPercent })}</span>
                                   </div>
                                   <div style={{ height: '5px', backgroundColor: '#e2e8f0', borderRadius: '3px', overflow: 'hidden' }}>
                                     <div style={{
@@ -8093,9 +8094,9 @@ function Admin() {
                                   onClick={() => setSelectedLedger(ledger)}
                                   className="btn btn-outline btn-sm"
                                   style={{ padding: '7px 6px', fontSize: '0.76rem', gap: '4px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
-                                  title="View Full Ledger Statement"
+                                  title={t('admin.ledgers.viewStatementTitle', 'View Full Ledger Statement')}
                                 >
-                                  <FileText size={13} /> Statement
+                                  <FileText size={13} /> {t('admin.ledgers.statementBtn', 'Statement')}
                                 </button>
                                 <button
                                   type="button"
@@ -8104,7 +8105,7 @@ function Admin() {
                                   style={{ padding: '7px 6px', fontSize: '0.76rem', gap: '4px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
                                   title={t('admin.ledgers.recordPaymentTitle', 'Record Manual Payment')}
                                 >
-                                  <Plus size={13} /> Pay
+                                  <Plus size={13} /> {t('admin.ledgers.payBtn', 'Pay')}
                                 </button>
                                 <button
                                   type="button"
@@ -12587,18 +12588,18 @@ function Admin() {
                         </div>
                         <div>
                           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                            <h2 style={{ fontSize: '1.25rem', fontWeight: '700', color: 'var(--text-dark)', margin: 0 }}>Live Public Traffic & Visitor Analytics</h2>
+                            <h2 style={{ fontSize: '1.25rem', fontWeight: '700', color: 'var(--text-dark)', margin: 0 }}>{t('admin.traffic.title', 'Live Public Traffic & Visitor Analytics')}</h2>
                             <span style={{ 
                               display: 'inline-flex', alignItems: 'center', gap: '5px', 
                               backgroundColor: '#059669', color: '#fff', fontSize: '0.7rem', 
                               fontWeight: '700', padding: '2px 8px', borderRadius: '12px', textTransform: 'uppercase', letterSpacing: '0.5px' 
                             }}>
                               <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#fff', display: 'inline-block' }}></span>
-                              Live Engine
+                              {t('admin.traffic.liveEngine', 'Live Engine')}
                             </span>
                           </div>
                           <p style={{ margin: '3px 0 0', fontSize: '0.85rem', color: '#10b981', fontWeight: '600' }}>
-                            Real-time tracking of public website visitors, client IP addresses, timestamps with seconds, visited URLs, and referral sources.
+                            {t('admin.traffic.subtitle', 'Real-time tracking of public website visitors, client IP addresses, timestamps with seconds, visited URLs, and referral sources.')}
                           </p>
                         </div>
                       </div>
@@ -12617,10 +12618,10 @@ function Admin() {
                             border: `1px solid ${visitorAutoRefresh ? 'rgba(16, 185, 129, 0.45)' : 'var(--border-medium)'}`,
                             cursor: 'pointer'
                           }}
-                          title="Toggle automatic live polling every 6 seconds"
+                          title={t('admin.traffic.autoPollingTitle', 'Toggle automatic live polling every 6 seconds')}
                         >
                           <Activity size={14} color={visitorAutoRefresh ? '#10b981' : '#9ca3af'} />
-                          {visitorAutoRefresh ? 'Auto-Polling: ON (6s)' : 'Auto-Polling: OFF'}
+                          {visitorAutoRefresh ? t('admin.traffic.autoPollingOn', 'Auto-Polling: ON (6s)') : t('admin.traffic.autoPollingOff', 'Auto-Polling: OFF')}
                         </button>
 
                         {/* Manual Refresh */}
@@ -12632,7 +12633,7 @@ function Admin() {
                           style={{ borderColor: '#10b981', color: '#10b981', backgroundColor: 'var(--bg-input)', fontSize: '0.82rem', padding: '7px 12px' }}
                         >
                           <RefreshCw size={14} className={visitorLoading ? 'animate-spin' : ''} />
-                          {visitorLoading ? 'Updating...' : 'Refresh Now'}
+                          {visitorLoading ? t('admin.traffic.updating', 'Updating...') : t('admin.traffic.refreshNow', 'Refresh Now')}
                         </button>
 
                         {/* Export CSV */}
@@ -12642,7 +12643,7 @@ function Admin() {
                           className="btn btn-sm"
                           style={{ backgroundColor: '#059669', color: '#fff', fontSize: '0.82rem', padding: '7px 14px', border: 'none' }}
                         >
-                          <Download size={14} /> Export CSV
+                          <Download size={14} /> {t('admin.orders.exportCsv', 'Export CSV')}
                         </button>
 
                         {/* Clear History / Purge Storage */}
@@ -12662,9 +12663,9 @@ function Admin() {
                             gap: '6px',
                             cursor: 'pointer'
                           }}
-                          title="Delete visitor traffic logs to free up database storage"
+                          title={t('admin.traffic.clearHistoryTitle', 'Delete visitor traffic logs to free up database storage')}
                         >
-                          <Trash2 size={14} color="#b91c1c" /> Clear History
+                          <Trash2 size={14} color="#b91c1c" /> {t('admin.traffic.clearHistory', 'Clear History')}
                         </button>
                       </div>
                     </div>
@@ -12675,58 +12676,58 @@ function Admin() {
                     {/* Live Online Now */}
                     <div className="card" style={{ padding: '18px', borderRadius: '10px', border: '1px solid rgba(15, 118, 110, 0.3)', background: 'var(--bg-card)' }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                        <span style={{ fontSize: '0.82rem', fontWeight: '600', color: 'var(--text-medium)', textTransform: 'uppercase' }}>Active Online Now</span>
+                        <span style={{ fontSize: '0.82rem', fontWeight: '600', color: 'var(--text-medium)', textTransform: 'uppercase' }}>{t('admin.traffic.activeOnlineNow', 'Active Online Now')}</span>
                         <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '0.7rem', padding: '2px 8px', borderRadius: '10px', backgroundColor: '#dcfce7', color: '#15803d', fontWeight: '700' }}>
-                          <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#16a34a' }}></span> 5m Window
+                          <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#16a34a' }}></span> {t('admin.traffic.window5m', '5m Window')}
                         </span>
                       </div>
                       <div style={{ fontSize: '2.1rem', fontWeight: '800', color: '#059669', margin: '8px 0 2px', lineHeight: 1.1 }}>
                         {visitorStats.onlineNow || 0}
                       </div>
                       <span style={{ fontSize: '0.78rem', color: 'var(--text-light)' }}>
-                        Distinct active sessions right now
+                        {t('admin.traffic.distinctActiveSessions', 'Distinct active sessions right now')}
                       </span>
                     </div>
 
                     {/* Today's Visits */}
                     <div className="card" style={{ padding: '18px', borderRadius: '10px', border: '1px solid rgba(10, 54, 92, 0.28)', background: 'var(--bg-card)' }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                        <span style={{ fontSize: '0.82rem', fontWeight: '600', color: 'var(--text-medium)', textTransform: 'uppercase' }}>Page Views Today</span>
+                        <span style={{ fontSize: '0.82rem', fontWeight: '600', color: 'var(--text-medium)', textTransform: 'uppercase' }}>{t('admin.traffic.pageViewsToday', 'Page Views Today')}</span>
                         <Calendar size={15} color="var(--primary-blue, #0a365c)" />
                       </div>
                       <div style={{ fontSize: '2rem', fontWeight: '800', color: 'var(--primary-blue, #0a365c)', margin: '8px 0 2px', lineHeight: 1.1, fontFamily: 'var(--font-family-mono)' }}>
                         {visitorStats.todayVisits || 0}
                       </div>
                       <span style={{ fontSize: '0.78rem', color: 'var(--text-light)' }}>
-                        Total page hits since midnight
+                        {t('admin.traffic.totalHitsMidnight', 'Total page hits since midnight')}
                       </span>
                     </div>
 
                     {/* Today's Unique Visitors */}
                     <div className="card" style={{ padding: '18px', borderRadius: '10px', border: '1px solid var(--border-light, #e2e8f0)', background: 'var(--bg-card)' }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                        <span style={{ fontSize: '0.82rem', fontWeight: '600', color: 'var(--text-medium)', textTransform: 'uppercase' }}>Unique Visitors Today</span>
+                        <span style={{ fontSize: '0.82rem', fontWeight: '600', color: 'var(--text-medium)', textTransform: 'uppercase' }}>{t('admin.traffic.uniqueVisitorsToday', 'Unique Visitors Today')}</span>
                         <Users size={15} color="#0f766e" />
                       </div>
                       <div className="tabular-nums" style={{ fontSize: '2.1rem', fontWeight: '800', color: '#0a365c', margin: '8px 0 2px', lineHeight: 1.1 }}>
                         {visitorStats.todayUniques || 0}
                       </div>
                       <span style={{ fontSize: '0.78rem', color: 'var(--text-light)' }}>
-                        Individual visitors / unique devices
+                        {t('admin.traffic.individualVisitors', 'Individual visitors / unique devices')}
                       </span>
                     </div>
 
                     {/* All-Time Visits */}
                     <div className="card" style={{ padding: '18px', borderRadius: '10px', border: '1px solid rgba(217, 119, 6, 0.32)', background: 'var(--bg-card)' }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                        <span style={{ fontSize: '0.82rem', fontWeight: '600', color: 'var(--text-medium)', textTransform: 'uppercase' }}>All-Time Total Traffic</span>
+                        <span style={{ fontSize: '0.82rem', fontWeight: '600', color: 'var(--text-medium)', textTransform: 'uppercase' }}>{t('admin.traffic.allTimeTraffic', 'All-Time Total Traffic')}</span>
                         <Layers size={15} color="#d97706" />
                       </div>
                       <div style={{ fontSize: '2.1rem', fontWeight: '800', color: '#d97706', margin: '8px 0 2px', lineHeight: 1.1 }}>
                         {visitorStats.totalVisits || 0}
                       </div>
                       <span style={{ fontSize: '0.78rem', color: 'var(--text-light)' }}>
-                        Cumulative recorded page visits
+                        {t('admin.traffic.cumulativeVisits', 'Cumulative recorded page visits')}
                       </span>
                     </div>
                   </div>
@@ -12737,9 +12738,9 @@ function Admin() {
                     <div className="card" style={{ padding: '20px', borderRadius: '12px' }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '15px' }}>
                         <h3 style={{ fontSize: '1rem', fontWeight: '700', margin: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
-                          <FileText size={16} color="#059669" /> Top Visited Pages Today
+                          <FileText size={16} color="#059669" /> {t('admin.traffic.topVisitedPages', 'Top Visited Pages Today')}
                         </h3>
-                        <span style={{ fontSize: '0.75rem', color: 'var(--text-light)' }}>Today's Views</span>
+                        <span style={{ fontSize: '0.75rem', color: 'var(--text-light)' }}>{t('admin.traffic.todaysViews', "Today's Views")}</span>
                       </div>
 
                       {visitorTopPages && visitorTopPages.length > 0 ? (
@@ -12753,7 +12754,7 @@ function Admin() {
                                   <span style={{ fontWeight: '600', color: 'var(--text-dark)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '240px' }}>
                                     {page._id || '/'} <span style={{ fontWeight: '400', fontSize: '0.75rem', color: 'var(--text-light)' }}>({page.title || 'Page'})</span>
                                   </span>
-                                  <span style={{ fontWeight: '700', color: '#059669' }}>{page.count} hits</span>
+                                  <span style={{ fontWeight: '700', color: '#059669' }}>{page.count} {t('admin.traffic.hitsUnit', 'hits')}</span>
                                 </div>
                                 <div style={{ width: '100%', height: '6px', backgroundColor: 'var(--border-light)', borderRadius: '3px', overflow: 'hidden' }}>
                                   <div style={{ width: `${pct}%`, height: '100%', backgroundColor: '#10b981', borderRadius: '3px' }}></div>
@@ -12764,7 +12765,7 @@ function Admin() {
                         </div>
                       ) : (
                         <div style={{ textAlign: 'center', padding: '25px', color: 'var(--text-light)', fontSize: '0.85rem' }}>
-                          No page views logged yet today.
+                          {t('admin.traffic.noPageViewsYet', 'No page views logged yet today.')}
                         </div>
                       )}
                     </div>
@@ -12773,9 +12774,9 @@ function Admin() {
                     <div className="card" style={{ padding: '20px', borderRadius: '12px' }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '15px' }}>
                         <h3 style={{ fontSize: '1rem', fontWeight: '700', margin: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
-                          <Share2 size={16} color="#0a365c" /> Traffic Acquisition Sources
+                          <Share2 size={16} color="#0a365c" /> {t('admin.traffic.trafficSources', 'Traffic Acquisition Sources')}
                         </h3>
-                        <span style={{ fontSize: '0.75rem', color: 'var(--text-light)' }}>Channels</span>
+                        <span style={{ fontSize: '0.75rem', color: 'var(--text-light)' }}>{t('admin.traffic.channelsLabel', 'Channels')}</span>
                       </div>
 
                       {visitorReferrers && visitorReferrers.length > 0 ? (
@@ -12793,7 +12794,7 @@ function Admin() {
                                   <span style={{ fontWeight: '600', fontSize: '0.85rem', color: 'var(--text-dark)' }}>{ref._id || 'Direct'}</span>
                                 </div>
                                 <span className="tabular-nums" style={{ fontWeight: '700', fontSize: '0.85rem', padding: '2px 8px', borderRadius: '6px', backgroundColor: 'var(--border-light)' }}>
-                                  {ref.count} views
+                                  {ref.count} {t('admin.traffic.viewsUnit', 'views')}
                                 </span>
                               </div>
                             );
@@ -12801,7 +12802,7 @@ function Admin() {
                         </div>
                       ) : (
                         <div style={{ textAlign: 'center', padding: '25px', color: 'var(--text-light)', fontSize: '0.85rem' }}>
-                          Awaiting referral traffic logs.
+                          {t('admin.traffic.awaitingReferrals', 'Awaiting referral traffic logs.')}
                         </div>
                       )}
                     </div>
@@ -12810,9 +12811,9 @@ function Admin() {
                     <div className="card" style={{ padding: '20px', borderRadius: '12px' }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '15px' }}>
                         <h3 style={{ fontSize: '1rem', fontWeight: '700', margin: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
-                          <Cpu size={16} color="#0f766e" /> Device Distribution
+                          <Cpu size={16} color="#0f766e" /> {t('admin.traffic.deviceDistribution', 'Device Distribution')}
                         </h3>
-                        <span style={{ fontSize: '0.75rem', color: 'var(--text-light)' }}>Platforms</span>
+                        <span style={{ fontSize: '0.75rem', color: 'var(--text-light)' }}>{t('admin.traffic.platformsLabel', 'Platforms')}</span>
                       </div>
 
                       {visitorDevices && visitorDevices.length > 0 ? (
@@ -12821,14 +12822,14 @@ function Admin() {
                             <div key={idx} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '8px 12px', borderRadius: '8px', backgroundColor: 'var(--bg-main)' }}>
                               <span style={{ fontWeight: '600', fontSize: '0.85rem', color: 'var(--text-dark)' }}>{dev._id || 'Desktop'}</span>
                               <span className="tabular-nums" style={{ fontWeight: '700', fontSize: '0.85rem', padding: '2px 8px', borderRadius: '6px', backgroundColor: 'var(--border-light)' }}>
-                                {dev.count} visits
+                                {dev.count} {t('admin.traffic.visitsUnit', 'visits')}
                               </span>
                             </div>
                           ))}
                         </div>
                       ) : (
                         <div style={{ textAlign: 'center', padding: '25px', color: 'var(--text-light)', fontSize: '0.85rem' }}>
-                          No device data yet.
+                          {t('admin.traffic.noDeviceData', 'No device data yet.')}
                         </div>
                       )}
                     </div>
@@ -12839,10 +12840,10 @@ function Admin() {
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px', marginBottom: '15px' }}>
                       <div>
                         <h3 style={{ fontSize: '1.05rem', fontWeight: '700', margin: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
-                          <Activity size={17} color="#059669" /> Live Visitor Access Stream (Forensic Trail)
+                          <Activity size={17} color="#059669" /> {t('admin.traffic.forensicStreamTitle', 'Live Visitor Access Stream (Forensic Trail)')}
                         </h3>
                         <p style={{ margin: '3px 0 0', fontSize: '0.8rem', color: 'var(--text-light)' }}>
-                          Showing latest 50 page requests with verified client IPs, exact timestamps with seconds, and browser telemetry.
+                          {t('admin.traffic.forensicStreamSubtitle', 'Showing latest 50 page requests with verified client IPs, exact timestamps with seconds, and browser telemetry.')}
                         </p>
                       </div>
 
@@ -12852,7 +12853,7 @@ function Admin() {
                           <Search size={14} style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-light)' }} />
                           <input
                             type="text"
-                            placeholder="Search IP, page path, or device..."
+                            placeholder={t('admin.traffic.searchPlaceholder', 'Search IP, page path, or device...')}
                             value={visitorSearch}
                             onChange={(e) => setVisitorSearch(e.target.value)}
                             style={{
@@ -12868,7 +12869,7 @@ function Admin() {
                             onClick={() => setVisitorSearch('')}
                             style={{ padding: '6px 10px', fontSize: '0.75rem', borderRadius: '6px', border: '1px solid var(--border-light)', cursor: 'pointer' }}
                           >
-                            Clear
+                            {t('admin.common.clear', 'Clear')}
                           </button>
                         )}
                       </div>
@@ -12879,13 +12880,13 @@ function Admin() {
                       <table className="admin-table" style={{ width: '100%', fontSize: '0.82rem', borderCollapse: 'collapse' }}>
                         <thead>
                           <tr style={{ backgroundColor: 'var(--bg-main)', borderBottom: '2px solid var(--border-light)' }}>
-                            <th style={{ padding: '10px 12px', textAlign: 'left', fontWeight: '600' }}>Time (IST)</th>
-                            <th style={{ padding: '10px 12px', textAlign: 'left', fontWeight: '600' }}>Client IP Address</th>
-                            <th style={{ padding: '10px 12px', textAlign: 'left', fontWeight: '600' }}>Page Visited</th>
-                            <th style={{ padding: '10px 12px', textAlign: 'left', fontWeight: '600' }}>Traffic Source</th>
-                            <th style={{ padding: '10px 12px', textAlign: 'left', fontWeight: '600' }}>Device & Platform</th>
-                            <th style={{ padding: '10px 12px', textAlign: 'left', fontWeight: '600' }}>Location</th>
-                            <th style={{ padding: '10px 12px', textAlign: 'center', fontWeight: '600' }}>Status</th>
+                            <th style={{ padding: '10px 12px', textAlign: 'left', fontWeight: '600' }}>{t('admin.traffic.colTime', 'Time (IST)')}</th>
+                            <th style={{ padding: '10px 12px', textAlign: 'left', fontWeight: '600' }}>{t('admin.traffic.colClientIp', 'Client IP Address')}</th>
+                            <th style={{ padding: '10px 12px', textAlign: 'left', fontWeight: '600' }}>{t('admin.traffic.colPageVisited', 'Page Visited')}</th>
+                            <th style={{ padding: '10px 12px', textAlign: 'left', fontWeight: '600' }}>{t('admin.traffic.colTrafficSource', 'Traffic Source')}</th>
+                            <th style={{ padding: '10px 12px', textAlign: 'left', fontWeight: '600' }}>{t('admin.traffic.colDevicePlatform', 'Device & Platform')}</th>
+                            <th style={{ padding: '10px 12px', textAlign: 'left', fontWeight: '600' }}>{t('admin.traffic.colLocation', 'Location')}</th>
+                            <th style={{ padding: '10px 12px', textAlign: 'center', fontWeight: '600' }}>{t('admin.traffic.colStatus', 'Status')}</th>
                           </tr>
                         </thead>
                         <tbody>
@@ -13020,7 +13021,7 @@ function Admin() {
                             <tr>
                               <td colSpan="7" style={{ textAlign: 'center', padding: '35px', color: 'var(--text-light)' }}>
                                 <Globe size={28} style={{ opacity: 0.3, marginBottom: '8px' }} />
-                                <div>No visitor activity matching search query.</div>
+                                <div>{t('admin.traffic.noVisitorActivity', 'No visitor activity matching search query.')}</div>
                               </td>
                             </tr>
                           )}
@@ -13113,10 +13114,10 @@ function Admin() {
           <div data-lenis-prevent className="card admin-modal-card" style={{ maxWidth: '780px' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid var(--border-light)', paddingBottom: '15px', marginBottom: '20px' }}>
               <div>
-                <span style={{ fontSize: '0.75rem', fontWeight: '700', color: 'var(--primary-blue)', textTransform: 'uppercase' }}>B2B Wholesale Order Details</span>
+                <span style={{ fontSize: '0.75rem', fontWeight: '700', color: 'var(--primary-blue)', textTransform: 'uppercase' }}>{t('admin.orderModal.title', 'B2B Wholesale Order Details')}</span>
                 <h2 style={{ fontSize: '1.4rem', color: 'var(--text-dark)', margin: 0 }}>{selectedOrder.orderNumber}</h2>
               </div>
-              <button onClick={() => setSelectedOrder(null)} style={{ color: 'var(--text-medium)' }} aria-label="Close">
+              <button onClick={() => setSelectedOrder(null)} style={{ color: 'var(--text-medium)' }} aria-label={t('admin.common.close', 'Close')}>
                 <XCircle size={22} />
               </button>
             </div>
@@ -13125,23 +13126,23 @@ function Admin() {
             <div className="admin-form-grid-2" style={{ backgroundColor: 'var(--bg-surface-alt, #f8fafc)', padding: '16px', borderRadius: '8px', marginBottom: '20px' }}>
               <div>
                 <strong style={{ fontSize: '1rem', display: 'block', color: 'var(--primary-blue)' }}>{selectedOrder.shopName}</strong>
-                <div style={{ fontSize: '0.85rem', color: 'var(--text-medium)', marginTop: '4px' }}>Mobile: {selectedOrder.retailerMobile}</div>
-                {selectedOrder.retailerEmail && <div style={{ fontSize: '0.85rem', color: 'var(--text-medium)' }}>Email: {selectedOrder.retailerEmail}</div>}
+                <div style={{ fontSize: '0.85rem', color: 'var(--text-medium)', marginTop: '4px' }}>{t('admin.ledgers.mobilePrefix', 'Mobile:')} {selectedOrder.retailerMobile}</div>
+                {selectedOrder.retailerEmail && <div style={{ fontSize: '0.85rem', color: 'var(--text-medium)' }}>{t('admin.orderModal.emailColon', 'Email:')} {selectedOrder.retailerEmail}</div>}
                 {selectedOrder.gstin && <div style={{ fontSize: '0.85rem', color: 'var(--text-medium)' }}>GSTIN: {selectedOrder.gstin}</div>}
                 {selectedOrder.drugLicense && <div style={{ fontSize: '0.85rem', color: 'var(--text-medium)' }}>DL No: {selectedOrder.drugLicense}</div>}
                 {(selectedOrder.deliveryAddress || selectedOrder.city || selectedOrder.pincode) && (
                   <div style={{ fontSize: '0.85rem', color: 'var(--text-medium)', marginTop: '4px' }}>
-                    Address: {[selectedOrder.deliveryAddress, selectedOrder.city, selectedOrder.pincode].filter(Boolean).join(', ')}
+                    {t('admin.orderModal.addressColon', 'Address:')} {[selectedOrder.deliveryAddress, selectedOrder.city, selectedOrder.pincode].filter(Boolean).join(', ')}
                   </div>
                 )}
               </div>
               <div>
-                <div style={{ fontSize: '0.85rem', color: 'var(--text-medium)' }}>Order Date: <strong>{formatDate(selectedOrder.createdAt)}</strong></div>
+                <div style={{ fontSize: '0.85rem', color: 'var(--text-medium)' }}>{t('admin.orderModal.orderDateColon', 'Order Date:')} <strong>{formatDate(selectedOrder.createdAt)}</strong></div>
                 <div style={{ fontSize: '0.85rem', color: 'var(--text-medium)', marginTop: '4px' }}>
-                  Status: <strong>{selectedOrder.orderStatus || 'Booked'}</strong>
+                  {t('admin.productsTab.statusLabel', 'Status:')} <strong>{translateStatus(selectedOrder.orderStatus || 'Booked')}</strong>
                 </div>
                 <div style={{ fontSize: '0.85rem', color: 'var(--text-medium)', marginTop: '4px' }}>
-                  Payment: <strong>{selectedOrder.paymentStatus || 'Pending'}</strong>
+                  {t('admin.orders.paymentLabel', 'Payment:')} <strong>{translatePaymentStatus(selectedOrder.paymentStatus || 'Pending')}</strong>
                   {selectedOrder.paymentMethod ? ` (${selectedOrder.paymentMethod})` : ''}
                 </div>
                 {selectedOrder.paymentRef && (
@@ -13173,7 +13174,7 @@ function Admin() {
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
                   <span style={{ fontSize: '0.78rem', fontWeight: '800', color: 'var(--primary-blue)', textTransform: 'uppercase', display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
-                    <Truck size={15} /> Tracking ID:
+                    <Truck size={15} /> {t('admin.orderModal.trackingIdColon', 'Tracking ID:')}
                   </span>
                   {selectedOrder.trackingId ? (
                     <button
@@ -13206,7 +13207,7 @@ function Admin() {
                       className="btn btn-outline btn-sm"
                       style={{ padding: '4px 10px', fontSize: '0.76rem', gap: '5px', display: 'inline-flex', alignItems: 'center' }}
                     >
-                      <RefreshCw size={13} /> Generate Tracking ID
+                      <RefreshCw size={13} /> {t('admin.orderModal.generateTrackingId', 'Generate Tracking ID')}
                     </button>
                   )}
                 </div>
@@ -13261,17 +13262,17 @@ function Admin() {
 
             {/* Itemized Table */}
             <div style={{ marginBottom: '20px' }}>
-              <h4 style={{ fontSize: '0.95rem', marginBottom: '10px', color: 'var(--text-dark)' }}>Ordered Products Breakdown</h4>
+              <h4 style={{ fontSize: '0.95rem', marginBottom: '10px', color: 'var(--text-dark)' }}>{t('admin.orderModal.orderedProductsBreakdown', 'Ordered Products Breakdown')}</h4>
               <div style={{ overflowX: 'auto' }}>
                 <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.85rem' }}>
                   <thead>
                     <tr style={{ backgroundColor: '#f1f5f9', borderBottom: '1px solid #cbd5e1', textAlign: 'left' }}>
-                      <th style={{ padding: '8px 10px' }}>Product</th>
-                      <th style={{ padding: '8px 10px' }}>Company</th>
-                      <th style={{ padding: '8px 10px' }}>Boxes</th>
-                      <th style={{ padding: '8px 10px' }}>Units</th>
-                      <th style={{ padding: '8px 10px' }}>Rate</th>
-                      <th style={{ padding: '8px 10px', textAlign: 'right' }}>Total</th>
+                      <th style={{ padding: '8px 10px' }}>{t('admin.orderModal.colProduct', 'Product')}</th>
+                      <th style={{ padding: '8px 10px' }}>{t('admin.productModal.companyShort', 'Company')}</th>
+                      <th style={{ padding: '8px 10px' }}>{t('admin.orderModal.colBoxes', 'Boxes')}</th>
+                      <th style={{ padding: '8px 10px' }}>{t('admin.orderModal.colUnits', 'Units')}</th>
+                      <th style={{ padding: '8px 10px' }}>{t('admin.orderModal.colRate', 'Rate')}</th>
+                      <th style={{ padding: '8px 10px', textAlign: 'right' }}>{t('admin.orderModal.colTotal', 'Total')}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -13279,8 +13280,8 @@ function Admin() {
                       <tr key={idx} style={{ borderBottom: '1px solid #f1f5f9' }}>
                         <td style={{ padding: '8px 10px', fontWeight: '600' }}>{item.productName}</td>
                         <td style={{ padding: '8px 10px', color: 'var(--text-medium)' }}>{item.company || 'DAXIA'}</td>
-                        <td style={{ padding: '8px 10px' }}>{item.boxes} Box</td>
-                        <td style={{ padding: '8px 10px', color: 'var(--text-medium)' }}>{item.totalUnits || item.boxes * 10} Units</td>
+                        <td style={{ padding: '8px 10px' }}>{item.boxes} {t('admin.orderModal.boxLabel', 'Box')}</td>
+                        <td style={{ padding: '8px 10px', color: 'var(--text-medium)' }}>{item.totalUnits || item.boxes * 10} {t('admin.orderModal.unitsLabel', 'Units')}</td>
                         <td style={{ padding: '8px 10px' }}>{formatCurrency(item.unitPrice)}</td>
                         <td style={{ padding: '8px 10px', textAlign: 'right', fontWeight: '700' }}>
                           {formatCurrency(item.itemTotal || (item.totalUnits || item.boxes * 10) * item.unitPrice)}
@@ -13294,20 +13295,20 @@ function Admin() {
 
             {/* Financial Summary */}
             <div style={{ borderTop: '1px solid var(--border-light)', paddingTop: '15px', display: 'flex', flexDirection: 'column', gap: '6px', alignItems: 'flex-end' }}>
-              <div style={{ fontSize: '0.85rem', color: 'var(--text-medium)' }}>Subtotal: <strong>{formatCurrency(selectedOrder.subTotal)}</strong></div>
-              <div style={{ fontSize: '0.85rem', color: 'var(--text-medium)' }}>GST Tax: <strong>{formatCurrency(selectedOrder.gstAmount)}</strong></div>
+              <div style={{ fontSize: '0.85rem', color: 'var(--text-medium)' }}>{t('admin.orderModal.subtotalColon', 'Subtotal:')} <strong>{formatCurrency(selectedOrder.subTotal)}</strong></div>
+              <div style={{ fontSize: '0.85rem', color: 'var(--text-medium)' }}>{t('admin.orderModal.gstTaxColon', 'GST Tax:')} <strong>{formatCurrency(selectedOrder.gstAmount)}</strong></div>
               {selectedOrder.discountAmount > 0 && (
-                <div style={{ fontSize: '0.85rem', color: 'var(--secondary-green)' }}>Scheme Discount: <strong>-{formatCurrency(selectedOrder.discountAmount)}</strong></div>
+                <div style={{ fontSize: '0.85rem', color: 'var(--secondary-green)' }}>{t('admin.orderModal.schemeDiscountColon', 'Scheme Discount:')} <strong>-{formatCurrency(selectedOrder.discountAmount)}</strong></div>
               )}
               <div style={{ fontSize: '1.2rem', fontWeight: '800', color: 'var(--primary-blue)', marginTop: '4px' }}>
-                Grand Total: {formatCurrency(selectedOrder.grandTotal)}
+                {t('admin.orderModal.grandTotalColon', 'Grand Total:')} {formatCurrency(selectedOrder.grandTotal)}
               </div>
             </div>
 
             {/* Modal Actions */}
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '25px', borderTop: '1px solid var(--border-light)', paddingTop: '15px', flexWrap: 'wrap', gap: '10px' }}>
               <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
-                <span style={{ fontSize: '0.85rem', fontWeight: '600' }}>Change Status:</span>
+                <span style={{ fontSize: '0.85rem', fontWeight: '600' }}>{t('admin.orderModal.changeStatusColon', 'Change Status:')}</span>
                 <select 
                   value={selectedOrder.orderStatus || 'Booked'}
                   disabled={['Delivered', 'Cancelled'].includes(selectedOrder.orderStatus)}
@@ -13315,7 +13316,7 @@ function Admin() {
                   style={{ padding: '6px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.85rem', cursor: ['Delivered', 'Cancelled'].includes(selectedOrder.orderStatus) ? 'not-allowed' : 'pointer' }}
                 >
                   {(ALLOWED_STATUS_TRANSITIONS[selectedOrder.orderStatus || 'Booked'] || ['Booked', 'Confirmed', 'Cancelled']).map((st) => (
-                    <option key={st} value={st}>{st}</option>
+                    <option key={st} value={st}>{translateStatus(st)}</option>
                   ))}
                 </select>
               </div>
@@ -13340,17 +13341,17 @@ function Admin() {
                   })}
                   className="btn btn-outline btn-sm"
                   style={{ gap: '6px' }}
-                  title="Print / Download GST Tax Invoice"
+                  title={t('admin.orderModal.printInvoiceTitle', 'Print / Download GST Tax Invoice')}
                 >
-                  <Printer size={14} /> Print GST Invoice
+                  <Printer size={14} /> {t('admin.orderModal.printGstInvoice', 'Print GST Invoice')}
                 </button>
                 <button
                   onClick={() => handleExportSingleOrderInvoiceCSV(selectedOrder)}
                   className="btn btn-outline btn-sm"
                   style={{ gap: '6px' }}
-                  title="Download Commercial Invoice in Excel (CSV)"
+                  title={t('admin.orderModal.downloadExcelTitle', 'Download Commercial Invoice in Excel (CSV)')}
                 >
-                  <FileSpreadsheet size={14} /> Download Invoice (Excel)
+                  <FileSpreadsheet size={14} /> {t('admin.orderModal.downloadInvoiceExcel', 'Download Invoice (Excel)')}
                 </button>
                 <button
                   type="button"
@@ -13358,10 +13359,10 @@ function Admin() {
                   className="btn btn-primary btn-sm"
                   style={{ backgroundColor: '#25D366', borderColor: '#25D366', gap: '6px' }}
                 >
-                  <Phone size={14} /> Send WhatsApp Template
+                  <Phone size={14} /> {t('admin.orderModal.sendWhatsAppTemplate', 'Send WhatsApp Template')}
                 </button>
                 <button onClick={() => setSelectedOrder(null)} className="btn btn-outline btn-sm">
-                  Close
+                  {t('admin.common.close', 'Close')}
                 </button>
               </div>
             </div>
@@ -13986,7 +13987,7 @@ function Admin() {
                 <div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                     <h2 style={{ fontSize: '1.3rem', color: 'var(--text-dark)', margin: 0, fontWeight: '700' }}>
-                      {editingProduct ? 'Edit Product Details & Photos' : 'Add New Product to Catalog'}
+                      {editingProduct ? t('admin.productModal.editTitle', 'Edit Product Details & Photos') : t('admin.productModal.addTitle', 'Add New Product to Catalog')}
                     </h2>
                     <span style={{ 
                       fontSize: '0.78rem', 
@@ -13996,18 +13997,18 @@ function Admin() {
                       borderRadius: '14px', 
                       fontWeight: '700' 
                     }}>
-                      {editingProduct ? (prodSku || 'Editing SKU') : 'New SKU'}
+                      {editingProduct ? (prodSku || t('admin.productModal.editingSku', 'Editing SKU')) : t('admin.productModal.newSku', 'New SKU')}
                     </span>
                   </div>
                   <p style={{ margin: '4px 0 0', fontSize: '0.86rem', color: 'var(--text-medium)' }}>
-                    Upload photos, configure wholesale PTR & MRP pricing, track stock inventory and active molecules
+                    {t('admin.productModal.subtitle', 'Upload photos, configure wholesale PTR & MRP pricing, track stock inventory and active molecules')}
                   </p>
                 </div>
                 <button 
                   type="button"
                   onClick={() => setIsProductModalOpen(false)} 
                   style={{ color: 'var(--text-medium)', background: 'none', border: 'none', cursor: 'pointer', padding: '6px' }} 
-                  aria-label="Close"
+                  aria-label={t('admin.common.close', 'Close')}
                 >
                   <XCircle size={24} />
                 </button>
@@ -14023,10 +14024,10 @@ function Admin() {
                   <div className="admin-workspace-panel" style={{ padding: '16px', backgroundColor: '#f8fafc', borderRadius: '12px', border: '1px solid #e2e8f0', width: '100%', boxSizing: 'border-box', overflow: 'hidden' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
                       <label style={{ fontSize: '0.92rem', fontWeight: '700', color: 'var(--text-dark)', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                        <ImageIcon size={18} color="var(--primary-blue)" /> Product Photos ({prodImages.length}/5)
+                        <ImageIcon size={18} color="var(--primary-blue)" /> {t('admin.productModal.productPhotosCount', 'Product Photos ({{count}}/5)', { count: prodImages.length })}
                       </label>
                       <span style={{ fontSize: '0.74rem', color: prodImages.length >= 5 ? '#d97706' : 'var(--text-medium)', fontWeight: prodImages.length >= 5 ? '700' : '400' }}>
-                        {prodImages.length >= 5 ? '★ Max 5 Attached' : '★ First photo is Primary'}
+                        {prodImages.length >= 5 ? t('admin.productModal.max5Attached', '★ Max 5 Attached') : t('admin.productModal.firstPhotoPrimary', '★ First photo is Primary')}
                       </span>
                     </div>
 
@@ -14039,7 +14040,7 @@ function Admin() {
                       onPaste={handlePasteImages}
                       tabIndex={0}
                       role="button"
-                      aria-label="Upload, drag and drop, or paste photos"
+                      aria-label={t('admin.productModal.uploadDropzoneAria', 'Upload, drag and drop, or paste photos')}
                       style={{
                         border: `2px dashed ${photoDragActive ? 'var(--primary-blue)' : '#cbd5e1'}`,
                         backgroundColor: photoDragActive ? '#eff6ff' : '#ffffff',
@@ -14075,14 +14076,14 @@ function Admin() {
                             <Upload size={18} />
                           </div>
                           <div style={{ fontSize: '0.88rem', fontWeight: '700', color: 'var(--text-dark)' }}>
-                            Click to upload, drag & drop, or paste (Ctrl+V)
+                            {t('admin.productModal.clickDragPaste', 'Click to upload, drag & drop, or paste (Ctrl+V)')}
                           </div>
                           <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap', justifyContent: 'center' }}>
                             <span style={{ fontSize: '0.74rem', color: 'var(--text-light)' }}>
-                              JPG, PNG, WebP up to 10MB
+                              {t('admin.productModal.imageFormatsUpTo', 'JPG, PNG, WebP up to 10MB')}
                             </span>
                             <span style={{ fontSize: '0.70rem', backgroundColor: '#ecfdf5', color: '#047857', padding: '2px 7px', borderRadius: '4px', fontWeight: '700', border: '1px solid #a7f3d0', display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
-                              <span>Paste Image Supported</span>
+                              <span>{t('admin.productModal.pasteSupported', 'Paste Image Supported')}</span>
                             </span>
                           </div>
                         </div>
@@ -14117,16 +14118,16 @@ function Admin() {
                         }}
                         onMouseOver={(e) => { e.currentTarget.style.backgroundColor = '#0d9488'; }}
                         onMouseOut={(e) => { e.currentTarget.style.backgroundColor = '#0f766e'; }}
-                        title="Auto-search and pick medicine photos right inside this modal"
+                        title={t('admin.productModal.autoFindPhotosTitle', 'Auto-search and pick medicine photos right inside this modal')}
                       >
                         {isSearchingWebImages ? (
                           <>
                             <div className="spinner" style={{ width: '14px', height: '14px', borderTopColor: '#fff' }}></div>
-                            Searching...
+                            {t('admin.productModal.searching', 'Searching...')}
                           </>
                         ) : (
                           <>
-                            <Search size={15} /> Auto-Find Photos
+                            <Search size={15} /> {t('admin.productModal.autoFindPhotos', 'Auto-Find Photos')}
                           </>
                         )}
                       </button>
@@ -14150,9 +14151,9 @@ function Admin() {
                           boxSizing: 'border-box',
                           whiteSpace: 'nowrap'
                         }}
-                        title="Open Google Images in browser tab as backup"
+                        title={t('admin.productModal.googleTabTitle', 'Open Google Images in browser tab as backup')}
                       >
-                        <Search size={13} /> Google Tab
+                        <Search size={13} /> {t('admin.productModal.googleTabBtn', 'Google Tab')}
                       </button>
                     </div>
 
@@ -14177,7 +14178,7 @@ function Admin() {
                           style={{ accentColor: '#2563eb' }}
                         />
                         <Sparkles size={13} color="#2563eb" />
-                        Auto-Detect Medicine Info on Upload
+                        {t('admin.productModal.autoDetectInfo', 'Auto-Detect Medicine Info on Upload')}
                       </label>
                       {prodImages.length > 0 && (
                         <button
@@ -14304,7 +14305,7 @@ function Admin() {
                       <input 
                         type="text"
                         inputMode="url"
-                        placeholder="Or enter image URL (https://...)"
+                        placeholder={t('admin.productModal.enterImageUrlPlaceholder', 'Or enter image URL (https://...)')}
                         value={newImageUrlInput}
                         onChange={(e) => setNewImageUrlInput(e.target.value)}
                         onKeyDown={(e) => {
@@ -14337,7 +14338,7 @@ function Admin() {
                           boxSizing: 'border-box' 
                         }}
                       >
-                        + Add URL
+                        {t('admin.productModal.addUrlBtn', '+ Add URL')}
                       </button>
                     </div>
 
@@ -14442,13 +14443,13 @@ function Admin() {
                   {/* Publishing Flags & Status */}
                   <div className="admin-workspace-panel" style={{ padding: '14px', backgroundColor: '#f8fafc', borderRadius: '12px', border: '1px solid #e2e8f0', display: 'flex', flexDirection: 'column', gap: '10px', width: '100%', boxSizing: 'border-box' }}>
                     <div style={{ fontSize: '0.84rem', fontWeight: '700', color: 'var(--text-dark)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
-                      Publishing & Visibility
+                      {t('admin.productModal.publishingVisibility', 'Publishing & Visibility')}
                     </div>
 
                     <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', cursor: 'pointer', fontSize: '0.88rem', fontWeight: '600', gap: '8px' }}>
                       <span style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                         <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: prodInStock ? '#10b981' : '#94a3b8', flexShrink: 0 }}></span>
-                        Publish as &ldquo;In Stock&rdquo;
+                        {t('admin.productModal.publishInStock', 'Publish as “In Stock”')}
                       </span>
                       <input 
                         type="checkbox"
@@ -14461,7 +14462,7 @@ function Admin() {
                     <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', cursor: 'pointer', fontSize: '0.88rem', fontWeight: '600', gap: '8px' }}>
                       <span style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                         <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: prodFeatured ? '#f59e0b' : '#94a3b8', flexShrink: 0 }}></span>
-                        Featured Showcase
+                        {t('admin.productModal.featuredShowcase', 'Featured Showcase')}
                       </span>
                       <input 
                         type="checkbox"
@@ -14474,7 +14475,7 @@ function Admin() {
                     <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', cursor: 'pointer', fontSize: '0.88rem', fontWeight: '600', gap: '8px' }}>
                       <span style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                         <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: prodIsOurProduct ? '#059669' : '#94a3b8', flexShrink: 0 }}></span>
-                        <span>Our Product <span style={{ fontSize: '0.74rem', color: '#64748b', fontWeight: '500' }}>(Niyansh Pharma Mfg Only)</span></span>
+                        <span>{t('admin.productModal.ourProductLabel', 'Our Product')} <span style={{ fontSize: '0.74rem', color: '#64748b', fontWeight: '500' }}>{t('admin.productModal.niyanshMfgOnly', '(Niyansh Pharma Mfg Only)')}</span></span>
                       </span>
                       <input 
                         type="checkbox"
@@ -14500,7 +14501,7 @@ function Admin() {
                     <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', cursor: aiApprovalStatus === 'pending_review' ? 'not-allowed' : 'pointer', fontSize: '0.88rem', fontWeight: '600', gap: '8px', opacity: aiApprovalStatus === 'pending_review' ? 0.7 : 1 }}>
                       <span style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                         <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: prodIsActive ? '#2563eb' : '#94a3b8', flexShrink: 0 }}></span>
-                        Live on Public Website
+                        {t('admin.productModal.liveOnPublicWebsite', 'Live on Public Website')}
                       </span>
                       <input 
                         type="checkbox"
@@ -14592,14 +14593,14 @@ function Admin() {
                     gap: '8px'
                   }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.80rem' }}>
-                      <span style={{ fontWeight: '700', color: '#1e293b' }}>Field Validation Mode:</span>
-                      <span style={{ color: '#64748b' }}>Click any field&apos;s badge to toggle Required / Optional</span>
+                      <span style={{ fontWeight: '700', color: '#1e293b' }}>{t('admin.productModal.fieldValidationMode', 'Field Validation Mode:')}</span>
+                      <span style={{ color: '#64748b' }}>{t('admin.productModal.clickBadgeToggle', "Click any field's badge to toggle Required / Optional")}</span>
                     </div>
                     <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
                       <button
                         type="button"
                         onClick={setAllFieldsOptional}
-                        title="Turn OFF required for all fields (Make all optional)"
+                        title={t('admin.productModal.makeAllOptionalTitle', 'Turn OFF required for all fields (Make all optional)')}
                         style={{
                           padding: '4px 9px',
                           fontSize: '0.74rem',
@@ -14611,12 +14612,12 @@ function Admin() {
                           cursor: 'pointer'
                         }}
                       >
-                        ○ Make All Optional
+                        ○ {t('admin.productModal.makeAllOptionalBtn', 'Make All Optional')}
                       </button>
                       <button
                         type="button"
                         onClick={setAllFieldsRequired}
-                        title="Turn ON required for all fields (Make all required)"
+                        title={t('admin.productModal.makeAllRequiredTitle', 'Turn ON required for all fields (Make all required)')}
                         style={{
                           padding: '4px 9px',
                           fontSize: '0.74rem',
@@ -14628,7 +14629,7 @@ function Admin() {
                           cursor: 'pointer'
                         }}
                       >
-                        ● Make All Required
+                        ● {t('admin.productModal.makeAllRequiredBtn', 'Make All Required')}
                       </button>
                     </div>
                   </div>
@@ -14638,16 +14639,16 @@ function Admin() {
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '5px', minWidth: 0 }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px' }}>
                         <label htmlFor="modal-name" style={{ fontSize: '0.88rem', fontWeight: '600', color: 'var(--text-dark)', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                          <span>Product Name / Brand Name</span>
+                          <span>{t('admin.productModal.productNameLabel', 'Product Name / Brand Name')}</span>
                           {productFieldRequirements.name && <span style={{ color: '#ef4444', fontWeight: 'bold' }}>*</span>}
                         </label>
-                        {renderReqBadge('name', 'Product Name')}
+                        {renderReqBadge('name', t('admin.productModal.productNameShort', 'Product Name'))}
                       </div>
                       <input 
                         id="modal-name"
                         type="text"
                         required={productFieldRequirements.name}
-                        placeholder="E.g., Paracetamol Tablet IP 500mg, Dolo 650, etc." 
+                        placeholder={t('admin.productModal.productNamePlaceholder', 'E.g., Paracetamol Tablet IP 500mg, Dolo 650, etc.')} 
                         value={prodName}
                         onChange={(e) => setProdName(e.target.value)}
                         style={{ padding: '9px 13px', border: '1px solid #cbd5e1', borderRadius: '8px', fontSize: '0.92rem', width: '100%', boxSizing: 'border-box' }}
@@ -14666,9 +14667,9 @@ function Admin() {
                             type="button"
                             onClick={() => setProdSku(getNextSequentialSku())}
                             style={{ background: 'none', border: 'none', color: 'var(--primary-blue)', fontSize: '0.78rem', cursor: 'pointer', fontWeight: '700' }}
-                            title="Generate sequential SKU"
+                            title={t('admin.productModal.generateSkuTitle', 'Generate sequential SKU')}
                           >
-                            Generate
+                            {t('admin.productModal.generateBtn', 'Generate')}
                           </button>
                         </div>
                       </div>
@@ -14689,18 +14690,18 @@ function Admin() {
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '5px', minWidth: 0 }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px' }}>
                         <label htmlFor="modal-comp" style={{ fontSize: '0.88rem', fontWeight: '600', color: 'var(--text-dark)', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                          <span>Manufacturer / Company</span>
+                          <span>{t('admin.productModal.companyLabel', 'Manufacturer / Company')}</span>
                           {productFieldRequirements.company && <span style={{ color: '#ef4444', fontWeight: 'bold' }}>*</span>}
                         </label>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                          {renderReqBadge('company', 'Company')}
-                          <span style={{ fontSize: '0.72rem', color: '#059669', fontWeight: '700' }}>Type new or pick</span>
+                          {renderReqBadge('company', t('admin.productModal.companyShort', 'Company'))}
+                          <span style={{ fontSize: '0.72rem', color: '#059669', fontWeight: '700' }}>{t('admin.productModal.typeNewOrPick', 'Type new or pick')}</span>
                         </div>
                       </div>
                       <SmartCombobox 
                         id="modal-comp"
                         required={productFieldRequirements.company}
-                        placeholder="Type or select company name..."
+                        placeholder={t('admin.productModal.companyPlaceholder', 'Type or select company name...')}
                         value={prodCompany} 
                         onChange={(val) => {
                           setProdCompany(val);
@@ -14714,18 +14715,18 @@ function Admin() {
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '5px', minWidth: 0 }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px' }}>
                         <label htmlFor="modal-cat" style={{ fontSize: '0.88rem', fontWeight: '600', color: 'var(--text-dark)', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                          <span>Category</span>
+                          <span>{t('admin.productModal.categoryLabel', 'Category')}</span>
                           {productFieldRequirements.category && <span style={{ color: '#ef4444', fontWeight: 'bold' }}>*</span>}
                         </label>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                          {renderReqBadge('category', 'Category')}
-                          <span style={{ fontSize: '0.72rem', color: '#059669', fontWeight: '700' }}>Type new or pick</span>
+                          {renderReqBadge('category', t('admin.productModal.categoryLabel', 'Category'))}
+                          <span style={{ fontSize: '0.72rem', color: '#059669', fontWeight: '700' }}>{t('admin.productModal.typeNewOrPick', 'Type new or pick')}</span>
                         </div>
                       </div>
                       <SmartCombobox 
                         id="modal-cat"
                         required={productFieldRequirements.category}
-                        placeholder="Type or select category..."
+                        placeholder={t('admin.productModal.categoryPlaceholder', 'Type or select category...')}
                         value={prodCategory} 
                         onChange={(val) => setProdCategory(val)}
                         options={availableCategoryOptions}
@@ -14738,16 +14739,16 @@ function Admin() {
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '5px', minWidth: 0 }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px' }}>
                         <label htmlFor="modal-composition" style={{ fontSize: '0.88rem', fontWeight: '600', color: 'var(--text-dark)', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                          <span>Contain</span>
+                          <span>{t('admin.productModal.containLabel', 'Contain')}</span>
                           {productFieldRequirements.composition && <span style={{ color: '#ef4444', fontWeight: 'bold' }}>*</span>}
                         </label>
-                        {renderReqBadge('composition', 'Contain')}
+                        {renderReqBadge('composition', t('admin.productModal.containLabel', 'Contain'))}
                       </div>
                       <input 
                         id="modal-composition"
                         type="text"
                         required={productFieldRequirements.composition}
-                        placeholder="E.g., Paracetamol IP 500mg, Amoxicillin 250mg" 
+                        placeholder={t('admin.productModal.containPlaceholder', 'E.g., Paracetamol IP 500mg, Amoxicillin 250mg')} 
                         value={prodComposition}
                         onChange={(e) => setProdComposition(e.target.value)}
                         style={{ padding: '9px 13px', border: '1px solid #cbd5e1', borderRadius: '8px', fontSize: '0.9rem', width: '100%', boxSizing: 'border-box' }}
@@ -14757,18 +14758,18 @@ function Admin() {
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '5px', minWidth: 0 }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px' }}>
                         <label htmlFor="modal-form" style={{ fontSize: '0.88rem', fontWeight: '600', color: 'var(--text-dark)', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                          <span>Formulation Form</span>
+                          <span>{t('admin.productModal.formulationFormLabel', 'Formulation Form')}</span>
                           {productFieldRequirements.form && <span style={{ color: '#ef4444', fontWeight: 'bold' }}>*</span>}
                         </label>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                          {renderReqBadge('form', 'Form')}
-                          <span style={{ fontSize: '0.72rem', color: '#059669', fontWeight: '700' }}>Type new or pick</span>
+                          {renderReqBadge('form', t('admin.productModal.formShort', 'Form'))}
+                          <span style={{ fontSize: '0.72rem', color: '#059669', fontWeight: '700' }}>{t('admin.productModal.typeNewOrPick', 'Type new or pick')}</span>
                         </div>
                       </div>
                       <SmartCombobox 
                         id="modal-form"
                         required={productFieldRequirements.form}
-                        placeholder="Type or select form (e.g. Tablet, Syrup)..."
+                        placeholder={t('admin.productModal.formPlaceholder', 'Type or select form (e.g. Tablet, Syrup)...')}
                         value={prodForm} 
                         onChange={(val) => setProdForm(val)}
                         options={availableFormOptions}
@@ -14781,10 +14782,10 @@ function Admin() {
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', minWidth: 0 }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '4px' }}>
                         <label htmlFor="modal-price" style={{ fontSize: '0.85rem', fontWeight: '700', color: 'var(--text-dark)', display: 'flex', alignItems: 'center', gap: '3px' }}>
-                          <span>Wholesale (₹)</span>
+                          <span>{t('admin.productModal.wholesaleLabel', 'Wholesale (₹)')}</span>
                           {productFieldRequirements.price && <span style={{ color: '#ef4444', fontWeight: 'bold' }}>*</span>}
                         </label>
-                        {renderReqBadge('price', 'Wholesale', true)}
+                        {renderReqBadge('price', t('admin.productModal.wholesaleShort', 'Wholesale'), true)}
                       </div>
                       <input 
                         id="modal-price"
@@ -14817,10 +14818,10 @@ function Admin() {
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', minWidth: 0 }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '4px' }}>
                         <label htmlFor="modal-stockqty" style={{ fontSize: '0.85rem', fontWeight: '700', color: 'var(--text-dark)', display: 'flex', alignItems: 'center', gap: '3px' }}>
-                          <span>Stock Units</span>
+                          <span>{t('admin.productModal.stockUnitsLabel', 'Stock Units')}</span>
                           {productFieldRequirements.stockQuantity && <span style={{ color: '#ef4444', fontWeight: 'bold' }}>*</span>}
                         </label>
-                        {renderReqBadge('stockQuantity', 'Stock Units', true)}
+                        {renderReqBadge('stockQuantity', t('admin.productModal.stockUnitsLabel', 'Stock Units'), true)}
                       </div>
                       <input 
                         id="modal-stockqty"
@@ -14838,16 +14839,16 @@ function Admin() {
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '5px', minWidth: 0 }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px' }}>
                         <label htmlFor="modal-packing" style={{ fontSize: '0.88rem', fontWeight: '600', color: 'var(--text-dark)', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                          <span>Packing Specifications</span>
+                          <span>{t('admin.productModal.packingSpecsLabel', 'Packing Specifications')}</span>
                           {productFieldRequirements.packing && <span style={{ color: '#ef4444', fontWeight: 'bold' }}>*</span>}
                         </label>
-                        {renderReqBadge('packing', 'Packing')}
+                        {renderReqBadge('packing', t('admin.productModal.packingShort', 'Packing'))}
                       </div>
                       <input 
                         id="modal-packing"
                         type="text"
                         required={productFieldRequirements.packing}
-                        placeholder="E.g., 10 × 10 Tablets" 
+                        placeholder={t('admin.productModal.packingPlaceholder', 'E.g., 10 × 10 Tablets')} 
                         value={prodPacking} onChange={(e) => setProdPacking(e.target.value)}
                         style={{ padding: '9px 13px', border: '1px solid #cbd5e1', borderRadius: '8px', fontSize: '0.9rem', width: '100%', boxSizing: 'border-box' }}
                       />
@@ -14856,16 +14857,16 @@ function Admin() {
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '5px', minWidth: 0 }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px' }}>
                         <label htmlFor="modal-subcat" style={{ fontSize: '0.88rem', fontWeight: '600', color: 'var(--text-dark)', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                          <span>Subcategory / Variant</span>
+                          <span>{t('admin.productModal.subcatLabel', 'Subcategory / Variant')}</span>
                           {productFieldRequirements.subCategory && <span style={{ color: '#ef4444', fontWeight: 'bold' }}>*</span>}
                         </label>
-                        {renderReqBadge('subCategory', 'Subcategory')}
+                        {renderReqBadge('subCategory', t('admin.productModal.subcatShort', 'Subcategory'))}
                       </div>
                       <input 
                         id="modal-subcat"
                         type="text"
                         required={productFieldRequirements.subCategory}
-                        placeholder="E.g., Effervescent, Pain Relief, Pediatric" 
+                        placeholder={t('admin.productModal.subcatPlaceholder', 'E.g., Effervescent, Pain Relief, Pediatric')} 
                         value={prodSubCategory} onChange={(e) => setProdSubCategory(e.target.value)}
                         style={{ padding: '9px 13px', border: '1px solid #cbd5e1', borderRadius: '8px', fontSize: '0.9rem', width: '100%', boxSizing: 'border-box' }}
                       />
@@ -14876,16 +14877,16 @@ function Admin() {
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '5px', width: '100%', boxSizing: 'border-box' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px' }}>
                       <label htmlFor="modal-mfg" style={{ fontSize: '0.88rem', fontWeight: '600', color: 'var(--text-dark)', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                        <span>Manufacturer Details</span>
+                        <span>{t('admin.productModal.mfgDetailsLabel', 'Manufacturer Details')}</span>
                         {productFieldRequirements.manufacturer && <span style={{ color: '#ef4444', fontWeight: 'bold' }}>*</span>}
                       </label>
-                      {renderReqBadge('manufacturer', 'Manufacturer Details')}
+                      {renderReqBadge('manufacturer', t('admin.productModal.mfgDetailsLabel', 'Manufacturer Details'))}
                     </div>
                     <input 
                       id="modal-mfg"
                       type="text"
                       required={productFieldRequirements.manufacturer}
-                      placeholder="E.g., Daxia Healthcare Pvt. Ltd." 
+                      placeholder={t('admin.productModal.mfgPlaceholder', 'E.g., Daxia Healthcare Pvt. Ltd.')} 
                       value={prodManufacturer} onChange={(e) => {
                         const val = e.target.value;
                         setProdManufacturer(val);
@@ -14900,16 +14901,16 @@ function Admin() {
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '5px', minWidth: 0 }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '4px' }}>
                         <label htmlFor="modal-batch" style={{ fontSize: '0.88rem', fontWeight: '600', color: 'var(--text-dark)', display: 'flex', alignItems: 'center', gap: '3px', whiteSpace: 'nowrap' }}>
-                          <span>Batch Number</span>
+                          <span>{t('admin.productModal.batchNoLabel', 'Batch Number')}</span>
                           {productFieldRequirements.batchNumber && <span style={{ color: '#ef4444', fontWeight: 'bold' }}>*</span>}
                         </label>
-                        {renderReqBadge('batchNumber', 'Batch No', true)}
+                        {renderReqBadge('batchNumber', t('admin.productModal.batchNoShort', 'Batch No'), true)}
                       </div>
                       <input 
                         id="modal-batch"
                         type="text"
                         required={productFieldRequirements.batchNumber}
-                        placeholder="E.g., B-9482, NB-102" 
+                        placeholder={t('admin.productModal.batchPlaceholder', 'E.g., B-9482, NB-102')} 
                         value={prodBatchNumber} onChange={(e) => setProdBatchNumber(e.target.value)}
                         style={{ padding: '9px 13px', border: '1px solid #cbd5e1', borderRadius: '8px', fontSize: '0.9rem', width: '100%', height: '42px', boxSizing: 'border-box' }}
                       />
@@ -14918,7 +14919,7 @@ function Admin() {
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '5px', minWidth: 0 }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '4px' }}>
                         <label htmlFor="modal-rackid" style={{ fontSize: '0.88rem', fontWeight: '600', color: 'var(--text-dark)', display: 'flex', alignItems: 'center', gap: '3px', whiteSpace: 'nowrap' }}>
-                          <span>Rack ID / Location</span>
+                          <span>{t('admin.productModal.rackIdLabel', 'Rack ID / Location')}</span>
                           {productFieldRequirements.rackId && <span style={{ color: '#ef4444', fontWeight: 'bold' }}>*</span>}
                         </label>
                         {renderReqBadge('rackId', 'Rack ID', true)}
@@ -14927,7 +14928,7 @@ function Admin() {
                         id="modal-rackid"
                         type="text"
                         required={productFieldRequirements.rackId}
-                        placeholder="E.g., R-04, Shelf-B" 
+                        placeholder={t('admin.productModal.rackPlaceholder', 'E.g., R-04, Shelf-B')} 
                         value={prodRackId} onChange={(e) => setProdRackId(e.target.value)}
                         style={{ padding: '9px 13px', border: '1px solid #cbd5e1', borderRadius: '8px', fontSize: '0.9rem', width: '100%', height: '42px', boxSizing: 'border-box' }}
                       />
@@ -14936,7 +14937,7 @@ function Admin() {
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '5px', minWidth: 0 }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '4px' }}>
                         <label htmlFor="modal-hsn" style={{ fontSize: '0.88rem', fontWeight: '600', color: 'var(--text-dark)', display: 'flex', alignItems: 'center', gap: '3px', whiteSpace: 'nowrap' }}>
-                          <span>HSN Code</span>
+                          <span>{t('admin.productModal.hsnCodeLabel', 'HSN Code')}</span>
                           {productFieldRequirements.hsnCode && <span style={{ color: '#ef4444', fontWeight: 'bold' }}>*</span>}
                         </label>
                         {renderReqBadge('hsnCode', 'HSN Code', true)}
@@ -14954,13 +14955,13 @@ function Admin() {
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '5px', minWidth: 0 }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '4px', minWidth: 0 }}>
                         <label htmlFor="modal-expiry" style={{ fontSize: '0.88rem', fontWeight: '600', color: 'var(--text-dark)', display: 'flex', alignItems: 'center', gap: '3px', whiteSpace: 'nowrap' }}>
-                          <span>Expiry Date</span>
+                          <span>{t('admin.productModal.expiryDateLabel', 'Expiry Date')}</span>
                           {productFieldRequirements.expiryDate && <span style={{ color: '#ef4444', fontWeight: 'bold' }}>*</span>}
                         </label>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                          {renderReqBadge('expiryDate', 'Expiry Date', true)}
+                          {renderReqBadge('expiryDate', t('admin.productModal.expiryDateLabel', 'Expiry Date'), true)}
                           <span style={{ fontSize: '0.70rem', color: '#0369a1', fontWeight: '700', backgroundColor: '#e0f2fe', padding: '2px 6px', borderRadius: '4px', whiteSpace: 'nowrap', flexShrink: 0 }}>
-                            MM/YYYY
+                            {t('admin.productModal.mmYyyyFormat', 'MM/YYYY')}
                           </span>
                         </div>
                       </div>
@@ -14981,13 +14982,13 @@ function Admin() {
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '5px', minWidth: 0 }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px' }}>
                         <label htmlFor="modal-purgst" style={{ fontSize: '0.88rem', fontWeight: '600', color: 'var(--text-dark)', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                          <span>Purchase GST Rate (%)</span>
+                          <span>{t('admin.productModal.purchaseGstLabel', 'Purchase GST Rate (%)')}</span>
                           {productFieldRequirements.purchaseGst && <span style={{ color: '#ef4444', fontWeight: 'bold' }}>*</span>}
                         </label>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                          {renderReqBadge('purchaseGst', 'Purchase GST')}
+                          {renderReqBadge('purchaseGst', t('admin.productModal.purchaseGstShort', 'Purchase GST'))}
                           <span style={{ fontSize: '0.72rem', color: '#64748b', fontWeight: '600' }}>
-                            {isCustomPurchaseGst ? 'Custom Rate' : 'Preset'}
+                            {isCustomPurchaseGst ? t('admin.productModal.customRate', 'Custom Rate') : t('admin.productModal.presetRate', 'Preset')}
                           </span>
                         </div>
                       </div>
@@ -15006,12 +15007,12 @@ function Admin() {
                           }}
                           style={{ padding: '9px 13px', border: '1px solid #cbd5e1', borderRadius: '8px', fontSize: '0.9rem', backgroundColor: '#ffffff', flex: isCustomPurchaseGst ? '1 1 50%' : '1 1 100%', boxSizing: 'border-box' }}
                         >
-                          <option value={0}>0% (Exempt)</option>
+                          <option value={0}>{t('admin.productModal.gstExemptOpt', '0% (Exempt)')}</option>
                           <option value={5}>5% GST</option>
-                          <option value={12}>12% GST (Medicines)</option>
+                          <option value={12}>{t('admin.productModal.gst12MedicinesOpt', '12% GST (Medicines)')}</option>
                           <option value={18}>18% GST</option>
                           <option value={28}>28% GST</option>
-                          <option value="custom">Custom GST Rate...</option>
+                          <option value="custom">{t('admin.productModal.customGstOpt', 'Custom GST Rate...')}</option>
                         </select>
                         {isCustomPurchaseGst && (
                           <div style={{ position: 'relative', flex: '1 1 50%', minWidth: 0 }}>
@@ -15035,13 +15036,13 @@ function Admin() {
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '5px', minWidth: 0 }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px' }}>
                         <label htmlFor="modal-salesgst" style={{ fontSize: '0.88rem', fontWeight: '600', color: 'var(--text-dark)', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                          <span>Sales GST Rate (%)</span>
+                          <span>{t('admin.productModal.salesGstLabel', 'Sales GST Rate (%)')}</span>
                           {productFieldRequirements.salesGst && <span style={{ color: '#ef4444', fontWeight: 'bold' }}>*</span>}
                         </label>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                          {renderReqBadge('salesGst', 'Sales GST')}
+                          {renderReqBadge('salesGst', t('admin.productModal.salesGstShort', 'Sales GST'))}
                           <span style={{ fontSize: '0.72rem', color: '#64748b', fontWeight: '600' }}>
-                            {isCustomSalesGst ? 'Custom Rate' : 'Preset'}
+                            {isCustomSalesGst ? t('admin.productModal.customRate', 'Custom Rate') : t('admin.productModal.presetRate', 'Preset')}
                           </span>
                         </div>
                       </div>
@@ -15060,12 +15061,12 @@ function Admin() {
                           }}
                           style={{ padding: '9px 13px', border: '1px solid #86efac', borderRadius: '8px', fontSize: '0.9rem', backgroundColor: '#ffffff', fontWeight: '600', flex: isCustomSalesGst ? '1 1 50%' : '1 1 100%', boxSizing: 'border-box' }}
                         >
-                          <option value={0}>0% (Exempt)</option>
+                          <option value={0}>{t('admin.productModal.gstExemptOpt', '0% (Exempt)')}</option>
                           <option value={5}>5% GST</option>
-                          <option value={12}>12% GST (Standard Medicines)</option>
+                          <option value={12}>{t('admin.productModal.gst12StandardOpt', '12% GST (Standard Medicines)')}</option>
                           <option value={18}>18% GST</option>
                           <option value={28}>28% GST</option>
-                          <option value="custom">Custom GST Rate...</option>
+                          <option value="custom">{t('admin.productModal.customGstOpt', 'Custom GST Rate...')}</option>
                         </select>
                         {isCustomSalesGst && (
                           <div style={{ position: 'relative', flex: '1 1 50%', minWidth: 0 }}>
@@ -15091,20 +15092,20 @@ function Admin() {
                   <div style={{ borderTop: '1px solid var(--border-light)', paddingTop: '12px', display: 'flex', flexDirection: 'column', gap: '10px', width: '100%', boxSizing: 'border-box' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                       <label style={{ fontSize: '0.88rem', fontWeight: '700', color: 'var(--text-dark)', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                        <span>Custom Parameters ({customFieldDefs.length})</span>
+                        <span>{t('admin.productModal.customParamsCount', 'Custom Parameters ({{count}})', { count: customFieldDefs.length })}</span>
                       </label>
                       <button 
                         type="button"
                         onClick={() => setIsCustomFieldModalOpen(true)}
                         style={{ backgroundColor: '#eff6ff', color: 'var(--primary-blue)', border: '1px solid #bfdbfe', borderRadius: '6px', padding: '5px 12px', fontSize: '0.8rem', fontWeight: '700', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '5px' }}
                       >
-                        <Plus size={14} /> Add Custom Field
+                        <Plus size={14} /> {t('admin.productModal.addCustomFieldBtn', 'Add Custom Field')}
                       </button>
                     </div>
 
                     {customFieldDefs.length === 0 ? (
                       <div style={{ fontSize: '0.82rem', color: 'var(--text-light)', padding: '10px 14px', backgroundColor: '#f8fafc', borderRadius: '8px', border: '1px dashed #cbd5e1' }}>
-                        Need extra fields (Batch No, Schedule Drug, Storage Temp)? Click <strong>"Add Custom Field"</strong> above to create fields that will automatically save to all products.
+                        {t('admin.productModal.customFieldsHint', 'Need extra fields (Batch No, Schedule Drug, Storage Temp)? Click "Add Custom Field" above to create fields that will automatically save to all products.')}
                       </div>
                     ) : (
                       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '12px', width: '100%', boxSizing: 'border-box' }}>
@@ -15144,11 +15145,11 @@ function Admin() {
                   {/* Row 10: Description */}
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '5px', width: '100%', boxSizing: 'border-box' }}>
                     <label htmlFor="modal-desc" style={{ fontSize: '0.88rem', fontWeight: '600', color: 'var(--text-dark)' }}>
-                      Product Description & Indications <span style={{ fontSize: '0.78rem', color: 'var(--text-light)', fontWeight: 'normal' }}>(Optional)</span>
+                      {t('admin.productModal.descIndicationsLabel', 'Product Description & Indications')} <span style={{ fontSize: '0.78rem', color: 'var(--text-light)', fontWeight: 'normal' }}>({t('admin.productModal.optional', 'Optional')})</span>
                     </label>
                     <textarea 
                       id="modal-desc"
-                      rows="3" placeholder="Provide product indication, therapeutic dosage, age advisory or usage..." 
+                      rows="3" placeholder={t('admin.productModal.descPlaceholder', 'Provide product indication, therapeutic dosage, age advisory or usage...')} 
                       value={prodDescription} onChange={(e) => setProdDescription(e.target.value)}
                       style={{ padding: '9px 13px', border: '1px solid #cbd5e1', borderRadius: '8px', fontSize: '0.9rem', resize: 'vertical', width: '100%', boxSizing: 'border-box' }}
                     />
@@ -15161,11 +15162,11 @@ function Admin() {
               <div className="admin-workspace-footer">
                 <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                   <span style={{ fontSize: '0.88rem', color: 'var(--text-medium)', fontWeight: '600' }}>
-                    {prodName ? <strong style={{ color: 'var(--text-dark)' }}>{prodName}</strong> : 'New Product Formulation'}
+                    {prodName ? <strong style={{ color: 'var(--text-dark)' }}>{prodName}</strong> : t('admin.productModal.newFormulation', 'New Product Formulation')}
                   </span>
                   <span style={{ fontSize: '0.75rem', color: 'var(--text-light)' }}>•</span>
                   <span style={{ fontSize: '0.82rem', color: prodInStock ? '#16a34a' : '#dc2626', fontWeight: '700' }}>
-                    {prodInStock ? '✓ In Stock' : '✕ Out of Stock'}
+                    {prodInStock ? t('admin.productModal.inStockBadge', '✓ In Stock') : t('admin.productModal.outOfStockBadge', '✕ Out of Stock')}
                   </span>
                   {prodPrice && (
                     <>
@@ -15184,7 +15185,7 @@ function Admin() {
                     className="btn btn-outline btn-sm"
                     style={{ padding: '9px 20px', borderRadius: '8px', fontWeight: '600', fontSize: '0.9rem' }}
                   >
-                    Cancel
+                    {t('admin.common.cancel', 'Cancel')}
                   </button>
                   <button 
                     type="submit" 
@@ -15195,10 +15196,10 @@ function Admin() {
                     {isSavingProduct ? (
                       <>
                         <div className="spinner" style={{ width: '16px', height: '16px', borderTopColor: '#fff' }}></div>
-                        Saving Product...
+                        {t('admin.productModal.savingProduct', 'Saving Product...')}
                       </>
                     ) : (
-                      editingProduct ? 'Save Product Changes' : 'Create & Publish Product'
+                      editingProduct ? t('admin.productModal.saveChangesBtn', 'Save Product Changes') : t('admin.productModal.createPublishBtn', 'Create & Publish Product')
                     )}
                   </button>
                 </div>
