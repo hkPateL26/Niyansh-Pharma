@@ -12,6 +12,9 @@ import { openOrFocusChemistPortalTab } from '../utils/portalTab';
 
 const MAX_DOC_SIZE_MB = 5; // Maximum document upload size in MB
 const MAX_DOC_SIZE_BYTES = MAX_DOC_SIZE_MB * 1024 * 1024;
+const GOOGLE_CLIENT_ID =
+  import.meta.env.VITE_GOOGLE_CLIENT_ID ||
+  '501693234114-63ap97lk8op6p12tioarj0nsqnv7b6ir.apps.googleusercontent.com';
 
 function AuthModal({ isOpen, onClose, onSuccess }) {
   const { t } = useLanguage();
@@ -22,12 +25,14 @@ function AuthModal({ isOpen, onClose, onSuccess }) {
   const [error, setError] = useState('');
   const [infoMessage, setInfoMessage] = useState('');
   const [loading, setLoading] = useState(false);
+  const [googleLoading, setGoogleLoading] = useState(false);
 
   // Form State for Login / Register
   const [formData, setFormData] = useState({
     name: '',
     email: '',
     password: '',
+    googleId: '',
     companyName: '',
     gstin: '',
     pan: '',
@@ -81,6 +86,7 @@ function AuthModal({ isOpen, onClose, onSuccess }) {
       name: '',
       email: '',
       password: '',
+      googleId: '',
       companyName: '',
       gstin: '',
       pan: '',
@@ -303,12 +309,101 @@ function AuthModal({ isOpen, onClose, onSuccess }) {
       setError(t('auth.errEmailValid', 'A valid business email address is required.'));
       return;
     }
-    if (!formData.password || formData.password.length < 6) {
+    if (!formData.googleId && (!formData.password || formData.password.length < 6)) {
       setError(t('auth.errPassword6', 'Password is required and must be at least 6 characters.'));
       return;
     }
     setRegisterStep(2);
     setError('');
+  };
+
+  const loadGoogleGsiScript = () => {
+    return new Promise((resolve, reject) => {
+      if (window.google?.accounts?.oauth2) {
+        resolve();
+        return;
+      }
+      const existing = document.getElementById('google-gsi-client-script');
+      if (existing) {
+        existing.addEventListener('load', () => resolve(), { once: true });
+        existing.addEventListener('error', () => reject(new Error('Failed to load Google Sign-In')), { once: true });
+        return;
+      }
+      const script = document.createElement('script');
+      script.id = 'google-gsi-client-script';
+      script.src = 'https://accounts.google.com/gsi/client';
+      script.async = true;
+      script.defer = true;
+      script.onload = () => resolve();
+      script.onerror = () => reject(new Error('Failed to load Google Sign-In'));
+      document.head.appendChild(script);
+    });
+  };
+
+  const handleGoogleContinue = async () => {
+    setError('');
+    setInfoMessage('');
+    setGoogleLoading(true);
+    try {
+      await loadGoogleGsiScript();
+      if (!window.google?.accounts?.oauth2) {
+        throw new Error('Google Sign-In is unavailable in this browser.');
+      }
+      const tokenClient = window.google.accounts.oauth2.initTokenClient({
+        client_id: GOOGLE_CLIENT_ID,
+        scope: 'openid email profile',
+        callback: async (tokenResp) => {
+          if (!tokenResp || tokenResp.error || !tokenResp.access_token) {
+            setGoogleLoading(false);
+            if (tokenResp?.error !== 'popup_closed_by_user') {
+              setError(tokenResp?.error_description || 'Google Sign-In was cancelled or failed.');
+            }
+            return;
+          }
+          try {
+            const res = await fetch('/api/users/google-auth', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ accessToken: tokenResp.access_token }),
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) {
+              setError(data.message || 'Google authentication failed.');
+              setGoogleLoading(false);
+              return;
+            }
+            if (data.isNewUser && data.googleProfile) {
+              setAuthMode('register');
+              setRegisterStep(1);
+              setFormData((prev) => ({
+                ...prev,
+                name: data.googleProfile.name || prev.name || '',
+                email: data.googleProfile.email || prev.email || '',
+                googleId: data.googleProfile.googleId || '',
+                password: '',
+              }));
+              setInfoMessage(
+                'Google account verified! Enter your Store Name, Mobile, and upload PAN & Drug Licenses (Form 20 & 21) to complete registration.'
+              );
+              setGoogleLoading(false);
+              return;
+            }
+            setGoogleLoading(false);
+            onSuccess(data.user || data);
+          } catch (err) {
+            setError(err.message || 'Failed to verify Google account.');
+            setGoogleLoading(false);
+          }
+        },
+        error_callback: () => {
+          setGoogleLoading(false);
+        },
+      });
+      tokenClient.requestAccessToken({ prompt: 'select_account' });
+    } catch (err) {
+      setError(err.message || 'Could not initialize Google Sign-In.');
+      setGoogleLoading(false);
+    }
   };
 
   // 1. Submit Login or Register
@@ -346,7 +441,7 @@ function AuthModal({ isOpen, onClose, onSuccess }) {
         setLoading(false);
         return;
       }
-      if (!formData.password || formData.password.length < 6) {
+      if (!formData.googleId && (!formData.password || formData.password.length < 6)) {
         setError(t('auth.errPassword6', 'Password is required and must be at least 6 characters.'));
         setRegisterStep(1);
         setLoading(false);
@@ -955,6 +1050,42 @@ function AuthModal({ isOpen, onClose, onSuccess }) {
               {loading ? t('auth.authenticating', 'Signing In...') : t('auth.loginBtn', 'Sign In to Account')}
             </button>
 
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', margin: '4px 0' }}>
+              <div style={{ flex: 1, height: '1px', backgroundColor: 'var(--border-light, #e2e8f0)' }} />
+              <span style={{ fontSize: '0.74rem', fontWeight: '700', color: 'var(--text-light, #94a3b8)', textTransform: 'uppercase' }}>or</span>
+              <div style={{ flex: 1, height: '1px', backgroundColor: 'var(--border-light, #e2e8f0)' }} />
+            </div>
+
+            <button
+              type="button"
+              onClick={handleGoogleContinue}
+              disabled={googleLoading || loading}
+              style={{
+                width: '100%',
+                padding: '10px 14px',
+                borderRadius: '8px',
+                border: '1px solid #cbd5e1',
+                backgroundColor: '#ffffff',
+                color: '#0f172a',
+                fontWeight: '700',
+                fontSize: '0.88rem',
+                cursor: googleLoading ? 'not-allowed' : 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '10px',
+                boxShadow: '0 1px 3px rgba(15, 23, 42, 0.06)'
+              }}
+            >
+              <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true">
+                <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>
+                <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/>
+                <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/>
+                <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/>
+              </svg>
+              <span>{googleLoading ? 'Connecting Google...' : 'Continue with Google'}</span>
+            </button>
+
             {/* B2B Onboarding Welcome Card (Replaces redundant register link) */}
             <div style={{
               marginTop: '16px',
@@ -1062,6 +1193,59 @@ function AuthModal({ isOpen, onClose, onSuccess }) {
             {/* STEP 1: STORE & CONTACT DETAILS */}
             {registerStep === 1 && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                {!formData.googleId ? (
+                  <button
+                    type="button"
+                    onClick={handleGoogleContinue}
+                    disabled={googleLoading || loading}
+                    style={{
+                      width: '100%',
+                      padding: '9px 12px',
+                      borderRadius: '8px',
+                      border: '1px solid #cbd5e1',
+                      backgroundColor: '#f8fafc',
+                      color: '#0f172a',
+                      fontWeight: '700',
+                      fontSize: '0.84rem',
+                      cursor: googleLoading ? 'not-allowed' : 'pointer',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: '9px'
+                    }}
+                  >
+                    <svg width="16" height="16" viewBox="0 0 48 48" aria-hidden="true">
+                      <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>
+                      <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/>
+                      <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/>
+                      <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/>
+                    </svg>
+                    <span>{googleLoading ? 'Connecting Google...' : 'Auto-fill Name & Email with Google'}</span>
+                  </button>
+                ) : (
+                  <div style={{
+                    padding: '8px 12px',
+                    borderRadius: '8px',
+                    backgroundColor: '#ecfdf5',
+                    border: '1px solid #a7f3d0',
+                    color: '#065f46',
+                    fontSize: '0.8rem',
+                    fontWeight: '700',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: '8px'
+                  }}>
+                    <span>✓ Google Account Linked ({formData.email}) — Password not required</span>
+                    <button
+                      type="button"
+                      onClick={() => setFormData((prev) => ({ ...prev, googleId: '' }))}
+                      style={{ background: 'none', border: 'none', color: '#047857', fontSize: '0.75rem', fontWeight: '700', cursor: 'pointer', textDecoration: 'underline' }}
+                    >
+                      Change
+                    </button>
+                  </div>
+                )}
                 {/* Store Name & Contact Name */}
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 250px), 1fr))', gap: '12px' }}>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
@@ -1138,16 +1322,25 @@ function AuthModal({ isOpen, onClose, onSuccess }) {
                         autoComplete="email"
                         name="email" 
                         required 
+                        readOnly={Boolean(formData.googleId)}
                         value={formData.email || ''} 
                         onChange={handleChange}
                         placeholder={t('auth.emailPlaceholder', 'pharmacy@example.com')}
-                        style={{ width: '100%', padding: '9px 10px 9px 36px', borderRadius: '7px', border: '1px solid var(--border-light)', fontSize: '0.86rem' }}
+                        style={{
+                          width: '100%',
+                          padding: '9px 10px 9px 36px',
+                          borderRadius: '7px',
+                          border: '1px solid var(--border-light)',
+                          fontSize: '0.86rem',
+                          backgroundColor: formData.googleId ? '#f1f5f9' : '#ffffff'
+                        }}
                       />
                     </div>
                   </div>
                 </div>
 
-                {/* Password Field */}
+                {/* Password Field (optional / hidden when Google Linked) */}
+                {!formData.googleId && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
                   <label style={{ fontSize: '0.82rem', fontWeight: '700', color: 'var(--text-dark)' }}>
                     {t('auth.passwordLabel', 'Account Password')} <span style={{ color: '#ef4444' }}>* (Minimum 6 characters)</span>
@@ -1178,6 +1371,7 @@ function AuthModal({ isOpen, onClose, onSuccess }) {
                     </button>
                   </div>
                 </div>
+                )}
 
                 {/* Continue to Step 2 Button */}
                 <button 
