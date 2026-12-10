@@ -390,6 +390,12 @@ function AuthModal({ isOpen, onClose, onSuccess }) {
             }
             setGoogleLoading(false);
             onSuccess(data.user || data);
+            handleModalClose();
+            openOrFocusChemistPortalTab({
+              navigate,
+              targetPath: '/dashboard',
+              navigateIfAlreadyOpen: true,
+            });
           } catch (err) {
             setError(err.message || 'Failed to verify Google account.');
             setGoogleLoading(false);
