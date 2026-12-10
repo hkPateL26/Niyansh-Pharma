@@ -158,7 +158,7 @@ export default function NewLaunchSpotlight() {
   };
 
   const handleResetDefaults = () => {
-    if (window.confirm(t('home.newLaunch.confirmReset', 'Reset New Launch section to original defaults?'))) {
+    if (window.confirm(t('newLaunch.confirmReset', 'Reset New Launch section to original defaults?'))) {
       setEditForm(DEFAULT_SPOTLIGHT_DATA);
     }
   };

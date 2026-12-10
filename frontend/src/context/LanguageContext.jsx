@@ -310,11 +310,15 @@ export function LanguageProvider({ children }) {
 
   // Translation helper with pluralization (Intl.PluralRules), {{x}} & {x} interpolation, and dev missing-key warnings
   const t = useCallback(
-    (path, paramsOrFallback = {}) => {
+    (path, paramsOrFallback = {}, maybeParams = {}) => {
       if (!path) return '';
       const fallback = typeof paramsOrFallback === 'string' ? paramsOrFallback : '';
       const params =
-        typeof paramsOrFallback === 'object' && paramsOrFallback !== null ? paramsOrFallback : {};
+        typeof paramsOrFallback === 'object' && paramsOrFallback !== null
+          ? paramsOrFallback
+          : typeof maybeParams === 'object' && maybeParams !== null
+          ? maybeParams
+          : {};
 
       const candidateKeys = [];
       if (typeof params.count === 'number') {

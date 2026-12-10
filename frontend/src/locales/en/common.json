@@ -543,5 +543,19 @@
     "switchLanguagePrefix": "Switch Language:",
     "footerNavigate": "Navigate with ↑ ↓ • Select with ↵",
     "footerClose": "Close"
+  },
+  "errors": {
+    "server": {
+      "invalidCredentials": "Invalid credentials or verification code.",
+      "unauthorized": "Session expired or unauthorized. Please sign in again.",
+      "forbidden": "You do not have permission to perform this action.",
+      "alreadyExists": "This record already exists.",
+      "notFound": "Requested record was not found.",
+      "insufficientStock": "Insufficient stock available.",
+      "network": "Network error. Please check your connection and try again.",
+      "rateLimit": "Too many requests. Please wait a moment and try again.",
+      "validation": "Please check all required fields and try again.",
+      "internal": "Server error occurred. Please try again shortly."
+    }
   }
 }

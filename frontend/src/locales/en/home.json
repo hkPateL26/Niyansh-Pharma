@@ -77,5 +77,8 @@
     "step3Desc": "Enter your pharmacy name, mobile number, and drug license details.",
     "step4Title": "Instant Dispatch & Delivery",
     "step4Desc": "Receive instant wholesale invoice quotation and expedited delivery."
+  },
+  "newLaunch": {
+    "confirmReset": "Reset New Launch section to original defaults?"
   }
 }

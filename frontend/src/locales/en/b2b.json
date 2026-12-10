@@ -40,7 +40,21 @@
   "checkout": {
     "title": "B2B Wholesale Checkout",
     "emptyTitle": "Your Wholesale Cart is Empty",
-    "emptyDesc": "Add medicines, surgical supplies, or trade scheme packs from the catalog before proceeding to checkout."
+    "emptyDesc": "Add medicines, surgical supplies, or trade scheme packs from the catalog before proceeding to checkout.",
+    "toastEnterAddrCity": "Please enter delivery address and city before saving.",
+    "toastAddrUpdated": "Saved address updated!",
+    "toastAddrSaved": "Delivery address & map pin saved!",
+    "toastEditingAddr": "Editing saved address — update details or map pin and click Save.",
+    "toastAddrRemoved": "Saved address removed.",
+    "toastSelectedAddr": "Selected address: {{city}}{{pin}}",
+    "toastCartEmpty": "Your wholesale cart is empty.",
+    "toastShopRequired": "Please enter your Medical Store / Pharmacy Name.",
+    "toastMobile10": "Please enter a valid 10-digit mobile number.",
+    "toastAddrRequired": "Please enter or pin your complete delivery address.",
+    "toastCityRequired": "Please enter your city or town.",
+    "toastPin6": "Please enter a valid 6-digit delivery pincode.",
+    "toastDispatchTerms": "Please accept the dispatch terms confirming that dispatch mode cannot be changed once confirmed.",
+    "toastOrderConfirmed": "Order {{orderNumber}} confirmed!"
   },
   "orderConfirm": {
     "badge": "Wholesale Order Confirmed",
@@ -205,7 +219,16 @@
     "downloadPdfStatement": "Download PDF Statement",
     "whatsAppStatementBtn": "WhatsApp Statement",
     "printStatement": "Print Statement",
-    "paymentHistory": "Payment Receipts & Reconciliation History"
+    "paymentHistory": "Payment Receipts & Reconciliation History",
+    "toastFetchError": "Unable to fetch latest ledger from server. Please check connection.",
+    "toastValidMobile": "Please enter a valid 10-digit mobile number",
+    "toastWaFormatted": "Statement formatted for WhatsApp dispatch",
+    "toastWaOpened": "Statement opened in WhatsApp",
+    "toastWaOpening": "Opening WhatsApp statement...",
+    "toastEmailSent": "Statement email sent to {{email}}!",
+    "toastEmailError": "Could not send email ({{err}})",
+    "toastEmailClientOpened": "Email client opened with statement",
+    "toastCsvDownloaded": "Statement CSV downloaded successfully"
   },
   "payment": {
     "title": "Wholesale Payment Gateway",
@@ -351,5 +374,17 @@
     "amountInWords": "Amount in Words",
     "authorizedSignatory": "Authorized Signatory",
     "printBtn": "Print / Save PDF"
+  },
+  "paymentModal": {
+    "errUploadProof": "Could not upload payment proof photo.",
+    "errUploadNetwork": "Network error while uploading payment proof.",
+    "errSubmitPayment": "Unable to submit payment details. Please verify inputs and try again.",
+    "errSubmitNetwork": "Network error submitting payment to server. Please check connection and retry."
+  },
+  "orderConfirmation": {
+    "errLoadRecord": "Order record could not be loaded.",
+    "errLoadNetwork": "Network error while loading order details.",
+    "errCancelOrder": "Could not cancel order.",
+    "errCancelNetwork": "Network error cancelling order."
   }
 }
