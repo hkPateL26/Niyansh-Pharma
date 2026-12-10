@@ -25,7 +25,6 @@ import AdminShopByCategoryManager from '../components/AdminShopByCategoryManager
 import AdminPaymentVerificationQueue from '../components/AdminPaymentVerificationQueue';
 import AdminDispatchModal from '../components/AdminDispatchModal';
 import AdminAISettings from '../components/AdminAISettings';
-import AdminProductAIReview from '../components/AdminProductAIReview';
 import AdminServicesHub from '../components/AdminServicesHub';
 import { OrderTrackingModal } from '../components/AnimatedOrderTracker';
 import WhatsAppTemplateModal from '../components/WhatsAppTemplateModal';
@@ -830,7 +829,7 @@ function Admin() {
   const [prodSeoDescription, setProdSeoDescription] = useState('');
   const [prodExtractedOcrText, setProdExtractedOcrText] = useState('');
   const [prodImageHashes, setProdImageHashes] = useState([]);
-  const [autoAnalyzeOnUpload, setAutoAnalyzeOnUpload] = useState(true);
+  const [autoAnalyzeOnUpload, setAutoAnalyzeOnUpload] = useState(false);
   const [isAnalyzingProductImage, setIsAnalyzingProductImage] = useState(false);
   const [aiProductAnalysis, setAiProductAnalysis] = useState(null);
   const [aiApprovalStatus, setAiApprovalStatus] = useState('none'); // 'none' | 'pending_review' | 'approved' | 'rejected'
@@ -14162,54 +14161,6 @@ function Admin() {
                       </button>
                     </div>
 
-                    {/* AI Auto-Detect Toggle & Manual Trigger */}
-                    <div style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      gap: '8px',
-                      marginBottom: '10px',
-                      padding: '8px 10px',
-                      backgroundColor: '#eff6ff',
-                      border: '1px solid #bfdbfe',
-                      borderRadius: '8px',
-                      flexWrap: 'wrap'
-                    }}>
-                      <label style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '0.78rem', fontWeight: '700', color: '#1e3a8a', cursor: 'pointer' }}>
-                        <input
-                          type="checkbox"
-                          checked={autoAnalyzeOnUpload}
-                          onChange={(e) => setAutoAnalyzeOnUpload(e.target.checked)}
-                          style={{ accentColor: '#2563eb' }}
-                        />
-                        <Sparkles size={13} color="#2563eb" />
-                        {t('admin.productModal.autoDetectInfo', 'Auto-Detect Medicine Info on Upload')}
-                      </label>
-                      {prodImages.length > 0 && (
-                        <button
-                          type="button"
-                          onClick={handleTriggerManualAiAnalyze}
-                          disabled={isAnalyzingProductImage}
-                          style={{
-                            padding: '4px 10px',
-                            borderRadius: '6px',
-                            border: 'none',
-                            backgroundColor: '#1d4ed8',
-                            color: '#ffffff',
-                            fontSize: '0.74rem',
-                            fontWeight: '700',
-                            cursor: isAnalyzingProductImage ? 'not-allowed' : 'pointer',
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: '4px',
-                          }}
-                        >
-                          <Sparkles size={12} />
-                          {isAnalyzingProductImage ? 'Analyzing...' : 'AI Analyze Photo'}
-                        </button>
-                      )}
-                    </div>
-
                     {/* Instant In-Modal Photo Picker Grid (Click any photo to attach instantly) */}
                     {webImageResults.length > 0 && (
                       <div style={{
@@ -14545,45 +14496,6 @@ function Admin() {
 
                 {/* ================= RIGHT COLUMN: PRODUCT FORM DETAILS (SCROLLABLE) ================= */}
                 <div className="admin-workspace-right" style={{ display: 'flex', flexDirection: 'column', gap: '14px', minWidth: 0, width: '100%', boxSizing: 'border-box' }}>
-
-                  {/* AI-Powered Product Detection, Review & Approval Panel */}
-                  <AdminProductAIReview
-                    isAnalyzing={isAnalyzingProductImage}
-                    aiAnalysis={aiProductAnalysis}
-                    aiApprovalStatus={aiApprovalStatus}
-                    hasImages={prodImages.length > 0}
-                    onTriggerAnalyze={handleTriggerManualAiAnalyze}
-                    onApproveAi={handleApproveAiProductContent}
-                    onRejectAi={handleRejectAiProductContent}
-                    onSelectDuplicate={handleSelectDuplicateFromAi}
-                    onSaveGeminiKey={handleSaveGeminiKeyFromProductModal}
-                    isSuperAdmin={isSuperAdmin}
-                    prodStrength={prodStrength}
-                    setProdStrength={setProdStrength}
-                    prodTherapeuticCategory={prodTherapeuticCategory}
-                    setProdTherapeuticCategory={setProdTherapeuticCategory}
-                    prodUses={prodUses}
-                    setProdUses={setProdUses}
-                    prodKeyFeatures={prodKeyFeatures}
-                    setProdKeyFeatures={setProdKeyFeatures}
-                    prodVariants={prodVariants}
-                    setProdVariants={setProdVariants}
-                    prodPackagingInfo={prodPackagingInfo}
-                    setProdPackagingInfo={setProdPackagingInfo}
-                    prodStorageInstructions={prodStorageInstructions}
-                    setProdStorageInstructions={setProdStorageInstructions}
-                    prodWarnings={prodWarnings}
-                    setProdWarnings={setProdWarnings}
-                    prodPrescriptionRequired={prodPrescriptionRequired}
-                    setProdPrescriptionRequired={setProdPrescriptionRequired}
-                    prodScheduleCategory={prodScheduleCategory}
-                    setProdScheduleCategory={setProdScheduleCategory}
-                    prodSeoTitle={prodSeoTitle}
-                    setProdSeoTitle={setProdSeoTitle}
-                    prodSeoDescription={prodSeoDescription}
-                    setProdSeoDescription={setProdSeoDescription}
-                    extractedOcrText={prodExtractedOcrText}
-                  />
                   
                   {/* Master Bar: Field Requirement Validation Controls */}
                   <div style={{
