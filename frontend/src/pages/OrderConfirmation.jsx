@@ -63,11 +63,11 @@ export default function OrderConfirmation() {
         if (data.whatsappUrl) setWhatsappUrl(data.whatsappUrl);
         setError('');
       } else if (!isSilent && !order) {
-        setError('Order record could not be loaded.');
+        setError(t('b2b.orderConfirmation.errLoadRecord', 'Order record could not be loaded.'));
       }
     } catch (_) {
       if (!isSilent && !order) {
-        setError('Network error while loading order details.');
+        setError(t('b2b.orderConfirmation.errLoadNetwork', 'Network error while loading order details.'));
       }
     } finally {
       if (!isSilent) setLoading(false);
@@ -180,10 +180,10 @@ export default function OrderConfirmation() {
         setOrder(data.order);
         setShowCancelConfirm(false);
       } else {
-        setError(data.message || 'Could not cancel order.');
+        setError(data.message || t('b2b.orderConfirmation.errCancelOrder', 'Could not cancel order.'));
       }
     } catch (_) {
-      setError('Network error cancelling order.');
+      setError(t('b2b.orderConfirmation.errCancelNetwork', 'Network error cancelling order.'));
     } finally {
       setIsCancelling(false);
     }

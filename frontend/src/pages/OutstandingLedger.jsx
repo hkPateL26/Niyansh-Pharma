@@ -139,7 +139,7 @@ export default function OutstandingLedger({ user }) {
     } catch (err) {
       console.error('Error loading live ledger:', err);
       if (!silent) {
-        showToast('Unable to fetch latest ledger from server. Please check connection.');
+        showToast(t('b2b.ledger.toastFetchError', 'Unable to fetch latest ledger from server. Please check connection.'));
       }
       setLastSyncTime(new Date());
     } finally {
@@ -187,7 +187,7 @@ export default function OutstandingLedger({ user }) {
     if (searchInput.trim().length >= 10) {
       handleSwitchAccount(searchInput.trim());
     } else {
-      showToast('Please enter a valid 10-digit mobile number');
+      showToast(t('b2b.ledger.toastValidMobile', 'Please enter a valid 10-digit mobile number'));
     }
   };
 
@@ -333,7 +333,7 @@ export default function OutstandingLedger({ user }) {
       const data = await res.json();
       if (res.ok && data.whatsappUrl) {
         window.open(data.whatsappUrl, '_blank');
-        showToast('Statement formatted for WhatsApp dispatch');
+        showToast(t('b2b.ledger.toastWaFormatted', 'Statement formatted for WhatsApp dispatch'));
       } else {
         // Fallback WhatsApp message generator
         const statementText = `*STATEMENT OF ACCOUNT - NIYANSH PHARMA*
@@ -355,11 +355,11 @@ _Niyansh Pharma Wholesale & Distribution • Rajkot_`;
 
         const waUrl = `https://api.whatsapp.com/send?phone=91${ledgerData.retailerMobile.replace(/\D/g, '')}&text=${encodeURIComponent(statementText)}`;
         window.open(waUrl, '_blank');
-        showToast('Statement opened in WhatsApp');
+        showToast(t('b2b.ledger.toastWaOpened', 'Statement opened in WhatsApp'));
       }
     } catch (e) {
       console.error('WhatsApp send error:', e);
-      showToast('Opening WhatsApp statement...');
+      showToast(t('b2b.ledger.toastWaOpening', 'Opening WhatsApp statement...'));
     }
   };
 
@@ -377,11 +377,11 @@ _Niyansh Pharma Wholesale & Distribution • Rajkot_`;
       });
       const data = await res.json().catch(() => ({}));
       if (res.ok && data.emailSent) {
-        showToast(`Statement email sent to ${data.recipientEmail || ledgerData.email}!`);
+        showToast(t('b2b.ledger.toastEmailSent', 'Statement email sent to {{email}}!', { email: data.recipientEmail || ledgerData.email }));
         return;
       }
       if (data?.emailError) {
-        showToast(`Could not send email (${data.emailError})`);
+        showToast(t('b2b.ledger.toastEmailError', 'Could not send email ({{err}})', { err: data.emailError }));
       }
     } catch (e) {
       console.warn('API email statement error:', e);
@@ -408,7 +408,7 @@ Rajkot, Gujarat`);
 
     const mailto = `mailto:${ledgerData.email || 'info@niyanshpharma.com'}?subject=${subject}&body=${body}`;
     window.open(mailto, '_blank');
-    showToast('Email client opened with statement');
+    showToast(t('b2b.ledger.toastEmailClientOpened', 'Email client opened with statement'));
   };
 
   // Download Statement CSV
@@ -445,7 +445,7 @@ Rajkot, Gujarat`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
-    showToast('Statement CSV downloaded successfully');
+    showToast(t('b2b.ledger.toastCsvDownloaded', 'Statement CSV downloaded successfully'));
   };
 
   // Print Statement A4

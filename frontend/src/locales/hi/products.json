@@ -162,5 +162,6 @@
       "Surgical & Medical Supplies": "सर्जिकल और मेडिकल सप्लाई",
       "Pharmaceutical Formulations": "फार्मास्युटिकल फॉर्मूलेशन"
     }
-  }
+  },
+  "unableToLoad": "उत्पाद लोड करने में असमर्थ"
 }

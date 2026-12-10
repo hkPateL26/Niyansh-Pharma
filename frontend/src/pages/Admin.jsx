@@ -16,6 +16,7 @@ import {
   ArrowUpRight, ArrowDownRight, Menu, Pin, Factory, Handshake, MoreVertical, LayoutGrid
 } from 'lucide-react';
 import { broadcastLiveEvent, SYNC_EVENTS } from '../utils/liveSync';
+import { translateServerMessage } from '../utils/i18nErrors';
 import { useLanguage } from '../context/LanguageContext';
 import SkeletonLoader from '../components/SkeletonLoader';
 import AdminChemistApprovals from '../components/AdminChemistApprovals';
@@ -885,7 +886,11 @@ function Admin() {
       try {
         localStorage.setItem('pharma_product_field_requirements', JSON.stringify(updated));
       } catch (e) {}
-      showToast(`${fieldLabel || fieldKey}: ${nextVal ? 'Required (જરૂરી)' : 'Optional (વૈકલ્પિક)'}`);
+      showToast(
+        nextVal
+          ? t('admin.productModal.fieldSetRequired', '{{label}}: Required', { label: fieldLabel || fieldKey })
+          : t('admin.productModal.fieldSetOptional', '{{label}}: Optional', { label: fieldLabel || fieldKey })
+      );
       return updated;
     });
   };
@@ -897,7 +902,7 @@ function Admin() {
     try {
       localStorage.setItem('pharma_product_field_requirements', JSON.stringify(updated));
     } catch (e) {}
-    showToast('બધા ફિલ્ડ Optional (વૈકલ્પિક) કર્યા છે');
+    showToast(t('admin.productModal.allFieldsOptional', 'All fields set to Optional'));
   };
 
   const setAllFieldsRequired = () => {
@@ -907,7 +912,7 @@ function Admin() {
     try {
       localStorage.setItem('pharma_product_field_requirements', JSON.stringify(updated));
     } catch (e) {}
-    showToast('બધા ફિલ્ડ Required (જરૂરી) કર્યા છે');
+    showToast(t('admin.productModal.allFieldsRequired', 'All fields set to Required'));
   };
 
   const renderReqBadge = (fieldKey, labelName = '', isCompact = false) => {
@@ -1094,7 +1099,7 @@ function Admin() {
   const [toastMessage, setToastMessage] = useState(null);
 
   const showToast = (msg, type = 'success') => {
-    setToastMessage({ msg, type });
+    setToastMessage({ msg: translateServerMessage(t, msg, null, msg), type });
     setTimeout(() => setToastMessage(null), 4000);
   };
 
@@ -1230,7 +1235,7 @@ function Admin() {
                 const newlyAdded = data.orders.filter(o => !prevIds.has(String(o._id)));
                 if (newlyAdded.length > 0) {
                   playOrderChime();
-                  setNewOrderAlert(`${newlyAdded.length} New Wholesale Order${newlyAdded.length > 1 ? 's' : ''} Received`);
+                  setNewOrderAlert(t('admin.alerts.newWholesaleOrders', '{{count}} New Wholesale Order(s) Received', { count: newlyAdded.length }));
                   setTimeout(() => setNewOrderAlert(null), 6000);
                 }
               }
@@ -1755,10 +1760,10 @@ function Admin() {
               return;
             }
           }
-          setDataSyncError('Could not load live product catalog from server.');
+          setDataSyncError(t('admin.alerts.errLoadCatalog', 'Could not load live product catalog from server.'));
         } catch (err) {
           console.warn('Products fast fetch error:', err.message);
-          setDataSyncError('Network issue while loading product catalog.');
+          setDataSyncError(t('admin.alerts.errLoadCatalogNetwork', 'Network issue while loading product catalog.'));
         } finally {
           setIsLoading(false);
           clearTimeout(safetyTimer);
@@ -1782,7 +1787,7 @@ function Admin() {
               rejected: list.filter(c => c.status === 'rejected').length,
             });
           } else if (status === 401 && headers.Authorization) {
-            setDataSyncError('Admin session token expired or unauthorized. Please re-authenticate or click Refresh.');
+            setDataSyncError(t('admin.alerts.errSessionExpired', 'Admin session token expired or unauthorized. Please re-authenticate or click Refresh.'));
           }
         })
         .catch(() => {});
@@ -1820,7 +1825,7 @@ function Admin() {
           if (ok && Array.isArray(enq)) {
             setEnquiries(enq);
           } else if (status === 401 || status === 403 || status >= 500) {
-            setDataSyncError((prev) => prev || (enq?.message || `Could not sync enquiries (HTTP ${status}).`));
+            setDataSyncError((prev) => prev || translateServerMessage(t, enq?.message, 'admin.alerts.errSyncEnquiries', 'Could not sync enquiries (HTTP {{status}}).', { status }));
           }
         })
         .catch(() => {});
@@ -2062,14 +2067,14 @@ function Admin() {
       a.click();
       window.URL.revokeObjectURL(url);
       a.remove();
-      showToast('Audit trail exported successfully as CSV!');
+      showToast(t('admin.alerts.auditExported', 'Audit trail exported successfully as CSV!'));
     } catch (err) {
-      showToast('Failed to export audit logs: ' + err.message, 'error');
+      showToast(t('admin.alerts.auditExportFailed', 'Failed to export audit logs: {{msg}}', { msg: translateServerMessage(t, err.message, 'errors.server.network', err.message) }), 'error');
     }
   };
 
   const handleCleanAuditLogs = async () => {
-    if (!window.confirm('Delete all audit logs older than 7 days now? Logs from the last 7 days will be safely kept to protect storage.')) return;
+    if (!window.confirm(t('admin.alerts.confirmCleanAudit', 'Delete all audit logs older than 7 days now? Logs from the last 7 days will be safely kept to protect storage.'))) return;
     try {
       const token = adminToken || localStorage.getItem('niyansh_admin_token');
       const res = await fetch('/api/audit/cleanup', {
@@ -2082,13 +2087,13 @@ function Admin() {
       });
       const data = await res.json();
       if (res.ok && data.success) {
-        showToast(data.message || 'Audit logs older than 7 days purged successfully!');
+        showToast(data.message || t('admin.alerts.auditPurged', 'Audit logs older than 7 days purged successfully!'));
         fetchAuditLogs(1, auditCategoryFilter, auditActionFilter, auditSearch, auditLimit);
       } else {
-        showToast(data.message || 'Failed to cleanup audit logs', 'error');
+        showToast(data.message || t('admin.alerts.auditCleanupFailed', 'Failed to cleanup audit logs'), 'error');
       }
     } catch (err) {
-      showToast('Cleanup failed: ' + err.message, 'error');
+      showToast(t('admin.alerts.cleanupFailed', 'Cleanup failed: {{msg}}', { msg: translateServerMessage(t, err.message, 'errors.server.network', err.message) }), 'error');
     }
   };
 
@@ -2140,9 +2145,9 @@ function Admin() {
       a.click();
       window.URL.revokeObjectURL(url);
       a.remove();
-      showToast('Visitor traffic logs exported successfully as CSV!');
+      showToast(t('admin.alerts.trafficExported', 'Visitor traffic logs exported successfully as CSV!'));
     } catch (err) {
-      showToast('Failed to export visitor logs: ' + err.message, 'error');
+      showToast(t('admin.alerts.trafficExportFailed', 'Failed to export visitor logs: {{msg}}', { msg: translateServerMessage(t, err.message, 'errors.server.network', err.message) }), 'error');
     }
   };
 
@@ -2150,12 +2155,12 @@ function Admin() {
     const selectedRange = rangeOverride || trafficPurgeRange;
     const label =
       selectedRange === 'all'
-        ? 'ALL visitor traffic records'
+        ? t('admin.alerts.trafficLabelAll', 'ALL visitor traffic records')
         : selectedRange === '30d'
-        ? 'visitor records older than 30 days'
-        : 'visitor records older than 7 days';
+        ? t('admin.alerts.trafficLabel30d', 'visitor records older than 30 days')
+        : t('admin.alerts.trafficLabel7d', 'visitor records older than 7 days');
 
-    if (!window.confirm(`Are you sure you want to permanently delete ${label}? This will remove them from MongoDB to free up database storage.`)) {
+    if (!window.confirm(t('admin.alerts.confirmPurgeTraffic', 'Are you sure you want to permanently delete {{label}}? This will remove them from MongoDB to free up database storage.', { label }))) {
       return;
     }
 
@@ -2171,14 +2176,14 @@ function Admin() {
       });
       const data = await res.json();
       if (res.ok && data.success) {
-        showToast(data.message || 'Visitor traffic logs purged successfully!', 'success');
+        showToast(data.message || t('admin.alerts.trafficPurged', 'Visitor traffic logs purged successfully!'), 'success');
         setShowClearTrafficModal(false);
         fetchVisitorAnalytics(false);
       } else {
-        showToast(data.message || 'Failed to clear traffic logs', 'error');
+        showToast(data.message || t('admin.alerts.trafficPurgeFailed', 'Failed to clear traffic logs'), 'error');
       }
     } catch (err) {
-      showToast('Error deleting traffic logs: ' + err.message, 'error');
+      showToast(t('admin.alerts.trafficDeleteErr', 'Error deleting traffic logs: {{msg}}', { msg: translateServerMessage(t, err.message, 'errors.server.network', err.message) }), 'error');
     } finally {
       setIsPurgingTraffic(false);
     }
@@ -2347,10 +2352,10 @@ function Admin() {
 
   const handleDeleteAdmin = async (admin) => {
     if (admin.role === 'superadmin' || admin.email === 'info@niyanshpharma.com') {
-      showToast('Super Admin account cannot be deleted', 'error');
+      showToast(t('admin.alerts.superAdminNoDelete', 'Super Admin account cannot be deleted'), 'error');
       return;
     }
-    if (window.confirm(`Are you sure you want to permanently delete Admin "${admin.name}" (${admin.email})?`)) {
+    if (window.confirm(t('admin.alerts.confirmDeleteAdmin', 'Are you sure you want to permanently delete Admin "{{name}}" ({{email}})?', { name: admin.name, email: admin.email }))) {
       try {
         const res = await fetch(`/api/users/admins/${admin._id}`, {
           method: 'DELETE',
@@ -2358,13 +2363,13 @@ function Admin() {
         });
         const data = await res.json();
         if (res.ok && data.success) {
-          showToast(`Admin "${admin.name}" deleted successfully.`);
+          showToast(t('admin.alerts.adminDeleted', 'Admin "{{name}}" deleted successfully.', { name: admin.name }));
           fetchAdmins();
         } else {
-          showToast(data.message || 'Failed to delete admin', 'error');
+          showToast(data.message || t('admin.alerts.adminDeleteFailed', 'Failed to delete admin'), 'error');
         }
       } catch (err) {
-        showToast('Error deleting admin: ' + err.message, 'error');
+        showToast(t('admin.alerts.adminDeleteErr', 'Error deleting admin: {{msg}}', { msg: translateServerMessage(t, err.message, 'errors.server.network', err.message) }), 'error');
       }
     }
   };
@@ -2634,14 +2639,14 @@ function Admin() {
 
   const handleDeleteOrder = async (order) => {
     if (!order?._id) return;
-    if (!window.confirm(`Delete order ${order.orderNumber} (${order.shopName})? This will permanently remove it.`)) {
+    if (!window.confirm(t('admin.alerts.confirmDeleteOrder', 'Delete order {{orderNumber}} ({{shopName}})? This will permanently remove it.', { orderNumber: order.orderNumber, shopName: order.shopName }))) {
       return;
     }
     const isDemoOrder = String(order._id || '').startsWith('ord-');
     if (isDemoOrder) {
       setOrders(prev => prev.filter(o => o._id !== order._id));
       if (selectedOrder && selectedOrder._id === order._id) setSelectedOrder(null);
-      showToast(`Order ${order.orderNumber} removed.`);
+      showToast(t('admin.alerts.orderRemoved', 'Order {{orderNumber}} removed.', { orderNumber: order.orderNumber }));
       return;
     }
     try {
@@ -2653,13 +2658,13 @@ function Admin() {
       if (res.ok) {
         setOrders(prev => prev.filter(o => o._id !== order._id));
         if (selectedOrder && selectedOrder._id === order._id) setSelectedOrder(null);
-        showToast(data.message || `Order ${order.orderNumber} deleted.`);
+        showToast(data.message || t('admin.alerts.orderDeleted', 'Order {{orderNumber}} deleted.', { orderNumber: order.orderNumber }));
       } else {
-        showToast(data.message || `Failed to delete order (${res.status})`, 'error');
+        showToast(data.message || t('admin.alerts.orderDeleteFailed', 'Failed to delete order ({{status}})', { status: res.status }), 'error');
       }
     } catch (err) {
       console.error('Error deleting order:', err);
-      showToast('Network error while deleting order.', 'error');
+      showToast(t('admin.alerts.orderDeleteNetwork', 'Network error while deleting order.'), 'error');
     }
   };
 
@@ -2670,7 +2675,7 @@ function Admin() {
 
   const handleDownloadOrdersCSV = () => {
     if (orders.length === 0) {
-      alert('No orders available to export.');
+      alert(t('admin.alerts.noOrdersExport', 'No orders available to export.'));
       return;
     }
 
@@ -2951,7 +2956,7 @@ function Admin() {
 
     const amountNum = parseFloat(payAmount);
     if (isNaN(amountNum) || amountNum <= 0) {
-      alert('Please enter a valid positive payment amount.');
+      alert(t('admin.alerts.invalidPositiveAmount', 'Please enter a valid positive payment amount.'));
       return;
     }
 
@@ -4674,12 +4679,12 @@ function Admin() {
   };
 
   const handleClearAllProducts = async () => {
-    if (!window.confirm('ARE YOU SURE? This will permanently delete ALL products from the database.')) {
+    if (!window.confirm(t('admin.alerts.confirmClearAllProducts', 'ARE YOU SURE? This will permanently delete ALL products from the database.'))) {
       return;
     }
-    const typed = window.prompt('CATALOG PROTECTION GUARD: Type "DELETE ALL PRODUCTS" exactly to confirm wiping the entire product catalog:');
+    const typed = window.prompt(t('admin.alerts.promptClearAllProducts', 'CATALOG PROTECTION GUARD: Type "DELETE ALL PRODUCTS" exactly to confirm wiping the entire product catalog:'));
     if (typed !== 'DELETE ALL PRODUCTS') {
-      showToast('Catalog wipe cancelled — all products remain safe.', 'info');
+      showToast(t('admin.alerts.clearProductsCancelled', 'Catalog wipe cancelled — all products remain safe.'), 'info');
       return;
     }
     setIsClearingProducts(true);
@@ -5627,12 +5632,12 @@ function Admin() {
   };
 
   const handleClearAllCompanies = async () => {
-    if (!window.confirm('ARE YOU SURE? This will permanently delete ALL companies from the database.')) {
+    if (!window.confirm(t('admin.alerts.confirmClearAllCompanies', 'ARE YOU SURE? This will permanently delete ALL companies from the database.'))) {
       return;
     }
-    const typed = window.prompt('PROTECTION GUARD: Type "DELETE ALL COMPANIES" exactly to confirm wiping all companies:');
+    const typed = window.prompt(t('admin.alerts.promptClearAllCompanies', 'PROTECTION GUARD: Type "DELETE ALL COMPANIES" exactly to confirm wiping all companies:'));
     if (typed !== 'DELETE ALL COMPANIES') {
-      showToast('Company wipe cancelled — all companies remain safe.', 'info');
+      showToast(t('admin.alerts.clearCompaniesCancelled', 'Company wipe cancelled — all companies remain safe.'), 'info');
       return;
     }
     setIsClearingCompanies(true);
@@ -5701,7 +5706,7 @@ function Admin() {
   };
 
   const handleDeleteCustomFieldDef = async (fieldKey) => {
-    if (!window.confirm(`Delete custom field "${fieldKey}"?`)) return;
+    if (!window.confirm(t('admin.alerts.confirmDeleteCustomField', 'Delete custom field "{{fieldKey}}"?', { fieldKey }))) return;
     try {
       const res = await fetch(`/api/products/custom-fields/${fieldKey}`, {
         method: 'DELETE',
@@ -5709,10 +5714,10 @@ function Admin() {
       });
       const data = await res.json();
       if (res.ok && data.success) {
-        showToast('Field definition removed');
+        showToast(t('admin.alerts.customFieldRemoved', 'Field definition removed'));
         setCustomFieldDefs(prev => prev.filter(f => f.fieldKey !== fieldKey));
       } else {
-        showToast(data.message || 'Error deleting field', 'error');
+        showToast(data.message || t('admin.alerts.customFieldDeleteErr', 'Error deleting field'), 'error');
       }
     } catch (err) {
       showToast('Error deleting field: ' + err.message, 'error');
@@ -9940,13 +9945,13 @@ function Admin() {
                         <button
                           type="button"
                           onClick={() => {
-                            if (window.confirm('Reset form to current saved database values?')) {
+                            if (window.confirm(t('admin.alerts.confirmResetContactForm', 'Reset form to current saved database values?'))) {
                               fetchDashboardData();
                             }
                           }}
                           className="btn btn-outline btn-sm"
                         >
-                          Discard Edits
+                          {t('admin.contactHub.discardEditsBtn', 'Discard Edits')}
                         </button>
                         <button
                           type="submit"

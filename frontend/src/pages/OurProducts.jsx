@@ -62,7 +62,7 @@ export default function OurProducts({ addToCart, searchTerm, setSearchTerm }) {
       }
     } catch (err) {
       console.warn('OurProducts load error:', err);
-      setError(err.message || 'Unable to load products');
+      setError(err.message || t('products.unableToLoad', 'Unable to load products'));
       setProducts([]);
     } finally {
       if (!isSilent) setLoading(false);
