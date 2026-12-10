@@ -3810,21 +3810,7 @@ function Admin() {
         const isAuthErr = res.status === 401 || res.status === 403;
         const fallbackMsg = isAuthErr
           ? (data.message || 'Admin session expired or missing permissions. Please sign in again.')
-          : (data.verificationMessage || data.message || 'Product information could not be verified. Please enter or verify the details manually.');
-        setAiProductAnalysis({
-          verified: false,
-          lowConfidence: true,
-          code: data.code || (isAuthErr ? 'AUTH_ERROR' : 'HTTP_ERROR'),
-          verificationMessage: 'Product information could not be verified. Please enter or verify the details manually.',
-          failureReason: data.message || `HTTP ${res.status}`,
-          fieldConfidence: {},
-          missingFields: [],
-          uncertainFields: [],
-          duplicateCandidates: [],
-          groundingSources: [],
-        });
-        setAiApprovalStatus('pending_review');
-        setProdIsActive(false);
+          : (data.verificationMessage || data.message || 'Could not read details from this photo. Please enter manually.');
         showToast(fallbackMsg, 'warning');
         return;
       }
@@ -3838,64 +3824,51 @@ function Admin() {
       }
 
       const p = data.product || {};
-      if (p.name) setProdName(p.name);
-      if (p.brand) setProdBrand(p.brand);
-      if (p.company) setProdCompany(p.company);
+      const isExisting = Boolean(editingProduct && editingProduct._id);
+
+      // Preserve existing Prompt ERP / Catalog name & packing; only fill if new or empty
+      if (p.name && (!isExisting || !prodName.trim())) setProdName(p.name);
+      if (p.brand && (!isExisting || !prodBrand.trim())) setProdBrand(p.brand);
+      if (p.company && (!isExisting || !prodCompany.trim() || prodCompany === 'Authorized Pharma')) setProdCompany(p.company);
       if (p.manufacturer) {
         setProdManufacturer(p.manufacturer);
-        setProdIsOurProduct(/niyansh/i.test(p.manufacturer));
-      } else if (p.company) {
+      } else if (p.company && (!prodManufacturer.trim() || prodManufacturer === 'Authorized Pharma')) {
         setProdManufacturer(p.company);
-        setProdIsOurProduct(/niyansh/i.test(p.company));
       }
       if (p.category) setProdCategory(p.category);
-      if (p.subCategory !== undefined) setProdSubCategory(p.subCategory);
+      if (p.subCategory) setProdSubCategory(p.subCategory);
       if (p.composition) setProdComposition(p.composition);
       if (p.form) setProdForm(p.form);
-      if (p.packing) setProdPacking(p.packing);
-      if (p.mrp && !prodMrp) setProdMrp(String(p.mrp));
+      if (p.packing && (!isExisting || !prodPacking.trim() || prodPacking === 'Standard')) setProdPacking(p.packing);
+      if (p.mrp && (!prodMrp || Number(prodMrp) <= 0)) setProdMrp(String(p.mrp));
       if (p.batchNumber && !prodBatchNumber) setProdBatchNumber(p.batchNumber);
       if (p.expiryDate && !prodExpiryDate) setProdExpiryDate(p.expiryDate);
       if (p.hsnCode) setProdHsnCode(p.hsnCode);
       if (p.description) setProdDescription(p.description);
 
-      setProdStrength(p.strength || '');
-      setProdTherapeuticCategory(p.therapeuticCategory || '');
-      setProdUses(Array.isArray(p.uses) ? p.uses : []);
-      setProdKeyFeatures(Array.isArray(p.keyFeatures) ? p.keyFeatures : []);
-      setProdVariants(Array.isArray(p.variants) ? p.variants : []);
-      setProdPackagingInfo(p.packagingInfo || p.packing || '');
-      setProdStorageInstructions(p.storageInstructions || '');
-      setProdWarnings(Array.isArray(p.warnings) ? p.warnings : []);
-      setProdPrescriptionRequired(Boolean(p.prescriptionRequired));
-      setProdScheduleCategory(p.scheduleCategory || '');
-      setProdSeoTitle(p.seoTitle || '');
-      setProdSeoDescription(p.seoDescription || '');
+      if (p.strength) setProdStrength(p.strength);
+      if (p.therapeuticCategory) setProdTherapeuticCategory(p.therapeuticCategory);
+      if (Array.isArray(p.uses) && p.uses.length > 0) setProdUses(p.uses);
+      if (Array.isArray(p.keyFeatures) && p.keyFeatures.length > 0) setProdKeyFeatures(p.keyFeatures);
+      if (Array.isArray(p.variants) && p.variants.length > 0) setProdVariants(p.variants);
+      if (p.packagingInfo || p.packing) setProdPackagingInfo(p.packagingInfo || p.packing);
+      if (p.storageInstructions) setProdStorageInstructions(p.storageInstructions);
+      if (Array.isArray(p.warnings) && p.warnings.length > 0) setProdWarnings(p.warnings);
+      if (p.prescriptionRequired !== undefined) setProdPrescriptionRequired(Boolean(p.prescriptionRequired));
+      if (p.scheduleCategory) setProdScheduleCategory(p.scheduleCategory);
+      if (p.seoTitle) setProdSeoTitle(p.seoTitle);
+      if (p.seoDescription) setProdSeoDescription(p.seoDescription);
 
-      // Enforce review & approval before publishing unverified medical info
-      setAiApprovalStatus('pending_review');
-      setProdIsActive(false);
+      // Keep product live & approved — never disable active status or force Our Products
+      setAiApprovalStatus('approved');
 
       if (data.lowConfidence || !data.verified) {
-        showToast(data.verificationMessage || 'Product information could not be verified. Please enter or verify the details manually.', 'warning');
+        showToast('Partial details read from photo — please review the filled fields before saving.', 'warning');
       } else {
-        showToast('AI extracted medicine details & verified medical info! Please review and approve before publishing.', 'success');
+        showToast('Photo read successfully! Composition, uses, storage & product details filled.', 'success');
       }
     } catch (err) {
-      setAiProductAnalysis({
-        verified: false,
-        lowConfidence: true,
-        verificationMessage: 'Product information could not be verified. Please enter or verify the details manually.',
-        failureReason: err.message || 'Network failure during AI analysis',
-        fieldConfidence: {},
-        missingFields: [],
-        uncertainFields: [],
-        duplicateCandidates: [],
-        groundingSources: [],
-      });
-      setAiApprovalStatus('pending_review');
-      setProdIsActive(false);
-      showToast('Product information could not be verified. Please enter or verify the details manually.', 'error');
+      showToast('Could not read details from photo: ' + (err.message || 'Network error'), 'error');
     } finally {
       setIsAnalyzingProductImage(false);
     }
@@ -14154,6 +14127,48 @@ function Admin() {
                         <Search size={13} /> Google Tab
                       </button>
                     </div>
+
+                    {/* Explicit 1-Click Photo Content Reader (Safe for existing Prompt ERP fields) */}
+                    {prodImages.length > 0 && (
+                      <div style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: '10px',
+                        marginBottom: '10px',
+                        padding: '9px 12px',
+                        backgroundColor: '#f0fdf4',
+                        border: '1px solid #bbf7d0',
+                        borderRadius: '8px',
+                        flexWrap: 'wrap'
+                      }}>
+                        <span style={{ fontSize: '0.76rem', color: '#166534', fontWeight: '600', flex: 1, minWidth: '180px' }}>
+                          Read composition, strength, manufacturer, uses &amp; warnings from photo (keeps stock &amp; rate safe)
+                        </span>
+                        <button
+                          type="button"
+                          onClick={handleTriggerManualAiAnalyze}
+                          disabled={isAnalyzingProductImage}
+                          style={{
+                            padding: '6px 12px',
+                            borderRadius: '6px',
+                            border: 'none',
+                            backgroundColor: '#0f766e',
+                            color: '#ffffff',
+                            fontSize: '0.78rem',
+                            fontWeight: '700',
+                            cursor: isAnalyzingProductImage ? 'not-allowed' : 'pointer',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '5px',
+                            whiteSpace: 'nowrap'
+                          }}
+                        >
+                          <Sparkles size={13} />
+                          {isAnalyzingProductImage ? 'Reading Photo...' : 'Read Photo & Fill Details'}
+                        </button>
+                      </div>
+                    )}
 
                     {/* Instant In-Modal Photo Picker Grid (Click any photo to attach instantly) */}
                     {webImageResults.length > 0 && (
