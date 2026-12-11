@@ -610,6 +610,38 @@ router.post('/login', async (req, res) => {
   }
 });
 
+// @desc    Mobile OAuth Bounce Callback (bridges Google OAuth redirect back to Expo / Mobile deep link)
+// @route   GET /api/users/google-mobile-callback
+// @access  Public
+router.get('/google-mobile-callback', (req, res) => {
+  res.setHeader('Content-Type', 'text/html; charset=utf-8');
+  return res.send(`<!DOCTYPE html>
+<html>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Niyansh Pharma Auth</title></head>
+<body style="font-family:sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;background:#07223B;color:#fff;padding:24px;text-align:center;">
+  <h2 style="margin-bottom:8px;">Returning to Niyansh Pharma...</h2>
+  <p id="msg" style="color:#94a3b8;font-size:14px;">Completing Google Sign-In</p>
+  <a id="btn" href="#" style="display:none;margin-top:16px;padding:12px 22px;background:#0F766E;color:#fff;text-decoration:none;border-radius:10px;font-weight:bold;">Open Niyansh Pharma App</a>
+  <script>
+    (function(){
+      var hash = window.location.hash || '';
+      var search = window.location.search || '';
+      var hParams = new URLSearchParams(hash.replace(/^#/, ''));
+      var qParams = new URLSearchParams(search);
+      var state = hParams.get('state') || qParams.get('state') || '';
+      var target = state ? decodeURIComponent(state) : 'niyansh-pharma://auth';
+      var sep = target.indexOf('?') === -1 ? (search || '') : (search ? '&' + search.slice(1) : '');
+      var finalUrl = target + sep + hash;
+      var btn = document.getElementById('btn');
+      btn.href = finalUrl;
+      btn.style.display = 'inline-block';
+      window.location.replace(finalUrl);
+    })();
+  </script>
+</body>
+</html>`);
+});
+
 // @desc    Verify Google OAuth idToken or accessToken for Chemist Login / Registration
 // @route   POST /api/users/google-auth
 // @access  Public
