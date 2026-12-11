@@ -377,7 +377,7 @@ router.post('/prompt-stock', async (req, res) => {
       if (!rawName) continue;
 
       const rate = parseFloat(itm.rate || itm.netRate || itm.price) || 0;
-      const mrp = parseFloat(itm.mrp) || rate;
+      const mrp = parseFloat(itm.mrp) || 0;
       const stock = parseInt(itm.stockQty || itm.closingStock || itm.stock, 10) || 0;
       const batchNo = (itm.batchNo || itm.batch || '').toString().trim();
       const expiry = (itm.expiry || itm.expDate || '').toString().trim();

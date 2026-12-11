@@ -109,7 +109,6 @@ function Extract-ItemsFromExcel([string]$filePath) {
             $qty = 0; [double]::TryParse($qtyRaw, [ref]$qty) | Out-Null
             $rate = 0; [double]::TryParse($rateRaw, [ref]$rate) | Out-Null
             $mrp = 0; if ($mrpRaw) { [double]::TryParse($mrpRaw, [ref]$mrp) | Out-Null }
-            if ($mrp -le 0) { $mrp = $rate }
 
             $items += @{
                 itemCode = $itemCode
