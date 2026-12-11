@@ -22,7 +22,6 @@ import ScrollToTop from './components/ScrollToTop';
 import MobileBottomNav from './components/MobileBottomNav';
 import AIAssistant from './components/AIAssistant';
 import FloatingOrderWidget from './components/FloatingOrderWidget';
-import InstallAppBanner from './components/InstallAppBanner';
 import PwaManager from './components/PwaManager';
 import PullToRefreshShell from './components/PullToRefreshShell';
 import SecurityVerification from './components/SecurityVerification';
@@ -761,8 +760,6 @@ function AppContent() {
             onOpenMenu={() => setIsMobileMenuOpen(prev => !prev)}
           />
         )}
-
-        <InstallAppBanner />
 
         <EnquiryCartModal 
           isOpen={isCartOpen} 
