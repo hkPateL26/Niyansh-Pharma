@@ -8480,7 +8480,7 @@ function Admin() {
                               <tr>
                                 <th style={{ width: '42%', padding: '12px 14px' }}>Product & Formulation</th>
                                 <th style={{ width: '18%', padding: '12px 12px' }}>Category & Tax</th>
-                                <th style={{ width: '15%', padding: '12px 12px' }}>Wholesale Price</th>
+                                <th style={{ width: '15%', padding: '12px 12px' }}>Wholesale &amp; MRP</th>
                                 <th style={{ width: '13%', padding: '12px 12px' }}>Stock & Live</th>
                                 <th style={{ width: '12%', padding: '12px 12px', textAlign: 'right' }}>Actions</th>
                               </tr>
@@ -8613,12 +8613,12 @@ function Admin() {
                                       <div style={{ fontWeight: '800', color: 'var(--primary-blue)', fontSize: '0.98rem' }}>
                                         {formatCurrency(p.price)}
                                       </div>
-                                      {p.mrp && p.mrp > p.price && (
-                                        <div style={{ fontSize: '0.74rem', color: 'var(--text-light)', display: 'flex', alignItems: 'center', gap: '4px', marginTop: '2px' }}>
-                                          <span style={{ textDecoration: 'line-through' }}>{formatCurrency(p.mrp)}</span>
+                                      <div style={{ fontSize: '0.75rem', color: '#64748b', display: 'flex', alignItems: 'center', gap: '4px', marginTop: '2px', flexWrap: 'wrap' }}>
+                                        <span>MRP: <strong style={{ color: '#334155' }}>{Number(p.mrp) > 0 ? formatCurrency(p.mrp) : '—'}</strong></span>
+                                        {Number(p.mrp) > Number(p.price) && discountPercent > 0 && (
                                           <span style={{ color: '#16a34a', fontWeight: '700' }}>({discountPercent}% OFF)</span>
-                                        </div>
-                                      )}
+                                        )}
+                                      </div>
                                     </td>
 
                                     {/* Column 4: Stock & Live Status */}
@@ -8819,14 +8819,14 @@ function Admin() {
                               {/* Commercial Matrix: Price & Stock Controls */}
                               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 12px', backgroundColor: '#f8fafc', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
                                 <div>
-                                  <div style={{ fontSize: '0.72rem', color: '#64748b', fontWeight: '600', textTransform: 'uppercase' }}>Wholesale PTR</div>
-                                  <div style={{ display: 'flex', alignItems: 'baseline', gap: '6px' }}>
+                                  <div style={{ fontSize: '0.72rem', color: '#64748b', fontWeight: '600', textTransform: 'uppercase' }}>Wholesale PTR &amp; MRP</div>
+                                  <div style={{ display: 'flex', alignItems: 'baseline', gap: '6px', flexWrap: 'wrap' }}>
                                     <span style={{ fontSize: '1.15rem', fontWeight: '800', color: 'var(--primary-blue)' }}>{formatCurrency(p.price)}</span>
-                                    {p.mrp && p.mrp > p.price && (
-                                      <>
-                                        <span style={{ fontSize: '0.78rem', color: '#94a3b8', textDecoration: 'line-through' }}>{formatCurrency(p.mrp)}</span>
-                                        <span style={{ fontSize: '0.74rem', color: '#16a34a', fontWeight: '700' }}>({discountPercent}% OFF)</span>
-                                      </>
+                                    <span style={{ fontSize: '0.78rem', color: '#475569', fontWeight: '600' }}>
+                                      MRP: {Number(p.mrp) > 0 ? formatCurrency(p.mrp) : '—'}
+                                    </span>
+                                    {Number(p.mrp) > Number(p.price) && discountPercent > 0 && (
+                                      <span style={{ fontSize: '0.74rem', color: '#16a34a', fontWeight: '700' }}>({discountPercent}% OFF)</span>
                                     )}
                                   </div>
                                 </div>
