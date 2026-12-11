@@ -19,6 +19,7 @@ const {
   lookupPublicKnowledge,
   generateSmartFallbackReply,
   getLiveSettings,
+  getCatalogVocabulary,
   clearEngineCaches,
 } = require('../utils/aiCatalogEngine');
 const { detectPromptInjection } = require('../utils/pharmaKnowledgeBase');
@@ -30,7 +31,7 @@ const {
   formatDeterministicToolReply,
 } = require('../utils/aiAgentTools');
 
-const GEMINI_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.5-flash', 'gemini-2.5-flash', 'gemini-2.5-flash-lite'];
+const GEMINI_MODELS = ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash'];
 
 const ALLOWED_IMAGE_MIMES = new Set(['image/jpeg', 'image/jpg', 'image/png', 'image/webp']);
 const MAX_IMAGE_BASE64_LEN = 6 * 1024 * 1024; // ~4.5MB binary
@@ -484,8 +485,7 @@ async function extractMedicineItemsFromImage(imageBase64, imageMimeType) {
  */
 async function resolveSlipItemsFromCatalog(items, isAuthorised) {
   if (!Array.isArray(items) || items.length === 0) return [];
-  const resolved = [];
-  for (const item of items) {
+  const tasks = items.map(async (item) => {
     const esc = item.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     const firstWord = item.name.split(/\s+/)[0] || item.name;
     const escFirst = firstWord.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -500,19 +500,19 @@ async function resolveSlipItemsFromCatalog(items, isAuthorised) {
         ],
       })
         .sort({ inStock: -1, featured: -1 })
-        .select('name brand company manufacturer category form packing composition price mrp inStock stockQuantity scheme imageUrl images')
+        .select('name brand company manufacturer category form packing composition price mrp inStock stockQuantity scheme minReorderQty unitsPerBox imageUrl images')
         .lean();
 
-      resolved.push({
+      return {
         requestedName: item.name,
         quantity: item.quantity,
         matchedProduct: found ? sanitizeProductForAI(found, isAuthorised) : null,
-      });
+      };
     } catch (_) {
-      resolved.push({ requestedName: item.name, quantity: item.quantity, matchedProduct: null });
+      return { requestedName: item.name, quantity: item.quantity, matchedProduct: null };
     }
-  }
-  return resolved;
+  });
+  return Promise.all(tasks);
 }
 
 /**
@@ -601,16 +601,27 @@ function buildGeminiContents({ history, userQuery, hasImage, cleanMime, cleanIma
 /**
  * Persist conversation turn to ChatSession asynchronously (non-blocking).
  */
-async function persistChatSession({ sessionId, userId, userQuery, aiReply, detectedLang }) {
+async function persistChatSession({ sessionId, userId, userQuery, aiReply, detectedLang, sideEffects = null }) {
   if (!sessionId || typeof sessionId !== 'string' || sessionId.length > 100) return;
   try {
     const cleanSid = sessionId.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 80);
     if (!cleanSid) return;
 
     const existing = await ChatSession.findOne({ sessionId: cleanSid });
+    const compactProducts = Array.isArray(sideEffects?.suggestedProducts)
+      ? sideEffects.suggestedProducts.slice(0, 6)
+      : [];
     const newTurns = [
       { role: 'user', text: userQuery.slice(0, 4000), detectedLanguage: detectedLang, timestamp: new Date().toISOString() },
-      { role: 'model', text: aiReply.slice(0, 8000), detectedLanguage: detectedLang || 'auto', timestamp: new Date().toISOString() },
+      {
+        role: 'model',
+        text: aiReply.slice(0, 8000),
+        detectedLanguage: detectedLang || 'auto',
+        timestamp: new Date().toISOString(),
+        suggestedProducts: compactProducts,
+        orderSummaries: Array.isArray(sideEffects?.orderSummaries) ? sideEffects.orderSummaries.slice(0, 5) : [],
+        ledgerSummary: sideEffects?.ledgerSummary || null,
+      },
     ];
 
     if (!existing) {
@@ -642,7 +653,9 @@ function parseAndValidateChatRequest(req) {
         success: false,
         message: 'Too many requests. Please wait a moment before sending another message.',
         reply: 'You are sending messages too quickly. Please wait a few seconds and try again.',
-        suggestedProducts: [],
+        suggestedProducts: Array.isArray(m.suggestedProducts) ? m.suggestedProducts : [],
+        orderSummaries: Array.isArray(m.orderSummaries) ? m.orderSummaries : [],
+        ledgerSummary: m.ledgerSummary || null,
         followUpSuggestions: [],
       },
     };
@@ -774,6 +787,8 @@ function writeSSE(res, event, data) {
 async function runAgentOrchestrator({ req, params, onStatus = null, onDelta = null, abortSignal = null }) {
   const { rawMessage, userQuery, history, cleanImageBase64, cleanMime, hasImage, sessionId, pageContext } = params;
   const isAuthorised = isUserAuthorisedForWholesale(req.user);
+  // Pre-warm live catalog vocabulary & settings so product names are always recognized
+  await Promise.all([getCatalogVocabulary(), getLiveSettings()]);
   const detectedLang = detectLanguage(userQuery, params.language);
   const intent = detectIntent(userQuery);
   const accountIntent = detectAccountOrCartQuery(userQuery);
@@ -1085,6 +1100,7 @@ async function runAgentOrchestrator({ req, params, onStatus = null, onDelta = nu
     userQuery,
     aiReply,
     detectedLang,
+    sideEffects,
   });
 
   if (!isPromptInjection && !intent.isGreeting && !intent.isSmallTalk) {
@@ -1213,7 +1229,9 @@ router.get('/history/my-sessions', optionalProtect, async (req, res) => {
         sender: m.role === 'user' ? 'user' : 'assistant',
         text: m.text,
         timestamp: m.timestamp || s.lastActiveAt || s.updatedAt,
-        suggestedProducts: [],
+        suggestedProducts: Array.isArray(m.suggestedProducts) ? m.suggestedProducts : [],
+        orderSummaries: Array.isArray(m.orderSummaries) ? m.orderSummaries : [],
+        ledgerSummary: m.ledgerSummary || null,
         followUpSuggestions: [],
       })),
     }));
@@ -1226,16 +1244,24 @@ router.get('/history/my-sessions', optionalProtect, async (req, res) => {
 
 // @desc    Retrieve saved conversation history for a session
 // @route   GET /api/ai/history/:sessionId
-// @access  Public (scoped by opaque client sessionId)
-router.get('/history/:sessionId', async (req, res) => {
+// @access  Scoped (requires ownership if session belongs to a user)
+router.get('/history/:sessionId', optionalProtect, async (req, res) => {
   try {
     const cleanSid = String(req.params.sessionId || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 80);
     if (!cleanSid) return res.json({ success: true, messages: [] });
     const session = await ChatSession.findOne({ sessionId: cleanSid }).lean();
+    if (!session) return res.json({ success: true, messages: [] });
+    if (session.userId) {
+      const isOwner = req.user && String(session.userId) === String(req.user._id);
+      const isAdmin = req.user && (req.user.role === 'admin' || req.user.role === 'superadmin');
+      if (!isOwner && !isAdmin) {
+        return res.status(403).json({ success: false, message: 'Not authorised to view this chat session' });
+      }
+    }
     return res.json({
       success: true,
-      messages: session?.messages || [],
-      title: session?.title || 'Conversation',
+      messages: session.messages || [],
+      title: session.title || 'Conversation',
     });
   } catch (err) {
     return res.json({ success: true, messages: [] });
@@ -1244,11 +1270,19 @@ router.get('/history/:sessionId', async (req, res) => {
 
 // @desc    Clear saved conversation history for a session
 // @route   DELETE /api/ai/history/:sessionId
-// @access  Public
-router.delete('/history/:sessionId', async (req, res) => {
+// @access  Scoped (requires ownership if session belongs to a user)
+router.delete('/history/:sessionId', optionalProtect, async (req, res) => {
   try {
     const cleanSid = String(req.params.sessionId || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 80);
     if (cleanSid) {
+      const session = await ChatSession.findOne({ sessionId: cleanSid }).lean();
+      if (session?.userId) {
+        const isOwner = req.user && String(session.userId) === String(req.user._id);
+        const isAdmin = req.user && (req.user.role === 'admin' || req.user.role === 'superadmin');
+        if (!isOwner && !isAdmin) {
+          return res.status(403).json({ success: false, message: 'Not authorised to delete this chat session' });
+        }
+      }
       await ChatSession.deleteOne({ sessionId: cleanSid });
     }
     return res.json({ success: true });
@@ -1748,6 +1782,7 @@ router.get('/admin/config', protect, adminOnly, async (req, res) => {
         responseLanguage: liveSettings.responseLanguage || 'auto',
         customInstructions: liveSettings.customInstructions || '',
         customKnowledgeDocs: liveSettings.customKnowledgeDocs || [],
+        customSynonyms: liveSettings.customSynonyms || [],
         whatsappNumber: liveSettings.whatsappNumber || '919909923130',
         enableVoice: liveSettings.enableVoice !== false,
         enableSlipScanner: liveSettings.enableSlipScanner !== false,
@@ -1792,10 +1827,23 @@ router.put('/admin/config', protect, adminOnly, async (req, res) => {
           }))
       : [];
 
+    const customSynonyms = Array.isArray(body.customSynonyms)
+      ? body.customSynonyms
+          .filter((s) => s && typeof s.alias === 'string' && s.alias.trim() && typeof s.target === 'string' && s.target.trim())
+          .slice(0, 100)
+          .map((s, idx) => ({
+            id: String(s.id || `syn_${Date.now()}_${idx}`),
+            alias: s.alias.trim().toLowerCase().slice(0, 80),
+            target: s.target.trim().slice(0, 120),
+            enabled: s.enabled !== false,
+          }))
+      : [];
+
     const updatedValue = {
       responseLanguage,
       customInstructions,
       customKnowledgeDocs,
+      customSynonyms,
       whatsappNumber,
       enableVoice: body.enableVoice !== false,
       enableSlipScanner: body.enableSlipScanner !== false,
@@ -1835,7 +1883,15 @@ router.get('/admin/analytics', protect, adminOnly, async (req, res) => {
     const topMap = new Map();
     const unmatchedMap = new Map();
 
+    let helpfulCount = 0;
+    let needsImprovementCount = 0;
     for (const row of recentLogs || []) {
+      const qStr = String(row.query || '');
+      if (qStr.startsWith('[FEEDBACK:')) {
+        if (qStr.startsWith('[FEEDBACK:UP]')) helpfulCount += 1;
+        else needsImprovementCount += 1;
+        continue;
+      }
       const lang = row.detectedLanguage || 'en';
       langMap.set(lang, (langMap.get(lang) || 0) + 1);
 
@@ -1879,11 +1935,70 @@ router.get('/admin/analytics', protect, adminOnly, async (req, res) => {
         languageBreakdown,
         topQueries,
         unmatchedQueries,
+        feedbackStats: { helpful: helpfulCount, needsImprovement: needsImprovementCount },
       },
     });
   } catch (err) {
     console.error('Error fetching AI analytics:', err);
     return res.status(500).json({ success: false, message: 'Failed to fetch AI analytics' });
+  }
+});
+
+// @desc    Submit user feedback (thumbs up/down) for AI training & quality tracking
+// @route   POST /api/ai/feedback
+// @access  Public (optionalProtect)
+router.post('/feedback', optionalProtect, async (req, res) => {
+  try {
+    if (!checkRateLimit(req)) {
+      return res.status(429).json({ success: false, message: 'Too many requests' });
+    }
+    const { query = '', reply = '', rating = 'up', sessionId = '' } = req.body || {};
+    const cleanRating = rating === 'down' ? 'down' : 'up';
+    await AiQueryLog.create({
+      query: `[FEEDBACK:${cleanRating.toUpperCase()}] ${String(query || '').slice(0, 420)}`,
+      detectedLanguage: 'feedback',
+      isPharma: true,
+      matchedCount: cleanRating === 'up' ? 1 : 0,
+      usedFallback: cleanRating === 'down',
+      userId: req.user?._id ? String(req.user._id) : null,
+      sessionId: String(sessionId || '').slice(0, 80),
+      replyPreview: String(reply || '').slice(0, 300),
+    }).catch(() => {});
+    return res.json({ success: true });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: 'Failed to save feedback' });
+  }
+});
+
+// @desc    1-Click Train AI Synonym / Alias from Admin Studio
+// @route   POST /api/ai/admin/train-synonym
+// @access  Private/Admin
+router.post('/admin/train-synonym', protect, adminOnly, async (req, res) => {
+  try {
+    const alias = String(req.body?.alias || '').trim().toLowerCase().slice(0, 80);
+    const target = String(req.body?.target || '').trim().slice(0, 120);
+    if (!alias || !target) {
+      return res.status(400).json({ success: false, message: 'Both alias and target product/salt are required.' });
+    }
+    const doc = await SiteSetting.findOne({ key: 'aiSettings' }).lean();
+    const existing = doc?.value || {};
+    const prevSyns = Array.isArray(existing.customSynonyms) ? existing.customSynonyms : [];
+    const filtered = prevSyns.filter((s) => String(s.alias || '').toLowerCase() !== alias);
+    const nextSyns = [
+      { id: `syn_${Date.now()}`, alias, target, enabled: true },
+      ...filtered,
+    ].slice(0, 100);
+
+    await SiteSetting.findOneAndUpdate(
+      { key: 'aiSettings' },
+      { value: { ...existing, customSynonyms: nextSyns } },
+      { upsert: true, new: true }
+    );
+    clearEngineCaches();
+    return res.json({ success: true, customSynonyms: nextSyns });
+  } catch (err) {
+    console.error('Error training AI synonym:', err);
+    return res.status(500).json({ success: false, message: 'Failed to train synonym' });
   }
 });
 

@@ -388,17 +388,50 @@ async function executeAgentTool({ name, args = {}, user = null, isAuthorised = f
       };
     }
 
+    if (!isAuthorised) {
+      return {
+        result: {
+          requiresApproval: true,
+          added: false,
+          message: `Found ${topProduct.name}, but your chemist account is pending wholesale approval. Please wait for admin approval or contact our Rajkot desk.`,
+          product: topProduct,
+        },
+        sideEffects,
+      };
+    }
+
+    const minQty = Number(topProduct.minReorderQty) > 1 ? Number(topProduct.minReorderQty) : 1;
+    let finalQty = Math.max(quantity, minQty);
+    let qtyNote = '';
+    if (finalQty > quantity) {
+      qtyNote = ` (adjusted to minimum order quantity ${minQty})`;
+    }
+    if (topProduct.stockQuantity !== null && finalQty > topProduct.stockQuantity) {
+      if (topProduct.stockQuantity <= 0) {
+        return {
+          result: {
+            added: false,
+            message: `${topProduct.name} currently has 0 stock available.`,
+            product: topProduct,
+          },
+          sideEffects,
+        };
+      }
+      finalQty = topProduct.stockQuantity;
+      qtyNote = ` (capped to available live stock of ${topProduct.stockQuantity})`;
+    }
+
     sideEffects.cartActions.push({
       product: topProduct,
-      quantity,
+      quantity: finalQty,
     });
 
     return {
       result: {
         added: true,
-        quantity,
+        quantity: finalQty,
         product: topProduct,
-        message: `Queued ${quantity} box(es) of ${topProduct.name} to be added to the user's cart.`,
+        message: `Queued ${finalQty} box(es) of ${topProduct.name} to be added to the user's cart${qtyNote}.`,
       },
       sideEffects,
     };

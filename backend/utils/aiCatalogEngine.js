@@ -49,6 +49,11 @@ const STOPWORDS = new Set([
   'explain', 'simple', 'simply', 'gujarati', 'hindi', 'english', 'nu', 'na', 'ni',
   'no', 'mate', 'aave', 'ave', 'mare', 'tamari', 'tamaru', 'aapki', 'kaun', 'konse',
   'bechte', 'hain', 'karvo', 'sathe', 'kare', 'male', 'wo', 'hoy', 'dont', 'understand',
+  'ketli', 'ketlu', 'ketla', 'qty', 'quantity', 'pieces', 'pcs', 'box', 'boxes', 'strip', 'strips',
+  'status', 'today', 'right', 'now', 'bhai', 'pls', 'plz', 'ke', 'nai', 'nahi', 'aama', 'ama',
+  'eno', 'inu', 'teni', 'live', 'ha', 'hu', 'tu', 'te', 'ho', 'aa', 'ae', 'ee', 'su', 'ne',
+  'in', 'on', 'at', 'to', 'is', 'it', 'or', 'an', 'as', 'by', 'if', 'my', 'we', 'he', 'do', 'so', 'up', 'go', 'ok',
+  'ki', 'ka', 'ko', 'se', 'pe', 'ma', 'me', 'bhi', 'tha', 'thi', 'the',
 ]);
 
 // Bounded in-memory caches to keep catalog intelligence fast
@@ -66,6 +71,7 @@ const DEFAULT_AI_SETTINGS = {
   responseLanguage: 'auto',
   customInstructions: '',
   customKnowledgeDocs: [],
+  customSynonyms: [],
   whatsappNumber: '919909923130',
   enableVoice: true,
   enableSlipScanner: true,
@@ -111,11 +117,24 @@ async function getLiveSettings() {
           }))
       : [];
 
+    const customSynonyms = Array.isArray(aiVal.customSynonyms)
+      ? aiVal.customSynonyms
+          .filter((s) => s && typeof s.alias === 'string' && s.alias.trim() && typeof s.target === 'string' && s.target.trim())
+          .slice(0, 100)
+          .map((s, idx) => ({
+            id: String(s.id || `syn_${idx}`),
+            alias: s.alias.trim().toLowerCase().slice(0, 80),
+            target: s.target.trim().slice(0, 120),
+            enabled: s.enabled !== false,
+          }))
+      : [];
+
     settingsCache = {
       contact: formatContactDetails(contactDoc?.value || null),
       responseLanguage,
       customInstructions: typeof aiVal.customInstructions === 'string' ? aiVal.customInstructions.trim().slice(0, 2000) : '',
       customKnowledgeDocs,
+      customSynonyms,
       whatsappNumber: String(aiVal.whatsappNumber || DEFAULT_AI_SETTINGS.whatsappNumber).replace(/\D/g, '') || DEFAULT_AI_SETTINGS.whatsappNumber,
       enableVoice: aiVal.enableVoice !== false,
       enableSlipScanner: aiVal.enableSlipScanner !== false,
@@ -227,10 +246,23 @@ function isPharmaDomainQuery(query, history = []) {
     return false;
   }
 
+  // Check trained custom synonyms
+  if (Array.isArray(settingsCache.customSynonyms) && settingsCache.customSynonyms.some((s) => s.enabled !== false && q.includes(s.alias))) {
+    return true;
+  }
+
   const tokens = extractKeywordsFromText(q);
-  if (tokens.length > 0 && tokens.length <= 3 && !generalSignal.test(q)) {
+  if (tokens.length > 0 && !generalSignal.test(q)) {
     if (tokens.some((t) => /^\d{2,4}(mg|ml|mcg|gm|g)?$/i.test(t))) return true;
     if (vocabCache.terms.length > 0 && tokens.some((t) => vocabCache.terms.includes(t))) {
+      return true;
+    }
+    const compactQ = q.replace(/[^a-z0-9]/g, '');
+    if (compactQ.length >= 3 && vocabCache.terms.some((t) => t === compactQ || (t.length >= 4 && compactQ.includes(t)))) {
+      return true;
+    }
+    // Short non-general queries (e.g. direct medicine/brand name typed by user) should still check live catalog
+    if (tokens.length <= 4 && !/\b(who is|what is the capital|weather|joke|story|poem|news|score|cricket|movie)\b/i.test(q)) {
       return true;
     }
   }
@@ -362,10 +394,13 @@ function extractKeywordsFromText(text) {
   for (const token of rawTokens) {
     const clean = token.replace(/^[+\-]+|[+\-]+$/g, '');
     if (!clean) continue;
-    const isStrength = /^\d{2,4}(mg|ml|mcg|gm|g)?$/i.test(clean);
-    if ((isStrength || clean.length >= 3) && !STOPWORDS.has(clean) && !seen.has(clean)) {
-      seen.add(clean);
-      keywords.push(clean);
+    const parts = clean.includes('-') ? [clean, ...clean.split('-').filter(Boolean)] : [clean];
+    for (const part of parts) {
+      const isStrength = /^\d{2,4}(mg|ml|mcg|gm|g)?$/i.test(part);
+      if ((isStrength || part.length >= 2) && !STOPWORDS.has(part) && !seen.has(part)) {
+        seen.add(part);
+        keywords.push(part);
+      }
     }
   }
   return keywords;
@@ -475,10 +510,12 @@ async function getCatalogVocabulary() {
     for (const p of products) {
       [p.name, p.brand, p.company, p.composition].forEach((field) => {
         if (!field || typeof field !== 'string') return;
+        const compact = field.toLowerCase().replace(/[^a-z0-9]/g, '');
+        if (compact.length >= 3) termSet.add(compact);
         field
           .toLowerCase()
           .split(/[^a-z0-9]+/)
-          .filter((w) => w.length >= 4 && !/^\d+$/.test(w))
+          .filter((w) => w.length >= 2 && !STOPWORDS.has(w) && !/^\d+$/.test(w))
           .forEach((w) => termSet.add(w));
       });
     }
@@ -573,6 +610,9 @@ function sanitizeProductForAI(p, isAuthorised = false) {
   const rawMrp = Number(p.mrp);
   const hasVerifiedPtr = Number.isFinite(rawPrice) && rawPrice > 0;
   const hasVerifiedMrp = Number.isFinite(rawMrp) && rawMrp > 0;
+  const hasNumericStockQty = p.stockQuantity !== undefined && p.stockQuantity !== null && p.stockQuantity !== '' && Number.isFinite(Number(p.stockQuantity));
+  const parsedStockQty = hasNumericStockQty ? Number(p.stockQuantity) : null;
+  const isAvailable = Boolean(p.inStock) && (parsedStockQty === null || parsedStockQty > 0);
 
   const base = {
     _id: p._id,
@@ -586,7 +626,8 @@ function sanitizeProductForAI(p, isAuthorised = false) {
     packing: cleanStringField(p.packing, 'Standard'),
     composition: cleanStringField(p.composition, ''),
     mrp: hasVerifiedMrp ? Math.round(rawMrp * 100) / 100 : null,
-    inStock: Boolean(p.inStock) && (p.stockQuantity === undefined || p.stockQuantity > 0),
+    inStock: isAvailable,
+    stockStatusLabel: isAvailable ? 'In Stock' : 'Out of Stock',
     scheme: cleanStringField(p.scheme, ''),
     minReorderQty: Number.isFinite(Number(p.minReorderQty)) && Number(p.minReorderQty) > 0 ? Number(p.minReorderQty) : 1,
     unitsPerBox: Number.isFinite(Number(p.unitsPerBox)) && Number(p.unitsPerBox) > 0 ? Number(p.unitsPerBox) : null,
@@ -601,7 +642,12 @@ function sanitizeProductForAI(p, isAuthorised = false) {
 
   if (isAuthorised) {
     base.price = hasVerifiedPtr ? Math.round(rawPrice * 100) / 100 : null;
-    base.stockQuantity = Number.isFinite(Number(p.stockQuantity)) ? Number(p.stockQuantity) : null;
+    base.stockQuantity = parsedStockQty;
+    base.stockStatusLabel = isAvailable
+      ? parsedStockQty !== null
+        ? `In Stock (${parsedStockQty} available)`
+        : 'In Stock'
+      : 'Out of Stock (0 available)';
     base.batchNumber = cleanStringField(p.batchNumber, '');
     base.expiryDate = cleanStringField(p.expiryDate, '');
   } else {
@@ -621,10 +667,23 @@ const PRODUCT_SELECT_FIELDS =
  * Search MongoDB live catalog using user keywords + multilingual illness mapping + RAG knowledge docs.
  */
 async function searchCatalogAndContext({ query, history = [], isAuthorised = false, pageContext = null }) {
-  const intent = detectIntent(query);
-  const { keywords, usedHistoryContext } = extractSearchContext(query, history);
-  const searchNotes = [];
   const liveSettings = await getLiveSettings();
+  let effectiveQuery = query || '';
+  const searchNotes = [];
+
+  // Apply Admin-trained custom synonyms / aliases (e.g. "tav" -> "paracetamol", "pan d" -> "pan-d")
+  if (Array.isArray(liveSettings.customSynonyms) && liveSettings.customSynonyms.length > 0) {
+    const lowerQ = effectiveQuery.toLowerCase();
+    for (const syn of liveSettings.customSynonyms) {
+      if (syn.enabled !== false && syn.alias && lowerQ.includes(syn.alias)) {
+        effectiveQuery = `${effectiveQuery} ${syn.target}`.trim();
+        searchNotes.push(`Trained alias "${syn.alias}" -> "${syn.target}"`);
+      }
+    }
+  }
+
+  const intent = detectIntent(effectiveQuery);
+  const { keywords, usedHistoryContext } = extractSearchContext(effectiveQuery, history);
 
   // Check if follow-up refers to an illness discussed in previous user message
   let matchedIllnesses = intent.matchedIllnesses || [];
@@ -748,15 +807,24 @@ async function searchCatalogAndContext({ query, history = [], isAuthorised = fal
 
     if (!isPureBusinessInfoQuery && products.length < 4 && (keywords.length > 0 || packingRegex)) {
       const orClauses = [];
-      const trimmed = (query || '').trim();
-      if (trimmed.length >= 3 && trimmed.length <= 60) {
-        const escPhrase = escapeRegex(trimmed);
-        orClauses.push(
-          { name: { $regex: escPhrase, $options: 'i' } },
-          { composition: { $regex: escPhrase, $options: 'i' } },
-          { company: { $regex: escPhrase, $options: 'i' } },
-          { brand: { $regex: escPhrase, $options: 'i' } }
-        );
+      const trimmed = (effectiveQuery || '').trim();
+      if (trimmed.length >= 2 && trimmed.length <= 60) {
+        const phraseVariants = Array.from(
+          new Set([
+            trimmed,
+            trimmed.replace(/\s+/g, '-'),
+            trimmed.replace(/-+/g, ' '),
+          ])
+        ).filter((v) => v.length >= 2);
+        for (const variant of phraseVariants) {
+          const escPhrase = escapeRegex(variant);
+          orClauses.push(
+            { name: { $regex: escPhrase, $options: 'i' } },
+            { composition: { $regex: escPhrase, $options: 'i' } },
+            { company: { $regex: escPhrase, $options: 'i' } },
+            { brand: { $regex: escPhrase, $options: 'i' } }
+          );
+        }
       }
 
       for (const kw of keywords.slice(0, 6)) {
@@ -769,7 +837,8 @@ async function searchCatalogAndContext({ query, history = [], isAuthorised = fal
           { composition: { $regex: esc, $options: 'i' } },
           { category: { $regex: esc, $options: 'i' } },
           { subCategory: { $regex: esc, $options: 'i' } },
-          { sku: { $regex: esc, $options: 'i' } }
+          { sku: { $regex: esc, $options: 'i' } },
+          { description: { $regex: esc, $options: 'i' } }
         );
       }
 
@@ -1005,8 +1074,8 @@ function buildSystemInstruction({
 - Understand any input language and respond clearly in ${responseLanguage === 'gu' ? 'Gujarati' : 'Hindi'}.`;
 
   const authSummary = isAuthorised
-    ? `AUTHORISED WHOLESALE USER: Yes (${user?.companyName || user?.name || 'Verified Chemist'}, Role: ${user?.role || 'chemist'}). You MAY share verified PTR (wholesale price), stockQuantity, batchNumber, and expiryDate from the live records below.`
-    : `PUBLIC / GUEST VISITOR: Not logged in as an approved chemist. You MUST NOT reveal wholesale PTR prices, exact stock quantities, batch numbers, or expiry dates—share MRP, general In Stock / Out of Stock status, packing, and composition, and suggest signing in as an approved Niyansh Pharma chemist or contacting ${contact.phone}.`;
+    ? `AUTHORISED WHOLESALE USER: Yes (${user?.companyName || user?.name || 'Verified Chemist'}, Role: ${user?.role || 'chemist'}). You MAY share verified PTR (wholesale price), stockQuantity (exact live quantity available), batchNumber, and expiryDate from the live records below. Whenever the user asks about availability or how much stock is left ("che ke nai", "ketli che", "live stock"), ALWAYS state \`stockStatusLabel\` / \`inStock\` and the exact \`stockQuantity\` clearly.`
+    : `PUBLIC / GUEST VISITOR: Not logged in as an approved chemist. You MUST NOT reveal wholesale PTR prices, exact stock quantities, batch numbers, or expiry dates—share MRP, general \`In Stock\` / \`Out of Stock\` status, packing, and composition, and suggest signing in as an approved Niyansh Pharma chemist or contacting ${contact.phone} for exact live quantity and PTR.`;
 
   const imageGuidance = hasImage
     ? `\nIMAGE IDENTIFICATION: Examine the uploaded photograph carefully to identify brand name(s), salt(s), strength, dosage form, packing, and manufacturer. If it is a handwritten or printed order list, list each matched item clearly.`
@@ -1665,6 +1734,7 @@ module.exports = {
   NIYANSH_CONTACT,
   clearEngineCaches,
   getLiveSettings,
+  getCatalogVocabulary,
   detectLanguage,
   isPharmaDomainQuery,
   detectIntent,

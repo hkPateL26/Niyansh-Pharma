@@ -22,6 +22,7 @@ export default function AdminAISettings({ token, showToast, showNotification }) 
     responseLanguage: 'auto',
     customInstructions: '',
     customKnowledgeDocs: [],
+    customSynonyms: [],
     whatsappNumber: '919909923130',
     enableVoice: true,
     enableSlipScanner: true,
@@ -32,9 +33,11 @@ export default function AdminAISettings({ token, showToast, showNotification }) 
     languageBreakdown: [],
     topQueries: [],
     unmatchedQueries: [],
+    feedbackStats: { helpful: 0, needsImprovement: 0 },
   });
 
   const [newDoc, setNewDoc] = useState({ title: '', keywords: '', content: '' });
+  const [newSyn, setNewSyn] = useState({ alias: '', target: '' });
 
   const getHeaders = useCallback(() => {
     const authToken = token || localStorage.getItem('niyansh_token') || localStorage.getItem('token');
@@ -131,6 +134,38 @@ export default function AdminAISettings({ token, showToast, showNotification }) 
       customKnowledgeDocs: (config.customKnowledgeDocs || []).map((d) =>
         d.id === docId ? { ...d, enabled: d.enabled === false } : d
       ),
+    };
+    setConfig(nextConfig);
+    handleSaveConfig(nextConfig);
+  };
+
+  const handleAddSynonym = async (aliasVal = newSyn.alias, targetVal = newSyn.target) => {
+    const alias = String(aliasVal || '').trim().toLowerCase();
+    const target = String(targetVal || '').trim();
+    if (!alias || !target) {
+      notify('Enter both Search Term / Alias and Target Medicine / Salt.', 'error');
+      return;
+    }
+    try {
+      const res = await fetch('/api/ai/admin/train-synonym', {
+        method: 'POST',
+        headers: getHeaders(),
+        body: JSON.stringify({ alias, target }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.success) throw new Error(data.message || 'Failed to train synonym');
+      setConfig((prev) => ({ ...prev, customSynonyms: data.customSynonyms || [] }));
+      if (aliasVal === newSyn.alias) setNewSyn({ alias: '', target: '' });
+      notify(`Trained AI: "${alias}" -> "${target}"`, 'success');
+    } catch (err) {
+      notify(err.message || 'Failed to train synonym', 'error');
+    }
+  };
+
+  const handleRemoveSynonym = (synId) => {
+    const nextConfig = {
+      ...config,
+      customSynonyms: (config.customSynonyms || []).filter((s) => s.id !== synId),
     };
     setConfig(nextConfig);
     handleSaveConfig(nextConfig);
@@ -241,6 +276,9 @@ export default function AdminAISettings({ token, showToast, showNotification }) 
           </div>
           <div style={{ fontSize: '1.6rem', fontWeight: 800, marginTop: '6px' }}>
             {analytics.totalQueries || 0}
+          </div>
+          <div style={{ fontSize: '0.72rem', color: '#64748b', marginTop: '4px' }}>
+            👍 {analytics.feedbackStats?.helpful || 0} helpful · 👎 {analytics.feedbackStats?.needsImprovement || 0} flagged
           </div>
         </div>
 
@@ -441,6 +479,72 @@ export default function AdminAISettings({ token, showToast, showNotification }) 
         </div>
       </div>
 
+      {/* AI Synonym & Alias Training Hub */}
+      <div className="card" style={{ padding: '18px', borderRadius: '12px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+        <h3 style={{ margin: 0, fontSize: '1rem', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <Sparkles size={17} color="#8b5cf6" /> Train AI: Product Aliases &amp; Local Terms ({(config.customSynonyms || []).length})
+        </h3>
+        <p style={{ margin: 0, fontSize: '0.8rem', color: '#64748b' }}>
+          Map customer slang, Gujarati/Hindi terms, or spelling variations to exact product names or salts in your live catalog.
+        </p>
+        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
+          <input
+            type="text"
+            placeholder="User term / alias (e.g. gas ni goli, pan d)"
+            value={newSyn.alias}
+            onChange={(e) => setNewSyn({ ...newSyn, alias: e.target.value })}
+            style={{ flex: '1 1 200px', padding: '8px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.84rem' }}
+          />
+          <input
+            type="text"
+            placeholder="Target product / salt (e.g. Pantoprazole, Pan-D)"
+            value={newSyn.target}
+            onChange={(e) => setNewSyn({ ...newSyn, target: e.target.value })}
+            style={{ flex: '1 1 220px', padding: '8px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.84rem' }}
+          />
+          <button
+            type="button"
+            onClick={() => handleAddSynonym()}
+            className="btn btn-sm btn-primary"
+            style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', padding: '8px 14px', borderRadius: '6px' }}
+          >
+            <Plus size={14} /> Train Alias
+          </button>
+        </div>
+
+        {(config.customSynonyms || []).length > 0 && (
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+            {config.customSynonyms.map((syn) => (
+              <div
+                key={syn.id}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  padding: '5px 10px',
+                  borderRadius: '99px',
+                  backgroundColor: 'rgba(139, 92, 246, 0.1)',
+                  border: '1px solid rgba(139, 92, 246, 0.25)',
+                  fontSize: '0.78rem',
+                }}
+              >
+                <span style={{ fontWeight: 700, color: '#6d28d9' }}>"{syn.alias}"</span>
+                <span>→</span>
+                <span style={{ fontWeight: 600 }}>{syn.target}</span>
+                <button
+                  type="button"
+                  onClick={() => handleRemoveSynonym(syn.id)}
+                  style={{ background: 'none', border: 'none', color: '#ef4444', cursor: 'pointer', padding: 0, display: 'inline-flex' }}
+                  title="Remove trained alias"
+                >
+                  <Trash2 size={12} />
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
       {/* Unmatched Medicine Demands & Top Queries */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '18px' }}>
         <div className="card" style={{ padding: '18px', borderRadius: '12px' }}>
@@ -470,9 +574,25 @@ export default function AdminAISettings({ token, showToast, showNotification }) 
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
               {analytics.unmatchedQueries.map((q, idx) => (
-                <div key={idx} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.82rem', padding: '6px 8px', borderRadius: '6px', backgroundColor: '#fffbeb', border: '1px solid #fde68a' }}>
-                  <span style={{ fontWeight: 600, color: '#92400e' }}>{q.query}</span>
+                <div key={idx} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', fontSize: '0.82rem', padding: '6px 8px', borderRadius: '6px', backgroundColor: '#fffbeb', border: '1px solid #fde68a' }}>
+                  <span style={{ fontWeight: 600, color: '#92400e', flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{q.query}</span>
                   <span style={{ color: '#b45309', fontWeight: 700 }}>{q.count}x</span>
+                  <button
+                    type="button"
+                    onClick={() => setNewSyn({ alias: q.query, target: '' })}
+                    style={{
+                      fontSize: '0.72rem',
+                      fontWeight: 700,
+                      padding: '2px 8px',
+                      borderRadius: '5px',
+                      border: '1px solid #f59e0b',
+                      backgroundColor: '#fef3c7',
+                      color: '#92400e',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    Train AI
+                  </button>
                 </div>
               ))}
             </div>

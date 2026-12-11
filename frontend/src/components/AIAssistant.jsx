@@ -5,7 +5,7 @@ import {
   Check, Info, Package, Camera, ShieldCheck, Lock, Tag,
   Maximize2, Minimize2, Copy, RotateCcw, Plus, History, Trash2,
   Mic, MicOff, Square, Minus, Receipt, Truck, MessageCircle,
-  Volume2, VolumeX, FileText
+  Volume2, VolumeX, FileText, ThumbsUp, ThumbsDown
 } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 import { useAuth } from '../context/AuthContext';
@@ -738,7 +738,7 @@ function ProductSuggestionCard({ prod, palette, qty, onChangeQty, onAdd, isAdded
               </span>
               <button
                 type="button"
-                onClick={() => onChangeQty(Math.min(500, qty + 1))}
+                onClick={() => onChangeQty(Math.min(prod.stockQuantity > 0 ? prod.stockQuantity : 500, qty + 1))}
                 aria-label="Increase quantity"
                 style={{
                   background: 'none',
@@ -850,6 +850,9 @@ export default function AIAssistant({ addToCart }) {
   const [isListening, setIsListening] = useState(false);
   const [voiceLang, setVoiceLang] = useState('auto');
   const [whatsappNumber, setWhatsappNumber] = useState(WHATSAPP_SUPPORT_NUMBER);
+  const [voiceEnabledByAdmin, setVoiceEnabledByAdmin] = useState(true);
+  const [slipScannerEnabledByAdmin, setSlipScannerEnabledByAdmin] = useState(true);
+  const [feedbackByMsgId, setFeedbackByMsgId] = useState({});
 
   const messagesEndRef = useRef(null);
   const inputRef = useRef(null);
@@ -938,6 +941,8 @@ export default function AIAssistant({ addToCart }) {
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
         if (data?.whatsappNumber) setWhatsappNumber(data.whatsappNumber);
+        if (typeof data?.voiceSupported === 'boolean') setVoiceEnabledByAdmin(data.voiceSupported);
+        if (typeof data?.slipScannerSupported === 'boolean') setSlipScannerEnabledByAdmin(data.slipScannerSupported);
       })
       .catch(() => {});
 
@@ -1441,6 +1446,28 @@ export default function AIAssistant({ addToCart }) {
     } catch (_) {}
   };
 
+  const handleMessageFeedback = async (msg, rating) => {
+    if (!msg?.id || feedbackByMsgId[msg.id] === rating) return;
+    setFeedbackByMsgId((prev) => ({ ...prev, [msg.id]: rating }));
+    const idx = messages.findIndex((m) => m.id === msg.id);
+    const prevUser = idx > 0 ? [...messages.slice(0, idx)].reverse().find((m) => m.sender === 'user') : null;
+    try {
+      const headers = { 'Content-Type': 'application/json' };
+      const authToken = token || localStorage.getItem('niyansh_token');
+      if (authToken) headers.Authorization = `Bearer ${authToken}`;
+      await fetch('/api/ai/feedback', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          query: prevUser?.text || '',
+          reply: msg.text || '',
+          rating,
+          sessionId,
+        }),
+      });
+    } catch (_) {}
+  };
+
   const handleKeyDown = (e) => {
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
@@ -1505,7 +1532,6 @@ export default function AIAssistant({ addToCart }) {
       });
     }
 
-    startNewChat();
     setIsOpen(false);
   };
 
@@ -2294,6 +2320,41 @@ export default function AIAssistant({ addToCart }) {
                           </button>
                         )}
 
+                        <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', marginLeft: 'auto' }}>
+                          <button
+                            type="button"
+                            onClick={() => handleMessageFeedback(msg, 'up')}
+                            title="Helpful"
+                            style={{
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              background: 'none',
+                              border: 'none',
+                              color: feedbackByMsgId[msg.id] === 'up' ? '#22c55e' : palette.textMuted,
+                              cursor: 'pointer',
+                              padding: 0,
+                            }}
+                          >
+                            <ThumbsUp size={11} />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleMessageFeedback(msg, 'down')}
+                            title="Needs improvement"
+                            style={{
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              background: 'none',
+                              border: 'none',
+                              color: feedbackByMsgId[msg.id] === 'down' ? '#ef4444' : palette.textMuted,
+                              cursor: 'pointer',
+                              padding: 0,
+                            }}
+                          >
+                            <ThumbsDown size={11} />
+                          </button>
+                        </div>
+
                         {isLatestAssistant && hasUserBefore && !isLoading && (
                           <button
                             type="button"
@@ -2501,37 +2562,41 @@ export default function AIAssistant({ addToCart }) {
             )}
 
             <div style={{ display: 'flex', gap: '6px', alignItems: 'flex-end' }}>
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept="image/jpeg,image/png,image/webp"
-                onChange={handleImageSelect}
-                style={{ display: 'none' }}
-              />
-              <button
-                type="button"
-                onClick={() => fileInputRef.current?.click()}
-                disabled={isLoading}
-                title={t('aiAssistant.uploadPhoto', 'Upload medicine photo')}
-                aria-label={t('aiAssistant.uploadPhoto', 'Upload medicine photo')}
-                style={{
-                  backgroundColor: palette.bgChip,
-                  color: palette.accentText,
-                  border: `1px solid ${palette.border}`,
-                  borderRadius: '10px',
-                  width: '36px',
-                  height: '38px',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  cursor: isLoading ? 'not-allowed' : 'pointer',
-                  flexShrink: 0,
-                }}
-              >
-                <Camera size={16} />
-              </button>
+              {slipScannerEnabledByAdmin && (
+                <>
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    onChange={handleImageSelect}
+                    style={{ display: 'none' }}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    disabled={isLoading}
+                    title={t('aiAssistant.uploadPhoto', 'Upload medicine photo')}
+                    aria-label={t('aiAssistant.uploadPhoto', 'Upload medicine photo')}
+                    style={{
+                      backgroundColor: palette.bgChip,
+                      color: palette.accentText,
+                      border: `1px solid ${palette.border}`,
+                      borderRadius: '10px',
+                      width: '36px',
+                      height: '38px',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      cursor: isLoading ? 'not-allowed' : 'pointer',
+                      flexShrink: 0,
+                    }}
+                  >
+                    <Camera size={16} />
+                  </button>
+                </>
+              )}
 
-              {speechSupported && (
+              {speechSupported && voiceEnabledByAdmin && (
                 <div style={{ display: 'flex', alignItems: 'center', gap: '3px', flexShrink: 0 }}>
                   <button
                     type="button"
