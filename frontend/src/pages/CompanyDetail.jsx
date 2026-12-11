@@ -11,7 +11,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
-import { cleanPharmaText, getEffectiveMrp, getEffectivePtr } from '../utils/pricing';
+import { cleanPharmaText, getEffectiveMrp, getEffectivePtr, canViewPtr } from '../utils/pricing';
 import { EnterpriseReveal, ScrollProgressBar } from '../components/EnterpriseMotion';
 import usePageSeo from '../hooks/usePageSeo';
 
@@ -437,8 +437,12 @@ function CompanyDetail({ addToCart }) {
                         </td>
 
                         <td style={{ padding: '10px 16px', verticalAlign: 'middle', fontWeight: '700', color: 'var(--primary-blue)' }}>
-                          {isLoggedIn ? (
+                          {isLoggedIn && canViewPtr(user, p) ? (
                             getEffectivePtr(p) > 0 ? formatCurrency(getEffectivePtr(p)) : 'Rate on Request'
+                          ) : isLoggedIn ? (
+                            <span style={{ fontSize: '0.74rem', color: '#64748b', backgroundColor: '#f1f5f9', padding: '3px 8px', borderRadius: '4px', fontWeight: '700', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                              <Lock size={11} /> MRP Billing
+                            </span>
                           ) : (
                             <button
                               type="button"

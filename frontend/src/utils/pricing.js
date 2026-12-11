@@ -48,3 +48,76 @@ export function getMarginPercent(product) {
   if (mrp <= 0 || ptr <= 0 || mrp <= ptr) return 0;
   return Math.round(((mrp - ptr) / mrp) * 100);
 }
+
+/**
+ * Determine whether the current user is allowed to view PTR for this product.
+ */
+export function canViewPtr(user, product) {
+  if (!user) return false;
+  if (user.role === 'admin' || user.role === 'superadmin') return true;
+  if (product && product.ptrVisible === false) return false;
+  if (user.hidePtr === true || user.hidePtr === 1 || user.hidePtr === '1' || user.hidePtr === 'true') {
+    return false;
+  }
+
+  const hiddenList = Array.isArray(user.hiddenPtrCompanies) ? user.hiddenPtrCompanies : [];
+  if (hiddenList.length > 0 && product && typeof product === 'object') {
+    const hiddenSet = new Set(hiddenList.map((c) => String(c || '').trim().toLowerCase()).filter(Boolean));
+    const candidates = [product.company, product.brand, product.companyId, product.manufacturer]
+      .map((v) => String(v || '').trim().toLowerCase())
+      .filter(Boolean);
+    if (candidates.some((c) => hiddenSet.has(c))) {
+      return false;
+    }
+  }
+  return true;
+}
+
+/**
+ * Resolve cart/checkout/invoice pricing for a product line based on user PTR access.
+ * - PTR visible: PTR + GST
+ * - PTR hidden: MRP (GST-inclusive: Taxable + GST = totalUnits * MRP)
+ */
+export function getBillingLinePricing(user, product, totalUnits = 1) {
+  const units = Math.max(1, Number(totalUnits) || 1);
+  const gstRate = product && (product.salesGst !== undefined || product.gstRate !== undefined)
+    ? (Number(product.salesGst ?? product.gstRate) >= 0 ? Number(product.salesGst ?? product.gstRate) : 12)
+    : 12;
+  const mrp = getEffectiveMrp(product);
+  const ptr = getEffectivePtr(product);
+  const showPtr = canViewPtr(user, product);
+
+  if (showPtr) {
+    const unitPrice = roundCurrency(ptr);
+    const lineSubtotal = roundCurrency(units * unitPrice);
+    const lineGst = roundCurrency((lineSubtotal * gstRate) / 100);
+    const lineTotal = roundCurrency(lineSubtotal + lineGst);
+    return {
+      pricingMode: 'ptr',
+      rateLabel: 'PTR',
+      ptrVisible: true,
+      mrp,
+      unitPrice,
+      gstRate,
+      lineSubtotal,
+      lineGst,
+      lineTotal,
+    };
+  }
+
+  const grossTotal = roundCurrency(units * mrp);
+  const lineSubtotal = roundCurrency(grossTotal / (1 + gstRate / 100));
+  const lineGst = roundCurrency(grossTotal - lineSubtotal);
+  const unitPrice = roundCurrency(lineSubtotal / units);
+  return {
+    pricingMode: 'mrp',
+    rateLabel: 'MRP',
+    ptrVisible: false,
+    mrp,
+    unitPrice,
+    gstRate,
+    lineSubtotal,
+    lineGst,
+    lineTotal: grossTotal,
+  };
+}

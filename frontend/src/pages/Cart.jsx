@@ -178,7 +178,9 @@ export default function Cart({ cartItems = [], updateQuantity, removeFromCart, c
                         {cleanPharmaText(p.company || p.brand, 'Niyansh Pharma')} • {line.packing} • GST {line.gstRate}%
                       </div>
                       <div style={{ fontSize: '0.86rem', fontWeight: '700', color: 'var(--primary-blue)', marginTop: '4px' }}>
-                        PTR {formatINR(line.unitPrice)} × {line.isBoxMode ? `${line.boxes} Box (${line.totalUnits} U)` : line.boxes} = {formatINR(line.lineSubtotal)}
+                        {line.pricingMode === 'mrp'
+                          ? `MRP ${formatINR(line.mrp)} (Incl. GST) × ${line.isBoxMode ? `${line.boxes} Box (${line.totalUnits} U)` : line.boxes} = ${formatINR(line.lineTotal)}`
+                          : `PTR ${formatINR(line.unitPrice)} × ${line.isBoxMode ? `${line.boxes} Box (${line.totalUnits} U)` : line.boxes} = ${formatINR(line.lineSubtotal)}`}
                       </div>
                       <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', marginTop: '6px' }}>
                         {line.scheme && (
@@ -251,7 +253,7 @@ export default function Cart({ cartItems = [], updateQuantity, removeFromCart, c
               </h2>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', fontSize: '0.88rem', marginBottom: '16px' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--text-medium)' }}>
-                  <span>Taxable PTR Subtotal</span>
+                  <span>{summary.lineItems.some((l) => l.pricingMode === 'mrp') ? 'Taxable Subtotal' : 'Taxable PTR Subtotal'}</span>
                   <strong className="tabular-nums">{formatINR(summary.taxableSubtotal)}</strong>
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--text-light)' }}>

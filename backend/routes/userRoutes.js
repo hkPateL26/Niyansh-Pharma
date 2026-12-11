@@ -11,6 +11,7 @@ const cloudinary = require('../config/cloudinary');
 const { protect, adminOnly, superAdminOnly } = require('../middleware/authMiddleware');
 const { getJwtSecret } = require('../utils/jwtSecret');
 const { logAuditEvent, getDeviceSummary } = require('../utils/auditLogger');
+const { normalizeHiddenPtrCompanies, isHidePtrEnabled } = require('../utils/ptrVisibility');
 const {
   sendChemistRegistrationPendingEmail,
   sendSuperAdminNewChemistAlertEmail,
@@ -590,6 +591,8 @@ router.post('/login', async (req, res) => {
         avatar: user.avatar || '',
         permissions: user.permissions || {},
         isActive: user.isActive !== false,
+        hidePtr: isHidePtrEnabled(user),
+        hiddenPtrCompanies: normalizeHiddenPtrCompanies(user.hiddenPtrCompanies),
         token: generateToken(user._id),
       });
     } else {
@@ -754,6 +757,8 @@ router.post('/google-auth', async (req, res) => {
       isActive: user.isActive !== false,
       isApproved: user.isApproved !== false,
       status: user.status || 'approved',
+      hidePtr: isHidePtrEnabled(user),
+      hiddenPtrCompanies: normalizeHiddenPtrCompanies(user.hiddenPtrCompanies),
       token,
     };
 
@@ -1106,6 +1111,8 @@ router.get('/profile', protect, async (req, res) => {
         drugLicense2Doc: user.drugLicense2Doc || '',
         phone: user.phone,
         role: user.role,
+        hidePtr: isHidePtrEnabled(user),
+        hiddenPtrCompanies: normalizeHiddenPtrCompanies(user.hiddenPtrCompanies),
       });
     } else {
       return res.status(404).json({ message: 'User not found' });
@@ -1677,6 +1684,13 @@ router.post('/chemists/:id/approve', protect, adminOnly, async (req, res) => {
     chemist.isActive = true;
     chemist.rejectionReason = '';
 
+    if (req.body.hidePtr !== undefined) {
+      chemist.hidePtr = Boolean(req.body.hidePtr);
+    }
+    if (req.body.hiddenPtrCompanies !== undefined) {
+      chemist.hiddenPtrCompanies = normalizeHiddenPtrCompanies(req.body.hiddenPtrCompanies);
+    }
+
     const explicitPassword = (req.body.plainPassword || req.body.password || '').toString().trim();
     if (explicitPassword) {
       chemist.password = explicitPassword;
@@ -1725,6 +1739,59 @@ router.post('/chemists/:id/approve', protect, adminOnly, async (req, res) => {
   } catch (err) {
     console.error('Error approving chemist:', err);
     return res.status(500).json({ success: false, message: 'Failed to approve chemist: ' + err.message });
+  }
+});
+
+// @desc    Update Chemist PTR Visibility & Company-wise PTR Restrictions
+// @route   PATCH /api/users/chemists/:id/ptr-settings
+// @access  SuperAdmin & Admin
+router.patch('/chemists/:id/ptr-settings', protect, adminOnly, async (req, res) => {
+  try {
+    const { id } = req.params;
+    const chemist = await User.findById(id);
+
+    if (!chemist) {
+      return res.status(404).json({ success: false, message: 'Chemist not found' });
+    }
+    if (chemist.role === 'admin' || chemist.role === 'superadmin') {
+      return res.status(403).json({ success: false, message: 'Cannot modify admin account via chemist endpoint' });
+    }
+
+    if (req.body.hidePtr !== undefined) {
+      chemist.hidePtr = Boolean(req.body.hidePtr);
+    }
+    if (req.body.hiddenPtrCompanies !== undefined) {
+      chemist.hiddenPtrCompanies = normalizeHiddenPtrCompanies(req.body.hiddenPtrCompanies);
+    }
+
+    await chemist.save();
+
+    logAuditEvent({
+      req,
+      user: req.user,
+      action: 'CHEMIST_PTR_SETTINGS_UPDATED',
+      category: 'AUTH',
+      targetId: String(chemist._id),
+      targetName: chemist.companyName || chemist.name,
+      details: `Updated PTR visibility for ${chemist.companyName || chemist.email}: hidePtr=${Boolean(chemist.hidePtr)}, hiddenPtrCompanies=${JSON.stringify(normalizeHiddenPtrCompanies(chemist.hiddenPtrCompanies))}`
+    });
+
+    const sanitizedChemist = { ...chemist };
+    delete sanitizedChemist.password;
+    delete sanitizedChemist.resetPasswordOtp;
+
+    return res.json({
+      success: true,
+      message: `PTR access settings updated for "${chemist.companyName || chemist.name}".`,
+      chemist: {
+        ...sanitizedChemist,
+        hidePtr: isHidePtrEnabled(chemist),
+        hiddenPtrCompanies: normalizeHiddenPtrCompanies(chemist.hiddenPtrCompanies),
+      }
+    });
+  } catch (err) {
+    console.error('Error updating chemist PTR settings:', err);
+    return res.status(500).json({ success: false, message: 'Failed to update PTR settings: ' + err.message });
   }
 });
 

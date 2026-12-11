@@ -61,7 +61,10 @@ export default function AdminChemistApprovals({ token, showNotification, onChemi
 
   // In-place confirmation states (replaces disruptive browser window.confirm alerts)
   const [confirmDeleteId, setConfirmDeleteId] = useState(null);
-  const [confirmApproveId, setConfirmApproveId] = useState(null);
+
+  // PTR & Company-wise Restriction Modal (shown before Approve & editable for Approved chemists)
+  const [allCompanies, setAllCompanies] = useState([]);
+  const [ptrModal, setPtrModal] = useState(null); // { chemist, mode: 'approve' | 'edit', hidePtr: boolean, hiddenPtrCompanies: string[], companySearch: string }
 
   // Email Gateway Config & Diagnostics State
   const [showEmailGateway, setShowEmailGateway] = useState(false);
@@ -114,7 +117,7 @@ export default function AdminChemistApprovals({ token, showNotification, onChemi
     });
   };
 
-  useBodyScrollLock(Boolean(viewingDoc || rejectingChemist || credentialsModalChemist));
+  useBodyScrollLock(Boolean(viewingDoc || rejectingChemist || credentialsModalChemist || ptrModal));
 
   // Helper to resolve optional admin-set password (never fabricates a fake default password)
   const getChemistDefaultPassword = (chemist) => {
@@ -329,17 +332,54 @@ export default function AdminChemistApprovals({ token, showNotification, onChemi
   useEffect(() => {
     fetchChemists();
     fetchEmailConfig();
+    // Fetch company list for per-chemist company-wise PTR restriction
+    (async () => {
+      try {
+        const [compRes, filterRes] = await Promise.all([
+          fetch('/api/companies?admin=true&limit=500').then((r) => r.json()).catch(() => ({})),
+          fetch('/api/products/meta/filters').then((r) => r.json()).catch(() => ({})),
+        ]);
+        const names = new Set();
+        if (Array.isArray(compRes?.companies)) {
+          compRes.companies.forEach((co) => {
+            if (co?.name && String(co.name).trim()) names.add(String(co.name).trim());
+          });
+        }
+        if (Array.isArray(filterRes?.companies)) {
+          filterRes.companies.forEach((name) => {
+            if (name && String(name).trim()) names.add(String(name).trim());
+          });
+        }
+        setAllCompanies(Array.from(names).sort((a, b) => a.localeCompare(b)));
+      } catch (_) {}
+    })();
   }, [token]);
 
-  // Execute Approve Chemist (Saves approval in MySQL + dispatches official email truthfully)
-  const executeApprove = async (chemist) => {
-    setConfirmApproveId(null);
+  const openPtrModal = (chemist, mode = 'approve') => {
+    const existingHidden = Array.isArray(chemist?.hiddenPtrCompanies)
+      ? chemist.hiddenPtrCompanies.map((s) => String(s).trim()).filter(Boolean)
+      : [];
+    setPtrModal({
+      chemist,
+      mode,
+      hidePtr: Boolean(chemist?.hidePtr),
+      hiddenPtrCompanies: existingHidden,
+      companySearch: '',
+    });
+  };
+
+  // Execute Approve Chemist (Saves approval + PTR settings in MySQL + dispatches official email)
+  const executeApprove = async (chemist, ptrSettings = {}) => {
+    setPtrModal(null);
     setActionLoading(true);
     try {
       const res = await fetch(`/api/users/chemists/${chemist._id}/approve`, {
         method: 'POST',
         headers: getAuthHeaders(true),
-        body: JSON.stringify({}),
+        body: JSON.stringify({
+          hidePtr: Boolean(ptrSettings.hidePtr),
+          hiddenPtrCompanies: Array.isArray(ptrSettings.hiddenPtrCompanies) ? ptrSettings.hiddenPtrCompanies : [],
+        }),
       });
       const data = await res.json().catch(() => ({}));
 
@@ -377,6 +417,46 @@ export default function AdminChemistApprovals({ token, showNotification, onChemi
       }
     } catch (err) {
       notify('Network error approving chemist: ' + err.message, 'error');
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  // Update PTR settings for an already approved chemist
+  const executeUpdatePtrSettings = async () => {
+    if (!ptrModal?.chemist) return;
+    const { chemist, hidePtr, hiddenPtrCompanies } = ptrModal;
+    setActionLoading(true);
+    try {
+      const res = await fetch(`/api/users/chemists/${chemist._id}/ptr-settings`, {
+        method: 'PATCH',
+        headers: getAuthHeaders(true),
+        body: JSON.stringify({
+          hidePtr: Boolean(hidePtr),
+          hiddenPtrCompanies: Array.isArray(hiddenPtrCompanies) ? hiddenPtrCompanies : [],
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.success) {
+        notify(data.message || `Failed to update PTR settings (HTTP ${res.status})`, 'error');
+        return;
+      }
+      updateChemistList((prev) =>
+        prev.map((c) =>
+          c._id === chemist._id
+            ? {
+                ...c,
+                ...(data.chemist || {}),
+                hidePtr: Boolean(hidePtr),
+                hiddenPtrCompanies: Array.isArray(hiddenPtrCompanies) ? hiddenPtrCompanies : [],
+              }
+            : c
+        )
+      );
+      setPtrModal(null);
+      notify(data.message || `PTR settings updated for "${chemist.companyName}"`, 'success');
+    } catch (err) {
+      notify('Network error updating PTR settings: ' + err.message, 'error');
     } finally {
       setActionLoading(false);
     }
@@ -761,6 +841,22 @@ export default function AdminChemistApprovals({ token, showNotification, onChemi
                             <XCircle size={13} /> REJECTED
                           </span>
                         )}
+                        {Boolean(c.hidePtr) ? (
+                          <span style={{ fontSize: '0.72rem', backgroundColor: 'rgba(239, 68, 68, 0.1)', color: '#b91c1c', border: '1px solid rgba(239, 68, 68, 0.28)', fontWeight: '800', padding: '3px 9px', borderRadius: '12px', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                            <Lock size={12} /> PTR HIDDEN (MRP BILLING)
+                          </span>
+                        ) : Array.isArray(c.hiddenPtrCompanies) && c.hiddenPtrCompanies.length > 0 ? (
+                          <span
+                            title={`PTR hidden for: ${c.hiddenPtrCompanies.join(', ')}`}
+                            style={{ fontSize: '0.72rem', backgroundColor: 'rgba(245, 158, 11, 0.12)', color: '#b45309', border: '1px solid rgba(245, 158, 11, 0.35)', fontWeight: '800', padding: '3px 9px', borderRadius: '12px', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
+                          >
+                            <Lock size={12} /> PTR HIDDEN: {c.hiddenPtrCompanies.length} {c.hiddenPtrCompanies.length === 1 ? 'COMPANY' : 'COMPANIES'}
+                          </span>
+                        ) : isApproved ? (
+                          <span style={{ fontSize: '0.72rem', backgroundColor: 'rgba(37, 99, 235, 0.08)', color: '#1d4ed8', border: '1px solid rgba(37, 99, 235, 0.22)', fontWeight: '700', padding: '3px 9px', borderRadius: '12px', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                            <Eye size={12} /> FULL PTR ACCESS
+                          </span>
+                        ) : null}
                       </div>
 
                       <div style={{ fontSize: '0.82rem', color: 'var(--text-medium)', marginTop: '4px' }}>
@@ -773,71 +869,24 @@ export default function AdminChemistApprovals({ token, showNotification, onChemi
                   <div className="np-btn-group" style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                     {isPending && (
                       <>
-                        {confirmApproveId === c._id ? (
-                          <div style={{
+                        <button
+                          onClick={() => openPtrModal(c, 'approve')}
+                          disabled={actionLoading}
+                          className="btn"
+                          style={{
+                            backgroundColor: '#16a34a',
+                            color: '#ffffff',
+                            padding: '8px 16px',
+                            borderRadius: '8px',
+                            fontSize: '0.86rem',
+                            fontWeight: '700',
                             display: 'inline-flex',
                             alignItems: 'center',
-                            gap: '6px',
-                            backgroundColor: '#f0fdfa',
-                            border: '1px solid #99f6e4',
-                            padding: '4px 10px',
-                            borderRadius: '6px',
-                            boxShadow: '0 2px 6px rgba(15, 118, 110, 0.12)'
-                          }}>
-                            <span style={{ fontSize: '0.78rem', color: '#166534', fontWeight: '700' }}>Approve Chemist?</span>
-                            <button
-                              onClick={() => executeApprove(c)}
-                              disabled={actionLoading}
-                              style={{
-                                backgroundColor: '#16a34a',
-                                color: '#ffffff',
-                                border: 'none',
-                                borderRadius: '5px',
-                                padding: '5px 10px',
-                                fontSize: '0.76rem',
-                                fontWeight: '700',
-                                cursor: 'pointer'
-                              }}
-                            >
-                              Yes, Approve
-                            </button>
-                            <button
-                              onClick={() => setConfirmApproveId(null)}
-                              disabled={actionLoading}
-                              style={{
-                                backgroundColor: '#f1f5f9',
-                                color: '#475569',
-                                border: '1px solid #cbd5e1',
-                                borderRadius: '5px',
-                                padding: '5px 8px',
-                                fontSize: '0.76rem',
-                                fontWeight: '600',
-                                cursor: 'pointer'
-                              }}
-                            >
-                              Cancel
-                            </button>
-                          </div>
-                        ) : (
-                          <button
-                            onClick={() => setConfirmApproveId(c._id)}
-                            disabled={actionLoading}
-                            className="btn"
-                            style={{
-                              backgroundColor: '#16a34a',
-                              color: '#ffffff',
-                              padding: '8px 16px',
-                              borderRadius: '8px',
-                              fontSize: '0.86rem',
-                              fontWeight: '700',
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                              gap: '6px'
-                            }}
-                          >
-                            <CheckCircle2 size={16} /> Approve Chemist
-                          </button>
-                        )}
+                            gap: '6px'
+                          }}
+                        >
+                          <CheckCircle2 size={16} /> Approve Chemist
+                        </button>
 
                         <button
                           onClick={() => setRejectingChemist(c)}
@@ -862,6 +911,26 @@ export default function AdminChemistApprovals({ token, showNotification, onChemi
 
                     {isApproved && (
                       <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                        <button
+                          type="button"
+                          onClick={() => openPtrModal(c, 'edit')}
+                          disabled={actionLoading}
+                          className="btn btn-outline"
+                          style={{
+                            padding: '8px 12px',
+                            fontSize: '0.82rem',
+                            fontWeight: '700',
+                            borderColor: (c.hidePtr || (c.hiddenPtrCompanies && c.hiddenPtrCompanies.length > 0)) ? '#f59e0b' : 'var(--border-medium)',
+                            color: (c.hidePtr || (c.hiddenPtrCompanies && c.hiddenPtrCompanies.length > 0)) ? '#b45309' : 'var(--text-dark)',
+                            backgroundColor: (c.hidePtr || (c.hiddenPtrCompanies && c.hiddenPtrCompanies.length > 0)) ? 'rgba(245, 158, 11, 0.08)' : undefined,
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '5px'
+                          }}
+                          title="Configure PTR visibility & company-wise restrictions"
+                        >
+                          <Lock size={14} /> PTR &amp; Company Access
+                        </button>
                         <button
                           type="button"
                           onClick={() => triggerSendEmail(c)}
@@ -1721,6 +1790,344 @@ export default function AdminChemistApprovals({ token, showNotification, onChemi
                   Close
                 </button>
               </div>
+            </div>
+          </div>
+        </div>,
+        document.body
+      )}
+
+      {/* PTR & COMPANY-WISE RESTRICTION MODAL (Before Approve & Edit Access) */}
+      {ptrModal && createPortal(
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            backgroundColor: 'rgba(15, 23, 42, 0.72)',
+            zIndex: 99999,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '16px',
+            backdropFilter: 'blur(4px)',
+          }}
+          onClick={() => !actionLoading && setPtrModal(null)}
+        >
+          <div
+            style={{
+              backgroundColor: 'var(--bg-surface, #ffffff)',
+              color: 'var(--text-dark, #0f172a)',
+              borderRadius: '14px',
+              width: '100%',
+              maxWidth: '580px',
+              maxHeight: '90vh',
+              display: 'flex',
+              flexDirection: 'column',
+              overflow: 'hidden',
+              boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.4)',
+              border: '1px solid var(--border-light, #e2e8f0)',
+            }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Header */}
+            <div style={{
+              padding: '16px 20px',
+              borderBottom: '1px solid var(--border-light, #e2e8f0)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              background: ptrModal.mode === 'approve'
+                ? 'linear-gradient(135deg, #065f46 0%, #059669 100%)'
+                : 'linear-gradient(135deg, #0f3d6c 0%, #1d4ed8 100%)',
+              color: '#ffffff',
+            }}>
+              <div>
+                <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: '800', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <Lock size={17} />
+                  {ptrModal.mode === 'approve' ? 'Approve Chemist — PTR & Company Access' : 'PTR & Company-wise Access Settings'}
+                </h3>
+                <div style={{ fontSize: '0.8rem', opacity: 0.9, marginTop: '2px' }}>
+                  {ptrModal.chemist?.companyName || ptrModal.chemist?.name} ({ptrModal.chemist?.email})
+                </div>
+              </div>
+              <button
+                type="button"
+                disabled={actionLoading}
+                onClick={() => setPtrModal(null)}
+                style={{ background: 'rgba(255,255,255,0.18)', border: 'none', color: '#fff', borderRadius: '8px', width: '32px', height: '32px', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            {/* Body */}
+            <div style={{ padding: '18px 20px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '16px' }}>
+              {/* 1. Global PTR Visibility Option */}
+              <div style={{
+                padding: '14px',
+                borderRadius: '10px',
+                border: ptrModal.hidePtr ? '1.5px solid #ef4444' : '1.5px solid #10b981',
+                backgroundColor: ptrModal.hidePtr ? 'rgba(239, 68, 68, 0.06)' : 'rgba(16, 185, 129, 0.06)',
+              }}>
+                <div style={{ fontSize: '0.86rem', fontWeight: '800', marginBottom: '8px', color: 'var(--text-dark)' }}>
+                  1. Global PTR Rate Visibility (All Products)
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+                  <button
+                    type="button"
+                    onClick={() => setPtrModal((prev) => ({ ...prev, hidePtr: false }))}
+                    style={{
+                      padding: '10px 12px',
+                      borderRadius: '8px',
+                      border: !ptrModal.hidePtr ? '2px solid #10b981' : '1px solid var(--border-medium, #cbd5e1)',
+                      backgroundColor: !ptrModal.hidePtr ? '#ecfdf5' : 'var(--bg-surface, #fff)',
+                      color: !ptrModal.hidePtr ? '#065f46' : 'var(--text-medium)',
+                      fontWeight: '700',
+                      fontSize: '0.82rem',
+                      cursor: 'pointer',
+                      textAlign: 'left',
+                    }}
+                  >
+                    <div>Show PTR Rate</div>
+                    <div style={{ fontSize: '0.72rem', fontWeight: '500', opacity: 0.85, marginTop: '2px' }}>
+                      Wholesale PTR shown &amp; billed at PTR
+                    </div>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setPtrModal((prev) => ({ ...prev, hidePtr: true }))}
+                    style={{
+                      padding: '10px 12px',
+                      borderRadius: '8px',
+                      border: ptrModal.hidePtr ? '2px solid #ef4444' : '1px solid var(--border-medium, #cbd5e1)',
+                      backgroundColor: ptrModal.hidePtr ? '#fef2f2' : 'var(--bg-surface, #fff)',
+                      color: ptrModal.hidePtr ? '#991b1b' : 'var(--text-medium)',
+                      fontWeight: '700',
+                      fontSize: '0.82rem',
+                      cursor: 'pointer',
+                      textAlign: 'left',
+                    }}
+                  >
+                    <div>Hide PTR Completely</div>
+                    <div style={{ fontSize: '0.72rem', fontWeight: '500', opacity: 0.85, marginTop: '2px' }}>
+                      Only MRP shown &amp; billed at MRP (GST incl.)
+                    </div>
+                  </button>
+                </div>
+              </div>
+
+              {/* 2. Company-wise PTR Restriction (Multi-Select) */}
+              <div style={{
+                padding: '14px',
+                borderRadius: '10px',
+                border: '1px solid var(--border-light, #e2e8f0)',
+                backgroundColor: 'var(--bg-surface-alt, #f8fafc)',
+                opacity: ptrModal.hidePtr ? 0.55 : 1,
+              }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap', marginBottom: '8px' }}>
+                  <div>
+                    <div style={{ fontSize: '0.86rem', fontWeight: '800', color: 'var(--text-dark)' }}>
+                      2. Company-wise PTR Hide (Multiple Companies)
+                    </div>
+                    <div style={{ fontSize: '0.74rem', color: 'var(--text-medium)' }}>
+                      {ptrModal.hidePtr
+                        ? 'Global PTR is already hidden for all companies.'
+                        : 'Select companies whose PTR should be HIDDEN for this chemist (billed at MRP).'}
+                    </div>
+                  </div>
+                  <span style={{
+                    fontSize: '0.74rem',
+                    fontWeight: '800',
+                    padding: '3px 9px',
+                    borderRadius: '999px',
+                    backgroundColor: ptrModal.hiddenPtrCompanies.length > 0 ? '#fef3c7' : '#e2e8f0',
+                    color: ptrModal.hiddenPtrCompanies.length > 0 ? '#92400e' : '#475569',
+                  }}>
+                    {ptrModal.hiddenPtrCompanies.length} Selected
+                  </span>
+                </div>
+
+                {/* Selected Company Chips */}
+                {ptrModal.hiddenPtrCompanies.length > 0 && (
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginBottom: '10px' }}>
+                    {ptrModal.hiddenPtrCompanies.map((comp) => (
+                      <span
+                        key={comp}
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '5px',
+                          fontSize: '0.74rem',
+                          fontWeight: '700',
+                          backgroundColor: '#fffbeb',
+                          color: '#92400e',
+                          border: '1px solid #fcd34d',
+                          borderRadius: '999px',
+                          padding: '2px 8px',
+                        }}
+                      >
+                        {comp}
+                        <button
+                          type="button"
+                          disabled={ptrModal.hidePtr}
+                          onClick={() =>
+                            setPtrModal((prev) => ({
+                              ...prev,
+                              hiddenPtrCompanies: prev.hiddenPtrCompanies.filter((x) => x !== comp),
+                            }))
+                          }
+                          style={{ background: 'none', border: 'none', color: '#b45309', cursor: 'pointer', padding: 0, display: 'flex', alignItems: 'center' }}
+                          aria-label={`Remove ${comp}`}
+                        >
+                          <X size={12} />
+                        </button>
+                      </span>
+                    ))}
+                  </div>
+                )}
+
+                {/* Search + Select All / Clear */}
+                <div style={{ display: 'flex', gap: '8px', marginBottom: '8px' }}>
+                  <input
+                    type="text"
+                    disabled={ptrModal.hidePtr}
+                    placeholder="Search company name..."
+                    value={ptrModal.companySearch}
+                    onChange={(e) => setPtrModal((prev) => ({ ...prev, companySearch: e.target.value }))}
+                    style={{
+                      flex: 1,
+                      padding: '7px 10px',
+                      borderRadius: '7px',
+                      border: '1px solid var(--border-medium, #cbd5e1)',
+                      fontSize: '0.82rem',
+                      backgroundColor: 'var(--bg-input, #ffffff)',
+                      color: 'var(--text-dark, #0f172a)',
+                    }}
+                  />
+                  <button
+                    type="button"
+                    disabled={ptrModal.hidePtr}
+                    onClick={() => setPtrModal((prev) => ({ ...prev, hiddenPtrCompanies: [] }))}
+                    className="btn btn-outline"
+                    style={{ padding: '6px 10px', fontSize: '0.76rem', fontWeight: '700' }}
+                  >
+                    Clear All
+                  </button>
+                </div>
+
+                {/* Scrollable Multi-select Checkbox List */}
+                <div style={{
+                  maxHeight: '190px',
+                  overflowY: 'auto',
+                  border: '1px solid var(--border-light, #e2e8f0)',
+                  borderRadius: '8px',
+                  backgroundColor: 'var(--bg-surface, #ffffff)',
+                  padding: '6px',
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(auto-fill, minmax(190px, 1fr))',
+                  gap: '4px',
+                }}>
+                  {allCompanies
+                    .filter((co) => !ptrModal.companySearch.trim() || co.toLowerCase().includes(ptrModal.companySearch.trim().toLowerCase()))
+                    .map((co) => {
+                      const isChecked = ptrModal.hiddenPtrCompanies.some((x) => x.toLowerCase() === co.toLowerCase());
+                      return (
+                        <label
+                          key={co}
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: '7px',
+                            padding: '6px 8px',
+                            borderRadius: '6px',
+                            cursor: ptrModal.hidePtr ? 'not-allowed' : 'pointer',
+                            fontSize: '0.8rem',
+                            fontWeight: isChecked ? '700' : '500',
+                            backgroundColor: isChecked ? 'rgba(245, 158, 11, 0.12)' : 'transparent',
+                            color: isChecked ? '#92400e' : 'var(--text-dark)',
+                          }}
+                        >
+                          <input
+                            type="checkbox"
+                            disabled={ptrModal.hidePtr}
+                            checked={isChecked}
+                            onChange={() => {
+                              setPtrModal((prev) => {
+                                const exists = prev.hiddenPtrCompanies.some((x) => x.toLowerCase() === co.toLowerCase());
+                                return {
+                                  ...prev,
+                                  hiddenPtrCompanies: exists
+                                    ? prev.hiddenPtrCompanies.filter((x) => x.toLowerCase() !== co.toLowerCase())
+                                    : [...prev.hiddenPtrCompanies, co],
+                                };
+                              });
+                            }}
+                          />
+                          <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{co}</span>
+                        </label>
+                      );
+                    })}
+                  {allCompanies.length === 0 && (
+                    <div style={{ gridColumn: '1 / -1', padding: '12px', textAlign: 'center', fontSize: '0.8rem', color: 'var(--text-light)' }}>
+                      No companies found in catalog.
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {/* Footer */}
+            <div style={{
+              padding: '14px 20px',
+              borderTop: '1px solid var(--border-light, #e2e8f0)',
+              display: 'flex',
+              justifyContent: 'flex-end',
+              gap: '10px',
+              backgroundColor: 'var(--bg-surface-alt, #f8fafc)',
+            }}>
+              <button
+                type="button"
+                disabled={actionLoading}
+                onClick={() => setPtrModal(null)}
+                className="btn btn-outline"
+                style={{ padding: '9px 16px', fontSize: '0.85rem', fontWeight: '700' }}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={actionLoading}
+                onClick={() => {
+                  if (ptrModal.mode === 'approve') {
+                    executeApprove(ptrModal.chemist, {
+                      hidePtr: ptrModal.hidePtr,
+                      hiddenPtrCompanies: ptrModal.hiddenPtrCompanies,
+                    });
+                  } else {
+                    executeUpdatePtrSettings();
+                  }
+                }}
+                className="btn"
+                style={{
+                  padding: '9px 18px',
+                  fontSize: '0.86rem',
+                  fontWeight: '800',
+                  backgroundColor: ptrModal.mode === 'approve' ? '#16a34a' : '#1d4ed8',
+                  color: '#ffffff',
+                  border: 'none',
+                  borderRadius: '8px',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                }}
+              >
+                <CheckCircle2 size={16} />
+                {actionLoading
+                  ? 'Saving...'
+                  : ptrModal.mode === 'approve'
+                  ? 'Confirm & Approve Chemist'
+                  : 'Save PTR Settings'}
+              </button>
             </div>
           </div>
         </div>,

@@ -90,8 +90,10 @@ export function buildWholesaleInvoiceHtml({
     const rate = Number(item.unitPrice || item.price) || 0;
     const gstRate = item.gstRate !== undefined ? Number(item.gstRate) : 12;
     const lineSub = Number(item.lineSubtotal || item.itemTotal) || (units * rate);
-    const lineGst = Number(item.lineGst) || Math.round((lineSub * gstRate / 100) * 100) / 100;
-    const lineTot = Number(item.lineTotal) || (lineSub + lineGst);
+    const isMrpMode = item.pricingMode === 'mrp' && Number(item.mrp) > 0;
+    const mrpGross = isMrpMode ? Math.round((units * Number(item.mrp)) * 100) / 100 : 0;
+    const lineGst = Number(item.lineGst) || (isMrpMode ? Math.round((mrpGross - lineSub) * 100) / 100 : Math.round((lineSub * gstRate / 100) * 100) / 100);
+    const lineTot = Number(item.lineTotal) || (isMrpMode ? mrpGross : (lineSub + lineGst));
     const bonus = Number(item.bonusUnits) || 0;
 
     return `
@@ -107,7 +109,7 @@ export function buildWholesaleInvoiceHtml({
         <td>${escapeHtml(item.packing || `${item.unitsPerBox || 10} Units/Box`)}</td>
         <td class="text-right">${boxes} Box<div class="muted">(${units} U)</div></td>
         <td class="text-right">${bonus > 0 ? `+${bonus}` : '-'}</td>
-        <td class="text-right">₹${rate.toFixed(2)}</td>
+        <td class="text-right">₹${rate.toFixed(2)}${isMrpMode ? `<div class="muted">MRP ₹${Number(item.mrp).toFixed(2)}</div>` : ''}</td>
         <td class="text-right">${gstRate}%</td>
         <td class="text-right">₹${lineSub.toFixed(2)}</td>
         <td class="text-right"><strong>₹${lineTot.toFixed(2)}</strong></td>

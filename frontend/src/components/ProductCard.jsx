@@ -8,7 +8,7 @@ import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { useCartStore } from '../store/useCartStore';
 import WatermarkedImage from './WatermarkedImage';
-import { cleanPharmaText, getEffectiveMrp, getEffectivePtr, getMarginPercent } from '../utils/pricing';
+import { cleanPharmaText, getEffectiveMrp, getEffectivePtr, getMarginPercent, canViewPtr } from '../utils/pricing';
 
 function getFormIcon(form) {
   const f = (form || '').toLowerCase();
@@ -50,7 +50,8 @@ function ProductCard({ product, addToCart }) {
     e.stopPropagation();
     const effectivePtr = getEffectivePtr(product);
     const effectiveMrp = getEffectiveMrp(product);
-    const priceText = isLoggedIn
+    const showPtr = isLoggedIn && canViewPtr(user, product);
+    const priceText = showPtr
       ? (effectivePtr > 0 ? `*PTR (Wholesale):* ₹${effectivePtr.toFixed(2)} / unit` : `*PTR (Wholesale):* Quote on Request`)
       : (effectiveMrp > 0 ? `*MRP:* ₹${effectiveMrp.toFixed(2)} / unit\n*Note:* Please share wholesale PTR quote` : `*Note:* Please share wholesale PTR quote`);
 
@@ -120,7 +121,8 @@ function ProductCard({ product, addToCart }) {
 
   const displayMrp = getEffectiveMrp(product);
   const displayPrice = getEffectivePtr(product);
-  const marginPercent = getMarginPercent(product);
+  const showPtr = isLoggedIn && canViewPtr(user, product);
+  const marginPercent = showPtr ? getMarginPercent(product) : 0;
   const hasMargin = marginPercent > 0;
 
   const candidateImage = (
@@ -460,7 +462,7 @@ function ProductCard({ product, addToCart }) {
             gap: '4px'
           }}
         >
-          {isLoggedIn ? (
+          {showPtr ? (
             <>
               {/* Logged-in Chemist View: MRP Strikethrough + Margin Tag */}
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '4px', flexWrap: 'wrap' }}>
@@ -536,39 +538,65 @@ function ProductCard({ product, addToCart }) {
                 </div>
               </div>
 
-              {/* Chemist PTR Rate Unlock Pill */}
+              {/* Chemist PTR Rate Unlock Pill (or MRP Billing indicator if logged in with restricted PTR) */}
               <div>
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    openAuth();
-                  }}
-                  style={{
-                    width: '100%',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: '4px',
-                    backgroundColor: '#eff6ff',
-                    border: '1px dashed #3b82f6',
-                    color: 'var(--primary-blue)',
-                    padding: '4px 6px',
-                    borderRadius: '6px',
-                    fontSize: '0.69rem',
-                    fontWeight: '700',
-                    cursor: 'pointer',
-                    transition: 'var(--transition-smooth)',
-                    whiteSpace: 'nowrap',
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis'
-                  }}
-                  title={t('products.loginPtrTitle', 'Login as verified chemist to view Wholesale PTR Rate')}
-                >
-                  <Lock size={11} color="var(--primary-blue)" style={{ flexShrink: 0 }} />
-                  <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t('products.loginForPtr', 'Login for PTR Rate')}</span>
-                </button>
+                {isLoggedIn ? (
+                  <div
+                    style={{
+                      width: '100%',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: '4px',
+                      backgroundColor: '#f8fafc',
+                      border: '1px solid #e2e8f0',
+                      color: '#64748b',
+                      padding: '4px 6px',
+                      borderRadius: '6px',
+                      fontSize: '0.68rem',
+                      fontWeight: '700',
+                      whiteSpace: 'nowrap',
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis'
+                    }}
+                    title="Billed at MRP (Inclusive of GST)"
+                  >
+                    <Lock size={11} color="#64748b" style={{ flexShrink: 0 }} />
+                    <span>MRP Billing (Incl. GST)</span>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      openAuth();
+                    }}
+                    style={{
+                      width: '100%',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: '4px',
+                      backgroundColor: '#eff6ff',
+                      border: '1px dashed #3b82f6',
+                      color: 'var(--primary-blue)',
+                      padding: '4px 6px',
+                      borderRadius: '6px',
+                      fontSize: '0.69rem',
+                      fontWeight: '700',
+                      cursor: 'pointer',
+                      transition: 'var(--transition-smooth)',
+                      whiteSpace: 'nowrap',
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis'
+                    }}
+                    title={t('products.loginPtrTitle', 'Login as verified chemist to view Wholesale PTR Rate')}
+                  >
+                    <Lock size={11} color="var(--primary-blue)" style={{ flexShrink: 0 }} />
+                    <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t('products.loginForPtr', 'Login for PTR Rate')}</span>
+                  </button>
+                )}
               </div>
             </>
           )}

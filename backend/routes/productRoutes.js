@@ -14,6 +14,7 @@ const cloudinary = require('../config/cloudinary');
 const { protect, optionalProtect, adminOnly, superAdminOnly, checkPermission } = require('../middleware/authMiddleware');
 const { logAuditEvent } = require('../utils/auditLogger');
 const { sanitizeProduct, cleanStringField, isNiyanshManufacturer } = require('../utils/productSanitizer');
+const { applyPtrVisibilityToProduct } = require('../utils/ptrVisibility');
 const { sanitizeMedicalText, normalizeVariantsList } = require('../utils/aiProductAnalyzer');
 
 function sanitizeValidatedAiProductFields(body = {}, reqUser = null, existingProduct = null) {
@@ -555,7 +556,7 @@ router.post('/upload', protect, adminOnly, (req, res) => {
 // @desc    Get all public products with filtering, search, sorting and pagination
 // @route   GET /api/products
 // @access  Public
-router.get('/', async (req, res) => {
+router.get('/', optionalProtect, async (req, res) => {
   try {
     const {
       search,
@@ -744,7 +745,7 @@ router.get('/', async (req, res) => {
       Product.countDocuments({ ...query, featured: true })
     ]);
 
-    const products = rawProducts.map((p) => sanitizeProduct(p));
+    const products = rawProducts.map((p) => applyPtrVisibilityToProduct(sanitizeProduct(p), req.user));
 
     res.json({
       success: true,
@@ -1421,8 +1422,8 @@ router.get('/:id', optionalProtect, async (req, res) => {
 
     res.json({
       success: true,
-      product: sanitizeProduct(product),
-      related: relatedRaw.map((r) => sanitizeProduct(r)),
+      product: applyPtrVisibilityToProduct(sanitizeProduct(product), req.user),
+      related: relatedRaw.map((r) => applyPtrVisibilityToProduct(sanitizeProduct(r), req.user)),
     });
   } catch (error) {
     console.error('Get product by ID error:', error);

@@ -14,7 +14,7 @@ import {
   Thermometer, Layers, Sparkles
 } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
-import { cleanPharmaText, getEffectiveMrp, getEffectivePtr, getMarginPercent } from '../utils/pricing';
+import { cleanPharmaText, getEffectiveMrp, getEffectivePtr, getMarginPercent, canViewPtr } from '../utils/pricing';
 import { EnterpriseReveal, ScrollStickyRail, ScrollProgressBar } from '../components/EnterpriseMotion';
 import usePageSeo from '../hooks/usePageSeo';
 
@@ -178,9 +178,10 @@ function ProductDetail({ addToCart }) {
     );
   }
 
+  const showPtr = isLoggedIn && canViewPtr(user, product);
   const unitPrice = getEffectivePtr(product);
   const unitMrp = getEffectiveMrp(product);
-  const marginPercent = getMarginPercent(product);
+  const marginPercent = showPtr ? getMarginPercent(product) : 0;
   const hasMargin = marginPercent > 0;
   const unitSavings = hasMargin ? (unitMrp - unitPrice) : 0;
   const totalOrderValue = unitPrice * (Number(quantity) || 1);
@@ -188,7 +189,7 @@ function ProductDetail({ addToCart }) {
   const totalChemistProfit = unitSavings * (Number(quantity) || 1);
 
   const handleWhatsAppOrder = () => {
-    const rateLine = isLoggedIn
+    const rateLine = showPtr
       ? `*Est. Rate (PTR):* ₹${unitPrice.toFixed(2)} / unit\n*Est. Total Value:* ₹${totalOrderValue.toFixed(2)}`
       : `*MRP (Retail):* ₹${unitMrp.toFixed(2)} / unit\n*Rate Request:* Please share wholesale PTR quote`;
 
@@ -568,7 +569,7 @@ function ProductDetail({ addToCart }) {
               {/* Price & Stock Header */}
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '12px' }}>
                 <div>
-                  {isLoggedIn ? (
+                  {showPtr ? (
                     <>
                       {hasMargin && (
                         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px', flexWrap: 'wrap' }}>
@@ -748,7 +749,7 @@ function ProductDetail({ addToCart }) {
                     fontSize: '0.85rem',
                     gap: '8px'
                   }}>
-                    {isLoggedIn ? (
+                    {showPtr ? (
                       <>
                         <div>
                           <span>{t('productDetail.totalCartValue', 'Total Cart Value (PTR):')} </span>
@@ -770,13 +771,19 @@ function ProductDetail({ addToCart }) {
                             {formatCurrency(totalRetailValue)}
                           </strong>
                         </div>
-                        <button
-                          type="button"
-                          onClick={openAuth}
-                          style={{ background: 'none', border: 'none', color: '#0369a1', fontSize: '0.8rem', fontWeight: '700', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px' }}
-                        >
-                          <Lock size={12} /> {t('productDetail.loginToUnlock', 'Login to unlock wholesale PTR rates')}
-                        </button>
+                        {isLoggedIn ? (
+                          <span style={{ fontSize: '0.78rem', fontWeight: '700', color: '#475569' }}>
+                            Billed at MRP (Inclusive of GST)
+                          </span>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={openAuth}
+                            style={{ background: 'none', border: 'none', color: '#0369a1', fontSize: '0.8rem', fontWeight: '700', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px' }}
+                          >
+                            <Lock size={12} /> {t('productDetail.loginToUnlock', 'Login to unlock wholesale PTR rates')}
+                          </button>
+                        )}
                       </>
                     )}
                   </div>
@@ -1081,7 +1088,7 @@ function ProductDetail({ addToCart }) {
                 {product.name}
               </div>
               <div style={{ fontSize: '0.78rem', color: 'var(--text-medium)', display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap' }}>
-                {isLoggedIn ? (
+                {showPtr ? (
                   <span style={{ color: '#0f766e', fontWeight: '700' }}>PTR: ₹{unitPrice.toFixed(2)}</span>
                 ) : (
                   <span>MRP: ₹{unitMrp.toFixed(2)}</span>

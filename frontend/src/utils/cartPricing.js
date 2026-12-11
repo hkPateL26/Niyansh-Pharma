@@ -1,4 +1,4 @@
-import { cleanPharmaText, getEffectiveMrp, getEffectivePtr } from './pricing.js';
+import { cleanPharmaText, getEffectiveMrp, getEffectivePtr, getBillingLinePricing } from './pricing.js';
 import { formatWhatsAppINR } from './whatsappTemplates.js';
 
 export const FREE_DELIVERY_THRESHOLD = 10000;
@@ -34,18 +34,19 @@ export function computeCartSummary(cartItems = [], user = null) {
     const qty = Math.max(1, Number(item?.quantity) || 1);
     const unitsPerBox = item?.isBoxMode ? Math.max(1, Number(item?.unitsPerBox || p.unitsPerBox) || 10) : 1;
     const totalUnits = qty * unitsPerBox;
+    const billing = getBillingLinePricing(user, p, totalUnits);
     const effectivePtr = getEffectivePtr(p);
-    const mrp = getEffectiveMrp(p);
-    const unitPrice = user ? effectivePtr : mrp;
-    const gstRate = p.gstRate !== undefined && !isNaN(Number(p.gstRate)) ? Number(p.gstRate) : 12;
-    const lineSub = round2(unitPrice * totalUnits);
-    const lineGst = round2((lineSub * gstRate) / 100);
-    const lineTot = round2(lineSub + lineGst);
+    const mrp = billing.mrp;
+    const unitPrice = billing.unitPrice;
+    const gstRate = billing.gstRate;
+    const lineSub = billing.lineSubtotal;
+    const lineGst = billing.lineGst;
+    const lineTot = billing.lineTotal;
 
     const scheme = cleanPharmaText(p.scheme, '');
     const { bonusQty } = parseSchemeBonus(qty, scheme);
     const bonusUnits = bonusQty * unitsPerBox;
-    const bonusValue = round2(bonusUnits * effectivePtr);
+    const bonusValue = round2(bonusUnits * (billing.ptrVisible ? effectivePtr : mrp));
 
     const minMoq = Math.max(1, Number(p.minReorderQty) || 1);
     if (qty < minMoq) {
@@ -80,6 +81,8 @@ export function computeCartSummary(cartItems = [], user = null) {
       totalUnits,
       unitPrice,
       mrp,
+      pricingMode: billing.pricingMode,
+      ptrVisible: billing.ptrVisible,
       gstRate,
       lineSubtotal: lineSub,
       lineGst,
@@ -126,7 +129,8 @@ export function buildWhatsAppCartMessage(summary, { storeName, phone, orderNumbe
   const lines = items
     .map((it, idx) => {
       const bonusStr = it.bonusUnits > 0 ? ` • 🎁 *+${it.bonusUnits} Free*` : '';
-      return `${idx + 1}. *${it.productName}* _(${it.company || 'Niyansh Pharma'})_\n   ▸ Qty: ${it.boxes} Box • PTR: ${formatWhatsAppINR(it.unitPrice)}${bonusStr}\n   ▸ Line Total: *${formatWhatsAppINR(it.lineSubtotal)}*`;
+      const rateTag = it.pricingMode === 'mrp' ? `MRP: ${formatWhatsAppINR(it.mrp)}` : `PTR: ${formatWhatsAppINR(it.unitPrice)}`;
+      return `${idx + 1}. *${it.productName}* _(${it.company || 'Niyansh Pharma'})_\n   ▸ Qty: ${it.boxes} Box • ${rateTag}${bonusStr}\n   ▸ Line Total: *${formatWhatsAppINR(it.lineSubtotal)}*`;
     })
     .join('\n');
 

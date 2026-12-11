@@ -1141,7 +1141,9 @@ export default function Checkout({ cartItems = [], updateQuantity, removeFromCar
                       {line.productName}
                     </div>
                     <div style={{ fontSize: '0.72rem', color: 'var(--text-light)' }}>
-                      PTR {formatINR(line.unitPrice)} × {line.isBoxMode ? `${line.boxes} Box (${line.totalUnits} U)` : line.boxes} • GST {line.gstRate}%
+                      {line.pricingMode === 'mrp'
+                        ? `MRP ${formatINR(line.mrp)} (Incl. GST)`
+                        : `PTR ${formatINR(line.unitPrice)}`} × {line.isBoxMode ? `${line.boxes} Box (${line.totalUnits} U)` : line.boxes} • GST {line.gstRate}%
                     </div>
                     {line.scheme && (
                       <div style={{ fontSize: '0.7rem', color: line.bonusUnits > 0 ? '#15803d' : '#c2410c', fontWeight: '700', display: 'inline-flex', alignItems: 'center', gap: '3px', marginTop: '2px' }}>
@@ -1179,7 +1181,7 @@ export default function Checkout({ cartItems = [], updateQuantity, removeFromCar
                     </div>
                   </div>
                   <div style={{ textAlign: 'right', fontWeight: '800', fontSize: '0.86rem', color: 'var(--text-dark)' }} className="tabular-nums">
-                    {formatINR(line.lineSubtotal)}
+                    {formatINR(line.pricingMode === 'mrp' ? line.lineTotal : line.lineSubtotal)}
                   </div>
                 </div>
               ))}
@@ -1188,7 +1190,7 @@ export default function Checkout({ cartItems = [], updateQuantity, removeFromCar
             {/* Financial Totals */}
             <div style={{ backgroundColor: 'var(--bg-surface-alt)', borderRadius: '10px', padding: '12px 14px', display: 'flex', flexDirection: 'column', gap: '6px', marginBottom: '14px', border: '1px solid var(--border-light)' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.82rem', color: 'var(--text-medium)' }}>
-                <span>Taxable PTR Subtotal</span>
+                <span>{summary.lineItems.some((l) => l.pricingMode === 'mrp') ? 'Taxable Subtotal' : 'Taxable PTR Subtotal'}</span>
                 <strong className="tabular-nums">{formatINR(summary.taxableSubtotal)}</strong>
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8rem', color: 'var(--text-light)' }}>

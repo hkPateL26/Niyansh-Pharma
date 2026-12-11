@@ -5,7 +5,9 @@ const isValidObjectId = (id) => typeof id === 'string' && /^[a-fA-F0-9]{24}$/.te
 const Order = require('../models/Order');
 const Ledger = require('../models/Ledger');
 const User = require('../models/User');
+const Product = require('../models/Product');
 const { protect, optionalProtect, adminOnly, checkPermission } = require('../middleware/authMiddleware');
+const { computeOrderLinePricing } = require('../utils/ptrVisibility');
 const { logAuditEvent } = require('../utils/auditLogger');
 const { dispatchEmail, dispatchUserAndAdminEmails } = require('../utils/emailService');
 const { buildOrderCreatedEmails, buildOrderDispatchTrackingEmail } = require('../utils/emailTemplates');
@@ -273,6 +275,15 @@ router.post('/', optionalProtect, async (req, res) => {
       return res.status(400).json({ message: 'Order must contain at least one item' });
     }
 
+    // Batch-fetch products so server enforces PTR vs MRP billing rules
+    const productIds = items
+      .map((it) => it.product)
+      .filter((id) => isValidObjectId(id));
+    const dbProducts = productIds.length
+      ? await Product.find({ _id: { $in: [...new Set(productIds)] } }).lean()
+      : [];
+    const productMap = new Map(dbProducts.map((p) => [String(p._id), p]));
+
     // Process and calculate items
     let calculatedSubTotal = 0;
     let calculatedGstAmount = 0;
@@ -281,38 +292,31 @@ router.post('/', optionalProtect, async (req, res) => {
       const boxes = Math.max(1, parseInt(item.boxes, 10) || 1);
       const unitsPerBox = Math.max(1, parseInt(item.unitsPerBox, 10) || 10);
       const totalUnits = item.totalUnits ? parseInt(item.totalUnits, 10) : boxes * unitsPerBox;
-      const unitPrice = parseFloat(item.unitPrice) || 0;
-      const gstRate = item.gstRate !== undefined ? parseFloat(item.gstRate) : 12;
+      const dbProduct = isValidObjectId(item.product) ? productMap.get(String(item.product)) : null;
 
-      // itemTotal can be supplied or computed as totalUnits * unitPrice (or boxes * unitPrice if unitPrice is per box)
-      let itemTotal = 0;
-      if (item.itemTotal !== undefined && !isNaN(parseFloat(item.itemTotal))) {
-        itemTotal = parseFloat(item.itemTotal);
-      } else {
-        itemTotal = Math.round(totalUnits * unitPrice * 100) / 100;
-      }
+      const pricing = computeOrderLinePricing(dbProduct, req.user, boxes, unitsPerBox, totalUnits, item);
 
-      const itemGst = Math.round(((itemTotal * gstRate) / 100) * 100) / 100;
-
-      calculatedSubTotal += itemTotal;
-      calculatedGstAmount += itemGst;
+      calculatedSubTotal += pricing.itemTotal;
+      calculatedGstAmount += pricing.itemGst;
 
       return {
         product: isValidObjectId(item.product) ? item.product : null,
-        productName: item.productName || 'Pharma Product',
-        company: item.company || 'DAXIA',
-        form: item.form || 'Tablet',
-        packing: item.packing || '',
-        composition: item.composition || '',
-        hsnCode: item.hsnCode || '3004',
-        scheme: item.scheme || '',
+        productName: item.productName || dbProduct?.name || 'Pharma Product',
+        company: item.company || dbProduct?.company || 'DAXIA',
+        form: item.form || dbProduct?.form || 'Tablet',
+        packing: item.packing || dbProduct?.packing || '',
+        composition: item.composition || dbProduct?.composition || '',
+        hsnCode: item.hsnCode || dbProduct?.hsnCode || '3004',
+        scheme: item.scheme || dbProduct?.scheme || '',
         bonusUnits: Math.max(0, parseInt(item.bonusUnits, 10) || 0),
         boxes,
         unitsPerBox,
         totalUnits,
-        unitPrice,
-        gstRate,
-        itemTotal,
+        unitPrice: pricing.unitPrice,
+        mrp: pricing.mrp,
+        pricingMode: pricing.pricingMode,
+        gstRate: pricing.gstRate,
+        itemTotal: pricing.itemTotal,
       };
     });
 
