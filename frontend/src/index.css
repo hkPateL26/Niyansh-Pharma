@@ -5873,38 +5873,57 @@ body:has(.admin-container) .floating-b2b-widget {
   border-color: var(--pharma-teal, #0f766e) !important;
 }
 
-/* 4. Bi-Directional Continuous Infinite Pharma Brand Streaming */
+/* 4. Tri-Row Staggered Slow-Flow Pharma Brand Showcase */
+.brands-marquee-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 0;
+}
+
 .brands-marquee-container {
   overflow: hidden;
   position: relative;
   width: 100%;
   max-width: 100vw;
   contain: paint;
-  padding: 8px 0;
-  mask-image: linear-gradient(to right, transparent 0%, black 10%, black 90%, transparent 100%);
-  -webkit-mask-image: linear-gradient(to right, transparent 0%, black 10%, black 90%, transparent 100%);
+  padding: 14px 0;
+  mask-image: linear-gradient(to right, transparent 0%, black 13%, black 87%, transparent 100%);
+  -webkit-mask-image: linear-gradient(to right, transparent 0%, black 13%, black 87%, transparent 100%);
 }
 
 .brands-marquee-track {
   display: flex;
-  gap: 14px;
+  gap: 22px;
   width: max-content;
-  animation: marqueeContinuousLeft 85s linear infinite;
+  animation: marqueeContinuousLeft 120s linear infinite;
   will-change: transform;
 }
 
 .brands-marquee-track-reverse {
   display: flex;
-  gap: 14px;
+  gap: 22px;
   width: max-content;
-  animation: marqueeContinuousRight 92s linear infinite;
+  animation: marqueeContinuousRight 136s linear infinite;
+  animation-delay: -14s;
+  will-change: transform;
+}
+
+.brands-marquee-track-slow {
+  display: flex;
+  gap: 22px;
+  width: max-content;
+  animation: marqueeContinuousLeft 128s linear infinite;
+  animation-delay: -28s;
   will-change: transform;
 }
 
 .brands-marquee-track:hover,
 .brands-marquee-track-reverse:hover,
+.brands-marquee-track-slow:hover,
 .brands-marquee-track:active,
-.brands-marquee-track-reverse:active {
+.brands-marquee-track-reverse:active,
+.brands-marquee-track-slow:active {
   animation-play-state: paused;
 }
 
@@ -5923,6 +5942,144 @@ body:has(.admin-container) .floating-b2b-widget {
   }
   100% {
     transform: translate3d(0, 0, 0);
+  }
+}
+
+/* Elevated White Showcase Brand Card (Home Marquee) */
+.brand-showcase-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 220px;
+  height: 114px;
+  padding: 14px 18px;
+  background: #ffffff;
+  border: 1px solid rgba(15, 23, 42, 0.055);
+  border-radius: 14px;
+  box-shadow: 0 8px 26px rgba(15, 23, 42, 0.055), 0 1px 3px rgba(15, 23, 42, 0.04);
+  text-decoration: none;
+  color: var(--text-dark, #0f172a);
+  flex-shrink: 0;
+  cursor: pointer;
+  user-select: none;
+  transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1),
+              box-shadow 0.25s cubic-bezier(0.22, 1, 0.36, 1),
+              border-color 0.25s ease;
+}
+
+.brand-showcase-card:hover {
+  transform: translateY(-3px);
+  border-color: rgba(15, 118, 110, 0.28);
+  box-shadow: 0 14px 34px rgba(12, 61, 108, 0.1), 0 2px 6px rgba(15, 23, 42, 0.05);
+}
+
+.brand-showcase-logo-wrap {
+  width: 100%;
+  height: 46px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.brand-showcase-logo {
+  max-width: 132px;
+  max-height: 44px;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  display: block;
+  transition: transform 0.25s ease;
+}
+
+.brand-showcase-card:hover .brand-showcase-logo {
+  transform: scale(1.04);
+}
+
+.brand-showcase-fallback {
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  background: rgba(12, 61, 108, 0.07);
+  color: var(--primary-blue, #0c3d6c);
+  align-items: center;
+  justify-content: center;
+}
+
+.brand-showcase-name {
+  font-size: 0.84rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--text-dark, #0f172a);
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+  line-height: 1.25;
+}
+
+[data-theme="dark"] .brand-showcase-card {
+  background: #111c2e;
+  border-color: rgba(148, 163, 184, 0.14);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.38);
+}
+
+[data-theme="dark"] .brand-showcase-card:hover {
+  background: #16243a;
+  border-color: rgba(45, 212, 191, 0.35);
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.5);
+}
+
+[data-theme="dark"] .brand-showcase-logo-wrap {
+  background: rgba(255, 255, 255, 0.94);
+  border-radius: 8px;
+  padding: 4px 10px;
+}
+
+[data-theme="dark"] .brand-showcase-fallback {
+  background: rgba(45, 212, 191, 0.14);
+  color: #2dd4bf;
+}
+
+[data-theme="dark"] .brand-showcase-name {
+  color: #e2e8f0;
+}
+
+@media (max-width: 768px) {
+  .brands-marquee-container {
+    padding: 10px 0;
+    mask-image: linear-gradient(to right, transparent 0%, black 8%, black 92%, transparent 100%);
+    -webkit-mask-image: linear-gradient(to right, transparent 0%, black 8%, black 92%, transparent 100%);
+  }
+
+  .brands-marquee-track,
+  .brands-marquee-track-reverse,
+  .brands-marquee-track-slow {
+    gap: 14px;
+  }
+
+  .brand-showcase-card {
+    width: 168px;
+    height: 92px;
+    padding: 10px 12px;
+    gap: 7px;
+    border-radius: 12px;
+  }
+
+  .brand-showcase-logo-wrap {
+    height: 36px;
+  }
+
+  .brand-showcase-logo {
+    max-width: 104px;
+    max-height: 34px;
+  }
+
+  .brand-showcase-name {
+    font-size: 0.76rem;
   }
 }
 

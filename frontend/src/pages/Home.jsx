@@ -124,7 +124,7 @@ function Home({ addToCart }) {
 
         const marqueeWrap = homeRootRef.current.querySelector('.brands-marquee-wrap');
         const marqueeTracks = Array.from(
-          homeRootRef.current.querySelectorAll('.brands-marquee-track, .brands-marquee-track-reverse')
+          homeRootRef.current.querySelectorAll('.brands-marquee-track, .brands-marquee-track-reverse, .brands-marquee-track-slow')
         );
         if (marqueeWrap && marqueeTracks.length > 0) {
           const rateProxy = { rate: 1 };
@@ -417,33 +417,41 @@ function Home({ addToCart }) {
     }
   });
 
-  // Dual counter-flow marquee streams (curated & optimized for locked 60 FPS performance)
-  const { track1Stream, track2Stream } = useMemo(() => {
+  // Tri-row staggered slow marquee streams (elevated showcase cards)
+  const { track1Stream, track2Stream, track3Stream } = useMemo(() => {
     const premierTrack1 = [
       'Cipla', 'Sun Pharma', 'Biochem', 'Zydus Cadila', 'Daxia Healthcare',
-      'Abbott', 'Alkem Laboratories', 'Dr. Reddy\'s', 'Lupin', 'Mankind Pharma',
-      'Torrent Pharmaceuticals', 'Glenmark', 'Ajanta Pharma', 'Macleods'
+      'Abbott', 'Alkem Laboratories', 'Dr. Reddy\'s', 'Lupin', 'Mankind Pharma'
     ];
 
     const premierTrack2 = [
+      'Torrent Pharmaceuticals', 'Glenmark', 'Ajanta Pharma', 'Macleods',
       'Troikaa Pharmaceuticals', 'Intas Pharmaceuticals', 'Ipca Laboratories',
-      'Leeford Healthcare', 'Aristo Pharmaceuticals', 'Healing Pharma',
-      'FDC Limited', 'Cadila Pharmaceuticals', 'AstraZeneca', 'Sanofi India',
-      'Dr. Morepen', 'Pfizer', 'Akumentis Healthcare', 'Amanta Healthcare'
+      'Leeford Healthcare', 'Aristo Pharmaceuticals', 'Healing Pharma'
     ];
 
+    const premierTrack3 = [
+      'FDC Limited', 'Cadila Pharmaceuticals', 'AstraZeneca', 'Sanofi India',
+      'Dr. Morepen', 'Pfizer', 'Akumentis Healthcare', 'Amanta Healthcare',
+      'Alembic Pharmaceuticals', 'Blue Cross Laboratories'
+    ];
+
+    const used = new Set([...premierTrack1, ...premierTrack2, ...premierTrack3]);
+
     // Combine premier list with any additional verified corporate companies from database
-    const extraCompanies = (brandsList || []).filter(c => 
-      !premierTrack1.includes(c) && !premierTrack2.includes(c) &&
+    const extraCompanies = (brandsList || []).filter(c =>
+      !used.has(c) &&
       !/\b(clip|shampoo|freight|rotacaps?|forte|pudina|drops?|cream|gel|soap|tab|tablets?|cap|capsules?|inj|injection|dus\.pow|support|watch|bandage|dressing)\b/i.test(c)
     );
 
-    const fullTrack1 = [...premierTrack1, ...extraCompanies.filter((_, i) => i % 2 === 0).slice(0, 4)];
-    const fullTrack2 = [...premierTrack2, ...extraCompanies.filter((_, i) => i % 2 === 1).slice(0, 4)];
+    const fullTrack1 = [...premierTrack1, ...extraCompanies.filter((_, i) => i % 3 === 0).slice(0, 3)];
+    const fullTrack2 = [...premierTrack2, ...extraCompanies.filter((_, i) => i % 3 === 1).slice(0, 3)];
+    const fullTrack3 = [...premierTrack3, ...extraCompanies.filter((_, i) => i % 3 === 2).slice(0, 3)];
 
     return {
-      track1Stream: [...fullTrack1, ...fullTrack1], // Loop twice for continuous infinite marquee
-      track2Stream: [...fullTrack2, ...fullTrack2]
+      track1Stream: [...fullTrack1, ...fullTrack1],
+      track2Stream: [...fullTrack2, ...fullTrack2],
+      track3Stream: [...fullTrack3, ...fullTrack3]
     };
   }, [brandsList]);
 
@@ -1148,77 +1156,52 @@ function Home({ addToCart }) {
             <p className="section-subtitle">{t('about.brandNetworkSubtitle', 'Authorised distribution partner for India’s most trusted pharmaceutical manufacturers.')}</p>
           </EnterpriseReveal>
 
-          {/* Dual Counter-Flow Animated Marquees */}
+          {/* Tri-Row Staggered Slow-Flow Elevated Brand Cards */}
           <div className="brands-marquee-wrap">
-            {/* Track 1: Streaming Left */}
-            <div className="brands-marquee-container">
-              <div className="brands-marquee-track">
-                {track1Stream.map((brand, i) => {
-                  const brandLogo = resolveVerifiedBrandLogo(brand, companyLogoMap);
-                  return (
-                    <Link
-                      key={`t1-${i}`}
-                      to={`/products?brand=${encodeURIComponent(brand)}`}
-                      title={t('hero.browseBrandTitle', { brand })}
-                      className="brand-pill-card"
-                    >
-                      <span
-                        className="brand-pill-emblem"
-                        style={brandLogo ? { backgroundColor: '#ffffff', padding: '2px', overflow: 'hidden' } : undefined}
+            {[
+              { key: 't1', stream: track1Stream, trackClass: 'brands-marquee-track' },
+              { key: 't2', stream: track2Stream, trackClass: 'brands-marquee-track-reverse' },
+              { key: 't3', stream: track3Stream, trackClass: 'brands-marquee-track-slow' }
+            ].map(({ key, stream, trackClass }) => (
+              <div key={key} className="brands-marquee-container">
+                <div className={trackClass}>
+                  {stream.map((brand, i) => {
+                    const brandLogo = resolveVerifiedBrandLogo(brand, companyLogoMap);
+                    return (
+                      <Link
+                        key={`${key}-${i}`}
+                        to={`/products?brand=${encodeURIComponent(brand)}`}
+                        title={t('hero.browseBrandTitle', { brand })}
+                        className="brand-showcase-card"
                       >
-                        {brandLogo ? (
-                          <img
-                            src={brandLogo}
-                            alt={brand}
-                            loading="lazy"
-                            style={{ width: '100%', height: '100%', objectFit: 'contain' }}
-                            onError={(e) => { e.currentTarget.style.display = 'none'; }}
-                          />
-                        ) : (
-                          <Building2 size={13} />
-                        )}
-                      </span>
-                      <span>{brand}</span>
-                    </Link>
-                  );
-                })}
+                        <div className="brand-showcase-logo-wrap">
+                          {brandLogo ? (
+                            <img
+                              src={brandLogo}
+                              alt={brand}
+                              loading="lazy"
+                              className="brand-showcase-logo"
+                              onError={(e) => {
+                                e.currentTarget.style.display = 'none';
+                                const fallback = e.currentTarget.nextElementSibling;
+                                if (fallback) fallback.style.display = 'flex';
+                              }}
+                            />
+                          ) : null}
+                          <span
+                            className="brand-showcase-fallback"
+                            style={{ display: brandLogo ? 'none' : 'flex' }}
+                          >
+                            <Building2 size={24} />
+                          </span>
+                        </div>
+                        <span className="brand-showcase-name">{brand}</span>
+                      </Link>
+                    );
+                  })}
+                </div>
               </div>
-            </div>
-
-            {/* Track 2: Streaming Right in Counter-Flow Direction */}
-            <div className="brands-marquee-container">
-              <div className="brands-marquee-track-reverse">
-                {track2Stream.map((brand, i) => {
-                  const brandLogo = resolveVerifiedBrandLogo(brand, companyLogoMap);
-                  return (
-                    <Link
-                      key={`t2-${i}`}
-                      to={`/products?brand=${encodeURIComponent(brand)}`}
-                      title={t('hero.browseBrandTitle', { brand })}
-                      className="brand-pill-card"
-                    >
-                      <span
-                        className="brand-pill-emblem"
-                        style={brandLogo ? { backgroundColor: '#ffffff', padding: '2px', overflow: 'hidden' } : undefined}
-                      >
-                        {brandLogo ? (
-                          <img
-                            src={brandLogo}
-                            alt={brand}
-                            loading="lazy"
-                            style={{ width: '100%', height: '100%', objectFit: 'contain' }}
-                            onError={(e) => { e.currentTarget.style.display = 'none'; }}
-                          />
-                        ) : (
-                          <Building2 size={13} />
-                        )}
-                      </span>
-                      <span>{brand}</span>
-                    </Link>
-                  );
-                })}
-              </div>
-            </div>
+            ))}
           </div>
 
         </div>
