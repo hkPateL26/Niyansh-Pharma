@@ -339,26 +339,38 @@ export default function AdminChemistApprovals({ token, showNotification, onChemi
           fetch('/api/companies?admin=true&limit=500').then((r) => r.json()).catch(() => ({})),
           fetch('/api/products/meta/filters').then((r) => r.json()).catch(() => ({})),
         ]);
-        const names = new Set();
+        const companyMap = new Map();
+        const addUniqueCompany = (rawName) => {
+          const clean = String(rawName || '').replace(/\s+/g, ' ').trim();
+          if (!clean) return;
+          const key = clean.toLowerCase();
+          const existing = companyMap.get(key);
+          // Prefer mixed/title-case over ALL CAPS or all-lowercase
+          if (!existing || (existing === existing.toUpperCase() && clean !== clean.toUpperCase())) {
+            companyMap.set(key, clean);
+          }
+        };
         if (Array.isArray(compRes?.companies)) {
-          compRes.companies.forEach((co) => {
-            if (co?.name && String(co.name).trim()) names.add(String(co.name).trim());
-          });
+          compRes.companies.forEach((co) => addUniqueCompany(co?.name));
         }
         if (Array.isArray(filterRes?.companies)) {
-          filterRes.companies.forEach((name) => {
-            if (name && String(name).trim()) names.add(String(name).trim());
-          });
+          filterRes.companies.forEach((name) => addUniqueCompany(name));
         }
-        setAllCompanies(Array.from(names).sort((a, b) => a.localeCompare(b)));
+        setAllCompanies(Array.from(companyMap.values()).sort((a, b) => a.localeCompare(b)));
       } catch (_) {}
     })();
   }, [token]);
 
   const openPtrModal = (chemist, mode = 'approve') => {
-    const existingHidden = Array.isArray(chemist?.hiddenPtrCompanies)
-      ? chemist.hiddenPtrCompanies.map((s) => String(s).trim()).filter(Boolean)
-      : [];
+    const rawHidden = Array.isArray(chemist?.hiddenPtrCompanies) ? chemist.hiddenPtrCompanies : [];
+    const hiddenMap = new Map();
+    rawHidden.forEach((s) => {
+      const clean = String(s || '').replace(/\s+/g, ' ').trim();
+      if (clean && !hiddenMap.has(clean.toLowerCase())) {
+        hiddenMap.set(clean.toLowerCase(), clean);
+      }
+    });
+    const existingHidden = Array.from(hiddenMap.values());
     setPtrModal({
       chemist,
       mode,
@@ -1813,6 +1825,9 @@ export default function AdminChemistApprovals({ token, showNotification, onChemi
           onClick={() => !actionLoading && setPtrModal(null)}
         >
           <div
+            role="dialog"
+            aria-modal="true"
+            className="np-modal-shell"
             style={{
               backgroundColor: 'var(--bg-surface, #ffffff)',
               color: 'var(--text-dark, #0f172a)',
@@ -1860,7 +1875,7 @@ export default function AdminChemistApprovals({ token, showNotification, onChemi
             </div>
 
             {/* Body */}
-            <div style={{ padding: '18px 20px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '16px' }}>
+            <div style={{ padding: '18px 20px', overflowY: 'auto', overscrollBehavior: 'contain', display: 'flex', flexDirection: 'column', gap: '16px' }}>
               {/* 1. Global PTR Visibility Option */}
               <div style={{
                 padding: '14px',
@@ -1947,9 +1962,21 @@ export default function AdminChemistApprovals({ token, showNotification, onChemi
                   </span>
                 </div>
 
-                {/* Selected Company Chips */}
+                {/* Selected Company Chips (Scrollable so modal doesn't grow tall) */}
                 {ptrModal.hiddenPtrCompanies.length > 0 && (
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginBottom: '10px' }}>
+                  <div
+                    style={{
+                      display: 'flex',
+                      flexWrap: 'wrap',
+                      alignContent: 'flex-start',
+                      gap: '6px',
+                      marginBottom: '10px',
+                      maxHeight: '84px',
+                      overflowY: 'auto',
+                      overscrollBehavior: 'contain',
+                      padding: '4px 2px',
+                    }}
+                  >
                     {ptrModal.hiddenPtrCompanies.map((comp) => (
                       <span
                         key={comp}
@@ -1973,7 +2000,7 @@ export default function AdminChemistApprovals({ token, showNotification, onChemi
                           onClick={() =>
                             setPtrModal((prev) => ({
                               ...prev,
-                              hiddenPtrCompanies: prev.hiddenPtrCompanies.filter((x) => x !== comp),
+                              hiddenPtrCompanies: prev.hiddenPtrCompanies.filter((x) => x.toLowerCase() !== comp.toLowerCase()),
                             }))
                           }
                           style={{ background: 'none', border: 'none', color: '#b45309', cursor: 'pointer', padding: 0, display: 'flex', alignItems: 'center' }}
@@ -2017,8 +2044,9 @@ export default function AdminChemistApprovals({ token, showNotification, onChemi
 
                 {/* Scrollable Multi-select Checkbox List */}
                 <div style={{
-                  maxHeight: '190px',
+                  maxHeight: '200px',
                   overflowY: 'auto',
+                  overscrollBehavior: 'contain',
                   border: '1px solid var(--border-light, #e2e8f0)',
                   borderRadius: '8px',
                   backgroundColor: 'var(--bg-surface, #ffffff)',
