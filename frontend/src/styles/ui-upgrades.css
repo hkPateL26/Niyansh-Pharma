@@ -1669,8 +1669,7 @@ body.dark-theme.standalone-pwa .np-ios-statusbar-cap {
   .admin-main-scroll-pane,
   .retailer-dashboard-main,
   .quickorder-page-wrapper,
-  .printable-ledger,
-  main {
+  .printable-ledger {
     padding-bottom: 96px;
   }
 
