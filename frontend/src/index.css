@@ -5874,11 +5874,15 @@ body:has(.admin-container) .floating-b2b-widget {
 }
 
 /* 4. Tri-Row Staggered Slow-Flow Pharma Brand Showcase */
+.brands-network-section {
+  padding: 40px 0 18px 0;
+}
+
 .brands-marquee-wrap {
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  padding: 6px 0;
+  gap: 0;
+  padding: 0;
 }
 
 .brands-marquee-container {
@@ -6049,37 +6053,72 @@ body:has(.admin-container) .floating-b2b-widget {
 }
 
 @media (max-width: 768px) {
+  .brands-network-section {
+    padding: 26px 0 10px 0;
+  }
+
+  .brands-network-header {
+    margin-bottom: 12px !important;
+  }
+
   .brands-marquee-container {
-    padding: 10px 0;
-    mask-image: linear-gradient(to right, transparent 0%, black 8%, black 92%, transparent 100%);
-    -webkit-mask-image: linear-gradient(to right, transparent 0%, black 8%, black 92%, transparent 100%);
+    padding: 8px 0;
+    mask-image: linear-gradient(to right, transparent 0%, black 6%, black 94%, transparent 100%);
+    -webkit-mask-image: linear-gradient(to right, transparent 0%, black 6%, black 94%, transparent 100%);
   }
 
   .brands-marquee-track,
   .brands-marquee-track-reverse,
   .brands-marquee-track-slow {
-    gap: 14px;
+    gap: 12px;
   }
 
   .brand-showcase-card {
-    width: 168px;
-    height: 92px;
-    padding: 10px 12px;
-    gap: 7px;
+    width: 150px;
+    min-height: 88px;
+    height: auto;
+    padding: 10px 10px;
+    gap: 6px;
     border-radius: 12px;
   }
 
   .brand-showcase-logo-wrap {
-    height: 36px;
+    height: 34px;
   }
 
   .brand-showcase-logo {
-    max-width: 104px;
-    max-height: 34px;
+    max-width: 96px;
+    max-height: 32px;
+  }
+
+  .brand-showcase-fallback {
+    width: 34px;
+    height: 34px;
+    border-radius: 8px;
   }
 
   .brand-showcase-name {
-    font-size: 0.76rem;
+    font-size: 0.72rem;
+    line-height: 1.22;
+    white-space: normal;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    word-break: break-word;
+  }
+}
+
+@media (max-width: 480px) {
+  .brands-marquee-track,
+  .brands-marquee-track-reverse,
+  .brands-marquee-track-slow {
+    gap: 10px;
+  }
+
+  .brand-showcase-card {
+    width: 138px;
+    min-height: 84px;
+    padding: 9px 8px;
   }
 }
 

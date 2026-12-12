@@ -1144,66 +1144,65 @@ function Home({ addToCart }) {
         </div>
       </section>
 
-      {/* Brands We Deal In Section - Clean Dual-Track Directory */}
-      <section className="section" style={{ backgroundColor: 'var(--bg-surface)', overflow: 'hidden' }}>
+      {/* Brands We Deal In Section - Tri-Row Elevated Showcase */}
+      <section className="section brands-network-section" style={{ backgroundColor: 'var(--bg-surface)', overflow: 'hidden' }}>
         <div className="container">
-          <EnterpriseReveal style={{ textAlign: 'center', maxWidth: '760px', margin: '0 auto 24px auto' }}>
+          <EnterpriseReveal className="brands-network-header" style={{ textAlign: 'center', maxWidth: '760px', margin: '0 auto 20px auto' }}>
             <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', padding: '5px 14px', borderRadius: '6px', backgroundColor: 'var(--bg-surface-alt)', border: '1px solid var(--border-light)', color: 'var(--primary-blue)', fontSize: '0.78rem', fontWeight: '700', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '14px' }}>
               <Building2 size={14} color="var(--pharma-teal, #0f766e)" />
               <span>{t('about.brandNetworkBadge', 'Direct Manufacturer Network')} • <span className="tabular-nums">{liveCompaniesCount || 50}+</span> {t('about.brandsCountLabel', 'Partners')}</span>
             </div>
             <SplitWordReveal text={t('about.brandNetworkTitle', 'Our Brand Network')} className="section-title" />
-            <p className="section-subtitle">{t('about.brandNetworkSubtitle', 'Authorised distribution partner for India’s most trusted pharmaceutical manufacturers.')}</p>
+            <p className="section-subtitle" style={{ marginBottom: 0 }}>{t('about.brandNetworkSubtitle', 'Authorised distribution partner for India’s most trusted pharmaceutical manufacturers.')}</p>
           </EnterpriseReveal>
+        </div>
 
-          {/* Tri-Row Staggered Slow-Flow Elevated Brand Cards */}
-          <div className="brands-marquee-wrap">
-            {[
-              { key: 't1', stream: track1Stream, trackClass: 'brands-marquee-track' },
-              { key: 't2', stream: track2Stream, trackClass: 'brands-marquee-track-reverse' },
-              { key: 't3', stream: track3Stream, trackClass: 'brands-marquee-track-slow' }
-            ].map(({ key, stream, trackClass }) => (
-              <div key={key} className="brands-marquee-container">
-                <div className={trackClass}>
-                  {stream.map((brand, i) => {
-                    const brandLogo = resolveVerifiedBrandLogo(brand, companyLogoMap);
-                    return (
-                      <Link
-                        key={`${key}-${i}`}
-                        to={`/products?brand=${encodeURIComponent(brand)}`}
-                        title={t('hero.browseBrandTitle', { brand })}
-                        className="brand-showcase-card"
-                      >
-                        <div className="brand-showcase-logo-wrap">
-                          {brandLogo ? (
-                            <img
-                              src={brandLogo}
-                              alt={brand}
-                              loading="lazy"
-                              className="brand-showcase-logo"
-                              onError={(e) => {
-                                e.currentTarget.style.display = 'none';
-                                const fallback = e.currentTarget.nextElementSibling;
-                                if (fallback) fallback.style.display = 'flex';
-                              }}
-                            />
-                          ) : null}
-                          <span
-                            className="brand-showcase-fallback"
-                            style={{ display: brandLogo ? 'none' : 'flex' }}
-                          >
-                            <Building2 size={24} />
-                          </span>
-                        </div>
-                        <span className="brand-showcase-name">{brand}</span>
-                      </Link>
-                    );
-                  })}
-                </div>
+        {/* Tri-Row Staggered Slow-Flow Elevated Brand Cards (Full-Bleed) */}
+        <div className="brands-marquee-wrap">
+          {[
+            { key: 't1', stream: track1Stream, trackClass: 'brands-marquee-track' },
+            { key: 't2', stream: track2Stream, trackClass: 'brands-marquee-track-reverse' },
+            { key: 't3', stream: track3Stream, trackClass: 'brands-marquee-track-slow' }
+          ].map(({ key, stream, trackClass }) => (
+            <div key={key} className="brands-marquee-container">
+              <div className={trackClass}>
+                {stream.map((brand, i) => {
+                  const brandLogo = resolveVerifiedBrandLogo(brand, companyLogoMap);
+                  return (
+                    <Link
+                      key={`${key}-${i}`}
+                      to={`/products?brand=${encodeURIComponent(brand)}`}
+                      title={t('hero.browseBrandTitle', { brand })}
+                      className="brand-showcase-card"
+                    >
+                      <div className="brand-showcase-logo-wrap">
+                        {brandLogo ? (
+                          <img
+                            src={brandLogo}
+                            alt={brand}
+                            loading="lazy"
+                            className="brand-showcase-logo"
+                            onError={(e) => {
+                              e.currentTarget.style.display = 'none';
+                              const fallback = e.currentTarget.nextElementSibling;
+                              if (fallback) fallback.style.display = 'flex';
+                            }}
+                          />
+                        ) : null}
+                        <span
+                          className="brand-showcase-fallback"
+                          style={{ display: brandLogo ? 'none' : 'flex' }}
+                        >
+                          <Building2 size={24} />
+                        </span>
+                      </div>
+                      <span className="brand-showcase-name">{brand}</span>
+                    </Link>
+                  );
+                })}
               </div>
-            ))}
-          </div>
-
+            </div>
+          ))}
         </div>
       </section>
     </div>
