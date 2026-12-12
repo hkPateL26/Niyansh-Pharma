@@ -22,6 +22,7 @@ import { useLanguage } from '../context/LanguageContext';
 import AnimatedCounter from '../components/AnimatedCounter';
 import useScrollReveal from '../hooks/useScrollReveal';
 import usePageSeo from '../hooks/usePageSeo';
+import { resolveVerifiedBrandLogo } from '../utils/brandLogos';
 import {
   EnterpriseReveal,
   EnterpriseStaggerItem,
@@ -504,19 +505,35 @@ function About() {
           </p>
 
           <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: '12px', marginTop: '24px' }}>
-            {brandsList.slice(0, 36).map((b, i) => (
-              <Link 
-                key={i} 
-                to={`/products?brand=${encodeURIComponent(b)}`}
-                title={t('hero.browseBrandTitle', { brand: b })}
-                className="brand-pill-card"
-              >
-                <span className="brand-pill-emblem">
-                  <Building2 size={13} />
-                </span>
-                <span>{b}</span>
-              </Link>
-            ))}
+            {brandsList.slice(0, 36).map((b, i) => {
+              const brandLogo = resolveVerifiedBrandLogo(b);
+              return (
+                <Link
+                  key={i}
+                  to={`/products?brand=${encodeURIComponent(b)}`}
+                  title={t('hero.browseBrandTitle', { brand: b })}
+                  className="brand-pill-card"
+                >
+                  <span
+                    className="brand-pill-emblem"
+                    style={brandLogo ? { backgroundColor: '#ffffff', padding: '2px', overflow: 'hidden' } : undefined}
+                  >
+                    {brandLogo ? (
+                      <img
+                        src={brandLogo}
+                        alt={b}
+                        loading="lazy"
+                        style={{ width: '100%', height: '100%', objectFit: 'contain' }}
+                        onError={(e) => { e.currentTarget.style.display = 'none'; }}
+                      />
+                    ) : (
+                      <Building2 size={13} />
+                    )}
+                  </span>
+                  <span>{b}</span>
+                </Link>
+              );
+            })}
           </div>
 
           <div style={{ marginTop: '28px', textAlign: 'center' }}>

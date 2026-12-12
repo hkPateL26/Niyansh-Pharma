@@ -21,6 +21,7 @@ import { gsap, ScrollTrigger, ensureScrollTrigger, isReducedMotion } from '../ut
 import useScrollReveal from '../hooks/useScrollReveal';
 import usePageSeo from '../hooks/usePageSeo';
 import { useLiveSync, SYNC_EVENTS } from '../utils/liveSync';
+import { resolveVerifiedBrandLogo } from '../utils/brandLogos';
 import {
   getCachedBanners,
   setCachedBanners,
@@ -207,6 +208,7 @@ function Home({ addToCart }) {
           'Lupin', 'Macleods', 'Mankind', 'Sun Pharma', 'Torrent', 'Troikaa Pharmaceuticals', 'Zydus Cadila'
         ]
   );
+  const [companyLogoMap, setCompanyLogoMap] = useState({});
   const [categorySection, setCategorySection] = useState(
     initialHome?.categorySection && typeof initialHome.categorySection === 'object'
       ? initialHome.categorySection
@@ -340,9 +342,16 @@ function Home({ addToCart }) {
 
       // 3. From Registered Company Directory (Highest credibility)
       if (companiesRes.status === 'fulfilled' && companiesRes.value.success && Array.isArray(companiesRes.value.companies)) {
+        const nextLogos = {};
         companiesRes.value.companies.forEach(c => {
-          if (c && c.name) addBrand(c.name);
+          if (c && c.name) {
+            addBrand(c.name);
+            if (c.logoUrl && !c.logoUrl.includes('ui-avatars.com')) {
+              nextLogos[c.name.trim().toLowerCase()] = c.logoUrl;
+            }
+          }
         });
+        setCompanyLogoMap(prev => ({ ...prev, ...nextLogos }));
       }
 
       // 4. From Product Database Companies (Real Manufacturer Entities only)
@@ -1144,38 +1153,70 @@ function Home({ addToCart }) {
             {/* Track 1: Streaming Left */}
             <div className="brands-marquee-container">
               <div className="brands-marquee-track">
-                {track1Stream.map((brand, i) => (
-                  <Link 
-                    key={`t1-${i}`} 
-                    to={`/products?brand=${encodeURIComponent(brand)}`}
-                    title={t('hero.browseBrandTitle', { brand })}
-                    className="brand-pill-card"
-                  >
-                    <span className="brand-pill-emblem">
-                      <Building2 size={13} />
-                    </span>
-                    <span>{brand}</span>
-                  </Link>
-                ))}
+                {track1Stream.map((brand, i) => {
+                  const brandLogo = resolveVerifiedBrandLogo(brand, companyLogoMap);
+                  return (
+                    <Link
+                      key={`t1-${i}`}
+                      to={`/products?brand=${encodeURIComponent(brand)}`}
+                      title={t('hero.browseBrandTitle', { brand })}
+                      className="brand-pill-card"
+                    >
+                      <span
+                        className="brand-pill-emblem"
+                        style={brandLogo ? { backgroundColor: '#ffffff', padding: '2px', overflow: 'hidden' } : undefined}
+                      >
+                        {brandLogo ? (
+                          <img
+                            src={brandLogo}
+                            alt={brand}
+                            loading="lazy"
+                            style={{ width: '100%', height: '100%', objectFit: 'contain' }}
+                            onError={(e) => { e.currentTarget.style.display = 'none'; }}
+                          />
+                        ) : (
+                          <Building2 size={13} />
+                        )}
+                      </span>
+                      <span>{brand}</span>
+                    </Link>
+                  );
+                })}
               </div>
             </div>
 
             {/* Track 2: Streaming Right in Counter-Flow Direction */}
             <div className="brands-marquee-container">
               <div className="brands-marquee-track-reverse">
-                {track2Stream.map((brand, i) => (
-                  <Link 
-                    key={`t2-${i}`} 
-                    to={`/products?brand=${encodeURIComponent(brand)}`}
-                    title={t('hero.browseBrandTitle', { brand })}
-                    className="brand-pill-card"
-                  >
-                    <span className="brand-pill-emblem">
-                      <Building2 size={13} />
-                    </span>
-                    <span>{brand}</span>
-                  </Link>
-                ))}
+                {track2Stream.map((brand, i) => {
+                  const brandLogo = resolveVerifiedBrandLogo(brand, companyLogoMap);
+                  return (
+                    <Link
+                      key={`t2-${i}`}
+                      to={`/products?brand=${encodeURIComponent(brand)}`}
+                      title={t('hero.browseBrandTitle', { brand })}
+                      className="brand-pill-card"
+                    >
+                      <span
+                        className="brand-pill-emblem"
+                        style={brandLogo ? { backgroundColor: '#ffffff', padding: '2px', overflow: 'hidden' } : undefined}
+                      >
+                        {brandLogo ? (
+                          <img
+                            src={brandLogo}
+                            alt={brand}
+                            loading="lazy"
+                            style={{ width: '100%', height: '100%', objectFit: 'contain' }}
+                            onError={(e) => { e.currentTarget.style.display = 'none'; }}
+                          />
+                        ) : (
+                          <Building2 size={13} />
+                        )}
+                      </span>
+                      <span>{brand}</span>
+                    </Link>
+                  );
+                })}
               </div>
             </div>
           </div>

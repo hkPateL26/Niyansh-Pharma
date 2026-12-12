@@ -596,6 +596,7 @@ function Admin() {
   const [compLocation, setCompLocation] = useState('India');
   const [compWebsiteUrl, setCompWebsiteUrl] = useState('');
   const [compLogoUrl, setCompLogoUrl] = useState('');
+  const [isFindingCompLogo, setIsFindingCompLogo] = useState(false);
   const [compDescription, setCompDescription] = useState('');
   const [compSpecialties, setCompSpecialties] = useState('');
   const [compIsPublished, setCompIsPublished] = useState(true);
@@ -5580,6 +5581,36 @@ function Admin() {
       setCompIsVerified(true);
     }
     setIsCompanyModalOpen(true);
+  };
+
+  const handleAutoFindCompanyLogo = async () => {
+    if (!compName.trim()) {
+      showToast('Enter company name first to find its verified logo', 'warning');
+      return;
+    }
+    setIsFindingCompLogo(true);
+    try {
+      const res = await fetch('/api/companies/find-logo', {
+        method: 'POST',
+        headers: getAuthHeaders(),
+        body: JSON.stringify({ name: compName.trim(), websiteUrl: compWebsiteUrl.trim() }),
+      });
+      const data = await res.json();
+      if (res.ok && data.verified && data.logoUrl) {
+        setCompLogoUrl(data.logoUrl);
+        if (!compWebsiteUrl.trim() && data.websiteUrl) {
+          setCompWebsiteUrl(data.websiteUrl);
+        }
+        showToast(`Verified logo found (${data.source})!`);
+      } else {
+        setCompLogoUrl('');
+        showToast('No exact verified logo found online — keeping initials fallback to avoid wrong logo', 'warning');
+      }
+    } catch {
+      showToast('Failed to auto-find company logo', 'error');
+    } finally {
+      setIsFindingCompLogo(false);
+    }
   };
 
   const handleSaveCompany = async (e) => {
@@ -16890,12 +16921,41 @@ function Admin() {
                 </div>
 
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                  <label style={{ fontSize: '0.85rem', fontWeight: '600', color: 'var(--text-dark)' }}>Logo Image URL</label>
-                  <input 
-                    type="url" placeholder="https://..."
-                    value={compLogoUrl} onChange={(e) => setCompLogoUrl(e.target.value)}
-                    style={{ padding: '9px 12px', border: '1px solid #cbd5e1', borderRadius: '6px', fontSize: '0.85rem' }}
-                  />
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <label style={{ fontSize: '0.85rem', fontWeight: '600', color: 'var(--text-dark)' }}>Logo Image URL</label>
+                    <button
+                      type="button"
+                      onClick={handleAutoFindCompanyLogo}
+                      disabled={isFindingCompLogo}
+                      style={{
+                        fontSize: '0.72rem',
+                        fontWeight: '700',
+                        padding: '3px 8px',
+                        borderRadius: '6px',
+                        border: '1px solid #0284c7',
+                        backgroundColor: '#e0f2fe',
+                        color: '#0369a1',
+                        cursor: isFindingCompLogo ? 'wait' : 'pointer',
+                      }}
+                    >
+                      {isFindingCompLogo ? 'Verifying...' : 'Auto-Find Verified Logo'}
+                    </button>
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <input 
+                      type="url" placeholder="Auto-fetched on save if left blank"
+                      value={compLogoUrl} onChange={(e) => setCompLogoUrl(e.target.value)}
+                      style={{ flex: 1, padding: '9px 12px', border: '1px solid #cbd5e1', borderRadius: '6px', fontSize: '0.85rem' }}
+                    />
+                    {compLogoUrl && (
+                      <img
+                        src={compLogoUrl}
+                        alt="Logo preview"
+                        style={{ width: '36px', height: '36px', objectFit: 'contain', borderRadius: '6px', border: '1px solid #cbd5e1', backgroundColor: '#ffffff', padding: '2px' }}
+                        onError={(e) => { e.target.style.display = 'none'; }}
+                      />
+                    )}
+                  </div>
                 </div>
               </div>
 

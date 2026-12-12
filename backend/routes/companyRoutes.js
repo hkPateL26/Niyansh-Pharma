@@ -8,6 +8,7 @@ const jwt = require('jsonwebtoken');
 const { protect, adminOnly, superAdminOnly, checkPermission } = require('../middleware/authMiddleware');
 const { logAuditEvent } = require('../utils/auditLogger');
 const { sanitizeProduct } = require('../utils/productSanitizer');
+const { findVerifiedCompanyLogo, findVerifiedLocalLogo } = require('../utils/companyLogoFinder');
 
 // Helper to escape special regex characters to prevent crashes and ReDoS
 const escapeRegex = (str) => {
@@ -94,8 +95,11 @@ router.get('/', async (req, res) => {
       const byId = countMap[String(c._id)];
       const byName = countMap[c.name];
       const prodInfo = byId || byName || { total: 0, inStock: 0 };
+      const existingLogo = c.logoUrl && !c.logoUrl.includes('ui-avatars.com') ? c.logoUrl : '';
+      const resolvedLogo = existingLogo || findVerifiedLocalLogo(c.name) || '';
       return {
         ...c,
+        logoUrl: resolvedLogo,
         productCount: prodInfo.total,
         inStockCount: prodInfo.inStock,
       };
@@ -179,6 +183,50 @@ router.get('/:id', async (req, res) => {
 });
 
 // ========================================================
+// POST /api/companies/find-logo
+// Auto-find & strictly verify company logo from local/internet
+// ========================================================
+router.post('/find-logo', protect, adminOnly, checkPermission('canManageCompanies'), async (req, res) => {
+  try {
+    const { name, websiteUrl } = req.body || {};
+    if (!name || !String(name).trim()) {
+      return res.status(400).json({ success: false, message: 'Company name is required' });
+    }
+    const result = await findVerifiedCompanyLogo({ name, websiteUrl });
+    return res.json({ success: true, ...result });
+  } catch (err) {
+    console.error('Error finding company logo:', err);
+    return res.status(500).json({ success: false, message: 'Failed to search company logo' });
+  }
+});
+
+// ========================================================
+// POST /api/companies/:id/refresh-logo
+// Refresh & strictly verify logo for an existing company
+// ========================================================
+router.post('/:id/refresh-logo', protect, adminOnly, checkPermission('canManageCompanies'), async (req, res) => {
+  try {
+    const company = await Company.findById(req.params.id);
+    if (!company) {
+      return res.status(404).json({ success: false, message: 'Company not found' });
+    }
+    const result = await findVerifiedCompanyLogo({
+      name: company.name,
+      websiteUrl: company.websiteUrl || '',
+    });
+    company.logoUrl = result.verified ? result.logoUrl : '';
+    if (!company.websiteUrl && result.websiteUrl) {
+      company.websiteUrl = result.websiteUrl;
+    }
+    await company.save();
+    return res.json({ success: true, company, ...result });
+  } catch (err) {
+    console.error('Error refreshing company logo:', err);
+    return res.status(500).json({ success: false, message: 'Failed to refresh company logo' });
+  }
+});
+
+// ========================================================
 // POST /api/companies
 // Create a new company (Admin with canManageCompanies only)
 // ========================================================
@@ -207,14 +255,30 @@ router.post('/', protect, adminOnly, checkPermission('canManageCompanies'), asyn
       return res.status(400).json({ success: false, message: 'Company with this name already exists' });
     }
 
+    let resolvedLogoUrl = logoUrl ? logoUrl.trim() : '';
+    let resolvedWebsiteUrl = websiteUrl ? websiteUrl.trim() : '';
+
+    if (!resolvedLogoUrl) {
+      const logoLookup = await findVerifiedCompanyLogo({
+        name: name.trim(),
+        websiteUrl: resolvedWebsiteUrl,
+      });
+      if (logoLookup.verified && logoLookup.logoUrl) {
+        resolvedLogoUrl = logoLookup.logoUrl;
+      }
+      if (!resolvedWebsiteUrl && logoLookup.websiteUrl) {
+        resolvedWebsiteUrl = logoLookup.websiteUrl;
+      }
+    }
+
     const company = await Company.create({
       name: name.trim(),
-      logoUrl: logoUrl ? logoUrl.trim() : '',
+      logoUrl: resolvedLogoUrl,
       coverImageUrl: coverImageUrl ? coverImageUrl.trim() : '',
       category: category ? category.trim() : 'Pharmaceutical Formulations',
       description: description ? description.trim() : '',
       location: location ? location.trim() : 'India',
-      websiteUrl: websiteUrl ? websiteUrl.trim() : '',
+      websiteUrl: resolvedWebsiteUrl,
       isVerified,
       isPublished,
       orderPriority: Number(orderPriority) || 100,
