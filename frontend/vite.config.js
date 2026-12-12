@@ -30,12 +30,16 @@ export default defineConfig({
         runtimeCaching: [
           {
             urlPattern: ({ url, request }) =>
+              url.origin === self.location.origin &&
               request.destination === 'image' &&
               !url.pathname.startsWith('/api') &&
               !url.pathname.startsWith('/uploads'),
             handler: 'StaleWhileRevalidate',
             options: {
-              cacheName: 'np-images-v2',
+              cacheName: 'np-images-v3',
+              cacheableResponse: {
+                statuses: [200]
+              },
               expiration: {
                 maxEntries: 180,
                 maxAgeSeconds: 60 * 60 * 24 * 14
