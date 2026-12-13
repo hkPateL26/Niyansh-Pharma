@@ -67,7 +67,7 @@ const DISPATCH_OPTIONS = [
 
 export default function Checkout({ cartItems = [], updateQuantity, removeFromCart, clearCart }) {
   const { user, token, isLoggedIn, openAuth } = useAuth();
-  const { t } = useLanguage();
+  const { t, formatCurrency } = useLanguage();
   const navigate = useNavigate();
 
   // Form states
