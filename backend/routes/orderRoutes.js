@@ -383,6 +383,24 @@ router.post('/', optionalProtect, async (req, res) => {
 
     const createdOrder = await order.save();
 
+    // Deduct stockQuantity dynamically and mark Out of Stock when stock reaches 0
+    try {
+      for (const item of processedItems) {
+        if (!item.product) continue;
+        const dbProd = productMap.get(String(item.product));
+        if (!dbProd) continue;
+        const currentStock = Number.isFinite(Number(dbProd.stockQuantity)) ? Number(dbProd.stockQuantity) : 100;
+        const deductQty = Math.max(1, Number(item.totalUnits) || Number(item.boxes) || 1);
+        const nextStock = Math.max(0, currentStock - deductQty);
+        await Product.findByIdAndUpdate(String(item.product), {
+          stockQuantity: nextStock,
+          inStock: nextStock > 0 && dbProd.inStock !== false && dbProd.inStock !== 0,
+        });
+      }
+    } catch (stockErr) {
+      console.warn('[Order Stock Deduction] Failed to deduct stock:', stockErr.message);
+    }
+
     // Automatically record this B2B order into the Chemist's live Ledger
     try {
       let ledger = await Ledger.findOne({

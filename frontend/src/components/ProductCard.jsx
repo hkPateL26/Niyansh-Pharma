@@ -425,28 +425,25 @@ function ProductCard({ product, addToCart }) {
           {cleanPharmaText(product.form) && <span style={{ color: '#94a3b8' }}> • {translateDosageForm(cleanPharmaText(product.form))}</span>}
         </div>
 
-        {/* Composition Snippet */}
-        <div 
-          style={{ 
-            fontSize: '0.71rem', 
-            color: 'var(--text-light)', 
-            marginBottom: '6px', 
-            minHeight: '1.85rem',
-            lineHeight: 1.3,
-            overflow: 'hidden',
-            display: '-webkit-box',
-            WebkitLineClamp: 2,
-            WebkitBoxOrient: 'vertical',
-            wordBreak: 'break-word'
-          }} 
-          title={cleanComposition} 
-        >
-          {cleanComposition ? (
+        {/* Composition Snippet (only render when present to avoid extra vertical blank gap) */}
+        {cleanComposition && (
+          <div
+            style={{
+              fontSize: '0.71rem',
+              color: 'var(--text-light)',
+              marginBottom: '6px',
+              lineHeight: 1.3,
+              overflow: 'hidden',
+              display: '-webkit-box',
+              WebkitLineClamp: 2,
+              WebkitBoxOrient: 'vertical',
+              wordBreak: 'break-word'
+            }}
+            title={cleanComposition}
+          >
             <span>{t('products.compShort', 'Comp:')} <em style={{ color: 'var(--text-medium)', fontStyle: 'normal' }}>{cleanComposition}</em></span>
-          ) : (
-            <span style={{ visibility: 'hidden' }}>&nbsp;</span>
-          )}
-        </div>
+          </div>
+        )}
 
         {/* Pricing Block (Modern B2B Wholesale Layout) */}
         <div 
@@ -455,7 +452,6 @@ function ProductCard({ product, addToCart }) {
             marginTop: 'auto', 
             paddingTop: '8px', 
             borderTop: '1px solid var(--border-light)', 
-            minHeight: '60px',
             display: 'flex',
             flexDirection: 'column',
             justifyContent: 'center',
@@ -684,7 +680,7 @@ function ProductCard({ product, addToCart }) {
             title={product.inStock ? t('products.addToCart', 'Add to Cart') : t('products.outOfStock', 'Product Out of Stock')}
           >
             {isAdded ? <Check size={13} /> : <ShoppingBag size={13} />}
-            <span>{isAdded ? t('products.addedToCart', 'Added') : t('products.addToCart', 'Inquiry')}</span>
+            <span>{isAdded ? t('products.addedToCart', 'Added') : t('products.addToCart', 'Add to Cart')}</span>
           </button>
         )}
 

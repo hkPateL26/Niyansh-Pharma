@@ -698,7 +698,7 @@ function ProductSuggestionCard({ prod, palette, qty, onChangeQty, onAdd, isAdded
             }}
           >
             {prod.inStock
-              ? `${t('products.inStock', 'In Stock')}${prod.stockQuantity ? ` (${prod.stockQuantity})` : ''}`
+              ? t('products.inStock', 'In Stock')
               : t('products.outOfStock', 'Out of Stock')}
           </span>
         </div>

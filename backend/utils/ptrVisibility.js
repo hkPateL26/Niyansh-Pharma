@@ -63,15 +63,22 @@ function canUserViewPtrForProduct(user, product) {
 
 function applyPtrVisibilityToProduct(product, user) {
   if (!product || typeof product !== 'object') return product;
-  const ptrVisible = canUserViewPtrForProduct(user, product);
+  const isAdmin = Boolean(user && (user.role === 'admin' || user.role === 'superadmin'));
+  const sanitizedProduct = { ...product };
+  if (!isAdmin) {
+    // Never expose exact stock counts on public/chemist website; only inStock boolean is shown
+    delete sanitizedProduct.stockQuantity;
+  }
+
+  const ptrVisible = canUserViewPtrForProduct(user, sanitizedProduct);
   if (ptrVisible) {
     return {
-      ...product,
+      ...sanitizedProduct,
       ptrVisible: true,
     };
   }
   return {
-    ...product,
+    ...sanitizedProduct,
     price: null,
     ptr: null,
     ptrVisible: false,

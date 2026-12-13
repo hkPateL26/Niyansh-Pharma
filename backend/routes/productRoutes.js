@@ -1539,8 +1539,8 @@ router.post('/', protect, adminOnly, checkPermission('canManageProducts'), async
       imagesArr.unshift(mainImage);
     }
 
-    const computedStock = finalStock;
-    const computedInStock = inStock !== undefined ? Boolean(inStock) : computedStock > 0;
+    const computedStock = Math.max(0, finalStock);
+    const computedInStock = computedStock > 0 && inStock !== false;
 
     const resolvedManufacturer = (manufacturer && manufacturer.trim()) || (company && company.trim()) || 'Daxia Healthcare Pvt. Ltd.';
     if (isOurProduct === true && !isNiyanshManufacturer(resolvedManufacturer)) {
@@ -1705,9 +1705,11 @@ router.put('/:id', protect, adminOnly, checkPermission('canManageProducts'), asy
     }
 
     if (req.body.stockQuantity !== undefined) {
-      req.body.stockQuantity = parseInt(req.body.stockQuantity, 10) || 0;
-      if (req.body.stockQuantity <= 0 && req.body.inStock === undefined) {
+      req.body.stockQuantity = Math.max(0, parseInt(req.body.stockQuantity, 10) || 0);
+      if (req.body.stockQuantity <= 0) {
         req.body.inStock = false;
+      } else if (req.body.inStock === undefined) {
+        req.body.inStock = true;
       }
     }
 

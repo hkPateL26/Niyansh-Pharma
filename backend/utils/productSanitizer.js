@@ -94,6 +94,7 @@ function sanitizeProduct(product, options = {}) {
   const rawStock = (product.stockQuantity !== undefined && product.stockQuantity !== null && product.stockQuantity !== '')
     ? Number(product.stockQuantity)
     : 100;
+  const resolvedStock = Number.isFinite(rawStock) ? Math.max(0, rawStock) : 100;
   const resolvedUnitsPerBox = Number(product.unitsPerBox) > 0 ? Number(product.unitsPerBox) : 10;
   const resolvedMinReorder = Number(product.minReorderQty) > 0 ? Number(product.minReorderQty) : 1;
 
@@ -111,12 +112,12 @@ function sanitizeProduct(product, options = {}) {
     salesGst: resolvedSalesGst,
     gstRate: resolvedSalesGst,
     purchaseGst: resolvedPurchaseGst,
-    stockQuantity: Number.isFinite(rawStock) ? rawStock : 100,
+    stockQuantity: resolvedStock,
     unitsPerBox: resolvedUnitsPerBox,
     minReorderQty: resolvedMinReorder,
     featured: product.featured === true || product.featured === 1,
     isOurProduct: product.isOurProduct === true || product.isOurProduct === 1,
-    inStock: product.inStock !== false && product.inStock !== 0,
+    inStock: resolvedStock > 0 && product.inStock !== false && product.inStock !== 0,
     isActive: product.isActive !== false && product.isActive !== 0,
     prescriptionRequired: product.prescriptionRequired === true || product.prescriptionRequired === 1,
     strength: cleanStringField(product.strength, ''),
