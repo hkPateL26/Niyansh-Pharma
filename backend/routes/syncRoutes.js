@@ -323,12 +323,21 @@ router.post('/prompt-stock', async (req, res) => {
     const normNameMap = new Map();
 
     const normalize = (str) => (str || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+    const pushToMap = (map, key, doc) => {
+      if (!key) return;
+      const arr = map.get(key);
+      if (arr) {
+        if (!arr.some((x) => String(x._id) === String(doc._id))) arr.push(doc);
+      } else {
+        map.set(key, [doc]);
+      }
+    };
 
     existingProducts.forEach((p) => {
       if (p.sku) skuMap.set(p.sku.toLowerCase().trim(), p);
       if (p.name) {
-        exactNameMap.set(p.name.toLowerCase().trim(), p);
-        normNameMap.set(normalize(p.name), p);
+        pushToMap(exactNameMap, p.name.toLowerCase().trim(), p);
+        pushToMap(normNameMap, normalize(p.name), p);
       }
     });
 
@@ -385,18 +394,31 @@ router.post('/prompt-stock', async (req, res) => {
       const scheme = (itm.scheme || itm.offer || '').toString().trim();
       const company = (itm.company || itm.manufacturer || '').toString().trim();
 
-      // Check if product exists in catalog
-      let matched = null;
+      // Check if product exists in catalog (collect all matching rows so legacy duplicate SKUs stay in sync too)
+      const matchedDocs = [];
+      const seenMatchedIds = new Set();
+      const addMatchedDoc = (doc) => {
+        if (!doc) return;
+        const idStr = String(doc._id);
+        if (!seenMatchedIds.has(idStr)) {
+          seenMatchedIds.add(idStr);
+          matchedDocs.push(doc);
+        }
+      };
+
       if (rawCode && skuMap.has(rawCode.toLowerCase())) {
-        matched = skuMap.get(rawCode.toLowerCase());
-      } else if (exactNameMap.has(rawName.toLowerCase())) {
-        matched = exactNameMap.get(rawName.toLowerCase());
+        addMatchedDoc(skuMap.get(rawCode.toLowerCase()));
+      }
+      if (exactNameMap.has(rawName.toLowerCase())) {
+        exactNameMap.get(rawName.toLowerCase()).forEach(addMatchedDoc);
       } else {
         const norm = normalize(rawName);
         if (norm && normNameMap.has(norm)) {
-          matched = normNameMap.get(norm);
+          normNameMap.get(norm).forEach(addMatchedDoc);
         }
       }
+
+      const matched = matchedDocs[0] || null;
 
       if (matched) {
         const oldStock = typeof matched.stockQuantity === 'number' ? matched.stockQuantity : 0;
@@ -453,12 +475,14 @@ router.post('/prompt-stock', async (req, res) => {
         if (packing) updateFields.packing = packing;
         if (scheme) updateFields.scheme = scheme;
 
-        bulkOps.push({
-          updateOne: {
-            filter: { _id: matched._id },
-            update: { $set: updateFields }
-          }
-        });
+        for (const mDoc of matchedDocs) {
+          bulkOps.push({
+            updateOne: {
+              filter: { _id: mDoc._id },
+              update: { $set: updateFields }
+            }
+          });
+        }
       } else {
         // UNMATCHED: STRICTLY DO NOT AUTO-INSERT! Report full details so Admin can add selectively
         unmatchedList.push({
