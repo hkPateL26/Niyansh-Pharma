@@ -80,6 +80,8 @@ const OrderConfirmation = lazyWithRetry(() => import('./pages/OrderConfirmation'
 const CompanyDirectory = lazyWithRetry(() => import('./pages/CompanyDirectory'));
 const CompanyDetail = lazyWithRetry(() => import('./pages/CompanyDetail'));
 const SecurityCheck = lazyWithRetry(() => import('./pages/SecurityCheck'));
+const PrivacyPolicy = lazyWithRetry(() => import('./pages/PrivacyPolicy'));
+const DeleteAccount = lazyWithRetry(() => import('./pages/DeleteAccount'));
 const Admin = lazyWithRetry(() => import('./pages/Admin'));
 
 function RoutePageFallback() {
@@ -739,6 +741,8 @@ function AppContent() {
               <Route path="/admin/*" element={<Admin />} />
               <Route path="/admin" element={<Admin />} />
               <Route path="/security-check" element={<SecurityCheck />} />
+              <Route path="/privacy-policy" element={<PrivacyPolicy />} />
+              <Route path="/delete-account" element={<DeleteAccount />} />
               {/* Catch-all route to safely redirect any undefined route back to Home */}
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>

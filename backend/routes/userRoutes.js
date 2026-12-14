@@ -1575,6 +1575,40 @@ router.get('/inspect/:identifier', async (req, res) => {
   }
 });
 
+// @desc    Delete currently authenticated chemist/user account
+// @route   DELETE /api/users/me
+// @access  Private (Authenticated User)
+router.delete('/me', protect, async (req, res) => {
+  try {
+    const userId = req.user?._id || req.user?.id;
+    const currentUser = userId ? await User.findById(userId) : null;
+    if (!currentUser) {
+      return res.status(404).json({ success: false, message: 'Account not found' });
+    }
+    if (currentUser.role === 'superadmin' || currentUser.email === 'info@niyanshpharma.com') {
+      return res.status(403).json({ success: false, message: 'Root SuperAdmin account cannot be self-deleted' });
+    }
+
+    await User.findByIdAndDelete(currentUser._id);
+
+    logAuditEvent({
+      req,
+      action: 'DELETE',
+      category: 'USER_SELF_DELETE',
+      targetName: currentUser.email || String(currentUser._id),
+      details: `User "${currentUser.companyName || currentUser.name}" (${currentUser.email}) deleted their own account.`
+    });
+
+    return res.json({
+      success: true,
+      message: 'Your account and profile data have been permanently deleted.'
+    });
+  } catch (err) {
+    console.error('Error deleting self account:', err);
+    return res.status(500).json({ success: false, message: 'Server error: ' + err.message });
+  }
+});
+
 // @desc    Permanently delete any account (chemist, user, staff) by email or ID
 // @route   DELETE /api/users/account/:identifier
 // @access  SuperAdmin Only or Sync API Key
