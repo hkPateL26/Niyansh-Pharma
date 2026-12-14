@@ -1770,7 +1770,10 @@ function Admin() {
       // 2. Fetch Products catalog immediately with lean projection for fast rendering
       const fetchProducts = async () => {
         try {
-          let res = await fetch('/api/products?limit=15000&fields=catalog&includeInactive=true', { headers }).catch(() => null);
+          const token = localStorage.getItem('niyansh_admin_token') || sessionStorage.getItem('niyansh_admin_token');
+          let res = await fetch('/api/products?limit=15000&fields=catalog&includeInactive=true', { 
+            headers: { 'Authorization': `Bearer ${token}` } 
+          }).catch(() => null);
 
           if (res && res.ok) {
             const data = await res.json();

@@ -190,6 +190,7 @@ function ProductCard({ product, addToCart }) {
             onError={() => {
               setImgError(true);
             }}
+            // On image error, set error state; parent will show placeholder
             style={{
               width: '100%',
               height: '100%',
