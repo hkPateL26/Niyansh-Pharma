@@ -859,9 +859,9 @@ function Admin() {
   // Fixed Pharma Inventory & Tax Fields
   const [prodRackId, setProdRackId] = useState('');
   const [prodBatchNumber, setProdBatchNumber] = useState('');
-  const [prodHsnCode, setProdHsnCode] = useState('3004');
-  const [prodPurchaseGst, setProdPurchaseGst] = useState(12);
-  const [prodSalesGst, setProdSalesGst] = useState(12);
+  const [prodHsnCode, setProdHsnCode] = useState('30049099');
+  const [prodPurchaseGst, setProdPurchaseGst] = useState(5);
+  const [prodSalesGst, setProdSalesGst] = useState(5);
   const [isCustomPurchaseGst, setIsCustomPurchaseGst] = useState(false);
   const [isCustomSalesGst, setIsCustomSalesGst] = useState(false);
   const [prodExpiryDate, setProdExpiryDate] = useState('');
@@ -3494,11 +3494,11 @@ function Admin() {
       setProdManufacturer(mfgValue);
       setProdRackId(product.rackId || '');
       setProdBatchNumber(product.batchNumber || product.batchNo || '');
-      setProdHsnCode(product.hsnCode || '3004');
-      const purVal = Number(product.purchaseGst !== undefined && product.purchaseGst !== null && product.purchaseGst !== '' ? product.purchaseGst : (product.gstRate !== undefined && product.gstRate !== null && product.gstRate !== '' ? product.gstRate : 12));
+      setProdHsnCode(product.hsnCode || '30049099');
+      const purVal = Number(product.purchaseGst !== undefined && product.purchaseGst !== null && product.purchaseGst !== '' ? product.purchaseGst : (product.gstRate !== undefined && product.gstRate !== null && product.gstRate !== '' ? product.gstRate : 5));
       setProdPurchaseGst(purVal);
       setIsCustomPurchaseGst(![0, 5, 12, 18, 28].includes(purVal));
-      const salVal = Number(product.salesGst !== undefined && product.salesGst !== null && product.salesGst !== '' ? product.salesGst : (product.gstRate !== undefined && product.gstRate !== null && product.gstRate !== '' ? product.gstRate : 12));
+      const salVal = Number(product.salesGst !== undefined && product.salesGst !== null && product.salesGst !== '' ? product.salesGst : (product.gstRate !== undefined && product.gstRate !== null && product.gstRate !== '' ? product.gstRate : 5));
       setProdSalesGst(salVal);
       setIsCustomSalesGst(![0, 5, 12, 18, 28].includes(salVal));
       setProdExpiryDate(normalizeExpiryForPicker(product.expiryDate) || '');
@@ -3575,9 +3575,9 @@ function Admin() {
       setProdManufacturer('Daxia Healthcare Pvt. Ltd.');
       setProdRackId('');
       setProdBatchNumber('');
-      setProdHsnCode('3004');
-      setProdPurchaseGst(12);
-      setProdSalesGst(12);
+      setProdHsnCode('30049099');
+      setProdPurchaseGst(5);
+      setProdSalesGst(5);
       setIsCustomPurchaseGst(false);
       setIsCustomSalesGst(false);
       setProdExpiryDate('');
@@ -3663,7 +3663,10 @@ function Admin() {
           }
 
           ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-          await applyNiyanshWatermark(ctx, canvas.width, canvas.height);
+          const skipWatermark = prodIsOurProduct || /niyansh/i.test(prodManufacturer || '') || /niyansh/i.test(prodCompany || '');
+          if (!skipWatermark) {
+            await applyNiyanshWatermark(ctx, canvas.width, canvas.height);
+          }
 
           const finishWithType = (outType, ext, quality) => {
             canvas.toBlob(
@@ -4075,8 +4078,9 @@ function Admin() {
       if (res.ok && Array.isArray(data.urls) && data.urls.length > 0) {
         const latestImages = prodImagesRef.current || [];
         const combined = [...latestImages];
+        const skipWatermark = prodIsOurProduct || /niyansh/i.test(prodManufacturer || '') || /niyansh/i.test(prodCompany || '');
         data.urls.forEach((url) => {
-          const markedUrl = markUrlAsWatermarked(url);
+          const markedUrl = skipWatermark ? url : markUrlAsWatermarked(url);
           if (markedUrl && !combined.includes(markedUrl) && combined.length < 5) {
             combined.push(markedUrl);
           }
@@ -4496,8 +4500,8 @@ function Admin() {
     const finalForm = resolveCanonicalMatch((prodForm || 'Tablet').trim(), availableFormOptions) || 'Tablet';
     const finalManufacturer = resolveCanonicalMatch(prodManufacturer.trim() || assignedCompany, availableCompanyOptions);
 
-    const purGst = !isNaN(parseFloat(prodPurchaseGst)) ? parseFloat(prodPurchaseGst) : 12;
-    const salGst = !isNaN(parseFloat(prodSalesGst)) ? parseFloat(prodSalesGst) : 12;
+    const purGst = !isNaN(parseFloat(prodPurchaseGst)) ? parseFloat(prodPurchaseGst) : 5;
+    const salGst = !isNaN(parseFloat(prodSalesGst)) ? parseFloat(prodSalesGst) : 5;
 
     const actualName = prodName.trim() || 'UNTITLED PRODUCT';
     const fallbackSku = prodSku.trim() || ('SKU-' + Date.now().toString().slice(-6));
@@ -4522,7 +4526,7 @@ function Admin() {
       manufacturer: finalManufacturer,
       rackId: (prodRackId.trim() || '').toUpperCase(),
       batchNumber: (prodBatchNumber.trim() || '').toUpperCase(),
-      hsnCode: (prodHsnCode.trim() || '3004').toUpperCase(),
+      hsnCode: (prodHsnCode.trim() || '30049099').toUpperCase(),
       purchaseGst: purGst,
       salesGst: salGst,
       gstRate: salGst,
@@ -4883,10 +4887,10 @@ function Admin() {
           `${sampleCompany1} Pvt. Ltd., Plot 12, GIDC, Rajkot, Gujarat`,
           'BATCH-2026-A1',
           'R-04, Shelf-B',
-          '3004',
+          '30049099',
           '2027-12',
-          12,
-          12,
+          5,
+          5,
           '10+1 Free',
           'WHO-GMP Certified',
           10,
@@ -4915,10 +4919,10 @@ function Admin() {
           `${sampleCompany2} Labs, Ahmedabad, Gujarat`,
           'BATCH-2026-B4',
           'R-02, Shelf-A',
-          '3004',
+          '30049099',
           '2028-04',
-          12,
-          12,
+          5,
+          5,
           '20+2 Free',
           'WHO-GMP Certified, ISO 9001',
           20,
@@ -4993,10 +4997,10 @@ function Admin() {
         ['Manufacturer Details', productFieldRequirements?.manufacturer ? 'Required' : 'Optional', 'Full firm name / factory address (Contains "Niyansh" -> Our Product)', `${sampleCompany1} Pvt. Ltd.`],
         ['Batch Number', productFieldRequirements?.batchNumber ? 'Required' : 'Optional', 'Alphanumeric batch code', 'BATCH-2026-A1'],
         ['Rack ID / Location', productFieldRequirements?.rackId ? 'Required' : 'Optional', 'Warehouse shelf/rack location', 'R-04, Shelf-B'],
-        ['HSN Code', productFieldRequirements?.hsnCode ? 'Required' : 'Optional', '4 to 8 digit HSN code (Medicines default 3004)', '3004'],
+        ['HSN Code', productFieldRequirements?.hsnCode ? 'Required' : 'Optional', '4 to 8 digit HSN code (Medicines default 30049099)', '30049099'],
         ['Expiry Date (YYYY-MM)', productFieldRequirements?.expiryDate ? 'Required' : 'Optional', 'YYYY-MM format (current/future month)', '2027-12'],
-        ['Purchase GST (%)', productFieldRequirements?.purchaseGst ? 'Required' : 'Optional', 'Number: 0, 5, 12, 18, 28 or custom %', '12'],
-        ['Sales GST (%)', productFieldRequirements?.salesGst ? 'Required' : 'Optional', 'Number: 0, 5, 12, 18, 28 or custom %', '12'],
+        ['Purchase GST (%)', productFieldRequirements?.purchaseGst ? 'Required' : 'Optional', 'Number: 0, 5, 12, 18, 28 or custom %', '5'],
+        ['Sales GST (%)', productFieldRequirements?.salesGst ? 'Required' : 'Optional', 'Number: 0, 5, 12, 18, 28 or custom %', '5'],
         ['Trade Scheme (e.g. 10+1)', 'Optional', 'Free quantity / bonus offer text', '10+1 Free'],
         ['Quality Specs / Certifications', 'Optional', 'Certification text', 'WHO-GMP Certified'],
         ['Units Per Box / Shipper', 'Optional', 'Whole number units per shipper box', '10'],
@@ -5088,7 +5092,7 @@ function Admin() {
           const subCategory = getVal('Subcategory / Variant *', 'Subcategory / Variant', 'Subcategory', 'Variant') || 'General Formulations';
           const batchNumber = getVal('Batch Number *', 'Batch Number', 'Batch No', 'Batch', 'Batch #') || '';
           const rackId = getVal('Rack ID / Location *', 'Rack ID / Location', 'Rack ID', 'Rack', 'Location') || 'R-01';
-          const hsnCode = getVal('HSN Code *', 'HSN Code', 'HSN') || '3004';
+          const hsnCode = getVal('HSN Code *', 'HSN Code', 'HSN') || '30049099';
           const rawExpiry = getVal('Expiry Date (YYYY-MM) *', 'Expiry Date (YYYY-MM)', 'Expiry Date *', 'Expiry Date', 'Expiry', 'Exp', 'Exp Date');
           let expiryDate = rawExpiry || '2027-12';
           if (/^\d{4,6}(\.\d+)?$/.test(expiryDate)) {
@@ -5106,8 +5110,8 @@ function Admin() {
             const mMatch = expiryDate.match(/^(\d{1,2})[\/\-](\d{4})$/);
             if (mMatch) expiryDate = `${mMatch[2]}-${mMatch[1].padStart(2, '0')}`;
           }
-          const purchaseGst = parseFloat(getVal('Purchase GST (%) *', 'Purchase GST (%)', 'Purchase GST', 'Purchase GST Rate (%)', 'Purchase GST Rate')) || 12;
-          const salesGst = parseFloat(getVal('Sales GST (%) *', 'Sales GST (%)', 'Sales GST', 'Sales GST Rate (%)', 'Sales GST Rate', 'GST Rate')) || 12;
+          const purchaseGst = parseFloat(getVal('Purchase GST (%) *', 'Purchase GST (%)', 'Purchase GST', 'Purchase GST Rate (%)', 'Purchase GST Rate')) || 5;
+          const salesGst = parseFloat(getVal('Sales GST (%) *', 'Sales GST (%)', 'Sales GST', 'Sales GST Rate (%)', 'Sales GST Rate', 'GST Rate')) || 5;
           const scheme = getVal('Trade Scheme (e.g. 10+1)', 'Trade Scheme', 'Scheme', 'Bonus Scheme') || '';
           const qualitySpecs = getVal('Quality Specs / Certifications', 'Quality Specs', 'Quality Certifications', 'Quality') || 'WHO-GMP Certified';
           const unitsPerBox = parseInt(getVal('Units Per Box / Shipper', 'Units Per Box', 'Units/Box') || '10', 10);
@@ -5342,10 +5346,10 @@ function Admin() {
               batchNumber: rowObj.batchnumber || rowObj.batch || '',
               manufacturer: rowObj.manufacturer || 'Daxia Healthcare Pvt. Ltd.',
               rackId: rowObj.rackid || 'R-01',
-              hsnCode: rowObj.hsncode || '3004',
+              hsnCode: rowObj.hsncode || '30049099',
               expiryDate: rowObj.expirydate || '2027-12-31',
-              purchaseGst: parseFloat(rowObj.purchasegst || 12),
-              salesGst: parseFloat(rowObj.salesgst || 12),
+              purchaseGst: parseFloat(rowObj.purchasegst || 5),
+              salesGst: parseFloat(rowObj.salesgst || 5),
               scheme: rowObj.scheme || '',
               qualitySpecs: rowObj.qualityspecs || 'WHO-GMP Certified',
               unitsPerBox: parseInt(rowObj.unitsperbox || 10, 10),
@@ -8544,6 +8548,7 @@ function Admin() {
                                               src={photoUrl}
                                               alt={p.name}
                                               compact
+                                              disableWatermark={Boolean(p.isOurProduct)}
                                               style={{ width: '100%', height: '100%', objectFit: 'contain' }}
                                             />
                                           ) : (
@@ -8786,7 +8791,7 @@ function Admin() {
                               <div style={{ display: 'flex', gap: '12px', alignItems: 'flex-start' }}>
                                 <div style={{ width: '54px', height: '54px', minWidth: '54px', aspectRatio: '1 / 1', borderRadius: '8px', overflow: 'hidden', backgroundColor: '#ffffff', padding: '4px', border: '1px solid #e2e8f0', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                                   {photoUrl ? (
-                                    <WatermarkedImage src={photoUrl} alt={p.name} compact style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
+                                    <WatermarkedImage src={photoUrl} alt={p.name} compact disableWatermark={Boolean(p.isOurProduct)} style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
                                   ) : (
                                     <ImageIcon size={22} color="#94a3b8" />
                                   )}
@@ -8998,6 +9003,7 @@ function Admin() {
                                 <WatermarkedImage
                                   src={photoUrl}
                                   alt={p.name}
+                                  disableWatermark={Boolean(p.isOurProduct)}
                                   style={{ width: '100%', height: '100%', objectFit: 'contain' }}
                                 />
                               ) : (
@@ -14405,6 +14411,7 @@ function Admin() {
                                 src={img}
                                 alt={`Photo ${idx + 1}`}
                                 compact
+                                disableWatermark={Boolean(prodIsOurProduct)}
                                 onClick={() => setPreviewImage(img)}
                                 style={{ width: '100%', height: '100%', objectFit: 'cover', cursor: 'zoom-in' }}
                                 title="Click to view full photo preview"
@@ -14948,7 +14955,7 @@ function Admin() {
                         id="modal-hsn"
                         type="text"
                         required={productFieldRequirements.hsnCode}
-                        placeholder="E.g., 3004" 
+                        placeholder="E.g., 30049099" 
                         value={prodHsnCode} onChange={(e) => setProdHsnCode(e.target.value)}
                         style={{ padding: '9px 13px', border: '1px solid #cbd5e1', borderRadius: '8px', fontSize: '0.9rem', width: '100%', height: '42px', boxSizing: 'border-box' }}
                       />
@@ -17348,6 +17355,7 @@ function Admin() {
             <WatermarkedImage
               src={previewImage}
               alt="Photo Preview"
+              disableWatermark={Boolean(prodIsOurProduct)}
               wrapperStyle={{
                 width: 'auto',
                 height: 'auto',

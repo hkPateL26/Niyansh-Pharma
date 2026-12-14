@@ -340,6 +340,7 @@ function ProductDetail({ addToCart }) {
                   src={currentPhoto}
                   alt={t('productDetail.packagingAlt', { name: product.name })}
                   loading="lazy"
+                  disableWatermark={Boolean(product.isOurProduct)}
                   style={{
                     width: '100%',
                     height: '100%',
@@ -445,6 +446,7 @@ function ProductDetail({ addToCart }) {
                       alt={t('productDetail.thumbnailAlt', { num: idx + 1 })}
                       loading="lazy"
                       compact
+                      disableWatermark={Boolean(product.isOurProduct)}
                       style={{ width: '100%', height: '100%', objectFit: 'contain' }}
                     />
                   </button>

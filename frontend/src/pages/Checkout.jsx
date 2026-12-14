@@ -1132,6 +1132,7 @@ export default function Checkout({ cartItems = [], updateQuantity, removeFromCar
                       src={line.imageUrl}
                       alt={line.productName}
                       compact
+                      disableWatermark={Boolean(line.isOurProduct)}
                       wrapperStyle={{ width: '40px', height: '40px', flexShrink: 0, borderRadius: '6px', backgroundColor: '#fff', border: '1px solid var(--border-light)', padding: '2px' }}
                       style={{ width: '100%', height: '100%', objectFit: 'contain' }}
                     />

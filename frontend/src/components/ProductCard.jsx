@@ -187,6 +187,7 @@ function ProductCard({ product, addToCart }) {
             src={candidateImage}
             alt={product.name}
             loading="lazy"
+            disableWatermark={Boolean(product.isOurProduct)}
             onError={() => {
               setImgError(true);
             }}

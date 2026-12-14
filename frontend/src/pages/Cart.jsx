@@ -166,6 +166,7 @@ export default function Cart({ cartItems = [], updateQuantity, removeFromCart, c
                         src={p.imageUrl}
                         alt={line.productName}
                         compact
+                        disableWatermark={Boolean(p.isOurProduct)}
                         wrapperStyle={{ width: '64px', height: '64px', flexShrink: 0, borderRadius: '8px', backgroundColor: '#fff', border: '1px solid var(--border-light)', padding: '4px' }}
                         style={{ width: '100%', height: '100%', objectFit: 'contain' }}
                       />

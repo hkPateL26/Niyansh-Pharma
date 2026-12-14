@@ -306,7 +306,7 @@ router.post('/', optionalProtect, async (req, res) => {
         form: item.form || dbProduct?.form || 'Tablet',
         packing: item.packing || dbProduct?.packing || '',
         composition: item.composition || dbProduct?.composition || '',
-        hsnCode: item.hsnCode || dbProduct?.hsnCode || '3004',
+        hsnCode: item.hsnCode || dbProduct?.hsnCode || '30049099',
         scheme: item.scheme || dbProduct?.scheme || '',
         bonusUnits: Math.max(0, parseInt(item.bonusUnits, 10) || 0),
         boxes,
