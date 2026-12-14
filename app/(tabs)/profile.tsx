@@ -685,6 +685,40 @@ export default function ProfileScreen() {
       ]);
     };
 
+    const handleConfirmDeleteAccount = async () => {
+      triggerLightHaptic();
+      const { confirmed } = await new Promise<{ confirmed: boolean }>((resolve) => {
+        Alert.alert(
+          'Delete Account',
+          'Are you sure you want to permanently delete your chemist account? This action cannot be undone. Your profile data will be anonymised and removed from our system.',
+          [
+            { text: 'Cancel', style: 'cancel', onPress: () => resolve({ confirmed: false }) },
+            {
+              text: 'Delete My Account',
+              style: 'destructive',
+              onPress: () => resolve({ confirmed: true }),
+            },
+          ]
+        );
+      });
+      if (!confirmed) return;
+
+      setLoading(true);
+      try {
+        await apiClient.delete('/users/me');
+        await AsyncStorage.clear();
+        await signOut();
+        Alert.alert('Account Deleted', 'Your account has been permanently deleted. You will be logged out.', [
+          { text: 'OK', onPress: () => {} },
+        ]);
+      } catch (err: any) {
+        const msg = err?.response?.data?.message || err?.message || 'Failed to delete account';
+        Alert.alert('Delete Failed', msg);
+      } finally {
+        setLoading(false);
+      }
+    };
+
     const openEditProfileModal = () => {
       triggerLightHaptic();
       setEditForm({
