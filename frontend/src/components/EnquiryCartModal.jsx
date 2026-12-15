@@ -25,6 +25,7 @@ import {
 } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 import WatermarkedImage from './WatermarkedImage';
+import { isOurNiyanshProduct } from '../utils/watermark';
 import { openWholesaleInvoiceWindow } from '../utils/invoiceTemplate';
 import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
 import { cleanPharmaText, getEffectiveMrp, getEffectivePtr } from '../utils/pricing';
@@ -320,7 +321,7 @@ function EnquiryCartModal({ isOpen, onClose, cartItems, updateQuantity, removeFr
                             src={p.imageUrl}
                             alt={line.productName}
                             compact
-                            disableWatermark={Boolean(p.isOurProduct)}
+                            disableWatermark={isOurNiyanshProduct(p)}
                             wrapperStyle={{ width: '46px', height: '46px', flexShrink: 0, aspectRatio: '1 / 1', borderRadius: '6px', backgroundColor: '#ffffff', padding: '4px', border: '1px solid var(--border-light)' }}
                             style={{ width: '100%', height: '100%', objectFit: 'contain' }}
                           />

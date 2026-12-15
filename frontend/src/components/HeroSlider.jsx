@@ -8,7 +8,7 @@ import { ArrowRight, ShieldCheck } from 'lucide-react';
 import { HERO_EASE_OUT } from './HeroKineticText';
 import { useLanguage } from '../context/LanguageContext';
 
-const SLIDE_DELAY_MS = 4600;
+const SLIDE_DELAY_MS = 30000;
 
 export default function HeroSlider({
   slides = [],

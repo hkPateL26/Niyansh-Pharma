@@ -1,14 +1,13 @@
 // Shared B2B Wholesale GST Tax Invoice / Bill Template Generator for Niyansh Pharma
-import { getIntlLocale } from './formatters';
 
 function numberToIndianWords(num) {
   const n = Math.round(Number(num) || 0);
-  if (n === 0) return 'Zero Rupees Only';
+  if (n === 0) return 'Zero & Zero Only';
 
-  const ones = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten',
-    'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Thirteen', 'Eighteen', 'Nineteen'];
-  // Fix 17 typo cleanly
-  ones[17] = 'Seventeen';
+  const ones = [
+    '', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten',
+    'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen'
+  ];
   const tens = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];
 
   const twoDigits = (val) => {
@@ -34,7 +33,33 @@ function numberToIndianWords(num) {
   if (thousand) result += twoDigits(thousand) + ' Thousand ';
   if (rest) result += threeDigits(rest);
 
-  return result.trim() + ' Rupees Only';
+  return result.trim() + ' & Zero Only';
+}
+
+function formatShortDate(dateObj) {
+  const dd = String(dateObj.getDate()).padStart(2, '0');
+  const mm = String(dateObj.getMonth() + 1).padStart(2, '0');
+  const yy = String(dateObj.getFullYear()).slice(-2);
+  return `${dd}/${mm}/${yy}`;
+}
+
+function formatFullDateTime(dateObj) {
+  const dd = String(dateObj.getDate()).padStart(2, '0');
+  const mm = String(dateObj.getMonth() + 1).padStart(2, '0');
+  const yyyy = dateObj.getFullYear();
+  const hh = String(dateObj.getHours()).padStart(2, '0');
+  const min = String(dateObj.getMinutes()).padStart(2, '0');
+  const ss = String(dateObj.getSeconds()).padStart(2, '0');
+  return `${dd}/${mm}/${yyyy} ${hh}:${min}:${ss}`;
+}
+
+function formatWhatsAppPhone(mobile) {
+  const digits = String(mobile || '').replace(/\D/g, '');
+  if (!digits) return '';
+  if (digits.length === 10) return `91${digits}`;
+  if (digits.length === 11 && digits.startsWith('0')) return `91${digits.slice(1)}`;
+  if (digits.length >= 11) return digits;
+  return '';
 }
 
 export function buildWholesaleInvoiceHtml({
@@ -43,333 +68,480 @@ export function buildWholesaleInvoiceHtml({
   shopName = 'Retail Chemist Store',
   retailerMobile = 'N/A',
   retailerEmail = '',
+  address = '',
   gstin = '',
   drugLicense = '',
+  pan = '',
+  stateCode = '',
+  outstanding = null,
+  billType = 'Credit',
   items = [],
   taxableSubtotal = 0,
   totalGstAmount = 0,
   grandTotal = 0,
-  totalBoxes = 0,
-  totalUnits = 0,
-  totalSchemeBonusUnits = 0,
-  totalSchemeSavings = 0,
   paymentStatus = 'Pending',
-  trackingId = '',
-  dispatchDetails = null,
   language = 'en'
 }) {
-  const safeOrderNo = invoiceNumber || `NP-INV-${Date.now().toString().slice(-6)}`;
+  const safeOrderNo = invoiceNumber || `DB-T/${Date.now().toString().slice(-4)}`;
   const dateObj = invoiceDate ? new Date(invoiceDate) : new Date();
-  const dateStr = dateObj.toLocaleDateString(getIntlLocale(language), {
-    day: '2-digit',
-    month: 'short',
-    year: 'numeric'
-  });
+  const validDate = Number.isNaN(dateObj.getTime()) ? new Date() : dateObj;
+  const shortDate = formatShortDate(validDate);
+  const fullDateTime = formatFullDateTime(validDate);
+  const origin = typeof window !== 'undefined' && window.location?.origin ? window.location.origin : '';
+  const logoSrc = origin ? `${origin}/logo-header.png` : '/logo-header.png';
+  const qrSrc = origin ? `${origin}/kotak-upi-qr.jpg` : '/kotak-upi-qr.jpg';
 
-  const computedTaxable = Number(taxableSubtotal) || items.reduce((s, it) => s + (Number(it.lineSubtotal || it.itemTotal) || 0), 0);
-  const computedGst = Number(totalGstAmount) || items.reduce((s, it) => {
-    const base = Number(it.lineSubtotal || it.itemTotal) || 0;
-    const rate = it.gstRate !== undefined ? Number(it.gstRate) : 12;
-    return s + (Number(it.lineGst) || Math.round((base * rate / 100) * 100) / 100);
-  }, 0);
-  const computedGrand = Number(grandTotal) || (computedTaxable + computedGst);
-  const cgst = Math.round((computedGst / 2) * 100) / 100;
-  const sgst = Math.round((computedGst - cgst) * 100) / 100;
-  const computedBoxes = Number(totalBoxes) || items.reduce((s, it) => s + (Number(it.boxes || it.quantity) || 0), 0);
-  const computedUnits = Number(totalUnits) || items.reduce((s, it) => s + (Number(it.totalUnits) || (Number(it.boxes || it.quantity) || 1) * (Number(it.unitsPerBox) || 1)), 0);
+  const escapeHtml = (str) =>
+    String(str ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
 
-  const escapeHtml = (str) => String(str || '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
+  let sumQty = 0;
+  let sumFq = 0;
+  let sumTaxable = 0;
+  let sumGst = 0;
+  const gstSlabsMap = new Map();
 
-  const rowsHtml = items.map((item, idx) => {
-    const boxes = Number(item.boxes || item.quantity) || 1;
-    const units = Number(item.totalUnits) || boxes * (Number(item.unitsPerBox) || 1);
-    const rate = Number(item.unitPrice || item.price) || 0;
-    const gstRate = item.gstRate !== undefined ? Number(item.gstRate) : 12;
-    const lineSub = Number(item.lineSubtotal || item.itemTotal) || (units * rate);
-    const isMrpMode = item.pricingMode === 'mrp' && Number(item.mrp) > 0;
-    const mrpGross = isMrpMode ? Math.round((units * Number(item.mrp)) * 100) / 100 : 0;
-    const lineGst = Number(item.lineGst) || (isMrpMode ? Math.round((mrpGross - lineSub) * 100) / 100 : Math.round((lineSub * gstRate / 100) * 100) / 100);
-    const lineTot = Number(item.lineTotal) || (isMrpMode ? mrpGross : (lineSub + lineGst));
-    const bonus = Number(item.bonusUnits) || 0;
+  const rowsHtml = items
+    .map((item, idx) => {
+      const qty = Number(item.boxes ?? item.quantity ?? item.totalUnits) || 1;
+      const fq = Number(item.bonusUnits ?? item.freeQty ?? item.fq) || 0;
+      const units = Number(item.totalUnits) || qty * (Number(item.unitsPerBox) || 1);
+      const rate = Number(item.unitPrice ?? item.rate ?? item.price) || 0;
+      const mrp = Number(item.mrp) || 0;
+      const disc = Number(item.discount ?? item.disc) || 0;
+      const gstRate =
+        item.gstRate !== undefined && item.gstRate !== null && item.gstRate !== ''
+          ? Number(item.gstRate)
+          : item.salesGst !== undefined && item.salesGst !== null && item.salesGst !== ''
+            ? Number(item.salesGst)
+            : 5;
 
-    return `
-      <tr>
-        <td style="text-align:center;">${idx + 1}</td>
-        <td>
-          <strong>${escapeHtml(item.productName || item.name)}</strong>
-          ${item.company ? `<div class="muted">${escapeHtml(item.company)}${item.form ? ` • ${escapeHtml(item.form)}` : ''}</div>` : ''}
-          ${item.composition ? `<div class="muted">${escapeHtml(item.composition)}</div>` : ''}
-          ${item.scheme ? `<div class="scheme-tag">Scheme: ${escapeHtml(item.scheme)}${bonus > 0 ? ` (+${bonus} Free)` : ''}</div>` : ''}
-        </td>
-        <td style="text-align:center;">${escapeHtml(item.hsnCode || '3004')}</td>
-        <td>${escapeHtml(item.packing || `${item.unitsPerBox || 10} Units/Box`)}</td>
-        <td class="text-right">${boxes} Box<div class="muted">(${units} U)</div></td>
-        <td class="text-right">${bonus > 0 ? `+${bonus}` : '-'}</td>
-        <td class="text-right">₹${rate.toFixed(2)}${isMrpMode ? `<div class="muted">MRP ₹${Number(item.mrp).toFixed(2)}</div>` : ''}</td>
-        <td class="text-right">${gstRate}%</td>
-        <td class="text-right">₹${lineSub.toFixed(2)}</td>
-        <td class="text-right"><strong>₹${lineTot.toFixed(2)}</strong></td>
-      </tr>
-    `;
-  }).join('');
+      const lineTaxable =
+        Number(item.lineSubtotal ?? item.itemTotal) ||
+        Math.round(units * rate * (1 - disc / 100) * 100) / 100;
+      const isMrpMode = item.pricingMode === 'mrp' && mrp > 0;
+      const mrpGross = isMrpMode ? Math.round(units * mrp * 100) / 100 : 0;
+      const lineGst =
+        Number(item.lineGst) ||
+        (isMrpMode
+          ? Math.round((mrpGross - lineTaxable) * 100) / 100
+          : Math.round(((lineTaxable * gstRate) / 100) * 100) / 100);
+
+      sumQty += qty;
+      sumFq += fq;
+      sumTaxable += lineTaxable;
+      sumGst += lineGst;
+
+      const slabKey = Number.isFinite(gstRate) ? gstRate : 5;
+      const prevSlab = gstSlabsMap.get(slabKey) || { taxable: 0, sgst: 0, cgst: 0 };
+      const halfGst = Math.round((lineGst / 2) * 100) / 100;
+      gstSlabsMap.set(slabKey, {
+        taxable: prevSlab.taxable + lineTaxable,
+        sgst: prevSlab.sgst + halfGst,
+        cgst: prevSlab.cgst + (lineGst - halfGst)
+      });
+
+      const mfgShort = String(item.company || item.manufacturer || item.mfg || '')
+        .trim()
+        .slice(0, 8)
+        .toUpperCase();
+      const packText = item.packing || (item.unitsPerBox ? `${item.unitsPerBox}U` : '');
+      const expText = item.expiryDate || item.exp || '';
+      const batchText = item.batchNumber || item.batchNo || item.batch || '';
+
+      return `
+        <tr>
+          <td class="num">${idx + 1}</td>
+          <td class="center">${escapeHtml(item.hsnCode || '30049099')}</td>
+          <td class="prod-name">${escapeHtml(item.productName || item.name || '')}</td>
+          <td>${escapeHtml(packText)}</td>
+          <td>${escapeHtml(mfgShort)}</td>
+          <td class="num">${qty.toFixed(1)}</td>
+          <td class="num">${fq.toFixed(1)}</td>
+          <td class="num">${mrp > 0 ? mrp.toFixed(2) : '-'}</td>
+          <td>${escapeHtml(batchText)}</td>
+          <td class="center">${escapeHtml(expText)}</td>
+          <td class="num">${rate.toFixed(2)}</td>
+          <td class="num">${disc.toFixed(1)}</td>
+          <td class="num">${lineTaxable.toFixed(2)}</td>
+          <td class="num">${slabKey}</td>
+          <td class="num">${lineTaxable.toFixed(2)}</td>
+        </tr>
+      `;
+    })
+    .join('');
+
+  const computedTaxable = Number(taxableSubtotal) > 0 ? Number(taxableSubtotal) : Math.round(sumTaxable * 100) / 100;
+  const computedGst = Number(totalGstAmount) > 0 ? Number(totalGstAmount) : Math.round(sumGst * 100) / 100;
+  const sgst = Math.round((computedGst / 2) * 100) / 100;
+  const cgst = Math.round((computedGst - sgst) * 100) / 100;
+  const exactGrand = Number(grandTotal) > 0 ? Number(grandTotal) : computedTaxable + computedGst;
+  const roundedGrand = Math.round(exactGrand);
+  const roundingOff = Math.round((roundedGrand - exactGrand) * 100) / 100;
+
+  const slabRows =
+    gstSlabsMap.size > 0
+      ? Array.from(gstSlabsMap.entries()).map(([rate, vals]) => {
+          const halfRate = rate / 2;
+          return `
+            <tr>
+              <td class="num">${vals.taxable.toFixed(2)}</td>
+              <td class="num">${halfRate}</td>
+              <td class="num">${halfRate}</td>
+              <td class="num">${vals.sgst.toFixed(2)}</td>
+              <td class="num">${vals.cgst.toFixed(2)}</td>
+              <td class="num">0.00</td>
+              <td class="num">0.00</td>
+            </tr>
+          `;
+        }).join('')
+      : `
+        <tr>
+          <td class="num">${computedTaxable.toFixed(2)}</td>
+          <td class="num">2.5</td>
+          <td class="num">2.5</td>
+          <td class="num">${sgst.toFixed(2)}</td>
+          <td class="num">${cgst.toFixed(2)}</td>
+          <td class="num">0.00</td>
+          <td class="num">0.00</td>
+        </tr>
+      `;
+
+  const waPhone = formatWhatsAppPhone(retailerMobile);
+  const waLines = [
+    `*NIYANSH PHARMA - GST Tax Invoice*`,
+    `Bill #: ${safeOrderNo}`,
+    `Date: ${shortDate}`,
+    `To: ${shopName}`,
+    `Items: ${items.length} | Qty: ${sumQty.toFixed(1)}${sumFq > 0 ? ` (+${sumFq.toFixed(1)} Free)` : ''}`,
+    `Taxable: Rs.${computedTaxable.toFixed(2)}`,
+    `SGST: Rs.${sgst.toFixed(2)} | CGST: Rs.${cgst.toFixed(2)}`,
+    `*Grand Total: Rs.${roundedGrand.toFixed(2)}*`,
+    ``,
+    `UPI ID: 9909923130@kotak`,
+    `KOTAK BANK | A/C: 99099 23130 | IFSC: KKBK0002805`
+  ];
+  const waUrl = waPhone
+    ? `https://wa.me/${waPhone}?text=${encodeURIComponent(waLines.join('\n'))}`
+    : `https://wa.me/?text=${encodeURIComponent(waLines.join('\n'))}`;
+
+  const resolvedBillType = billType || (String(paymentStatus).toLowerCase().includes('paid') ? 'Paid' : 'Credit');
 
   return `<!DOCTYPE html>
 <html lang="${escapeHtml(language)}">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Niyansh Pharma - GST Tax Invoice ${escapeHtml(safeOrderNo)}</title>
+  <title>NIYANSH PHARMA - GST Tax Invoice ${escapeHtml(safeOrderNo)}</title>
   <style>
     * { box-sizing: border-box; }
     body {
-      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      font-family: "Times New Roman", Times, Georgia, serif;
       margin: 0;
-      padding: 18px;
-      color: #0f172a;
-      background: #f8fafc;
-      line-height: 1.4;
+      padding: 14px;
+      color: #000000;
+      background: #f1f5f9;
+      font-size: 11px;
+      line-height: 1.28;
     }
+    .toolbar {
+      max-width: 980px;
+      margin: 0 auto 10px auto;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    }
+    .toolbar-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .btn {
+      border: none;
+      padding: 9px 15px;
+      border-radius: 7px;
+      font-weight: 700;
+      font-size: 13px;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .btn-print { background: #0c3d6c; color: #ffffff; }
+    .btn-wa { background: #16a34a; color: #ffffff; }
+    .btn-close { background: #e2e8f0; color: #1e293b; }
     .sheet {
-      max-width: 960px;
+      max-width: 980px;
       margin: 0 auto;
       background: #ffffff;
-      border: 1px solid #cbd5e1;
-      border-radius: 10px;
-      padding: 22px;
-      box-shadow: 0 4px 18px rgba(0, 0, 0, 0.06);
-      position: relative;
-      overflow: hidden;
+      border: 1.5px solid #000000;
+      padding: 0;
     }
-    .watermark {
-      position: absolute;
-      inset: 0;
+    .header-grid {
+      display: grid;
+      grid-template-columns: 1.28fr 0.72fr 1.28fr;
+      border-bottom: 1.5px solid #000000;
+    }
+    .header-left, .header-center, .header-right {
+      padding: 6px 8px;
+    }
+    .header-center {
+      border-left: 1px solid #000000;
+      border-right: 1px solid #000000;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .company-name {
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.2px;
+      margin-bottom: 2px;
+    }
+    .addr-line {
+      font-size: 10.5px;
+      margin-bottom: 2px;
+    }
+    .meta-row {
+      font-size: 10.5px;
+      margin-bottom: 1px;
+    }
+    .inv-title-row {
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      font-size: 11.5px;
+      font-weight: 700;
+    }
+    .bill-row {
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      font-size: 10.5px;
+      font-weight: 700;
+      margin-top: 2px;
+    }
+    .logo-box {
+      margin: 6px 0 2px;
       display: flex;
       align-items: center;
       justify-content: center;
-      pointer-events: none;
-      z-index: 0;
-      user-select: none;
     }
-    .watermark span {
-      font-size: clamp(32px, 8vw, 68px);
-      font-weight: 900;
-      letter-spacing: 8px;
-      color: rgba(12, 61, 108, 0.045);
-      transform: rotate(-28deg);
-      white-space: nowrap;
+    .logo-box img {
+      max-height: 54px;
+      max-width: 150px;
+      object-fit: contain;
     }
-    .sheet > *:not(.watermark) {
-      position: relative;
-      z-index: 1;
-    }
-    .toolbar {
-      max-width: 960px;
-      margin: 0 auto 12px auto;
+    .to-top {
       display: flex;
       justify-content: space-between;
-      align-items: center;
-      gap: 10px;
-      flex-wrap: wrap;
+      font-size: 10.5px;
+      margin-bottom: 2px;
     }
-    .btn-print {
-      background: #0c3d6c;
-      color: #ffffff;
-      border: none;
-      padding: 10px 18px;
-      border-radius: 8px;
-      font-weight: 700;
-      font-size: 14px;
-      cursor: pointer;
-    }
-    .btn-close {
-      background: #e2e8f0;
-      color: #334155;
-      border: none;
-      padding: 10px 14px;
-      border-radius: 8px;
-      font-weight: 700;
-      font-size: 14px;
-      cursor: pointer;
-    }
-    .header {
-      border-bottom: 2px solid #0c3d6c;
-      padding-bottom: 14px;
-      display: flex;
-      justify-content: space-between;
-      align-items: flex-start;
-      gap: 16px;
-      flex-wrap: wrap;
-    }
-    .title { color: #0c3d6c; font-size: 22px; font-weight: 900; letter-spacing: 0.3px; margin-bottom: 2px; }
-    .subtitle { font-size: 11.5px; color: #475569; }
-    .inv-meta { text-align: right; }
-    .badge {
-      display: inline-block;
-      padding: 3px 10px;
-      font-size: 11px;
-      font-weight: 800;
-      background: #e0f2fe;
-      color: #0369a1;
-      border-radius: 4px;
-      border: 1px solid #bae6fd;
-    }
-    .details {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 14px;
-      margin: 16px 0;
+    .party-name {
       font-size: 12.5px;
-    }
-    .box {
-      border: 1px solid #cbd5e1;
-      border-radius: 6px;
-      padding: 10px 12px;
-      background: #fcfdff;
-    }
-    .box-title {
-      font-weight: 800;
-      color: #0c3d6c;
-      border-bottom: 1px solid #e2e8f0;
-      padding-bottom: 5px;
-      margin-bottom: 6px;
-      font-size: 11.5px;
+      font-weight: 700;
+      margin-bottom: 2px;
       text-transform: uppercase;
-      letter-spacing: 0.4px;
     }
-    .table-wrap { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
-    .box { word-break: break-word; overflow-wrap: anywhere; }
+    .table-wrap {
+      width: 100%;
+      overflow-x: auto;
+    }
     table.items-table {
       width: 100%;
       border-collapse: collapse;
-      margin-top: 8px;
-      font-size: 11.5px;
-      min-width: 680px;
+      font-size: 10.5px;
     }
     table.items-table th {
-      background: #f1f5f9;
-      color: #0c3d6c;
-      font-weight: 800;
+      border-bottom: 1.5px solid #000000;
+      border-right: 1px solid #94a3b8;
+      padding: 4px 4px;
       text-align: left;
-      padding: 8px 6px;
-      border: 1px solid #cbd5e1;
+      font-weight: 700;
+      background: #ffffff;
       white-space: nowrap;
     }
+    table.items-table th:last-child,
+    table.items-table td:last-child {
+      border-right: none;
+    }
     table.items-table td {
-      padding: 7px 6px;
-      border: 1px solid #e2e8f0;
+      padding: 2.5px 4px;
+      border-right: 1px solid #cbd5e1;
       vertical-align: top;
+      white-space: nowrap;
     }
-    .muted { font-size: 10px; color: #64748b; }
-    .scheme-tag { font-size: 10px; color: #ea580c; font-weight: 700; margin-top: 2px; }
-    .text-right { text-align: right !important; }
-    .bottom-grid {
+    table.items-table td.prod-name {
+      white-space: normal;
+      min-width: 155px;
+    }
+    .num { text-align: right !important; }
+    .center { text-align: center !important; }
+    .table-subtotal-bar {
       display: grid;
-      grid-template-columns: 1fr 330px;
-      gap: 18px;
-      margin-top: 16px;
-      align-items: start;
+      grid-template-columns: 1.6fr 0.7fr 0.5fr 1fr;
+      border-top: 1.5px solid #000000;
+      border-bottom: 1.5px solid #000000;
+      padding: 3px 8px;
+      font-size: 10.5px;
+      font-weight: 600;
     }
-    .words-box {
-      border: 1px solid #e2e8f0;
-      background: #f8fafc;
-      border-radius: 6px;
-      padding: 10px 12px;
-      font-size: 12px;
+    .bottom-section {
+      display: grid;
+      grid-template-columns: 1.85fr 1fr;
+      border-bottom: 1.5px solid #000000;
     }
-    .summary-table {
+    .bottom-left {
+      border-right: 1.5px solid #000000;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    table.gst-table {
       width: 100%;
       border-collapse: collapse;
-      font-size: 12.5px;
+      font-size: 10.5px;
+      border-bottom: 1.5px solid #000000;
     }
-    .summary-table td {
-      padding: 6px 10px;
-      border: 1px solid #cbd5e1;
+    table.gst-table th, table.gst-table td {
+      border-right: 1px solid #000000;
+      padding: 3px 6px;
+      text-align: right;
     }
-    .grand-total {
-      font-weight: 900;
-      font-size: 15px;
-      background: #f0fdf4;
-      color: #166534;
+    table.gst-table th:last-child, table.gst-table td:last-child {
+      border-right: none;
     }
-    .footer {
-      margin-top: 28px;
-      font-size: 11px;
-      color: #64748b;
-      border-top: 1px dashed #cbd5e1;
-      padding-top: 12px;
+    table.gst-table th {
+      background: #e2e8f0;
+      border-bottom: 1px solid #000000;
+      font-weight: 700;
+    }
+    .words-upi-row {
       display: flex;
       justify-content: space-between;
-      gap: 16px;
-      flex-wrap: wrap;
+      align-items: center;
+      padding: 8px 10px;
+      gap: 12px;
     }
-    @media (max-width: 680px) {
-      body { padding: 8px; }
-      .sheet { padding: 12px; border-radius: 8px; }
-      .toolbar { gap: 8px; }
-      .toolbar > div { width: 100%; display: grid !important; grid-template-columns: 1fr 1fr; gap: 8px; }
-      .btn-print, .btn-close { width: 100%; padding: 9px 10px; font-size: 13px; }
-      .title { font-size: 18px; }
-      .details, .bottom-grid { grid-template-columns: 1fr; gap: 10px; }
-      .inv-meta { text-align: left; width: 100%; }
-      .footer { flex-direction: column; gap: 10px; }
+    .upi-qr img {
+      width: 82px;
+      height: 82px;
+      object-fit: contain;
+      border: 1px solid #cbd5e1;
+    }
+    .bottom-right {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .totals-rows {
+      padding: 6px 10px;
+      font-size: 11px;
+    }
+    .tot-line {
+      display: flex;
+      justify-content: space-between;
+      padding: 2px 0;
+    }
+    .grand-box {
+      border-top: 1.5px solid #000000;
+      background: #e2e8f0;
+      padding: 7px 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 14px;
+      font-weight: 700;
+    }
+    .bank-row {
+      display: flex;
+      justify-content: space-between;
+      padding: 5px 8px 16px;
+      font-size: 10.5px;
+      font-weight: 700;
+    }
+    .footer-bar {
+      display: flex;
+      justify-content: space-between;
+      padding: 4px 8px 6px;
+      font-size: 10px;
+      font-weight: 600;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    @media (max-width: 720px) {
+      body { padding: 6px; }
+      .header-grid, .bottom-section { grid-template-columns: 1fr; }
+      .header-center { border-left: none; border-right: none; border-top: 1px solid #000000; border-bottom: 1px solid #000000; }
+      .bottom-left { border-right: none; border-bottom: 1.5px solid #000000; }
     }
     @media print {
       body { background: #ffffff; padding: 0; }
-      .sheet { border: none; box-shadow: none; padding: 0; }
       .toolbar { display: none !important; }
+      .sheet { border: 1.5px solid #000000; }
     }
   </style>
 </head>
 <body>
   <div class="toolbar">
-    <span style="font-size:13px;font-weight:700;color:#475569;">Niyansh Pharma • Wholesale GST Tax Invoice Preview</span>
-    <div style="display:flex;gap:8px;">
-      <button class="btn-print" onclick="window.print()">Print / Save PDF</button>
-      <button class="btn-close" onclick="window.close()">Close</button>
+    <span style="font-size:13px;font-weight:700;color:#334155;">NIYANSH PHARMA • GST Tax Invoice (${escapeHtml(safeOrderNo)})</span>
+    <div class="toolbar-actions">
+      <button type="button" class="btn btn-print" onclick="window.print()">Print / Save PDF</button>
+      <a class="btn btn-wa" href="${escapeHtml(waUrl)}" target="_blank" rel="noopener noreferrer">Send on WhatsApp</a>
+      <button type="button" class="btn btn-close" onclick="window.close()">Close</button>
     </div>
   </div>
 
   <div class="sheet">
-    <div class="watermark" aria-hidden="true"><span>NIYANSH PHARMA</span></div>
-    <div class="header">
-      <div>
-        <div class="title">NIYANSH PHARMA</div>
-        <div class="subtitle"><strong>Wholesale Pharmaceutical &amp; Healthcare Distributors</strong></div>
-        <div class="subtitle">Rajkot Wholesale Hub, Gujarat | Contact: +91 99099 23130</div>
-        <div class="subtitle">D.L. No.: 20B GJ-RJT-264618, 21B GJ-RJT-264619 | FSSAI: 20726030000567</div>
-        <div class="subtitle">GSTIN: <strong>24BVXPP6108F2Z7</strong> | PAN: <strong>BVXPP6108F</strong></div>
+    <div class="header-grid">
+      <div class="header-left">
+        <div class="company-name">NIYANSH PHARMA</div>
+        <div class="addr-line">BLOCK NO.52B, FIRST FLOOR,PANCHAYAT NAGAR-RAM PARK MAIN ROAD,UNI. ROAD , RAJKOT</div>
+        <div class="meta-row"><strong>Ph. : 9909923770, 9909923130</strong></div>
+        <div class="meta-row">D.L.No.:20B, 264618, 21B, 264619</div>
+        <div class="meta-row">GSTIN: 24BVXPP6108F2Z7</div>
+        <div class="meta-row">PAN No.BVXPP6108F</div>
+        <div class="meta-row">FSSAI NO.20726030000567</div>
       </div>
-      <div class="inv-meta">
-        <span class="badge">B2B GST TAX INVOICE</span>
-        <div style="font-weight:800;margin-top:8px;font-size:14px;color:#0c3d6c;"># ${escapeHtml(safeOrderNo)}</div>
-        <div style="font-size:12px;color:#475569;">Date: ${escapeHtml(dateStr)}</div>
-        <div style="font-size:11.5px;color:#475569;">Status: <strong>${escapeHtml(paymentStatus)}</strong></div>
-      </div>
-    </div>
 
-    <div class="details">
-      <div class="box">
-        <div class="box-title">Billed To (Retailer / Chemist)</div>
-        <div><strong>Store Name:</strong> ${escapeHtml(shopName)}</div>
-        <div><strong>Mobile:</strong> ${escapeHtml(retailerMobile)}</div>
-        ${retailerEmail ? `<div><strong>Email:</strong> ${escapeHtml(retailerEmail)}</div>` : ''}
-        <div><strong>GSTIN:</strong> ${escapeHtml(gstin || 'Unregistered / B2B Exempt')}</div>
-        ${drugLicense ? `<div><strong>Drug License:</strong> ${escapeHtml(drugLicense)}</div>` : ''}
+      <div class="header-center">
+        <div style="width:100%;">
+          <div class="inv-title-row">
+            <span>GST Tax Invoice</span>
+            <span>${escapeHtml(resolvedBillType)}</span>
+          </div>
+          <div class="bill-row">
+            <span>Bill # ${escapeHtml(safeOrderNo)}</span>
+            <span>${escapeHtml(shortDate)}</span>
+          </div>
+        </div>
+        <div class="logo-box">
+          <img src="${escapeHtml(logoSrc)}" alt="NIYANSH PHARMA" onerror="this.style.display='none'" />
+        </div>
       </div>
-      <div class="box">
-        <div class="box-title">Dispatch &amp; Payment Terms</div>
-        <div><strong>Dispatch Hub:</strong> Niyansh Pharma Logistics Desk, Rajkot</div>
-        ${trackingId ? `<div><strong>Tracking ID:</strong> ${escapeHtml(trackingId)}</div>` : ''}
-        ${dispatchDetails?.mode === 'in_person' ? `<div><strong>Dispatch Mode:</strong> In Person (${escapeHtml(dispatchDetails.personName || 'N/A')} • ${escapeHtml(dispatchDetails.contact || '')} • ${escapeHtml(dispatchDetails.dispatchDate || '')})</div>` : ''}
-        ${dispatchDetails?.mode === 'courier' ? `<div><strong>Dispatch Mode:</strong> Courier (${escapeHtml(dispatchDetails.courierName || 'N/A')} • ID: ${escapeHtml(dispatchDetails.trackingId || trackingId || '')} • ${escapeHtml(dispatchDetails.dispatchDate || '')})</div>` : ''}
-        ${dispatchDetails?.mode === 'transport' ? `<div><strong>Dispatch Mode:</strong> Transport (${escapeHtml(dispatchDetails.transportName || 'N/A')} • Bilty No: ${escapeHtml(dispatchDetails.biltyNo || '')} • ${escapeHtml(dispatchDetails.dispatchDate || '')})</div>` : ''}
-        <div><strong>Payment Mode:</strong> Bank NEFT / RTGS / Instant UPI</div>
-        <div><strong>UPI ID:</strong> 9909923130@kotak (NIYANSH PHARMA)</div>
-        <div><strong>Credit Terms:</strong> Standard 21-Day Trade Credit</div>
+
+      <div class="header-right">
+        <div class="to-top">
+          <span>To,</span>
+          <strong>Original / Duplicate</strong>
+        </div>
+        <div class="party-name">${escapeHtml(shopName)}</div>
+        ${address ? `<div class="addr-line">${escapeHtml(address)}</div>` : ''}
+        <div class="meta-row">Ph: ${escapeHtml(retailerMobile)}${gstin ? ` &nbsp;&nbsp; GSTIN: ${escapeHtml(gstin)}` : ' &nbsp;&nbsp; GSTIN:'}</div>
+        ${retailerEmail ? `<div class="meta-row">Email: ${escapeHtml(retailerEmail)}</div>` : ''}
+        <div class="meta-row">D.L.NO: ${escapeHtml(drugLicense || '')}</div>
+        <div class="meta-row">PAN.. ${escapeHtml(pan || '')} &nbsp;&nbsp;&nbsp;&nbsp; State Code: ${escapeHtml(stateCode || '')}</div>
       </div>
     </div>
 
@@ -377,16 +549,21 @@ export function buildWholesaleInvoiceHtml({
       <table class="items-table">
         <thead>
           <tr>
-            <th style="width:28px;text-align:center;">#</th>
-            <th>Product Name &amp; Composition</th>
-            <th style="text-align:center;">HSN</th>
-            <th>Packing</th>
-            <th class="text-right">Qty</th>
-            <th class="text-right">Free</th>
-            <th class="text-right">PTR (₹)</th>
-            <th class="text-right">GST %</th>
-            <th class="text-right">Taxable (₹)</th>
-            <th class="text-right">Total (₹)</th>
+            <th class="num">Sr.</th>
+            <th class="center">HSN</th>
+            <th>Product</th>
+            <th>Pack</th>
+            <th>Mfg</th>
+            <th class="num">Qty</th>
+            <th class="num">FQ</th>
+            <th class="num">MRP</th>
+            <th>Batch</th>
+            <th class="center">Exp.</th>
+            <th class="num">Rate</th>
+            <th class="num">Disc</th>
+            <th class="num">Taxable</th>
+            <th class="num">GST%</th>
+            <th class="num">Amount</th>
           </tr>
         </thead>
         <tbody>
@@ -395,50 +572,72 @@ export function buildWholesaleInvoiceHtml({
       </table>
     </div>
 
-    <div class="bottom-grid">
-      <div class="words-box">
-        <div style="font-weight:800;color:#0c3d6c;margin-bottom:4px;">Invoice Amount in Words:</div>
-        <div style="font-weight:700;color:#1e293b;margin-bottom:8px;">${escapeHtml(numberToIndianWords(computedGrand))}</div>
-        <div style="font-size:11px;color:#64748b;">
-          <strong>Total Quantity:</strong> ${items.length} Line Item(s) • ${computedBoxes} Box(es) • ${computedUnits} Unit(s)
-          ${totalSchemeBonusUnits > 0 ? `<br/><strong style="color:#15803d;">Free Scheme Units:</strong> +${totalSchemeBonusUnits} Units (Value ₹${Number(totalSchemeSavings).toFixed(2)})` : ''}
+    <div class="table-subtotal-bar">
+      <span>${escapeHtml(fullDateTime)}</span>
+      <span class="num">${Math.round(sumQty)} &nbsp;&nbsp; ${sumFq.toFixed(2)}</span>
+      <span></span>
+      <span class="num">${computedTaxable.toFixed(2)}</span>
+    </div>
+
+    <div class="bottom-section">
+      <div class="bottom-left">
+        <table class="gst-table">
+          <thead>
+            <tr>
+              <th>Taxable</th>
+              <th>SGST%</th>
+              <th>CGST%</th>
+              <th>SGST</th>
+              <th>CGST</th>
+              <th>IGST%</th>
+              <th>IGST</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${slabRows}
+          </tbody>
+        </table>
+
+        <div class="words-upi-row">
+          <div>
+            <div style="font-weight:700;margin-bottom:8px;">
+              Rupees: ${escapeHtml(numberToIndianWords(roundedGrand))}
+            </div>
+            <div style="font-weight:700;font-size:11px;">
+              UPI ID: &nbsp;&nbsp; 9909923130@kotak
+            </div>
+          </div>
+          <div class="upi-qr">
+            <img src="${escapeHtml(qrSrc)}" alt="UPI QR 9909923130@kotak" onerror="this.style.display='none'" />
+          </div>
         </div>
       </div>
 
-      <table class="summary-table">
-        <tr>
-          <td>Taxable Subtotal (PTR)</td>
-          <td class="text-right">₹${computedTaxable.toFixed(2)}</td>
-        </tr>
-        <tr>
-          <td>CGST (6% / 9%)</td>
-          <td class="text-right">₹${cgst.toFixed(2)}</td>
-        </tr>
-        <tr>
-          <td>SGST (6% / 9%)</td>
-          <td class="text-right">₹${sgst.toFixed(2)}</td>
-        </tr>
-        <tr>
-          <td>Total GST Tax</td>
-          <td class="text-right"><strong>₹${computedGst.toFixed(2)}</strong></td>
-        </tr>
-        <tr class="grand-total">
-          <td>Grand Commercial Total</td>
-          <td class="text-right">₹${computedGrand.toFixed(2)}</td>
-        </tr>
-      </table>
+      <div class="bottom-right">
+        <div class="totals-rows">
+          <div class="tot-line"><span>SGST</span><span>${sgst.toFixed(2)}</span></div>
+          <div class="tot-line"><span>CGST</span><span>${cgst.toFixed(2)}</span></div>
+          <div class="tot-line"><span>Rounding Off</span><span>${roundingOff.toFixed(2)}</span></div>
+          ${outstanding !== null && outstanding !== undefined && outstanding !== '' ? `<div class="tot-line"><span><strong>Outstanding:</strong></span><span><strong>${Number(outstanding).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong></span></div>` : ''}
+        </div>
+        <div class="grand-box">
+          <span>Grand Total &nbsp;&nbsp; ₹</span>
+          <span>${roundedGrand.toFixed(2)}</span>
+        </div>
+      </div>
     </div>
 
-    <div class="footer">
-      <div style="flex:1;min-width:220px;">
-        <strong>Terms &amp; Conditions:</strong><br/>
-        1. Goods once sold will not be taken back unless batch verified for transit damage within 24 hours.<br/>
-        2. Subject to Rajkot Jurisdiction. E. &amp; O.E.
-      </div>
-      <div style="text-align:right;min-width:160px;">
-        <div style="margin-bottom:28px;font-weight:700;color:#0c3d6c;">For NIYANSH PHARMA</div>
-        <div style="border-top:1px solid #94a3b8;padding-top:4px;">Authorized Signatory</div>
-      </div>
+    <div class="bank-row">
+      <span>KOTAK BANK &nbsp;&nbsp; AC no.99099 23130 &nbsp; IFSC CODE : KKBK0002805</span>
+      <span>For, NIYANSH PHARMA</span>
+    </div>
+
+    <div class="footer-bar">
+      <span>Subject to RAJKOT Jurisdiction</span>
+      <span>E &amp; O.E.</span>
+      <span>18% Interest P.a. Will be Charges after due date</span>
+      <span>Page 1 of 1</span>
+      <span>Authorized Signatory</span>
     </div>
   </div>
 </body>

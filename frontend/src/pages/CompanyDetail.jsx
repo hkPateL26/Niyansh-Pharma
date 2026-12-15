@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import SkeletonLoader from '../components/SkeletonLoader';
 import WatermarkedImage from '../components/WatermarkedImage';
+import { isOurNiyanshProduct } from '../utils/watermark';
 import ProductCard from '../components/ProductCard';
 import { 
   Building2, MapPin, Globe, ExternalLink, ShieldCheck, 
@@ -411,7 +412,7 @@ function CompanyDetail({ addToCart }) {
                         <td style={{ padding: '10px 16px', verticalAlign: 'middle' }}>
                           <div style={{ width: '44px', height: '44px', borderRadius: '6px', overflow: 'hidden', backgroundColor: '#f1f5f9', border: '1px solid #e2e8f0', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                             {photoUrl ? (
-                              <WatermarkedImage src={photoUrl} alt={p.name} loading="lazy" compact disableWatermark={Boolean(p.isOurProduct)} style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
+                              <WatermarkedImage src={photoUrl} alt={p.name} loading="lazy" compact disableWatermark={isOurNiyanshProduct(p)} style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
                             ) : null}
                           </div>
                         </td>

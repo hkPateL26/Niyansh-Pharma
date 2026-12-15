@@ -46,7 +46,7 @@ import {
 } from '../utils/dispatchUtils';
 import ErrorBoundary from '../components/ErrorBoundary';
 import WatermarkedImage, { markUrlAsWatermarked } from '../components/WatermarkedImage';
-import { applyNiyanshWatermark } from '../utils/watermark';
+import { applyNiyanshWatermark, isOurNiyanshProduct } from '../utils/watermark';
 import { useAutoAnimate } from '@formkit/auto-animate/react';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { motion } from 'framer-motion';
@@ -8548,7 +8548,7 @@ function Admin() {
                                               src={photoUrl}
                                               alt={p.name}
                                               compact
-                                              disableWatermark={Boolean(p.isOurProduct)}
+                                              disableWatermark={isOurNiyanshProduct(p)}
                                               style={{ width: '100%', height: '100%', objectFit: 'contain' }}
                                             />
                                           ) : (
@@ -8791,7 +8791,7 @@ function Admin() {
                               <div style={{ display: 'flex', gap: '12px', alignItems: 'flex-start' }}>
                                 <div style={{ width: '54px', height: '54px', minWidth: '54px', aspectRatio: '1 / 1', borderRadius: '8px', overflow: 'hidden', backgroundColor: '#ffffff', padding: '4px', border: '1px solid #e2e8f0', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                                   {photoUrl ? (
-                                    <WatermarkedImage src={photoUrl} alt={p.name} compact disableWatermark={Boolean(p.isOurProduct)} style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
+                                    <WatermarkedImage src={photoUrl} alt={p.name} compact disableWatermark={isOurNiyanshProduct(p)} style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
                                   ) : (
                                     <ImageIcon size={22} color="#94a3b8" />
                                   )}
@@ -9003,7 +9003,7 @@ function Admin() {
                                 <WatermarkedImage
                                   src={photoUrl}
                                   alt={p.name}
-                                  disableWatermark={Boolean(p.isOurProduct)}
+                                  disableWatermark={isOurNiyanshProduct(p)}
                                   style={{ width: '100%', height: '100%', objectFit: 'contain' }}
                                 />
                               ) : (
@@ -14411,7 +14411,7 @@ function Admin() {
                                 src={img}
                                 alt={`Photo ${idx + 1}`}
                                 compact
-                                disableWatermark={Boolean(prodIsOurProduct)}
+                                disableWatermark={Boolean(prodIsOurProduct || /niyansh/i.test(prodManufacturer || '') || /niyansh/i.test(prodCompany || ''))}
                                 onClick={() => setPreviewImage(img)}
                                 style={{ width: '100%', height: '100%', objectFit: 'cover', cursor: 'zoom-in' }}
                                 title="Click to view full photo preview"
@@ -17355,7 +17355,7 @@ function Admin() {
             <WatermarkedImage
               src={previewImage}
               alt="Photo Preview"
-              disableWatermark={Boolean(prodIsOurProduct)}
+              disableWatermark={Boolean(prodIsOurProduct || /niyansh/i.test(prodManufacturer || '') || /niyansh/i.test(prodCompany || ''))}
               wrapperStyle={{
                 width: 'auto',
                 height: 'auto',

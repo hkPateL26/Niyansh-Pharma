@@ -31,9 +31,18 @@ const STAMP_GROUP_SVG = (cx, cy) =>
 
 export const WATERMARK_DATA_URI = `url("data:image/svg+xml,${encodeURIComponent(
   `<svg xmlns="http://www.w3.org/2000/svg" width="340" height="220" viewBox="0 0 340 220">` +
-    `<g opacity="0.24">${STAMP_GROUP_SVG(85, 55)}${STAMP_GROUP_SVG(255, 165)}</g>` +
+    `<g opacity="0.09">${STAMP_GROUP_SVG(85, 55)}${STAMP_GROUP_SVG(255, 165)}</g>` +
   `</svg>`
 )}")`;
+
+export function isOurNiyanshProduct(product) {
+  if (!product || typeof product !== 'object') return false;
+  return Boolean(
+    product.isOurProduct ||
+    /niyansh/i.test(String(product.manufacturer || '')) ||
+    /niyansh/i.test(String(product.company || ''))
+  );
+}
 
 export function hasBakedNiyanshWatermark(url) {
   if (!url || typeof url !== 'string') return false;
@@ -80,7 +89,7 @@ export async function applyNiyanshWatermark(ctx, width, height) {
   const sCtx = stampCanvas.getContext('2d');
   if (!sCtx) return;
 
-  sCtx.globalAlpha = 0.24;
+  sCtx.globalAlpha = 0.09;
 
   // Draw real NP monogram on left
   if (npImg) {
