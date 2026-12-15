@@ -45,7 +45,7 @@ import SkeletonLoader from '../components/SkeletonLoader';
 import RetailerAnalyticsPanel from '../components/RetailerAnalyticsPanel';
 import ErrorBoundary from '../components/ErrorBoundary';
 import { OrderTrackingModal } from '../components/AnimatedOrderTracker';
-import { openWholesaleInvoiceWindow, downloadWholesaleInvoiceCsv } from '../utils/invoiceTemplate';
+import { openWholesaleInvoiceWindow, downloadWholesaleInvoiceCsv, downloadWholesaleInvoicePdf } from '../utils/invoiceTemplate';
 import {
   getDispatchDisplayFields,
   getDispatchModeLabel,
@@ -1385,7 +1385,42 @@ export default function RetailerDashboard({ reorderToCart }) {
                               }}
                               title={t('retailerDashboard.billTitle', 'View / Download GST Tax Invoice (PDF)')}
                             >
-                              <Printer size={14} /> {order.invoiceGenerated ? 'PDF Invoice' : t('retailerDashboard.billBtn', 'Bill (PDF)')}
+                              <Printer size={14} /> {order.invoiceGenerated ? 'View Bill' : t('retailerDashboard.billBtn', 'Bill')}
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => downloadWholesaleInvoicePdf({
+                                invoiceNumber: order.orderNumber,
+                                invoiceDate: order.createdAt,
+                                shopName: order.shopName || shopName,
+                                retailerMobile: order.retailerMobile || cleanMobile,
+                                retailerEmail: order.retailerEmail || user?.email || '',
+                                address: [order.deliveryAddress, order.city, order.pincode].filter(Boolean).join(', '),
+                                gstin: order.gstin || user?.gstin || '',
+                                drugLicense: user?.drugLicense1 || user?.drugLicense || '',
+                                items: order.items || [],
+                                taxableSubtotal: order.subTotal || 0,
+                                totalGstAmount: order.gstAmount || 0,
+                                grandTotal: order.grandTotal || 0,
+                                paymentStatus: order.paymentStatus || 'Pending'
+                              })}
+                              style={{
+                                backgroundColor: '#eff6ff',
+                                color: '#1d4ed8',
+                                border: '1px solid #bfdbfe',
+                                padding: '8px 12px',
+                                borderRadius: '8px',
+                                fontSize: '0.8rem',
+                                fontWeight: '700',
+                                cursor: 'pointer',
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: '5px'
+                              }}
+                              title="Download GST Tax Invoice as PDF"
+                            >
+                              <FileText size={14} /> PDF
                             </button>
 
                             <button

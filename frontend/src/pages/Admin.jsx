@@ -36,7 +36,7 @@ import {
   buildWhatsAppSendUrl,
 } from '../utils/whatsappTemplates';
 import { getPaymentStatusMeta, getMethodLabel } from '../utils/paymentStatusBadge';
-import { openWholesaleInvoiceWindow, downloadWholesaleInvoiceCsv } from '../utils/invoiceTemplate';
+import { openWholesaleInvoiceWindow, downloadWholesaleInvoiceCsv, downloadWholesaleInvoicePdf } from '../utils/invoiceTemplate';
 import {
   generateTrackingId,
   formatDispatchSummary,
@@ -2843,6 +2843,22 @@ function Admin() {
     if (!order) return;
     if (format === 'csv') {
       downloadWholesaleInvoiceCsv(order);
+    } else if (format === 'download_pdf') {
+      await downloadWholesaleInvoicePdf({
+        invoiceNumber: order.orderNumber,
+        invoiceDate: order.createdAt || new Date().toISOString(),
+        shopName: order.shopName,
+        retailerMobile: order.retailerMobile,
+        retailerEmail: order.retailerEmail || '',
+        address: [order.deliveryAddress, order.city, order.pincode].filter(Boolean).join(', '),
+        gstin: order.gstin || '',
+        drugLicense: order.drugLicense || '',
+        items: order.items || [],
+        taxableSubtotal: order.subTotal || 0,
+        totalGstAmount: order.gstAmount || 0,
+        grandTotal: order.grandTotal || 0,
+        paymentStatus: order.paymentStatus || 'Pending',
+      });
     } else {
       openWholesaleInvoiceWindow({
         invoiceNumber: order.orderNumber,
@@ -13137,7 +13153,14 @@ function Admin() {
             onClick={() => { handleGenerateOrderInvoice(orderContextMenu.order, 'pdf'); setOrderContextMenu(null); }}
             style={{ display: 'flex', alignItems: 'center', gap: '8px', width: '100%', padding: '8px 10px', border: 'none', borderRadius: '7px', background: 'transparent', color: '#0c3d6c', fontSize: '0.82rem', fontWeight: '700', cursor: 'pointer', textAlign: 'left' }}
           >
-            <Printer size={14} color="#0c3d6c" /> Generate / Print PDF Invoice
+            <Printer size={14} color="#0c3d6c" /> Generate / Print Invoice
+          </button>
+          <button
+            type="button"
+            onClick={() => { handleGenerateOrderInvoice(orderContextMenu.order, 'download_pdf'); setOrderContextMenu(null); }}
+            style={{ display: 'flex', alignItems: 'center', gap: '8px', width: '100%', padding: '8px 10px', border: 'none', borderRadius: '7px', background: 'transparent', color: '#1d4ed8', fontSize: '0.82rem', fontWeight: '700', cursor: 'pointer', textAlign: 'left' }}
+          >
+            <Download size={14} color="#1d4ed8" /> Download PDF Invoice
           </button>
           <button
             type="button"
@@ -13398,9 +13421,17 @@ function Admin() {
                   onClick={() => handleGenerateOrderInvoice(selectedOrder, 'pdf')}
                   className="btn btn-outline btn-sm"
                   style={{ gap: '6px' }}
-                  title={t('admin.orderModal.printInvoiceTitle', 'Generate / Print GST Tax Invoice (PDF)')}
+                  title={t('admin.orderModal.printInvoiceTitle', 'Generate / Print GST Tax Invoice')}
                 >
-                  <Printer size={14} /> {t('admin.orderModal.printGstInvoice', 'Generate / Print PDF')}
+                  <Printer size={14} /> {t('admin.orderModal.printGstInvoice', 'View / Print Invoice')}
+                </button>
+                <button
+                  onClick={() => handleGenerateOrderInvoice(selectedOrder, 'download_pdf')}
+                  className="btn btn-outline btn-sm"
+                  style={{ gap: '6px', color: '#1d4ed8', borderColor: '#bfdbfe' }}
+                  title="Download GST Tax Invoice as PDF"
+                >
+                  <Download size={14} /> Download PDF
                 </button>
                 <button
                   onClick={() => handleExportSingleOrderInvoiceCSV(selectedOrder)}
