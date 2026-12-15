@@ -38,6 +38,10 @@ import {
   Navigation,
   Wallet,
   ArrowUpRight,
+  Truck,
+  Copy,
+  Check,
+  Eye,
 } from 'lucide-react-native';
 import { apiClient } from '../../src/api/client';
 import { useTheme } from '../../src/context/ThemeContext';
@@ -56,6 +60,7 @@ import {
   triggerSelectionHaptic,
   triggerSuccessHaptic,
 } from '../../src/utils/haptics';
+import * as Clipboard from 'expo-clipboard';
 
 const FONT_REGULAR = 'PlusJakartaSans_400Regular';
 const FONT_SEMIBOLD = 'PlusJakartaSans_600SemiBold';
@@ -81,6 +86,20 @@ interface OrderItemSummary {
   itemTotal?: number;
 }
 
+interface DispatchDetails {
+  mode?: 'in_person' | 'courier' | 'transport';
+  courierName?: string;
+  courierTrackingId?: string;
+  transportName?: string;
+  biltyNo?: string;
+  personName?: string;
+  contact?: string;
+  dispatchDate?: string;
+  estimatedDelivery?: string;
+  vehicleNumber?: string;
+  driverPhone?: string;
+}
+
 interface OrderSummary {
   _id: string;
   orderNumber: string;
@@ -95,6 +114,10 @@ interface OrderSummary {
   totalAmount?: number;
   items?: OrderItemSummary[];
   createdAt?: string;
+  courierName?: string;
+  lrNumber?: string;
+  estimatedDelivery?: string;
+  dispatchDetails?: DispatchDetails;
 }
 
 interface InvoiceItem {
@@ -256,6 +279,26 @@ export default function LedgerScreen() {
     return { bg: colors.amberBg, fg: colors.amber };
   };
 
+  const getDispatchMode = (ord: OrderSummary): string => {
+    const dispatch = ord.dispatchDetails || {};
+    return dispatch.mode || (ord.courierName ? 'courier' : ord.lrNumber ? 'transport' : '');
+  };
+
+  const getDispatchDisplay = (ord: OrderSummary): string => {
+    const dispatch = ord.dispatchDetails || {};
+    const mode = getDispatchMode(ord);
+    if (mode === 'transport') {
+      return `Via ${dispatch.transportName || ord.courierName || 'Transport'} • LR #${ord.lrNumber || dispatch.biltyNo || ''}`;
+    }
+    if (mode === 'courier') {
+      return `Via ${ord.courierName || dispatch.courierName || 'Courier'}`;
+    }
+    if (mode === 'in_person') {
+      return `In-Person: ${dispatch.personName || 'Hand Delivery'}`;
+    }
+    return '';
+  };
+
   const handleQuickReorder = (ord: OrderSummary) => {
     if (!ord.items?.length) return;
     triggerSuccessHaptic();
@@ -279,6 +322,17 @@ export default function LedgerScreen() {
       );
     });
     showToast(`Added ${ord.items.length} item(s) to Wholesale Cart`);
+  };
+
+  const handleOpenInvoice = (ord: OrderSummary) => {
+    triggerLightHaptic();
+    router.push(`/order/${encodeURIComponent(ord._id || ord.orderNumber)}`);
+  };
+
+  const handleCopyTracking = async (trackStr: string) => {
+    triggerLightHaptic();
+    await Clipboard.setStringAsync(trackStr);
+    showToast('Tracking ID copied');
   };
 
   const openWalletSettlement = (amount: number, invNumber = '') => {
@@ -466,6 +520,11 @@ export default function LedgerScreen() {
   const creditLimit = ledger?.creditLimit || 100000;
   const availableCredit = Math.max(0, creditLimit - outstanding);
 
+  // Orders segment stats
+  const totalOrders = orders.length;
+  const inTransitOrders = orders.filter((o) => ['Dispatched', 'Confirmed'].includes(o.orderStatus)).length;
+  const totalBilled = orders.reduce((sum, o) => sum + getOrderGrandTotal(o), 0);
+
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
       {/* Top Navy Header + Segmented Tabs */}
@@ -492,13 +551,11 @@ export default function LedgerScreen() {
         </View>
 
         <View style={styles.segmentTrack}>
-          {(
-            [
-              { key: 'orders', label: t('mobile.ledger.tabOrders', 'Orders') },
-              { key: 'ledger', label: t('mobile.ledger.tabLedger', 'Ledger') },
-              { key: 'payments', label: t('mobile.ledger.tabPayments', 'Payments') },
-            ] as const
-          ).map((tab) => {
+          {([
+            { key: 'orders', label: t('mobile.ledger.tabOrders', 'Orders') },
+            { key: 'ledger', label: t('mobile.ledger.tabLedger', 'Ledger') },
+            { key: 'payments', label: t('mobile.ledger.tabPayments', 'Payments') },
+          ] as const).map((tab) => {
             const active = segment === tab.key;
             return (
               <TouchableOpacity
@@ -533,6 +590,24 @@ export default function LedgerScreen() {
       {/* SEGMENT 1: ENTERPRISE ORDERS */}
       {segment === 'orders' ? (
         <View style={{ flex: 1 }}>
+          {/* 3-Stat Summary Strip */}
+          <View style={styles.statsStrip}>
+            <View style={styles.statItem}>
+              <Text allowFontScaling={false} style={styles.statValue}>{totalOrders}</Text>
+              <Text allowFontScaling={false} style={styles.statLabel}>Total Orders</Text>
+            </View>
+            <View style={[styles.statItem, { borderLeftColor: colors.border, borderRightColor: colors.border }]}>
+              <Text allowFontScaling={false} style={styles.statValue}>{inTransitOrders}</Text>
+              <Text allowFontScaling={false} style={styles.statLabel}>In Transit</Text>
+            </View>
+            <View style={styles.statItem}>
+              <Text allowFontScaling={false} style={[styles.statValue, { color: colors.teal }]}>
+                {formatCurrency(totalBilled, language)}
+              </Text>
+              <Text allowFontScaling={false} style={styles.statLabel}>Total Billed</Text>
+            </View>
+          </View>
+
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
@@ -591,10 +666,12 @@ export default function LedgerScreen() {
                 const firstItem = ord.items?.[0];
                 const extraCount = Math.max(0, (ord.items?.length || 0) - 1);
                 const isCancelled = ord.orderStatus === 'Cancelled';
+                const isDispatchedOrDelivered = ['Dispatched', 'Delivered'].includes(ord.orderStatus);
                 const stageIdx = Math.max(
                   0,
                   ORDER_STAGES.indexOf(ord.orderStatus as (typeof ORDER_STAGES)[number])
                 );
+                const dispatchDisplay = getDispatchDisplay(ord);
 
                 return (
                   <Animated.View
@@ -603,7 +680,12 @@ export default function LedgerScreen() {
                   >
                     <AnimatedPressCard
                       onPress={() => router.push(`/order/${encodeURIComponent(ord._id || ord.orderNumber)}`)}
-                      style={[styles.orderCard, { backgroundColor: colors.card, borderColor: colors.border }]}
+                      style={[
+                        styles.orderCard,
+                        { backgroundColor: colors.card, borderColor: colors.border },
+                        isCancelled && { borderLeftWidth: 4, borderLeftColor: colors.danger },
+                        isDispatchedOrDelivered && { borderLeftWidth: 4, borderLeftColor: colors.teal },
+                      ]}
                     >
                       {/* Top Row: Order # + Date + Status Pill */}
                       <View style={styles.orderTop}>
@@ -622,7 +704,7 @@ export default function LedgerScreen() {
                         </View>
                       </View>
 
-                      {/* Middle: Medicine Preview + Mini 4-Step Progress Bar */}
+                      {/* Middle: Medicine Preview */}
                       {firstItem ? (
                         <Text allowFontScaling={false} style={[styles.itemPreviewText, { color: colors.textMedium }]} numberOfLines={1}>
                           {firstItem.productName} • {firstItem.boxes || 1} Box
@@ -630,6 +712,7 @@ export default function LedgerScreen() {
                         </Text>
                       ) : null}
 
+                      {/* Mini 4-Step Progress Bar - HIDE for cancelled */}
                       {!isCancelled ? (
                         <View style={styles.miniProgressWrap}>
                           {ORDER_STAGES.map((stage, sIdx) => {
@@ -667,7 +750,17 @@ export default function LedgerScreen() {
                         </View>
                       ) : null}
 
-                      {/* Bottom Row: Grand Total + Payment Pill + Track / Reorder */}
+                      {/* Dispatch/Courier Pill for active/dispatched orders */}
+                      {isDispatchedOrDelivered && dispatchDisplay && (
+                        <View style={[styles.dispatchPill, { backgroundColor: colors.badgeTealBg }]}>
+                          <Truck color={colors.teal} size={12} />
+                          <Text allowFontScaling={false} style={[styles.dispatchPillText, { color: colors.teal }]}>
+                            {dispatchDisplay}
+                          </Text>
+                        </View>
+                      )}
+
+                      {/* Bottom Row: Grand Total + Payment Pill + Bill/Track / Reorder */}
                       <View style={[styles.orderBottom, { borderTopColor: colors.borderSubtle }]}>
                         <View style={{ gap: 4 }}>
                           <Text allowFontScaling={false} style={[styles.orderAmount, { color: colors.teal }]}>
@@ -681,19 +774,33 @@ export default function LedgerScreen() {
                         </View>
 
                         <View style={styles.orderActionsRow}>
+                          {/* Bill icon button - always shown */}
                           <TouchableOpacity
-                            onPress={() => router.push(`/order/${encodeURIComponent(ord._id || ord.orderNumber)}`)}
+                            onPress={() => handleOpenInvoice(ord)}
                             style={[styles.miniActionBtn, { backgroundColor: colors.badgeTealBg }]}
                           >
-                            <Navigation color={colors.teal} size={12} />
+                            <Eye color={colors.teal} size={12} />
                             <Text allowFontScaling={false} style={[styles.miniActionText, { color: colors.teal }]}>
-                              Track
+                              Bill
                             </Text>
                           </TouchableOpacity>
 
+                          {/* Track button - HIDE for cancelled */}
+                          {!isCancelled ? (
+                            <TouchableOpacity
+                              onPress={() => router.push(`/order/${encodeURIComponent(ord._id || ord.orderNumber)}`)}
+                              style={[styles.miniActionBtn, { backgroundColor: '#07223B' }]}
+                            >
+                              <Navigation color="#FFFFFF" size={12} />
+                              <Text allowFontScaling={false} style={[styles.miniActionText, { color: '#FFFFFF' }]}>
+                                Track
+                              </Text>
+                            </TouchableOpacity>
+                          ) : null}
+
                           <TouchableOpacity
                             onPress={() => handleQuickReorder(ord)}
-                            style={[styles.miniActionBtn, { backgroundColor: '#07223B' }]}
+                            style={[styles.miniActionBtn, { backgroundColor: isCancelled ? '#07223B' : '#07223B' }]}
                           >
                             <RotateCcw color="#FFFFFF" size={12} />
                             <Text allowFontScaling={false} style={[styles.miniActionText, { color: '#FFFFFF' }]}>
@@ -1259,4 +1366,48 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   submitSheetBtn: { paddingVertical: 14, borderRadius: 12, alignItems: 'center', marginTop: 8 },
+  // New styles
+  statsStrip: {
+    flexDirection: 'row',
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    gap: 0,
+    backgroundColor: '#F8FAFC',
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: '#E2E8F0',
+  },
+  statItem: {
+    flex: 1,
+    alignItems: 'center',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+  },
+  statValue: {
+    fontFamily: FONT_BOLD,
+    fontSize: 17,
+    color: '#0F172A',
+    includeFontPadding: false,
+  },
+  statLabel: {
+    fontFamily: FONT_REGULAR,
+    fontSize: 10.5,
+    color: '#64748B',
+    marginTop: 2,
+    includeFontPadding: false,
+  },
+  dispatchPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 8,
+    alignSelf: 'flex-start',
+    marginTop: 4,
+  },
+  dispatchPillText: {
+    fontFamily: FONT_SEMIBOLD,
+    fontSize: 11,
+    includeFontPadding: false,
+  },
 });

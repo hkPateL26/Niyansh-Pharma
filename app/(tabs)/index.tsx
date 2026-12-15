@@ -10,9 +10,9 @@ import {
   useWindowDimensions,
   NativeSyntheticEvent,
   NativeScrollEvent,
+  Image,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -63,6 +63,7 @@ import { ProProductCard } from '../../src/components/ProProductCard';
 import { HeroLaunchCarousel, HeroSlideBanner } from '../../src/components/HeroLaunchCarousel';
 import { FloatingCartBar } from '../../src/components/FloatingCartBar';
 import { triggerLightHaptic, triggerSelectionHaptic } from '../../src/utils/haptics';
+import { resolveMediaUrl } from '../../src/shared/utils';
 
 const FONT_REGULAR = 'PlusJakartaSans_400Regular';
 const FONT_SEMIBOLD = 'PlusJakartaSans_600SemiBold';
@@ -122,6 +123,7 @@ interface CompanyItem {
   name: string;
   inStockCount?: number;
   count?: number;
+  logoUrl?: string;
 }
 
 const CATEGORY_RAIL = [
@@ -133,6 +135,110 @@ const CATEGORY_RAIL = [
   { key: 'Cream', label: 'Creams', Icon: Sparkles },
   { key: 'All', label: 'All', Icon: LayoutGrid },
 ];
+
+// Curated pharma brand logos (ported from web's brandLogos.js LOCAL_BRAND_LOGOS)
+const LOCAL_BRAND_LOGOS: Record<string, string> = {
+  abbott: '/logos/abbott.png',
+  ajanta: '/logos/ajanta-pharma.png',
+  alembic: '/logos/alembic-pharmaceuticals.png',
+  alkem: '/logos/alkem-laboratories.png',
+  bayer: '/logos/bayer.png',
+  bd: '/logos/becton-dickinson.png',
+  'becton dickinson': '/logos/becton-dickinson.png',
+  cadila: '/logos/cadila-pharmaceuticals.png',
+  cipla: '/logos/cipla.png',
+  'dr reddys': '/logos/dr-reddys.png',
+  'dr reddy': '/logos/dr-reddys.png',
+  fdc: '/logos/fdc-limited.png',
+  glenmark: '/logos/glenmark-pharmaceuticals.png',
+  himalaya: '/logos/himalaya-wellness.png',
+  intas: '/logos/intas-pharmaceuticals.png',
+  ipca: '/logos/ipca-laboratories.png',
+  laborate: '/logos/laborate-pharmaceuticals.png',
+  leeford: '/logos/leeford-healthcare.png',
+  lupin: '/logos/lupin.png',
+  mankind: '/logos/mankind-pharma.png',
+  'micro labs': '/logos/micro-labs.jpg',
+  morepen: '/logos/morepen-laboratories.png',
+  'dr morepen': '/logos/morepen-laboratories.png',
+  reckitt: '/logos/reckitt-benckiser.png',
+  sanofi: '/logos/sanofi.png',
+  steris: '/logos/steris-healthcare.png',
+  sun: '/logos/sun-pharma.png',
+  'sun pharma': '/logos/sun-pharma.png',
+  torrent: '/logos/torrent-pharmaceuticals.png',
+  vissco: '/logos/vissco-rehabilitation.png',
+  wipro: '/logos/wipro-consumer-care.png',
+  zydus: '/logos/zydus-lifesciences.png',
+};
+
+const STOP_WORDS = new Set([
+  'pvt', 'private', 'ltd', 'limited', 'llp', 'inc', 'corp', 'co', 'company',
+  'india', 'pharma', 'pharmaceutical', 'pharmaceuticals', 'healthcare',
+  'lifesciences', 'laboratories', 'labs', 'wellness', 'consumer', 'care', 'rehabilitation',
+]);
+
+function normalizeBrandTokens(name: string): string[] {
+  return String(name || '')
+    .toLowerCase()
+    .replace(/['’]/g, '')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+}
+
+function resolveBrandLogo(brandName: string, companyLogoMap: Record<string, string>): string | null {
+  const raw = String(brandName || '').trim();
+  if (!raw) return null;
+  const lower = raw.toLowerCase();
+
+  // 1. Check live /api/companies verified logoUrl map first
+  if (companyLogoMap[lower] && !companyLogoMap[lower].includes('ui-avatars.com')) {
+    return companyLogoMap[lower];
+  }
+
+  // 2. Check exact/core local brand logos
+  const segments = raw.split(/[/|,]/).map((s) => s.trim()).filter(Boolean);
+  for (const seg of [raw, ...segments]) {
+    const tokens = normalizeBrandTokens(seg);
+    const fullKey = tokens.join(' ');
+    if (LOCAL_BRAND_LOGOS[fullKey]) return LOCAL_BRAND_LOGOS[fullKey];
+
+    const core = tokens.filter((t) => !STOP_WORDS.has(t));
+    const coreKey = core.join(' ');
+    if (LOCAL_BRAND_LOGOS[coreKey]) return LOCAL_BRAND_LOGOS[coreKey];
+
+    for (const tok of core) {
+      if (tok.length >= 3 && LOCAL_BRAND_LOGOS[tok]) {
+        return LOCAL_BRAND_LOGOS[tok];
+      }
+    }
+  }
+
+  return null;
+}
+
+function getInitials(name: string): string {
+  return name
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((w) => w[0].toUpperCase())
+    .slice(0, 2)
+    .join('');
+}
+
+function getColorFromName(name: string): string {
+  const colors = [
+    '#0F766E', '#0E7490', '#7C3AED', '#C026D3', '#DB2777',
+    '#EA580C', '#16A34A', '#0891B2', '#BE123C', '#4338CA',
+  ];
+  let hash = 0;
+  for (let i = 0; i < name.length; i++) {
+    hash = name.charCodeAt(i) + ((hash << 5) - hash);
+  }
+  return colors[Math.abs(hash) % colors.length];
+}
 
 export default function HomeScreen() {
   const insets = useSafeAreaInsets();
@@ -147,7 +253,7 @@ export default function HomeScreen() {
 
   const scrollY = useSharedValue(0);
   const scrollHandler = useAnimatedScrollHandler({
-    onScroll: (event) => {
+    onScroll: (event: { contentOffset: { y: number } }) => {
       scrollY.value = event.contentOffset.y;
     },
   });
@@ -187,7 +293,7 @@ export default function HomeScreen() {
   const { data: companies = [] } = useQuery({
     queryKey: ['home-companies'],
     queryFn: async () => {
-      const res = await apiClient.get('/companies', { params: { limit: 12 } });
+      const res = await apiClient.get('/companies', { params: { limit: 24 } });
       return (res.data?.companies || []) as CompanyItem[];
     },
     staleTime: 5 * 60 * 1000,
@@ -201,6 +307,59 @@ export default function HomeScreen() {
     },
     staleTime: 5 * 60 * 1000,
   });
+
+  // Build company logo map from API response
+  const companyLogoMap = useMemo(() => {
+    const map: Record<string, string> = {};
+    companies.forEach((c) => {
+      if (c.logoUrl && !c.logoUrl.includes('ui-avatars.com')) {
+        map[c.name.trim().toLowerCase()] = c.logoUrl;
+      }
+    });
+    return map;
+  }, [companies]);
+
+  // Build brand tiles: prioritize API companies, fallback to curated defaults
+  const brandTiles = useMemo(() => {
+    const seen = new Set<string>();
+    const tiles: Array<{ name: string; logoUrl: string | null; skuCount: number }> = [];
+
+    // 1. API companies first (highest credibility)
+    companies.forEach((c) => {
+      const key = c.name.trim().toLowerCase();
+      if (!seen.has(key)) {
+        seen.add(key);
+        tiles.push({
+          name: c.name,
+          logoUrl: c.logoUrl && !c.logoUrl.includes('ui-avatars.com') ? c.logoUrl : resolveBrandLogo(c.name, companyLogoMap),
+          skuCount: c.inStockCount ?? c.count ?? 0,
+        });
+      }
+    });
+
+    // 2. Curated default manufacturers (from web's coreManufacturers)
+    const coreManufacturers = [
+      'Abbott', 'Alkem', 'Aristo', 'AstraZeneca', 'Biochem',
+      'Cadila', 'Cipla', 'Daxia Healthcare', 'Dr. Morepen', "Dr. Reddy's",
+      'FDC Limited', 'Glenmark', 'Healing Pharma', 'Intas', 'Ipca',
+      'Leeford Healthcare', 'Lupin', 'Macleods', 'Mankind', 'Pfizer',
+      'Sanofi', 'Sun Pharma', 'Torrent', 'Troikaa Pharmaceuticals', 'Zydus Cadila',
+    ];
+
+    coreManufacturers.forEach((name) => {
+      const key = name.trim().toLowerCase();
+      if (!seen.has(key)) {
+        seen.add(key);
+        tiles.push({
+          name,
+          logoUrl: resolveBrandLogo(name, companyLogoMap),
+          skuCount: 0,
+        });
+      }
+    });
+
+    return tiles.slice(0, 20); // Limit to 20 tiles for 2-row grid
+  }, [companies, companyLogoMap]);
 
   const activeLangCode = useMemo(() => {
     if (language === 'gu') return 'ગુ';
@@ -221,7 +380,6 @@ export default function HomeScreen() {
     },
     [setLanguage]
   );
-
 
   const renderBackdrop = useCallback(
     (props: React.ComponentProps<typeof BottomSheetBackdrop>) => (
@@ -264,6 +422,13 @@ export default function HomeScreen() {
     [colors.amber, colors.success, colors.teal, isDark, router, t]
   );
 
+  // Filter Wholesale Highlights to exclude featured products
+  const featuredIds = new Set(products.slice(0, 8).map((p) => String(p._id)));
+  const wholesaleHighlights = useMemo(
+    () => products.slice(8).filter((p) => !featuredIds.has(String(p._id))).slice(0, 4),
+    [products]
+  );
+
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
       {/* Sticky Collapsible Header + Search Bar */}
@@ -281,8 +446,8 @@ export default function HomeScreen() {
             <View style={styles.brandLogoBox}>
               <Image
                 source={require('../../assets/np-mark.png')}
-                style={styles.brandLogoImg}
-                contentFit="contain"
+                style={styles.headerBrandLogoImg}
+                resizeMode="contain"
               />
             </View>
             <View style={{ flex: 1, minWidth: 0 }}>
@@ -529,56 +694,77 @@ export default function HomeScreen() {
           </ScrollView>
         )}
 
-        {/* Our Brand Network Strip */}
-        {companies.length > 0 ? (
-          <View style={{ gap: 10 }}>
+        {/* Our Brand Network - 2-Row Horizontal Grid */}
+        {brandTiles.length > 0 ? (
+          <View style={styles.brandNetworkSection}>
             <View style={styles.sectionHeader}>
               <Text allowFontScaling={false} style={[styles.sectionTitle, { color: colors.text }]}>
                 {t('mobile.home.brandNetwork', 'Our Brand Network')}
               </Text>
             </View>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.brandRail}>
-              {companies.map((comp, idx) => (
-                <AnimatedPressCard
-                  key={comp._id || idx}
-                  onPress={() =>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.brandGridRail}
+            >
+              {brandTiles.map((brand, idx) => (
+                <TouchableOpacity
+                  key={`${brand.name}-${idx}`}
+                  onPress={() => {
+                    triggerLightHaptic();
                     router.push({
                       pathname: '/(tabs)/catalog',
-                      params: { company: comp.name },
-                    })
-                  }
-                  style={[
-                    styles.brandCard,
-                    { backgroundColor: colors.card, borderColor: colors.border },
-                  ]}
+                      params: { company: brand.name },
+                    });
+                  }}
+                  style={styles.brandTile}
+                  activeOpacity={0.85}
                 >
-                  <View style={[styles.brandIconCircle, { backgroundColor: colors.surfaceAlt }]}>
-                    <Building2 color={colors.teal} size={15} />
+                  <View style={styles.brandLogoContainer}>
+                    {brand.logoUrl ? (
+                      <Image
+                        source={{ uri: resolveMediaUrl(brand.logoUrl) }}
+                        style={styles.brandLogoImg}
+                        resizeMode="contain"
+                        onError={() => {}}
+                      />
+                    ) : (
+                      <View
+                        style={[
+                          styles.brandLogoFallback,
+                          { backgroundColor: getColorFromName(brand.name) },
+                        ]}
+                      >
+                        <Text style={styles.brandLogoInitials}>{getInitials(brand.name)}</Text>
+                      </View>
+                    )}
                   </View>
-                  <View style={{ flexShrink: 0 }}>
-                    <Text allowFontScaling={false} style={[styles.brandCardName, { color: colors.text }]}>
-                      {comp.name}
-                    </Text>
-                    <Text allowFontScaling={false} style={[styles.brandCardCount, { color: colors.textMuted }]}>
-                      {comp.inStockCount ?? comp.count ?? 'Verified'} SKUs
-                    </Text>
-                  </View>
-                </AnimatedPressCard>
+                  <Text allowFontScaling={false} style={styles.brandTileName} numberOfLines={2}>
+                    {brand.name}
+                  </Text>
+                  {brand.skuCount > 0 && (
+                    <View style={styles.brandTileBadge}>
+                      <Text allowFontScaling={false} style={styles.brandTileBadgeText}>
+                        {brand.skuCount} SKUs
+                      </Text>
+                    </View>
+                  )}
+                </TouchableOpacity>
               ))}
             </ScrollView>
           </View>
         ) : null}
 
-        {/* Wholesale Highlights 2-Column Grid */}
-        {products.length > 0 ? (
+        {/* Wholesale Highlights 2-Column Grid (exclude featured) */}
+        {wholesaleHighlights.length > 0 ? (
           <>
             <View style={styles.sectionHeader}>
               <Text allowFontScaling={false} style={[styles.sectionTitle, { color: colors.text }]}>
-                Wholesale Highlights
+                {t('mobile.home.wholesaleHighlights', 'Wholesale Highlights')}
               </Text>
             </View>
             <View style={styles.gridWrap}>
-              {products.slice(0, 4).map((item, idx) => (
+              {wholesaleHighlights.map((item, idx) => (
                 <View key={String(item._id || idx)} style={styles.gridCell}>
                   <ProProductCard item={item} />
                 </View>
@@ -661,17 +847,6 @@ const styles = StyleSheet.create({
     flex: 1,
     minWidth: 0,
   },
-  brandBadge: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
-    backgroundColor: 'rgba(15, 118, 110, 0.28)',
-    borderWidth: 1,
-    borderColor: 'rgba(45, 212, 191, 0.45)',
-    alignItems: 'center',
-    justifyContent: 'center',
-    flexShrink: 0,
-  },
   brandTitle: {
     color: '#FFFFFF',
     fontFamily: FONT_BOLD,
@@ -701,7 +876,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     flexShrink: 0,
   },
-  brandLogoImg: {
+  headerBrandLogoImg: {
     width: '100%',
     height: '100%',
   },
@@ -758,6 +933,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
+    marginTop: 8,
   },
   askNiyanshHeaderPill: {
     height: 44,
@@ -820,8 +996,9 @@ const styles = StyleSheet.create({
     flexShrink: 0,
   },
   scrollContent: {
-    padding: 16,
-    gap: 14,
+    paddingHorizontal: 16,
+    paddingTop: 16,
+    gap: 18,
   },
   quickActionRow: {
     flexDirection: 'row',
@@ -856,6 +1033,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    marginBottom: 10,
   },
   sectionTitle: {
     fontFamily: FONT_BOLD,
@@ -878,6 +1056,7 @@ const styles = StyleSheet.create({
   categoryRail: {
     gap: 8,
     paddingVertical: 2,
+    paddingHorizontal: 4,
   },
   categoryCard: {
     paddingHorizontal: 12,
@@ -900,37 +1079,77 @@ const styles = StyleSheet.create({
     fontSize: 11,
     includeFontPadding: false,
   },
-  brandRail: {
-    gap: 8,
-    paddingVertical: 2,
+
+  /* Brand Network 2-Row Grid */
+  brandNetworkSection: {
+    marginBottom: 8,
   },
-  brandCard: {
+  brandGridRail: {
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: 9,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    borderRadius: 12,
-    borderWidth: 1,
+    flexWrap: 'wrap',
+    gap: 12,
+    paddingHorizontal: 4,
+    paddingVertical: 4,
   },
-  brandIconCircle: {
-    width: 32,
-    height: 32,
-    borderRadius: 9,
+  brandTile: {
+    width: 168,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    padding: 12,
+    alignItems: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.06,
+    shadowRadius: 8,
+    elevation: 2,
+  },
+  brandLogoContainer: {
+    width: 44,
+    height: 44,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 8,
+    overflow: 'hidden',
+  },
+  brandLogoImg: {
+    width: '100%',
+    height: '100%',
+  },
+  brandLogoFallback: {
+    width: '100%',
+    height: '100%',
+    borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  brandCardName: {
+  brandLogoInitials: {
+    fontFamily: FONT_BOLD,
+    fontSize: 14,
+    color: '#FFFFFF',
+  },
+  brandTileName: {
     fontFamily: FONT_BOLD,
     fontSize: 12,
-    includeFontPadding: false,
+    color: '#0F172A',
+    textAlign: 'center',
+    lineHeight: 16,
+    marginBottom: 6,
   },
-  brandCardCount: {
-    fontFamily: FONT_REGULAR,
+  brandTileBadge: {
+    backgroundColor: '#ECFDF5',
+    borderRadius: 999,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+  },
+  brandTileBadgeText: {
+    fontFamily: FONT_SEMIBOLD,
     fontSize: 10,
-    marginTop: 2,
-    includeFontPadding: false,
+    color: '#059669',
   },
+
   gridWrap: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -970,24 +1189,5 @@ const styles = StyleSheet.create({
     fontFamily: FONT_REGULAR,
     fontSize: 11,
     marginTop: 2,
-  },
-  aiFab: {
-    position: 'absolute',
-    right: 14,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 13,
-    height: 44,
-    borderRadius: 22,
-    borderWidth: 1.5,
-    elevation: 7,
-    zIndex: 45,
-  },
-  aiFabText: {
-    color: '#FFFFFF',
-    fontFamily: FONT_BOLD,
-    fontSize: 12,
-    includeFontPadding: false,
   },
 });

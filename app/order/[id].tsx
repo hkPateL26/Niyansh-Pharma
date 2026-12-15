@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useMemo } from 'react';
 import {
   View,
   Text,
@@ -7,6 +7,7 @@ import {
   TouchableOpacity,
   ActivityIndicator,
   Alert,
+  Platform,
 } from 'react-native';
 import Animated, {
   Easing,
@@ -24,7 +25,11 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import * as Clipboard from 'expo-clipboard';
+import * as FileSystem from 'expo-file-system';
+import { documentDirectory } from 'expo-file-system/legacy';
+import { StorageAccessFramework } from 'expo-file-system/legacy';
 import { Surface } from 'react-native-paper';
+import { WebView } from 'react-native-webview';
 import {
   ArrowLeft,
   CheckCircle2,
@@ -38,14 +43,21 @@ import {
   Copy,
   Check,
   ShieldCheck,
+  FileText,
+  Share2,
+  Phone,
+  Copy as CopyIcon,
+  ExternalLink,
+  Download,
 } from 'lucide-react-native';
 import { apiClient } from '../../src/api/client';
 import { useTheme } from '../../src/context/ThemeContext';
 import { useLanguage } from '../../src/context/LanguageContext';
 import { useCartStore } from '../../src/store/useCartStore';
 import { formatCurrency, formatDateTime } from '../../src/shared/formatters';
-import { AnimatedButton } from '../../src/components/AnimatedPrimitives';
+import { AnimatedButton, AnimatedPressCard } from '../../src/components/AnimatedPrimitives';
 import { triggerLightHaptic, triggerSuccessHaptic } from '../../src/utils/haptics';
+import { buildWholesaleInvoiceHtml, generateWholesaleInvoiceCsv } from '../../src/utils/invoiceTemplate';
 
 const FONT_REGULAR = 'PlusJakartaSans_400Regular';
 const FONT_SEMIBOLD = 'PlusJakartaSans_600SemiBold';
@@ -75,6 +87,22 @@ interface OrderItem {
   itemTotal?: number;
 }
 
+interface DispatchDetails {
+  mode?: 'in_person' | 'courier' | 'transport';
+  courierName?: string;
+  courierTrackingId?: string;
+  transportName?: string;
+  biltyNo?: string;
+  personName?: string;
+  contact?: string;
+  dispatchDate?: string;
+  estimatedDelivery?: string;
+  vehicleNumber?: string;
+  driverPhone?: string;
+  dispatchedAt?: string;
+  dispatchedBy?: string;
+}
+
 interface OrderRecord {
   _id: string;
   orderNumber: string;
@@ -83,6 +111,8 @@ interface OrderRecord {
   retailerMobile?: string;
   gstin?: string;
   drugLicense?: string;
+  drugLicense1?: string;
+  drugLicense2?: string;
   deliveryAddress?: string;
   city?: string;
   pincode?: string;
@@ -101,17 +131,7 @@ interface OrderRecord {
   courierName?: string;
   lrNumber?: string;
   estimatedDelivery?: string;
-  dispatchDetails?: {
-    mode?: string;
-    courierName?: string;
-    courierTrackingId?: string;
-    transportName?: string;
-    biltyNo?: string;
-    personName?: string;
-    contact?: string;
-    dispatchDate?: string;
-    estimatedDelivery?: string;
-  };
+  dispatchDetails?: DispatchDetails;
   items?: OrderItem[];
 }
 
@@ -161,6 +181,58 @@ function PulsingStageHalo({ color }: { color: string }) {
   return <Animated.View style={[styles.pulseHalo, { backgroundColor: color }, animStyle]} />;
 }
 
+function ModeBadge({ mode }: { mode: string }) {
+  const configs: Record<string, { label: string; icon: any; bg: string; fg: string }> = {
+    transport: { label: 'Transport', icon: Truck, bg: '#1E3A5F', fg: '#38BDF8' },
+    courier: { label: 'Courier', icon: Package, bg: '#1E4D3A', fg: '#34D399' },
+    in_person: { label: 'In-Person', icon: ShieldCheck, bg: '#4D3A1E', fg: '#FBBF24' },
+  };
+  const config = configs[mode] || configs.transport;
+  const Icon = config.icon;
+  return (
+    <View style={[styles.modeBadge, { backgroundColor: config.bg }]}>
+      <Icon color={config.fg} size={11} />
+      <Text allowFontScaling={false} style={[styles.modeBadgeText, { color: config.fg }]}>
+        {config.label}
+      </Text>
+    </View>
+  );
+}
+
+function CopyableField({ label, value, onCopy, copied }: { label: string; value: string; onCopy: () => void; copied: boolean }) {
+  return (
+    <View style={[styles.copyableRow, { backgroundColor: '#F8FAFC', borderColor: '#E2E8F0' }]}>
+      <View style={{ flex: 1 }}>
+        <Text allowFontScaling={false} style={styles.copyableLabel}>{label}</Text>
+        <Text allowFontScaling={false} style={styles.copyableValue} numberOfLines={1}>{value}</Text>
+      </View>
+      <TouchableOpacity onPress={onCopy} style={[styles.copyBtn, { backgroundColor: copied ? '#D1FAE5' : '#E0F2FE' }]}>
+        {copied ? <Check color="#059669" size={13} /> : <CopyIcon color="#0369A1" size={13} />}
+        <Text allowFontScaling={false} style={{ color: copied ? '#059669' : '#0369A1', fontFamily: FONT_BOLD, fontSize: 11 }}>
+          {copied ? 'Copied' : 'Copy'}
+        </Text>
+      </TouchableOpacity>
+    </View>
+  );
+}
+
+function CallableField({ label, value, onCall }: { label: string; value: string; onCall: () => void }) {
+  return (
+    <View style={[styles.copyableRow, { backgroundColor: '#F8FAFC', borderColor: '#E2E8F0' }]}>
+      <View style={{ flex: 1 }}>
+        <Text allowFontScaling={false} style={styles.copyableLabel}>{label}</Text>
+        <Text allowFontScaling={false} style={styles.copyableValue} numberOfLines={1}>{value}</Text>
+      </View>
+      <TouchableOpacity onPress={onCall} style={[styles.callBtn, { backgroundColor: '#D1FAE5' }]}>
+        <Phone color="#059669" size={13} />
+        <Text allowFontScaling={false} style={{ color: '#059669', fontFamily: FONT_BOLD, fontSize: 11 }}>
+          Call
+        </Text>
+      </TouchableOpacity>
+    </View>
+  );
+}
+
 export default function OrderDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const insets = useSafeAreaInsets();
@@ -173,7 +245,11 @@ export default function OrderDetailScreen() {
   const [cancelling, setCancelling] = useState(false);
   const [pdfLoading, setPdfLoading] = useState(false);
   const [copiedTrack, setCopiedTrack] = useState(false);
+  const [copiedBilty, setCopiedBilty] = useState(false);
   const [snackMsg, setSnackMsg] = useState('');
+  const [invoiceModalVisible, setInvoiceModalVisible] = useState(false);
+  const [invoiceHtml, setInvoiceHtml] = useState('');
+  const [invoiceCsv, setInvoiceCsv] = useState('');
 
   const { data: order, isLoading, isError, refetch } = useQuery({
     queryKey: ['order-detail', id],
@@ -195,6 +271,185 @@ export default function OrderDetailScreen() {
     await Clipboard.setStringAsync(trackStr);
     setCopiedTrack(true);
     setTimeout(() => setCopiedTrack(false), 2200);
+  };
+
+  const handleCopyBilty = async (biltyStr: string) => {
+    triggerLightHaptic();
+    await Clipboard.setStringAsync(biltyStr);
+    setCopiedBilty(true);
+    setTimeout(() => setCopiedBilty(false), 2200);
+  };
+
+  const handleCall = (phone: string) => {
+    triggerLightHaptic();
+    const url = `tel:${phone.replace(/\D/g, '')}`;
+    if (Platform.OS === 'ios') {
+      window.open(url, '_system');
+    } else {
+      window.open(url);
+    }
+  };
+
+  const buildInvoiceHtml = (ord: OrderRecord): string => {
+    const payload = {
+      invoiceNumber: ord.orderNumber,
+      orderNumber: ord.orderNumber,
+      createdAt: ord.createdAt,
+      shopName: ord.shopName || 'Chemist Store',
+      retailerMobile: ord.retailerMobile || 'N/A',
+      deliveryAddress: ord.deliveryAddress || '',
+      city: ord.city || '',
+      pincode: ord.pincode || '',
+      gstin: ord.gstin || '',
+      drugLicense1: ord.drugLicense1 || ord.drugLicense || '',
+      drugLicense2: ord.drugLicense2 || '',
+      items: ord.items || [],
+      subTotal: ord.subTotal || 0,
+      gstAmount: ord.gstAmount || 0,
+      grandTotal: getOrderGrandTotal(ord),
+      deliveryCharge: ord.deliveryCharge || 0,
+      paymentStatus: ord.paymentStatus || 'Pending',
+      language,
+    };
+    return buildWholesaleInvoiceHtml(payload);
+  };
+
+  const generateCsv = (ord: OrderRecord): string => {
+    const payload = {
+      orderNumber: ord.orderNumber,
+      createdAt: ord.createdAt,
+      shopName: ord.shopName || 'Chemist Store',
+      retailerMobile: ord.retailerMobile || 'N/A',
+      gstin: ord.gstin || '',
+      items: ord.items || [],
+      subTotal: ord.subTotal || 0,
+      gstAmount: ord.gstAmount || 0,
+      grandTotal: getOrderGrandTotal(ord),
+    };
+    return generateWholesaleInvoiceCsv(payload);
+  };
+
+  const openInvoiceModal = () => {
+    if (!order) return;
+    triggerLightHaptic();
+    const html = buildInvoiceHtml(order);
+    const csv = generateCsv(order);
+    setInvoiceHtml(html);
+    setInvoiceCsv(csv);
+    setInvoiceModalVisible(true);
+  };
+
+  const saveFileViaSAF = async (content: string, filename: string, mimeType: string): Promise<boolean> => {
+    if (Platform.OS !== 'android') return false;
+    try {
+      const uri = documentDirectory + filename;
+      await FileSystem.writeAsStringAsync(uri, content, { encoding: FileSystem.EncodingType.UTF8 });
+      const permission = await StorageAccessFramework.requestDirectoryPermissionsAsync();
+      if (permission.granted) {
+        const fileUri = await StorageAccessFramework.createFileAsync(
+          permission.directoryUri,
+          filename,
+          mimeType
+        );
+        await FileSystem.writeAsStringAsync(fileUri, content, { encoding: FileSystem.EncodingType.UTF8 });
+        return true;
+      }
+      return false;
+    } catch {
+      return false;
+    }
+  };
+
+  const handleDownloadPdf = async () => {
+    if (!invoiceHtml) return;
+    triggerLightHaptic();
+    setPdfLoading(true);
+    try {
+      const { uri } = await Print.printToFileAsync({ html: invoiceHtml, base64: false });
+      const filename = `Invoice_${order?.orderNumber?.replace(/[^a-zA-Z0-9]/g, '_')}_${Date.now()}.pdf`;
+      const saved = await saveFileViaSAF(invoiceHtml, filename, 'application/pdf');
+      if (!saved && (await Sharing.isAvailableAsync())) {
+        await Sharing.shareAsync(uri, { mimeType: 'application/pdf', dialogTitle: `Invoice ${order?.orderNumber}` });
+      }
+      setSnackMsg(saved ? 'PDF saved to Downloads' : 'PDF ready to share');
+    } catch {
+      Alert.alert('PDF Error', 'Could not generate GST invoice PDF.');
+    } finally {
+      setPdfLoading(false);
+    }
+  };
+
+  const handleDownloadCsv = async () => {
+    if (!invoiceCsv) return;
+    triggerLightHaptic();
+    try {
+      const filename = `Invoice_${order?.orderNumber?.replace(/[^a-zA-Z0-9]/g, '_')}_${Date.now()}.csv`;
+      const saved = await saveFileViaSAF(invoiceCsv, filename, 'text/csv');
+      if (!saved && (await Sharing.isAvailableAsync())) {
+        const uri = documentDirectory + filename;
+        await FileSystem.writeAsStringAsync(uri, invoiceCsv, { encoding: FileSystem.EncodingType.UTF8 });
+        await Sharing.shareAsync(uri, { mimeType: 'text/csv', dialogTitle: `Invoice CSV ${order?.orderNumber}` });
+      }
+      setSnackMsg(saved ? 'CSV saved to Downloads' : 'CSV ready to share');
+    } catch {
+      Alert.alert('CSV Error', 'Could not generate CSV file.');
+    }
+  };
+
+  const handlePrint = async () => {
+    if (!invoiceHtml) return;
+    triggerLightHaptic();
+    try {
+      await Print.printAsync({ html: invoiceHtml });
+    } catch {
+      Alert.alert('Print Error', 'Could not open print dialog.');
+    }
+  };
+
+  const handleShare = async () => {
+    if (!order || !invoiceHtml || !invoiceCsv) return;
+    triggerLightHaptic();
+    try {
+      const pdfUri = (await Print.printToFileAsync({ html: invoiceHtml })).uri;
+      const csvUri = documentDirectory + `Invoice_${order.orderNumber.replace(/[^a-zA-Z0-9]/g, '_')}_${Date.now()}.csv`;
+      await FileSystem.writeAsStringAsync(csvUri, invoiceCsv, { encoding: FileSystem.EncodingType.UTF8 });
+
+      const waLines = [
+        `*NIYANSH PHARMA - Order Summary*`,
+        `Order #: ${order.orderNumber}`,
+        `Date: ${formatDateTime(order.createdAt, 'en')}`,
+        `Status: ${order.orderStatus}`,
+        `Grand Total: ${formatCurrency(getOrderGrandTotal(order), language)}`,
+        `Payment: ${order.paymentMethod || 'Credit'} • ${order.paymentStatus}`,
+        ``,
+        `UPI ID: 9909923130@kotak`,
+        `KOTAK BANK | A/C: 99099 23130 | IFSC: KKBK0002805`,
+      ];
+      const waUrl = `https://wa.me/?text=${encodeURIComponent(waLines.join('\n'))}`;
+
+      const action = await new Promise<string>((resolve) => {
+        Alert.alert(
+          'Share Invoice',
+          'Choose format to share',
+          [
+            { text: 'PDF', onPress: () => resolve('pdf') },
+            { text: 'CSV (Excel)', onPress: () => resolve('csv') },
+            { text: 'WhatsApp Summary', onPress: () => resolve('whatsapp') },
+            { text: 'Cancel', style: 'cancel', onPress: () => resolve('cancel') },
+          ]
+        );
+      });
+
+      if (action === 'pdf') {
+        await Sharing.shareAsync(pdfUri, { mimeType: 'application/pdf', dialogTitle: `Invoice ${order.orderNumber}` });
+      } else if (action === 'csv') {
+        await Sharing.shareAsync(csvUri, { mimeType: 'text/csv', dialogTitle: `Invoice CSV ${order.orderNumber}` });
+      } else if (action === 'whatsapp') {
+        window.open(waUrl, '_system');
+      }
+    } catch {
+      Alert.alert('Share Error', 'Could not share invoice.');
+    }
   };
 
   const handleCancelOrder = () => {
@@ -256,93 +511,6 @@ export default function OrderDetailScreen() {
     setSnackMsg(`Added ${order.items.length} item(s) to Wholesale Cart`);
   };
 
-  const handleDownloadPdfInvoice = async () => {
-    if (!order) return;
-    triggerLightHaptic();
-    setPdfLoading(true);
-    try {
-      const sub = Number(order.subTotal || 0);
-      const gst = Number(order.gstAmount || 0);
-      const cgst = (gst / 2).toFixed(2);
-      const sgst = (gst - gst / 2).toFixed(2);
-      const freight = Number(order.deliveryCharge || 0).toFixed(2);
-      const grand = getOrderGrandTotal(order).toFixed(2);
-
-      const rowsHtml = (order.items || [])
-        .map(
-          (it, idx) => `
-          <tr>
-            <td>${idx + 1}</td>
-            <td><strong>${it.productName}</strong><br/><small>${it.company || ''} ${it.packing || ''}</small></td>
-            <td>${it.hsnCode || '3004'}</td>
-            <td>${it.boxes || 1}</td>
-            <td>₹${Number(it.unitPrice || 0).toFixed(2)}</td>
-            <td>${it.gstRate ?? 12}%</td>
-            <td>₹${Number(it.itemTotal || 0).toFixed(2)}</td>
-          </tr>`
-        )
-        .join('');
-
-      const html = `
-        <html>
-          <head>
-            <style>
-              body { font-family: Helvetica, Arial, sans-serif; color: #0F172A; padding: 24px; font-size: 12px; }
-              .hdr { background: #07223B; color: #fff; padding: 16px; border-radius: 8px; display: flex; justify-content: space-between; }
-              .meta { margin: 16px 0; padding: 12px; background: #F6F8FA; border: 1px solid #DCE3EC; border-radius: 6px; }
-              table { width: 100%; border-collapse: collapse; margin-top: 12px; }
-              th, td { border: 1px solid #DCE3EC; padding: 8px; text-align: left; }
-              th { background: #EEF2F7; font-size: 11px; text-transform: uppercase; }
-              .totals { margin-top: 16px; width: 280px; margin-left: auto; }
-              .totals td { border: none; padding: 4px 6px; }
-              .grand { font-size: 15px; font-weight: bold; color: #0F766E; border-top: 2px solid #07223B !important; }
-            </style>
-          </head>
-          <body>
-            <div class="hdr">
-              <div>
-                <h2 style="margin:0;">NIYANSH PHARMA</h2>
-                <p style="margin:4px 0 0;font-size:11px;">Rajkot Wholesale Hub • B2B GST Estimate</p>
-              </div>
-              <div style="text-align:right;">
-                <div><strong>Order #${order.orderNumber}</strong></div>
-                <div style="font-size:11px;">Date: ${formatDateTime(order.createdAt, 'en')}</div>
-              </div>
-            </div>
-            <div class="meta">
-              <strong>Billed To:</strong> ${order.shopName || 'Chemist Store'}<br/>
-              <strong>Mobile:</strong> ${order.retailerMobile || 'N/A'} | <strong>GSTIN:</strong> ${order.gstin || 'N/A'} | <strong>Drug License:</strong> ${order.drugLicense || 'N/A'}<br/>
-              <strong>Address:</strong> ${order.deliveryAddress || ''} ${order.city || ''} ${order.pincode || ''}
-            </div>
-            <table>
-              <thead>
-                <tr><th>#</th><th>Product</th><th>HSN</th><th>Boxes</th><th>PTR</th><th>GST</th><th>Taxable</th></tr>
-              </thead>
-              <tbody>${rowsHtml}</tbody>
-            </table>
-            <table class="totals">
-              <tr><td>Taxable Subtotal:</td><td style="text-align:right;">₹${sub.toFixed(2)}</td></tr>
-              <tr><td>CGST:</td><td style="text-align:right;">₹${cgst}</td></tr>
-              <tr><td>SGST:</td><td style="text-align:right;">₹${sgst}</td></tr>
-              <tr><td>Freight:</td><td style="text-align:right;">₹${freight}</td></tr>
-              <tr class="grand"><td>Grand Total:</td><td style="text-align:right;">₹${grand}</td></tr>
-            </table>
-          </body>
-        </html>`;
-
-      const { uri } = await Print.printToFileAsync({ html });
-      if (await Sharing.isAvailableAsync()) {
-        await Sharing.shareAsync(uri, { mimeType: 'application/pdf', dialogTitle: `Invoice ${order.orderNumber}` });
-      } else {
-        setSnackMsg('PDF saved to device.');
-      }
-    } catch {
-      Alert.alert('PDF Error', 'Could not generate GST invoice PDF.');
-    } finally {
-      setPdfLoading(false);
-    }
-  };
-
   if (isLoading) {
     return (
       <View style={[styles.center, { backgroundColor: colors.background }]}>
@@ -363,11 +531,14 @@ export default function OrderDetailScreen() {
   }
 
   const isCancelled = order.orderStatus === 'Cancelled';
+  const isDispatchedOrDelivered = ['Dispatched', 'Delivered'].includes(order.orderStatus);
   const stageIdx = Math.max(0, ORDER_STAGES.findIndex((s) => s.key === order.orderStatus));
-  const trackingCode = order.trackingId || order.dispatchDetails?.courierTrackingId || '';
-  const courier = order.courierName || order.dispatchDetails?.courierName || order.dispatchDetails?.transportName || '';
-  const lrNo = order.lrNumber || order.dispatchDetails?.biltyNo || '';
-  const eta = order.estimatedDelivery || order.dispatchDetails?.estimatedDelivery || '';
+  const dispatch = order.dispatchDetails || {};
+  const mode = dispatch.mode || (order.courierName ? 'courier' : order.lrNumber ? 'transport' : '');
+  const trackingCode = order.trackingId || dispatch.courierTrackingId || '';
+  const courier = order.courierName || dispatch.courierName || dispatch.transportName || '';
+  const lrNo = order.lrNumber || dispatch.biltyNo || '';
+  const eta = order.estimatedDelivery || dispatch.estimatedDelivery || '';
   const grandTotal = getOrderGrandTotal(order);
   const subTotal = Number(order.subTotal || 0);
   const gstAmount = Number(order.gstAmount || 0);
@@ -470,46 +641,82 @@ export default function OrderDetailScreen() {
           )}
         </Surface>
 
-        {/* Tracking & Dispatch Card */}
-        {(trackingCode || courier || lrNo || eta || order.deliveryMethod) ? (
-          <Surface elevation={1} style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-              <Truck color={colors.teal} size={17} />
-              <Text allowFontScaling={false} style={[styles.cardTitle, { color: colors.text }]}>
-                {t('mobile.order.dispatchTracking', 'Dispatch & Tracking Details')}
-              </Text>
-            </View>
+        {/* Logistics & Transport Card - Show for Dispatched AND Delivered, and for Booked/Confirmed show awaiting note */}
+        <Surface elevation={1} style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <Truck color={colors.teal} size={17} />
+            <Text allowFontScaling={false} style={[styles.cardTitle, { color: colors.text }]}>
+              {t('mobile.order.dispatchTracking', 'Dispatch & Tracking Details')}
+            </Text>
+          </View>
 
-            {trackingCode ? (
-              <View style={[styles.trackCopyRow, { backgroundColor: colors.surfaceAlt, borderColor: colors.border }]}>
-                <View style={{ flex: 1 }}>
-                  <Text allowFontScaling={false} style={{ color: colors.textMuted, fontFamily: FONT_REGULAR, fontSize: 10.5 }}>
-                    Tracking ID
-                  </Text>
-                  <Text allowFontScaling={false} style={{ color: colors.text, fontFamily: FONT_BOLD, fontSize: 13.5 }}>
-                    {trackingCode}
+          {isDispatchedOrDelivered && mode ? (
+            <>
+              <ModeBadge mode={mode} />
+              {mode === 'transport' && (
+                <>
+                  {dispatch.transportName && (
+                    <View style={[styles.detailRow, { backgroundColor: '#F8FAFC', borderColor: '#E2E8F0' }]}>
+                      <Text allowFontScaling={false} style={styles.detailLabel}>Transport</Text>
+                      <Text allowFontScaling={false} style={styles.detailValue}>{dispatch.transportName}</Text>
+                    </View>
+                  )}
+                  {lrNo && <CopyableField label="LR / Bilty No" value={lrNo} onCopy={() => handleCopyBilty(lrNo)} copied={copiedBilty} />}
+                  {dispatch.vehicleNumber && (
+                    <View style={[styles.detailRow, { backgroundColor: '#F8FAFC', borderColor: '#E2E8F0' }]}>
+                      <Text allowFontScaling={false} style={styles.detailLabel}>Vehicle</Text>
+                      <Text allowFontScaling={false} style={styles.detailValue}>{dispatch.vehicleNumber}</Text>
+                    </View>
+                  )}
+                  {dispatch.driverPhone && <CallableField label="Driver" value={dispatch.driverPhone} onCall={() => handleCall(dispatch.driverPhone!)} />}
+                </>
+              )}
+              {mode === 'courier' && (
+                <>
+                  {courier && (
+                    <View style={[styles.detailRow, { backgroundColor: '#F8FAFC', borderColor: '#E2E8F0' }]}>
+                      <Text allowFontScaling={false} style={styles.detailLabel}>Courier</Text>
+                      <Text allowFontScaling={false} style={styles.detailValue}>{courier}</Text>
+                    </View>
+                  )}
+                  {trackingCode && <CopyableField label="Tracking ID" value={trackingCode} onCopy={() => handleCopyTracking(trackingCode)} copied={copiedTrack} />}
+                </>
+              )}
+              {mode === 'in_person' && (
+                <>
+                  {dispatch.personName && (
+                    <View style={[styles.detailRow, { backgroundColor: '#F8FAFC', borderColor: '#E2E8F0' }]}>
+                      <Text allowFontScaling={false} style={styles.detailLabel}>Delivered By</Text>
+                      <Text allowFontScaling={false} style={styles.detailValue}>{dispatch.personName}</Text>
+                    </View>
+                  )}
+                  {dispatch.contact && <CallableField label="Contact" value={dispatch.contact} onCall={() => handleCall(dispatch.contact!)} />}
+                </>
+              )}
+              {(dispatch.dispatchDate || dispatch.dispatchedAt) && (
+                <View style={[styles.detailRow, { backgroundColor: '#F8FAFC', borderColor: '#E2E8F0' }]}>
+                  <Text allowFontScaling={false} style={styles.detailLabel}>Dispatch Date</Text>
+                  <Text allowFontScaling={false} style={styles.detailValue}>
+                    {dispatch.dispatchDate || dispatch.dispatchedAt?.split('T')[0] || ''}
                   </Text>
                 </View>
-                <TouchableOpacity
-                  onPress={() => handleCopyTracking(trackingCode)}
-                  style={[styles.copyBtn, { backgroundColor: colors.badgeTealBg }]}
-                >
-                  {copiedTrack ? <Check color={colors.teal} size={13} /> : <Copy color={colors.teal} size={13} />}
-                  <Text allowFontScaling={false} style={{ color: colors.teal, fontFamily: FONT_BOLD, fontSize: 11 }}>
-                    {copiedTrack ? 'Copied' : 'Copy'}
-                  </Text>
-                </TouchableOpacity>
-              </View>
-            ) : null}
-
-            <Text style={[styles.metaLine, { color: colors.textMedium }]}>
-              Method: {order.deliveryMethod || 'Cold-Chain Wholesale Dispatch'}
-            </Text>
-            {courier ? <Text style={[styles.metaLine, { color: colors.textMedium }]}>Courier / Transport: {courier}</Text> : null}
-            {lrNo ? <Text style={[styles.metaLine, { color: colors.textMedium }]}>LR / Bilty No: {lrNo}</Text> : null}
-            {eta ? <Text style={[styles.metaLine, { color: colors.teal, fontFamily: FONT_BOLD }]}>ETA: {eta}</Text> : null}
-          </Surface>
-        ) : null}
+              )}
+              {eta && (
+                <View style={[styles.detailRow, { backgroundColor: '#EFF6FF', borderColor: '#BFDBFE' }]}>
+                  <Text allowFontScaling={false} style={{ ...styles.detailLabel, color: '#1E40AF' }}>ETA</Text>
+                  <Text allowFontScaling={false} style={{ ...styles.detailValue, color: '#1E40AF', fontFamily: FONT_BOLD }}>{eta}</Text>
+                </View>
+              )}
+            </>
+          ) : (
+            <View style={[styles.awaitingNote, { backgroundColor: '#FEF3C7', borderColor: '#FDE68A' }]}>
+              <Clock color="#D97706" size={16} />
+              <Text allowFontScaling={false} style={{ color: '#92400E', fontFamily: FONT_REGULAR, fontSize: 12.5 }}>
+                Awaiting dispatch assignment from Rajkot Hub
+              </Text>
+            </View>
+          )}
+        </Surface>
 
         {/* Itemized Bill Card */}
         <Surface elevation={1} style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
@@ -572,32 +779,34 @@ export default function OrderDetailScreen() {
             <ShieldCheck color={colors.teal} size={14} />
           </View>
         </Surface>
+      </ScrollView>
 
-        {/* Clean Action Buttons */}
-        <View style={styles.actionsRow}>
-          <AnimatedButton
-            onPress={handleDownloadPdfInvoice}
-            disabled={pdfLoading}
-            style={[styles.actionBtn, { backgroundColor: colors.primaryNavy }]}
-          >
-            {pdfLoading ? <ActivityIndicator color="#FFFFFF" size="small" /> : <FileDown color="#FFFFFF" size={16} />}
-            <Text allowFontScaling={false} style={styles.actionText}>
-              {t('mobile.order.invoicePdf', 'Invoice PDF')}
-            </Text>
-          </AnimatedButton>
+      {/* Sticky Bottom Action Bar */}
+      <View style={[styles.stickyActionBar, { backgroundColor: colors.surface, borderTopColor: colors.border }]}>
+        <AnimatedButton
+          onPress={openInvoiceModal}
+          disabled={pdfLoading}
+          style={[styles.stickyBtnPrimary, { backgroundColor: colors.primaryNavy }]}
+        >
+          {pdfLoading ? <ActivityIndicator color="#FFFFFF" size="small" /> : <FileText color="#FFFFFF" size={16} />}
+          <Text allowFontScaling={false} style={styles.stickyBtnText}>
+            View & Export Bill
+          </Text>
+        </AnimatedButton>
 
-          <AnimatedButton
-            onPress={handleReorder}
-            style={[styles.actionBtn, { backgroundColor: colors.teal }]}
-          >
-            <RotateCcw color="#FFFFFF" size={16} />
-            <Text allowFontScaling={false} style={styles.actionText}>
-              {t('mobile.order.reorder', '1-Click Reorder')}
-            </Text>
-          </AnimatedButton>
-        </View>
+        <AnimatedButton
+          onPress={handleReorder}
+          style={[styles.stickyBtnSecondary, { borderColor: colors.teal }]}
+        >
+          <RotateCcw color={colors.teal} size={16} />
+          <Text allowFontScaling={false} style={[styles.stickyBtnTextSecondary, { color: colors.teal }]}>
+            1-Click Reorder
+          </Text>
+        </AnimatedButton>
+      </View>
 
-        {order.orderStatus === 'Booked' ? (
+      {order.orderStatus === 'Booked' ? (
+        <View style={styles.cancelBtnContainer}>
           <TouchableOpacity
             onPress={handleCancelOrder}
             disabled={cancelling}
@@ -611,14 +820,85 @@ export default function OrderDetailScreen() {
               </Text>
             )}
           </TouchableOpacity>
-        ) : null}
-      </ScrollView>
+        </View>
+      ) : null}
+
+      {/* Invoice Modal */}
+      {invoiceModalVisible && invoiceHtml && (
+        <View style={styles.invoiceModalOverlay}>
+          <View style={[styles.invoiceModal, { backgroundColor: colors.card, borderColor: colors.border }]}>
+            {/* Modal Header */}
+            <View style={styles.invoiceModalHeader}>
+              <Text allowFontScaling={false} style={[styles.invoiceModalTitle, { color: colors.text }]}>
+                GST Tax Invoice
+              </Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                <TouchableOpacity
+                  onPress={handleDownloadPdf}
+                  disabled={pdfLoading}
+                  style={[styles.invoiceModalActionBtn, { backgroundColor: '#E0F2FE' }]}
+                >
+                  <Download color="#0369A1" size={16} />
+                  <Text allowFontScaling={false} style={{ color: '#0369A1', fontFamily: FONT_BOLD, fontSize: 11 }}>
+                    PDF
+                  </Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  onPress={handleDownloadCsv}
+                  style={[styles.invoiceModalActionBtn, { backgroundColor: '#D1FAE5' }]}
+                >
+                  <FileText color="#059669" size={16} />
+                  <Text allowFontScaling={false} style={{ color: '#059669', fontFamily: FONT_BOLD, fontSize: 11 }}>
+                    CSV
+                  </Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  onPress={handlePrint}
+                  style={[styles.invoiceModalActionBtn, { backgroundColor: '#F1F5F9' }]}
+                >
+                  <ExternalLink color="#475569" size={16} />
+                  <Text allowFontScaling={false} style={{ color: '#475569', fontFamily: FONT_BOLD, fontSize: 11 }}>
+                    Print
+                  </Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  onPress={handleShare}
+                  style={[styles.invoiceModalActionBtn, { backgroundColor: '#ECFDF5' }]}
+                >
+                  <Share2 color="#059669" size={16} />
+                  <Text allowFontScaling={false} style={{ color: '#059669', fontFamily: FONT_BOLD, fontSize: 11 }}>
+                    Share
+                  </Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  onPress={() => setInvoiceModalVisible(false)}
+                  style={styles.invoiceModalCloseBtn}
+                >
+                  <XCircle color={colors.textMuted} size={20} />
+                </TouchableOpacity>
+              </View>
+            </View>
+
+            {/* WebView for Invoice HTML */}
+            <WebView
+              originWhitelist={['*']}
+              source={{ html: invoiceHtml }}
+              style={styles.invoiceWebView}
+              scalesPageToFit={true}
+              allowFileAccess={true}
+              mixedContentMode="always"
+              javaScriptEnabled={true}
+              domStorageEnabled={true}
+            />
+          </View>
+        </View>
+      )}
 
       {snackMsg ? (
         <Animated.View
           entering={FadeInUp.duration(220)}
           exiting={FadeOutDown.duration(180)}
-          style={[styles.toastPill, { bottom: Math.max(insets.bottom, 14) }]}
+          style={[styles.toastPill, { bottom: Math.max(insets.bottom + 80, 94) }]}
         >
           <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
             <CheckCircle2 color="#FFFFFF" size={16} />
@@ -658,7 +938,7 @@ const styles = StyleSheet.create({
   },
   topTitle: { color: '#FFFFFF', fontFamily: FONT_BOLD, fontSize: 16 },
   topSub: { color: '#99F6E4', fontFamily: FONT_REGULAR, fontSize: 11.5 },
-  body: { padding: 14, paddingBottom: 34, gap: 14 },
+  body: { padding: 14, paddingBottom: 100, gap: 14 },
   card: { borderRadius: 14, borderWidth: 1, padding: 14, gap: 10 },
   cardTitle: { fontFamily: FONT_BOLD, fontSize: 14.5 },
   livePill: { paddingHorizontal: 9, paddingVertical: 4, borderRadius: 999 },
@@ -684,7 +964,18 @@ const styles = StyleSheet.create({
   stageLine: { width: 2.5, flex: 1, minHeight: 24, marginVertical: 2 },
   stageTitle: { fontSize: 13.5, includeFontPadding: false },
   stageSub: { fontFamily: FONT_REGULAR, fontSize: 11, marginTop: 2 },
-  trackCopyRow: {
+  modeBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 8,
+    alignSelf: 'flex-start',
+    marginBottom: 8,
+  },
+  modeBadgeText: { fontFamily: FONT_BOLD, fontSize: 11, includeFontPadding: false },
+  detailRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -693,6 +984,19 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     gap: 8,
   },
+  detailLabel: { color: '#64748B', fontFamily: FONT_SEMIBOLD, fontSize: 11.5 },
+  detailValue: { color: '#0F172A', fontFamily: FONT_BOLD, fontSize: 12.5 },
+  copyableRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    padding: 10,
+    borderRadius: 10,
+    borderWidth: 1,
+    gap: 8,
+  },
+  copyableLabel: { color: '#64748B', fontFamily: FONT_SEMIBOLD, fontSize: 11.5 },
+  copyableValue: { color: '#0F172A', fontFamily: FONT_BOLD, fontSize: 12.5 },
   copyBtn: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -701,7 +1005,23 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
     borderRadius: 8,
   },
-  metaLine: { fontFamily: FONT_SEMIBOLD, fontSize: 12.5 },
+  callBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 8,
+  },
+  awaitingNote: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    padding: 12,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderStyle: 'dashed',
+  },
   itemRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -725,17 +1045,47 @@ const styles = StyleSheet.create({
   billDivider: { height: 1, marginVertical: 4 },
   grandKey: { fontFamily: FONT_BOLD, fontSize: 14 },
   grandVal: { fontFamily: FONT_BOLD, fontSize: 17 },
-  actionsRow: { flexDirection: 'row', gap: 10 },
-  actionBtn: {
+  stickyActionBar: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    paddingHorizontal: 16,
+    paddingBottom: 12,
+    paddingTop: 8,
+    flexDirection: 'row',
+    gap: 10,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: '#E2E8F0',
+    backgroundColor: '#FFFFFF',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: -4 },
+    shadowOpacity: 0.08,
+    shadowRadius: 12,
+    elevation: 8,
+  },
+  stickyBtnPrimary: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 7,
     paddingVertical: 13,
-    borderRadius: 12,
+    borderRadius: 14,
   },
-  actionText: { color: '#FFFFFF', fontFamily: FONT_BOLD, fontSize: 13, includeFontPadding: false },
+  stickyBtnSecondary: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 7,
+    paddingVertical: 13,
+    borderRadius: 14,
+    borderWidth: 1.5,
+  },
+  stickyBtnText: { color: '#FFFFFF', fontFamily: FONT_BOLD, fontSize: 13.5, includeFontPadding: false },
+  stickyBtnTextSecondary: { fontFamily: FONT_BOLD, fontSize: 13.5, includeFontPadding: false },
+  cancelBtnContainer: { paddingHorizontal: 14, paddingBottom: 12 },
   cancelBtn: {
     paddingVertical: 13,
     borderRadius: 12,
@@ -764,4 +1114,45 @@ const styles = StyleSheet.create({
     borderRadius: 8,
   },
   toastBtnText: { color: '#FFFFFF', fontFamily: FONT_BOLD, fontSize: 11.5 },
+  invoiceModalOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(0,0,0,0.5)',
+    justifyContent: 'flex-end',
+    zIndex: 1000,
+  },
+  invoiceModal: {
+    flex: 1,
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    overflow: 'hidden',
+    maxHeight: '95%',
+  },
+  invoiceModalHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: '#E2E8F0',
+  },
+  invoiceModalTitle: { fontFamily: FONT_BOLD, fontSize: 16 },
+  invoiceModalActionBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 8,
+  },
+  invoiceModalCloseBtn: {
+    padding: 8,
+  },
+  invoiceWebView: {
+    flex: 1,
+  },
 });
