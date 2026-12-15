@@ -36,7 +36,7 @@ import {
   buildWhatsAppSendUrl,
 } from '../utils/whatsappTemplates';
 import { getPaymentStatusMeta, getMethodLabel } from '../utils/paymentStatusBadge';
-import { openWholesaleInvoiceWindow } from '../utils/invoiceTemplate';
+import { openWholesaleInvoiceWindow, downloadWholesaleInvoiceCsv } from '../utils/invoiceTemplate';
 import {
   generateTrackingId,
   formatDispatchSummary,
@@ -715,6 +715,9 @@ function Admin() {
     };
   }, [orderContextMenu]); // Full breakdown modal
   const [dispatchModalOrder, setDispatchModalOrder] = useState(null); // 3-option Dispatch modal
+  const [cancelModalOrder, setCancelModalOrder] = useState(null);
+  const [cancelReasonInput, setCancelReasonInput] = useState('');
+  const [cancellingOrder, setCancellingOrder] = useState(false);
   const [trackingPreviewOrder, setTrackingPreviewOrder] = useState(null); // Live animated tracker modal
   const [waTemplateOrder, setWaTemplateOrder] = useState(null); // Formatted WhatsApp template composer modal
   const [selectedLedger, setSelectedLedger] = useState(null); // Statement modal
@@ -2567,7 +2570,7 @@ function Admin() {
     Cancelled: ['Cancelled'],
   };
 
-  const handleUpdateOrderStatus = async (orderId, newOrderStatus, newPaymentStatus, dispatchDetails = null) => {
+  const handleUpdateOrderStatus = async (orderId, newOrderStatus, newPaymentStatus, dispatchDetails = null, cancellationReason = null) => {
     const targetOrder =
       orders.find(o => o._id === orderId) ||
       (selectedOrder && selectedOrder._id === orderId ? selectedOrder : null);
@@ -2577,6 +2580,12 @@ function Admin() {
       const allowedNext = ALLOWED_STATUS_TRANSITIONS[currentStatus] || ['Confirmed', 'Cancelled'];
       if (newOrderStatus !== currentStatus && !allowedNext.includes(newOrderStatus)) {
         showToast(`Follow step-by-step order flow: Booked → Confirmed → Dispatched → Delivered.`, 'error');
+        return false;
+      }
+
+      if (newOrderStatus === 'Cancelled' && currentStatus !== 'Cancelled' && !String(cancellationReason || '').trim()) {
+        setCancelModalOrder(targetOrder);
+        setCancelReasonInput('');
         return false;
       }
 
@@ -2635,6 +2644,7 @@ function Admin() {
       if (newOrderStatus) payload.orderStatus = newOrderStatus;
       if (newPaymentStatus) payload.paymentStatus = newPaymentStatus;
       if (dispatchDetails) payload.dispatchDetails = dispatchDetails;
+      if (cancellationReason) payload.cancellationReason = String(cancellationReason).trim();
 
       const res = await fetch(`/api/orders/${orderId}/status`, {
         method: 'PUT',
@@ -2828,74 +2838,59 @@ function Admin() {
     showToast('Orders & Invoices CSV exported successfully!');
   };
 
+  // Generate GST Invoice (PDF or CSV) and publish invoice status to customer portal
+  const handleGenerateOrderInvoice = async (order, format = 'pdf') => {
+    if (!order) return;
+    if (format === 'csv') {
+      downloadWholesaleInvoiceCsv(order);
+    } else {
+      openWholesaleInvoiceWindow({
+        invoiceNumber: order.orderNumber,
+        invoiceDate: order.createdAt || new Date().toISOString(),
+        shopName: order.shopName,
+        retailerMobile: order.retailerMobile,
+        retailerEmail: order.retailerEmail || '',
+        address: [order.deliveryAddress, order.city, order.pincode].filter(Boolean).join(', '),
+        gstin: order.gstin || '',
+        drugLicense: order.drugLicense || '',
+        items: order.items || [],
+        taxableSubtotal: order.subTotal || 0,
+        totalGstAmount: order.gstAmount || 0,
+        grandTotal: order.grandTotal || 0,
+        paymentStatus: order.paymentStatus || 'Pending',
+        trackingId: order.trackingId || '',
+        dispatchDetails: order.dispatchDetails || null,
+      });
+    }
+
+    const isDemoOrder = String(order._id || '').startsWith('ord-');
+    if (isDemoOrder) {
+      showToast(`Invoice ${order.orderNumber} generated (${format.toUpperCase()})!`);
+      return;
+    }
+
+    try {
+      const res = await fetch(`/api/orders/${order._id}/generate-invoice`, {
+        method: 'PUT',
+        headers: getAuthHeaders()
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data?.order) {
+        setOrders(prev => prev.map(o => o._id === order._id ? data.order : o));
+        if (selectedOrder && selectedOrder._id === order._id) {
+          setSelectedOrder(data.order);
+        }
+        broadcastLiveEvent(SYNC_EVENTS.ORDER_MUTATED, { orderId: order._id, order: data.order });
+        showToast(`Invoice #${order.orderNumber} generated & published to customer portal!`);
+      }
+    } catch (_) {
+      // Invoice already opened/downloaded locally
+    }
+  };
+
   // Export single order commercial invoice to Excel
   const handleExportSingleOrderInvoiceCSV = (order) => {
-    if (!order) return;
-    const now = new Date();
-    const dateISO = now.toISOString().split('T')[0];
-    const orderDateStr = order.createdAt ? formatDate(order.createdAt) : formatDate(now);
-    const invoiceNo = order.orderNumber || `NP-INV-${Date.now().toString().slice(-6)}`;
-
-    const metaHeader = [
-      `"NIYANSH PHARMA - B2B WHOLESALE TAX INVOICE"`,
-      `"Invoice No: ${invoiceNo}","Invoice Date: ${orderDateStr}","Store Name: ${(order.shopName || 'Chemist Store').replace(/"/g, '""')}","Retailer Mobile: ${order.retailerMobile || 'N/A'}","GSTIN: ${order.gstin || 'N/A'}"`,
-      '""'
-    ];
-
-    const headers = [
-      'Line #',
-      'Invoice No',
-      'Invoice Date',
-      'Product Name',
-      'Manufacturer / Company',
-      'Formulation Form',
-      'Ordered Boxes',
-      'Total Units',
-      'PTR Rate (₹)',
-      'GST %',
-      'Item Total (₹)'
-    ];
-
-    const rows = (order.items || []).map((item, idx) => [
-      idx + 1,
-      `"${invoiceNo}"`,
-      `"${orderDateStr}"`,
-      `"${(item.productName || '').replace(/"/g, '""')}"`,
-      `"${(item.company || 'DAXIA').replace(/"/g, '""')}"`,
-      `"${item.form || 'Tablet'}"`,
-      item.boxes || 1,
-      item.totalUnits || (item.boxes || 1) * 10,
-      (item.unitPrice || 0).toFixed(2),
-      `${item.gstRate || 12}%`,
-      (item.itemTotal || (item.totalUnits || (item.boxes || 1) * 10) * (item.unitPrice || 0)).toFixed(2)
-    ]);
-
-    // Footer summary row
-    rows.push([]);
-    rows.push([
-      '"SUMMARY"',
-      `"Date: ${orderDateStr}"`,
-      `"${(order.shopName || 'Chemist').replace(/"/g, '""')}"`,
-      '""',
-      '""',
-      '""',
-      `"Total Lines: ${(order.items || []).length}"`,
-      '""',
-      `"Subtotal: ₹${(order.subTotal || 0).toFixed(2)}"`,
-      `"GST: ₹${(order.gstAmount || 0).toFixed(2)}"`,
-      `"Grand Total: ₹${(order.grandTotal || 0).toFixed(2)}"`
-    ]);
-
-    const csvContent = '\uFEFF' + [...metaHeader, headers.join(','), ...rows.map(e => (Array.isArray(e) ? e.join(',') : ''))].join('\n');
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.setAttribute('href', url);
-    link.setAttribute('download', `Niyansh_Pharma_Invoice_${invoiceNo}_${dateISO}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    showToast(`Invoice for Order #${invoiceNo} exported successfully!`);
+    handleGenerateOrderInvoice(order, 'csv');
   };
 
   // Export retailer ledger invoices breakdown to Excel
@@ -7510,8 +7505,13 @@ function Admin() {
                                       ))}
                                   </select>
                                   {ord.orderStatus === 'Cancelled' && (
-                                    <div style={{ fontSize: '0.7rem', fontWeight: '700', color: '#dc2626', marginTop: '4px', lineHeight: 1.25 }}>
-                                      Cancelled by {ord.cancelledBy || 'Admin'}
+                                    <div style={{ fontSize: '0.7rem', fontWeight: '700', color: '#dc2626', marginTop: '4px', lineHeight: 1.25, maxWidth: '190px' }}>
+                                      <div>Cancelled by {ord.cancelledBy || 'Admin'}</div>
+                                      {ord.cancellationReason && (
+                                        <div style={{ fontWeight: '600', color: '#991b1b', marginTop: '2px' }}>
+                                          Remark: {ord.cancellationReason}
+                                        </div>
+                                      )}
                                     </div>
                                   )}
                                   {ord.dispatchDetails?.mode && (
@@ -7676,9 +7676,14 @@ function Admin() {
                                   ))}
                                 </select>
                                 {ord.orderStatus === 'Cancelled' && (
-                                  <span style={{ fontSize: '0.68rem', fontWeight: '700', color: '#dc2626' }}>
-                                    Cancelled by {ord.cancelledBy || 'Admin'}
-                                  </span>
+                                  <div style={{ fontSize: '0.68rem', fontWeight: '700', color: '#dc2626', textAlign: 'right' }}>
+                                    <div>Cancelled by {ord.cancelledBy || 'Admin'}</div>
+                                    {ord.cancellationReason && (
+                                      <div style={{ fontWeight: '600', color: '#991b1b' }}>
+                                        Remark: {ord.cancellationReason}
+                                      </div>
+                                    )}
+                                  </div>
                                 )}
                               </div>
                             </div>
@@ -13129,10 +13134,17 @@ function Admin() {
           </button>
           <button
             type="button"
+            onClick={() => { handleGenerateOrderInvoice(orderContextMenu.order, 'pdf'); setOrderContextMenu(null); }}
+            style={{ display: 'flex', alignItems: 'center', gap: '8px', width: '100%', padding: '8px 10px', border: 'none', borderRadius: '7px', background: 'transparent', color: '#0c3d6c', fontSize: '0.82rem', fontWeight: '700', cursor: 'pointer', textAlign: 'left' }}
+          >
+            <Printer size={14} color="#0c3d6c" /> Generate / Print PDF Invoice
+          </button>
+          <button
+            type="button"
             onClick={() => { handleExportSingleOrderInvoiceCSV(orderContextMenu.order); setOrderContextMenu(null); }}
             style={{ display: 'flex', alignItems: 'center', gap: '8px', width: '100%', padding: '8px 10px', border: 'none', borderRadius: '7px', background: 'transparent', color: 'var(--text-dark)', fontSize: '0.82rem', fontWeight: '600', cursor: 'pointer', textAlign: 'left' }}
           >
-            <FileSpreadsheet size={14} color="#0284c7" /> Invoice (Excel)
+            <FileSpreadsheet size={14} color="#0284c7" /> Invoice (Excel / CSV)
           </button>
           <button
             type="button"
@@ -13205,6 +13217,14 @@ function Admin() {
                 {selectedOrder.deliveryMethod && (
                   <div style={{ fontSize: '0.82rem', color: 'var(--text-medium)', marginTop: '3px' }}>
                     Dispatch: <strong>{selectedOrder.deliveryMethod}</strong>
+                  </div>
+                )}
+                {selectedOrder.orderStatus === 'Cancelled' && (
+                  <div style={{ fontSize: '0.82rem', color: '#b91c1c', marginTop: '6px', backgroundColor: '#fef2f2', border: '1px solid #fecaca', borderRadius: '6px', padding: '6px 10px' }}>
+                    <strong>Cancelled by {selectedOrder.cancelledBy || 'Admin'}</strong>
+                    {selectedOrder.cancellationReason ? (
+                      <div style={{ marginTop: '2px' }}>Remark: {selectedOrder.cancellationReason}</div>
+                    ) : null}
                   </div>
                 )}
                 {selectedOrder.orderNotes && (
@@ -13375,27 +13395,12 @@ function Admin() {
 
               <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
                 <button
-                  onClick={() => openWholesaleInvoiceWindow({
-                    invoiceNumber: selectedOrder.orderNumber,
-                    invoiceDate: selectedOrder.createdAt || new Date().toISOString(),
-                    shopName: selectedOrder.shopName,
-                    retailerMobile: selectedOrder.retailerMobile,
-                    retailerEmail: selectedOrder.retailerEmail || '',
-                    gstin: selectedOrder.gstin || '',
-                    drugLicense: selectedOrder.drugLicense || '',
-                    items: selectedOrder.items || [],
-                    taxableSubtotal: selectedOrder.subTotal || 0,
-                    totalGstAmount: selectedOrder.gstAmount || 0,
-                    grandTotal: selectedOrder.grandTotal || 0,
-                    paymentStatus: selectedOrder.paymentStatus || 'Pending',
-                    trackingId: selectedOrder.trackingId || '',
-                    dispatchDetails: selectedOrder.dispatchDetails || null,
-                  })}
+                  onClick={() => handleGenerateOrderInvoice(selectedOrder, 'pdf')}
                   className="btn btn-outline btn-sm"
                   style={{ gap: '6px' }}
-                  title={t('admin.orderModal.printInvoiceTitle', 'Print / Download GST Tax Invoice')}
+                  title={t('admin.orderModal.printInvoiceTitle', 'Generate / Print GST Tax Invoice (PDF)')}
                 >
-                  <Printer size={14} /> {t('admin.orderModal.printGstInvoice', 'Print GST Invoice')}
+                  <Printer size={14} /> {t('admin.orderModal.printGstInvoice', 'Generate / Print PDF')}
                 </button>
                 <button
                   onClick={() => handleExportSingleOrderInvoiceCSV(selectedOrder)}
@@ -18290,6 +18295,87 @@ function Admin() {
           onSubmitDispatch={handleConfirmDispatch}
           onGenerateTrackingId={handleGenerateTrackingId}
         />,
+        document.body
+      )}
+
+      {/* ==========================================
+          MODAL: MANDATORY ORDER CANCELLATION REASON
+          ========================================== */}
+      {cancelModalOrder && typeof document !== 'undefined' && createPortal(
+        <div
+          data-lenis-prevent
+          role="dialog"
+          aria-modal="true"
+          style={{
+            position: 'fixed', inset: 0, backgroundColor: 'rgba(15, 23, 42, 0.65)',
+            backdropFilter: 'blur(4px)', zIndex: 10090, display: 'flex',
+            alignItems: 'center', justifyContent: 'center', padding: '16px'
+          }}
+        >
+          <div className="card" style={{ maxWidth: '460px', width: '100%', padding: '22px', borderRadius: '14px' }}>
+            <h3 style={{ margin: '0 0 6px', fontSize: '1.1rem', fontWeight: '800', color: '#b91c1c' }}>
+              Cancel Order #{cancelModalOrder.orderNumber}
+            </h3>
+            <p style={{ margin: '0 0 12px', fontSize: '0.84rem', color: 'var(--text-medium)' }}>
+              Please specify the cancellation reason/remark. This will be emailed to the customer and shown on both Admin &amp; Customer portals.
+            </p>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginBottom: '10px' }}>
+              {['Out of stock', 'Customer requested cancellation', 'Payment not verified', 'Duplicate order'].map((preset) => (
+                <button
+                  key={preset}
+                  type="button"
+                  onClick={() => setCancelReasonInput(preset)}
+                  style={{
+                    fontSize: '0.74rem', padding: '4px 9px', borderRadius: '999px',
+                    border: '1px solid #fecaca', backgroundColor: cancelReasonInput === preset ? '#fee2e2' : '#fff',
+                    color: '#991b1b', fontWeight: '700', cursor: 'pointer'
+                  }}
+                >
+                  {preset}
+                </button>
+              ))}
+            </div>
+            <textarea
+              rows={3}
+              value={cancelReasonInput}
+              onChange={(e) => setCancelReasonInput(e.target.value)}
+              placeholder="Enter cancellation reason / remark (required)..."
+              style={{
+                width: '100%', padding: '10px 12px', borderRadius: '8px',
+                border: '1px solid #cbd5e1', fontSize: '0.88rem', boxSizing: 'border-box', marginBottom: '14px'
+              }}
+            />
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px' }}>
+              <button
+                type="button"
+                className="btn btn-outline btn-sm"
+                disabled={cancellingOrder}
+                onClick={() => { setCancelModalOrder(null); setCancelReasonInput(''); }}
+              >
+                Keep Order
+              </button>
+              <button
+                type="button"
+                className="btn btn-sm"
+                disabled={cancellingOrder || !cancelReasonInput.trim()}
+                style={{ backgroundColor: '#dc2626', color: '#fff', fontWeight: '700', opacity: !cancelReasonInput.trim() ? 0.6 : 1 }}
+                onClick={async () => {
+                  const reason = cancelReasonInput.trim();
+                  if (!reason) return;
+                  setCancellingOrder(true);
+                  const ok = await handleUpdateOrderStatus(cancelModalOrder._id, 'Cancelled', null, null, reason);
+                  setCancellingOrder(false);
+                  if (ok) {
+                    setCancelModalOrder(null);
+                    setCancelReasonInput('');
+                  }
+                }}
+              >
+                {cancellingOrder ? 'Cancelling...' : 'Confirm Cancel Order'}
+              </button>
+            </div>
+          </div>
+        </div>,
         document.body
       )}
 

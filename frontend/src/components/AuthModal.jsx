@@ -198,32 +198,94 @@ function AuthModal({ isOpen, onClose, onSuccess }) {
     }
   };
 
-  const handleFileUpload = async (e, field) => {
-    const file = e.target.files && e.target.files[0];
-    if (!file) return;
+  const compressDocImage = (file) => {
+    if (!file || !String(file.type || '').startsWith('image/')) {
+      return Promise.resolve(file);
+    }
+    return new Promise((resolve) => {
+      const objectUrl = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => {
+        try {
+          const maxDim = 1400;
+          let width = img.naturalWidth || img.width || 1000;
+          let height = img.naturalHeight || img.height || 1000;
+          if (width > maxDim || height > maxDim) {
+            if (width >= height) {
+              height = Math.round((height * maxDim) / width);
+              width = maxDim;
+            } else {
+              width = Math.round((width * maxDim) / height);
+              height = maxDim;
+            }
+          }
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.max(1, width);
+          canvas.height = Math.max(1, height);
+          const ctx = canvas.getContext('2d');
+          if (!ctx) {
+            URL.revokeObjectURL(objectUrl);
+            return resolve(file);
+          }
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          canvas.toBlob(
+            (blob) => {
+              URL.revokeObjectURL(objectUrl);
+              if (blob && blob.size > 0 && blob.size < file.size) {
+                const baseName = (file.name || 'document').replace(/\.[^.]+$/, '');
+                resolve(new File([blob], `${baseName}.jpg`, { type: 'image/jpeg' }));
+              } else {
+                resolve(file);
+              }
+            },
+            'image/jpeg',
+            0.82
+          );
+        } catch (_) {
+          URL.revokeObjectURL(objectUrl);
+          resolve(file);
+        }
+      };
+      img.onerror = () => {
+        URL.revokeObjectURL(objectUrl);
+        resolve(file);
+      };
+      img.src = objectUrl;
+    });
+  };
 
-    const sizeInKB = Math.round(file.size / 1024);
-    const sizeInMB = (file.size / (1024 * 1024)).toFixed(2);
-    const formattedSize = file.size > 1024 * 1024 ? `${sizeInMB} MB` : `${sizeInKB} KB`;
-    const fileName = file.name || '';
+  const handleFileUpload = async (e, field) => {
+    const rawFile = e.target.files && e.target.files[0];
+    if (!rawFile) return;
+
+    const rawSizeInKB = Math.round(rawFile.size / 1024);
+    const rawSizeInMB = (rawFile.size / (1024 * 1024)).toFixed(2);
+    const rawFormattedSize = rawFile.size > 1024 * 1024 ? `${rawSizeInMB} MB` : `${rawSizeInKB} KB`;
+    const fileName = rawFile.name || '';
     const fileExt = fileName.slice((fileName.lastIndexOf('.') - 1 >>> 0) + 2).toLowerCase();
     const allowedExtensions = ['pdf', 'jpg', 'jpeg', 'png', 'webp'];
 
     // 1. Validate file extension / MIME type
-    if (!allowedExtensions.includes(fileExt) && !file.type.match(/^(image\/(jpeg|png|webp)|application\/pdf)$/)) {
+    if (!allowedExtensions.includes(fileExt) && !rawFile.type.match(/^(image\/(jpeg|png|webp)|application\/pdf)$/)) {
       setError(t('auth.errFileType', { name: fileName }));
       e.target.value = '';
       return;
     }
 
     // 2. Enforce 5 MB limit
-    if (file.size > MAX_DOC_SIZE_BYTES) {
-      setError(t('auth.errFileSize', { name: fileName, size: formattedSize, max: MAX_DOC_SIZE_MB }));
+    if (rawFile.size > MAX_DOC_SIZE_BYTES) {
+      setError(t('auth.errFileSize', { name: fileName, size: rawFormattedSize, max: MAX_DOC_SIZE_MB }));
       e.target.value = '';
       return;
     }
 
     setError('');
+
+    // Fast client-side image compression so WhatsApp/camera photos upload in <1s
+    const file = await compressDocImage(rawFile);
+    const sizeInKB = Math.max(1, Math.round(file.size / 1024));
+    const sizeInMB = (file.size / (1024 * 1024)).toFixed(2);
+    const formattedSize = file.size > 1024 * 1024 ? `${sizeInMB} MB` : `${sizeInKB} KB`;
 
     // Instant local Base64 preview & Cloud persistence Data URL
     const reader = new FileReader();
@@ -231,12 +293,12 @@ function AuthModal({ isOpen, onClose, onSuccess }) {
       const dataUrl = loadEvt.target.result;
       setDocFiles(prev => ({
         ...prev,
-        [field]: { name: file.name, sizeStr: formattedSize, sizeKB: sizeInKB, url: dataUrl, uploading: true }
+        [field]: { name: rawFile.name, sizeStr: formattedSize, sizeKB: sizeInKB, url: dataUrl, uploading: true }
       }));
-      // Default to Data URL so it is stored directly in MongoDB Atlas Cloud
+      // Default to compressed Data URL so it is stored cleanly even on fallback
       setFormData(prev => ({ ...prev, [`${field}Doc`]: dataUrl }));
 
-      // Also upload to server to get server URL/validation
+      // Also upload compressed file to server to get Cloudinary URL
       try {
         const uploadData = new FormData();
         uploadData.append('file', file);
@@ -246,10 +308,10 @@ function AuthModal({ isOpen, onClose, onSuccess }) {
         });
         const result = await res.json();
         if (res.ok) {
-          const finalUrl = result.dataUrl || dataUrl || result.url;
+          const finalUrl = result.dataUrl || result.url || dataUrl;
           setDocFiles(prev => ({
             ...prev,
-            [field]: { name: file.name, sizeKB: result.sizeKB || sizeInKB, url: finalUrl, uploading: false }
+            [field]: { name: rawFile.name, sizeStr: formattedSize, sizeKB: result.sizeKB || sizeInKB, url: finalUrl, uploading: false }
           }));
           setFormData(prev => ({ ...prev, [`${field}Doc`]: finalUrl }));
         } else {
@@ -262,7 +324,7 @@ function AuthModal({ isOpen, onClose, onSuccess }) {
           }));
         }
       } catch (err) {
-        // Offline / serverless fallback: retain persistent base64 dataUrl
+        // Offline / serverless fallback: retain compressed base64 dataUrl
         setDocFiles(prev => ({
           ...prev,
           [field]: { ...(prev[field] || {}), uploading: false }
@@ -1641,11 +1703,15 @@ function AuthModal({ isOpen, onClose, onSuccess }) {
                   </button>
                   <button 
                     type="submit" 
-                    disabled={loading}
+                    disabled={loading || Object.values(docFiles).some((d) => d && d.uploading)}
                     className="btn btn-primary"
                     style={{ flex: 2, padding: '11px', borderRadius: '8px', fontWeight: '700', fontSize: '0.88rem' }}
                   >
-                    {loading ? 'Submitting Application...' : 'Complete Registration ✓'}
+                    {loading
+                      ? 'Submitting Application...'
+                      : Object.values(docFiles).some((d) => d && d.uploading)
+                        ? 'Uploading Documents...'
+                        : 'Complete Registration ✓'}
                   </button>
                 </div>
               </div>

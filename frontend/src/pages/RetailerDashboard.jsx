@@ -35,7 +35,9 @@ import {
   MessageCircle,
   Truck,
   Store,
-  BadgeCheck
+  BadgeCheck,
+  FileSpreadsheet,
+  XCircle
 } from 'lucide-react';
 import PaymentGatewayModal from '../components/PaymentGatewayModal';
 import { getPaymentStatusMeta, getMethodLabel, isPaymentPending } from '../utils/paymentStatusBadge';
@@ -43,7 +45,7 @@ import SkeletonLoader from '../components/SkeletonLoader';
 import RetailerAnalyticsPanel from '../components/RetailerAnalyticsPanel';
 import ErrorBoundary from '../components/ErrorBoundary';
 import { OrderTrackingModal } from '../components/AnimatedOrderTracker';
-import { openWholesaleInvoiceWindow } from '../utils/invoiceTemplate';
+import { openWholesaleInvoiceWindow, downloadWholesaleInvoiceCsv } from '../utils/invoiceTemplate';
 import {
   getDispatchDisplayFields,
   getDispatchModeLabel,
@@ -97,11 +99,49 @@ export default function RetailerDashboard({ reorderToCart }) {
   const [payAmount, setPayAmount] = useState(0);
   const [payInvoiceNumber, setPayInvoiceNumber] = useState('');
   const [trackingOrder, setTrackingOrder] = useState(null);
+  const [cancelOrderTarget, setCancelOrderTarget] = useState(null);
+  const [cancelReason, setCancelReason] = useState('');
+  const [cancellingOrder, setCancellingOrder] = useState(false);
+  const [cancelError, setCancelError] = useState('');
   const ordersSectionRef = useRef(null);
 
   // Toast / notification via Sonner
   const showToast = (msg) => {
     toast.success(msg);
+  };
+
+  const handleConfirmClientCancel = async () => {
+    if (!cancelOrderTarget) return;
+    const reason = cancelReason.trim();
+    if (!reason) {
+      setCancelError('Please enter a cancellation reason before cancelling.');
+      return;
+    }
+    setCancellingOrder(true);
+    setCancelError('');
+    try {
+      const res = await fetch(`/api/orders/${cancelOrderTarget._id}/cancel`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {})
+        },
+        body: JSON.stringify({ cancellationReason: reason })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data?.order) {
+        setOrders((prev) => prev.map((o) => (o._id === cancelOrderTarget._id ? data.order : o)));
+        toast.success(`Order #${data.order.orderNumber} cancelled.`);
+        setCancelOrderTarget(null);
+        setCancelReason('');
+      } else {
+        setCancelError(data.message || 'Unable to cancel order.');
+      }
+    } catch (err) {
+      setCancelError(err.message || 'Network error while cancelling order.');
+    } finally {
+      setCancellingOrder(false);
+    }
   };
 
   const userMobile = user?.phone || user?.mobile || '9974442291';
@@ -1318,6 +1358,8 @@ export default function RetailerDashboard({ reorderToCart }) {
                                 invoiceDate: order.createdAt,
                                 shopName: order.shopName || shopName,
                                 retailerMobile: order.retailerMobile || cleanMobile,
+                                retailerEmail: order.retailerEmail || user?.email || '',
+                                address: [order.deliveryAddress, order.city, order.pincode].filter(Boolean).join(', '),
                                 gstin: order.gstin || user?.gstin || '',
                                 drugLicense: user?.drugLicense1 || user?.drugLicense || '',
                                 items: order.items || [],
@@ -1341,10 +1383,63 @@ export default function RetailerDashboard({ reorderToCart }) {
                                 alignItems: 'center',
                                 gap: '5px'
                               }}
-                              title={t('retailerDashboard.billTitle', 'View / Print GST Tax Invoice')}
+                              title={t('retailerDashboard.billTitle', 'View / Download GST Tax Invoice (PDF)')}
                             >
-                              <Printer size={14} /> {t('retailerDashboard.billBtn', 'Bill')}
+                              <Printer size={14} /> {order.invoiceGenerated ? 'PDF Invoice' : t('retailerDashboard.billBtn', 'Bill (PDF)')}
                             </button>
+
+                            <button
+                              type="button"
+                              onClick={() => downloadWholesaleInvoiceCsv({
+                                ...order,
+                                shopName: order.shopName || shopName,
+                                retailerMobile: order.retailerMobile || cleanMobile,
+                                gstin: order.gstin || user?.gstin || ''
+                              })}
+                              style={{
+                                backgroundColor: '#f0f9ff',
+                                color: '#0369a1',
+                                border: '1px solid #bae6fd',
+                                padding: '8px 12px',
+                                borderRadius: '8px',
+                                fontSize: '0.8rem',
+                                fontWeight: '700',
+                                cursor: 'pointer',
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: '5px'
+                              }}
+                              title="Download Invoice as CSV / Excel"
+                            >
+                              <FileSpreadsheet size={14} /> CSV
+                            </button>
+
+                            {order.orderStatus === 'Booked' && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setCancelOrderTarget(order);
+                                  setCancelReason('');
+                                  setCancelError('');
+                                }}
+                                style={{
+                                  backgroundColor: '#fef2f2',
+                                  color: '#dc2626',
+                                  border: '1px solid #fecaca',
+                                  padding: '8px 12px',
+                                  borderRadius: '8px',
+                                  fontSize: '0.8rem',
+                                  fontWeight: '700',
+                                  cursor: 'pointer',
+                                  display: 'inline-flex',
+                                  alignItems: 'center',
+                                  gap: '5px'
+                                }}
+                                title="Cancel this Booked order"
+                              >
+                                <XCircle size={14} /> Cancel
+                              </button>
+                            )}
 
                             <button
                               onClick={() => handleWhatsAppReorder(order)}
@@ -1369,7 +1464,24 @@ export default function RetailerDashboard({ reorderToCart }) {
                         </div>
                       </div>
 
-                      <div style={{ borderTop: '1px solid #f1f5f9', paddingTop: '10px' }}>
+                      {order.invoiceGenerated && (
+                        <div style={{ marginTop: '8px', display: 'inline-flex', alignItems: 'center', gap: '6px', backgroundColor: '#f0fdf4', color: '#15803d', border: '1px solid #bbf7d0', borderRadius: '6px', padding: '4px 10px', fontSize: '0.75rem', fontWeight: '700' }}>
+                          <BadgeCheck size={14} /> GST Invoice Generated — View / Download as PDF or CSV above
+                        </div>
+                      )}
+
+                      {order.orderStatus === 'Cancelled' && (
+                        <div style={{ marginTop: '8px', backgroundColor: '#fef2f2', color: '#b91c1c', border: '1px solid #fecaca', borderRadius: '8px', padding: '8px 12px', fontSize: '0.8rem' }}>
+                          <strong>Cancelled by {order.cancelledBy || 'Admin'}</strong>
+                          {order.cancellationReason ? (
+                            <div style={{ marginTop: '2px', color: '#991b1b' }}>
+                              <strong>Reason / Remark:</strong> {order.cancellationReason}
+                            </div>
+                          ) : null}
+                        </div>
+                      )}
+
+                      <div style={{ borderTop: '1px solid #f1f5f9', paddingTop: '10px', marginTop: '8px' }}>
                         <div style={{ fontSize: '0.78rem', fontWeight: '700', color: 'var(--text-medium)', marginBottom: '6px' }}>
                           {t('retailerDashboard.orderedItemsCount', 'Ordered Items ({{count}}):', { count: order.items?.length || 0 })}
                         </div>
@@ -1782,6 +1894,78 @@ export default function RetailerDashboard({ reorderToCart }) {
           onClose={() => setTrackingOrder(null)}
           fullDetailsUrl={`/order-confirmation/${encodeURIComponent(trackingOrder.orderNumber || trackingOrder._id)}`}
         />
+      )}
+
+      {/* Client Order Cancellation Reason Modal */}
+      {cancelOrderTarget && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          style={{
+            position: 'fixed', inset: 0, backgroundColor: 'rgba(15, 23, 42, 0.65)',
+            backdropFilter: 'blur(4px)', zIndex: 10090, display: 'flex',
+            alignItems: 'center', justifyContent: 'center', padding: '16px'
+          }}
+        >
+          <div className="card" style={{ maxWidth: '450px', width: '100%', padding: '22px', borderRadius: '14px' }}>
+            <h3 style={{ margin: '0 0 6px', fontSize: '1.08rem', fontWeight: '800', color: '#b91c1c' }}>
+              Cancel Order #{cancelOrderTarget.orderNumber}
+            </h3>
+            <p style={{ margin: '0 0 12px', fontSize: '0.84rem', color: 'var(--text-medium)' }}>
+              Please specify your cancellation reason before cancelling. A confirmation email with this remark will be sent.
+            </p>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginBottom: '10px' }}>
+              {['Ordered by mistake', 'Need to change items / qty', 'Delivery time too long', 'Duplicate order'].map((preset) => (
+                <button
+                  key={preset}
+                  type="button"
+                  onClick={() => { setCancelReason(preset); setCancelError(''); }}
+                  style={{
+                    fontSize: '0.74rem', padding: '4px 9px', borderRadius: '999px',
+                    border: '1px solid #fecaca', backgroundColor: cancelReason === preset ? '#fee2e2' : '#fff',
+                    color: '#991b1b', fontWeight: '700', cursor: 'pointer'
+                  }}
+                >
+                  {preset}
+                </button>
+              ))}
+            </div>
+            <textarea
+              rows={3}
+              value={cancelReason}
+              onChange={(e) => { setCancelReason(e.target.value); setCancelError(''); }}
+              placeholder="Enter cancellation reason (required)..."
+              style={{
+                width: '100%', padding: '10px 12px', borderRadius: '8px',
+                border: '1px solid #cbd5e1', fontSize: '0.88rem', boxSizing: 'border-box', marginBottom: '10px'
+              }}
+            />
+            {cancelError && (
+              <div style={{ fontSize: '0.8rem', color: '#dc2626', fontWeight: '700', marginBottom: '10px' }}>
+                {cancelError}
+              </div>
+            )}
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px' }}>
+              <button
+                type="button"
+                className="btn btn-outline btn-sm"
+                disabled={cancellingOrder}
+                onClick={() => { setCancelOrderTarget(null); setCancelReason(''); setCancelError(''); }}
+              >
+                Keep Order
+              </button>
+              <button
+                type="button"
+                className="btn btn-sm"
+                disabled={cancellingOrder || !cancelReason.trim()}
+                style={{ backgroundColor: '#dc2626', color: '#fff', fontWeight: '700', opacity: !cancelReason.trim() ? 0.6 : 1 }}
+                onClick={handleConfirmClientCancel}
+              >
+                {cancellingOrder ? 'Cancelling...' : 'Confirm Cancel'}
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

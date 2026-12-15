@@ -10,7 +10,7 @@ const { protect, optionalProtect, adminOnly, checkPermission } = require('../mid
 const { computeOrderLinePricing } = require('../utils/ptrVisibility');
 const { logAuditEvent } = require('../utils/auditLogger');
 const { dispatchEmail, dispatchUserAndAdminEmails } = require('../utils/emailService');
-const { buildOrderCreatedEmails, buildOrderDispatchTrackingEmail } = require('../utils/emailTemplates');
+const { buildOrderCreatedEmails, buildOrderDispatchTrackingEmail, buildOrderCancelledEmails } = require('../utils/emailTemplates');
 
 // Helper to escape special regex characters
 const escapeRegex = (str) => {
@@ -718,11 +718,21 @@ router.put('/:id/cancel', protect, async (req, res) => {
       });
     }
 
+    const reasonText = String(
+      req.body?.cancellationReason || req.body?.reason || req.body?.remark || ''
+    ).trim();
+    if (!reasonText) {
+      return res.status(400).json({
+        message: 'Please specify a cancellation reason before cancelling the order.',
+      });
+    }
+
     order.orderStatus = 'Cancelled';
     order.cancelledBy = isAdmin ? 'Admin' : 'Chemist';
     order.cancelledByName =
       req.user?.name || req.user?.companyName || req.user?.email || (isAdmin ? 'Admin' : 'Chemist');
     order.cancelledAt = new Date().toISOString();
+    order.cancellationReason = reasonText;
     const updatedOrder = await order.save();
 
     // Reverse unpaid ledger invoice balance for cancelled order & remove unpaid cancelled invoice
@@ -750,6 +760,26 @@ router.put('/:id/cancel', protect, async (req, res) => {
       }
     } catch (ledgerErr) {
       console.warn('Notice: Order cancelled but ledger reversal skipped:', ledgerErr.message);
+    }
+
+    // Send cancellation notification email to customer & admin
+    try {
+      let recipientEmail = updatedOrder.retailerEmail || req.user?.email || '';
+      if (!recipientEmail && updatedOrder.user) {
+        const linkedUser = await User.findById(updatedOrder.user);
+        recipientEmail = linkedUser?.email || '';
+      }
+      if (!recipientEmail && updatedOrder.retailerMobile) {
+        const linkedLedger = await Ledger.findOne({ retailerMobile: updatedOrder.retailerMobile });
+        recipientEmail = linkedLedger?.email || '';
+      }
+      const { userMail, adminMail } = await buildOrderCancelledEmails({
+        ...updatedOrder,
+        retailerEmail: recipientEmail,
+      });
+      await dispatchUserAndAdminEmails({ userMail, adminMail });
+    } catch (cancelMailErr) {
+      console.warn('[Order Cancel] Email dispatch notice:', cancelMailErr.message);
     }
 
     res.json({
@@ -924,11 +954,20 @@ router.put('/:id/status', protect, adminOnly, checkPermission('canManageOrders')
     }
 
     if (orderStatus) {
-      order.orderStatus = orderStatus;
       if (orderStatus === 'Cancelled' && currentStatus !== 'Cancelled') {
+        const reasonText = String(
+          req.body?.cancellationReason || req.body?.reason || req.body?.remark || ''
+        ).trim();
+        if (!reasonText) {
+          return res.status(400).json({
+            message: 'Please specify a cancellation reason before cancelling the order.',
+          });
+        }
+        order.orderStatus = 'Cancelled';
         order.cancelledBy = 'Admin';
         order.cancelledByName = req.user?.name || req.user?.email || 'Admin';
         order.cancelledAt = new Date().toISOString();
+        order.cancellationReason = reasonText;
         try {
           const ledger = await Ledger.findOne({ retailerMobile: order.retailerMobile });
           if (ledger && Array.isArray(ledger.invoices)) {
@@ -954,6 +993,8 @@ router.put('/:id/status', protect, adminOnly, checkPermission('canManageOrders')
         } catch (ledgerErr) {
           console.warn('Notice: Admin status cancel ledger reversal skipped:', ledgerErr.message);
         }
+      } else {
+        order.orderStatus = orderStatus;
       }
     }
 
@@ -973,6 +1014,28 @@ router.put('/:id/status', protect, adminOnly, checkPermission('canManageOrders')
     }
 
     let updatedOrder = await order.save();
+
+    // Send cancellation email when Admin transitions order to Cancelled
+    if (orderStatus === 'Cancelled' && currentStatus !== 'Cancelled') {
+      try {
+        let recipientEmail = updatedOrder.retailerEmail || '';
+        if (!recipientEmail && updatedOrder.user) {
+          const linkedUser = await User.findById(updatedOrder.user);
+          recipientEmail = linkedUser?.email || '';
+        }
+        if (!recipientEmail && updatedOrder.retailerMobile) {
+          const linkedLedger = await Ledger.findOne({ retailerMobile: updatedOrder.retailerMobile });
+          recipientEmail = linkedLedger?.email || '';
+        }
+        const { userMail, adminMail } = await buildOrderCancelledEmails({
+          ...updatedOrder,
+          retailerEmail: recipientEmail,
+        });
+        await dispatchUserAndAdminEmails({ userMail, adminMail });
+      } catch (cancelMailErr) {
+        console.warn('[Admin Order Cancel] Email dispatch notice:', cancelMailErr.message);
+      }
+    }
 
     // Send Tracking Number email strictly ONCE per order when dispatched / tracking assigned
     let trackingEmailStatus = { sent: false, alreadySent: Boolean(updatedOrder.trackingEmailSentFor) };
@@ -1041,6 +1104,30 @@ router.put('/:id/status', protect, adminOnly, checkPermission('canManageOrders')
   } catch (error) {
     console.error('Update order status error:', error);
     res.status(500).json({ message: 'Server error updating order status', error: error.message });
+  }
+});
+
+// @desc    Mark an order's GST invoice as generated by Admin so customer can view/download PDF or CSV
+// @route   PUT /api/orders/:id/generate-invoice
+// @access  Private/Admin
+router.put('/:id/generate-invoice', protect, adminOnly, async (req, res) => {
+  try {
+    const order = await findOrderByIdOrNumber(req.params.id, false);
+    if (!order) {
+      return res.status(404).json({ message: 'Order not found' });
+    }
+    order.invoiceGenerated = true;
+    order.invoiceGeneratedAt = order.invoiceGeneratedAt || new Date().toISOString();
+    order.invoiceGeneratedBy = req.user?.name || req.user?.email || 'Admin';
+    const updatedOrder = await order.save();
+    res.json({
+      success: true,
+      message: 'Invoice generated and published to customer portal',
+      order: updatedOrder,
+    });
+  } catch (error) {
+    console.error('Generate invoice error:', error);
+    res.status(500).json({ message: 'Server error generating invoice', error: error.message });
   }
 });
 

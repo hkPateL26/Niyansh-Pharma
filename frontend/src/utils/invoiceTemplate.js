@@ -487,6 +487,7 @@ export function buildWholesaleInvoiceHtml({
       .bottom-left { border-right: none; border-bottom: 1.5px solid #000000; }
     }
     @media print {
+      @page { size: A4 portrait; margin: 8mm; }
       body { background: #ffffff; padding: 0; }
       .toolbar { display: none !important; }
       .sheet { border: 1.5px solid #000000; }
@@ -658,5 +659,98 @@ export function openWholesaleInvoiceWindow(invoicePayload) {
     }, 300);
     return true;
   }
-  return false;
+
+  // Fallback if popup blocker intercepted window.open('', '_blank')
+  try {
+    const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
+
+export function downloadWholesaleInvoiceCsv(order) {
+  if (!order) return false;
+  const now = new Date();
+  const dateISO = now.toISOString().split('T')[0];
+  const orderDate = order.createdAt ? new Date(order.createdAt) : now;
+  const orderDateStr = formatShortDate(Number.isNaN(orderDate.getTime()) ? now : orderDate);
+  const invoiceNo = order.orderNumber || order.invoiceNumber || `DB-T-${Date.now().toString().slice(-4)}`;
+  const escCsv = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+
+  const metaHeader = [
+    `"NIYANSH PHARMA - GST TAX INVOICE"`,
+    `${escCsv(`Bill #: ${invoiceNo}`)},${escCsv(`Date: ${orderDateStr}`)},${escCsv(`To: ${order.shopName || 'Chemist Store'}`)},${escCsv(`Ph: ${order.retailerMobile || 'N/A'}`)},${escCsv(`GSTIN: ${order.gstin || ''}`)}`,
+    '""'
+  ];
+
+  const headers = [
+    'Sr.', 'HSN', 'Product', 'Pack', 'Mfg', 'Qty', 'FQ', 'MRP', 'Batch', 'Exp.', 'Rate', 'Disc', 'Taxable', 'GST%', 'Amount'
+  ];
+
+  const rows = (order.items || []).map((item, idx) => {
+    const qty = Number(item.boxes ?? item.quantity ?? item.totalUnits) || 1;
+    const fq = Number(item.bonusUnits ?? item.freeQty ?? item.fq) || 0;
+    const units = Number(item.totalUnits) || qty * (Number(item.unitsPerBox) || 1);
+    const rate = Number(item.unitPrice ?? item.rate ?? item.price) || 0;
+    const mrp = Number(item.mrp) || 0;
+    const disc = Number(item.discount ?? item.disc) || 0;
+    const gstRate = item.gstRate !== undefined ? Number(item.gstRate) : (item.salesGst !== undefined ? Number(item.salesGst) : 5);
+    const taxable = Number(item.lineSubtotal ?? item.itemTotal) || Math.round(units * rate * (1 - disc / 100) * 100) / 100;
+    const mfg = String(item.company || item.manufacturer || item.mfg || '').trim().slice(0, 8).toUpperCase();
+    const pack = item.packing || (item.unitsPerBox ? `${item.unitsPerBox}U` : '');
+    return [
+      idx + 1,
+      escCsv(item.hsnCode || '30049099'),
+      escCsv(item.productName || item.name || ''),
+      escCsv(pack),
+      escCsv(mfg),
+      qty.toFixed(1),
+      fq.toFixed(1),
+      mrp > 0 ? mrp.toFixed(2) : '-',
+      escCsv(item.batchNumber || item.batchNo || item.batch || ''),
+      escCsv(item.expiryDate || item.exp || ''),
+      rate.toFixed(2),
+      disc.toFixed(1),
+      taxable.toFixed(2),
+      gstRate,
+      taxable.toFixed(2)
+    ];
+  });
+
+  const subTotal = Number(order.subTotal) || 0;
+  const gstAmt = Number(order.gstAmount) || 0;
+  const grandTotal = Math.round(Number(order.grandTotal) || (subTotal + gstAmt));
+
+  rows.push([]);
+  rows.push([
+    '"SUMMARY"',
+    escCsv(`Bill #: ${invoiceNo}`),
+    escCsv(order.shopName || 'Chemist'),
+    '""', '""', '""', '""', '""', '""', '""', '""', '""',
+    escCsv(`Taxable: ${subTotal.toFixed(2)}`),
+    escCsv(`GST: ${gstAmt.toFixed(2)}`),
+    escCsv(`Grand Total: ${grandTotal.toFixed(2)}`)
+  ]);
+
+  const csvContent = '\uFEFF' + [...metaHeader, headers.join(','), ...rows.map((r) => (Array.isArray(r) ? r.join(',') : ''))].join('\n');
+  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.setAttribute('href', url);
+  link.setAttribute('download', `Niyansh_Pharma_Invoice_${invoiceNo}_${dateISO}.csv`);
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+  return true;
 }

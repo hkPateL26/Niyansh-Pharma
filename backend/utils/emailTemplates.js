@@ -675,12 +675,70 @@ async function buildServiceReplyEmail({
   };
 }
 
+async function buildOrderCancelledEmails(order) {
+  const portalOrdersUrl = `${PORTAL_URL}/retailer-dashboard?tab=orders`;
+  const reasonText = String(order?.cancellationReason || '').trim() || 'No specific remark provided';
+  const cancelledByLabel = `${order?.cancelledBy || 'Admin'}${order?.cancelledByName ? ` (${order.cancelledByName})` : ''}`;
+
+  const detailsRows = [
+    { label: 'Order Number', value: order?.orderNumber, bold: true, color: '#b91c1c' },
+    { label: 'Store / Chemist', value: order?.shopName, bold: true },
+    { label: 'Registered Mobile', value: order?.retailerMobile ? `+91 ${order.retailerMobile}` : '' },
+    { label: 'Cancelled By', value: cancelledByLabel, bold: true },
+    { label: 'Cancellation Reason', value: reasonText, bold: true, color: '#b91c1c' },
+    { label: 'Cancelled At', value: formatDateIst(order?.cancelledAt || new Date()) },
+    { label: 'Order Amount', value: formatInr(order?.grandTotal), bold: true },
+  ];
+
+  const userMail = order?.retailerEmail
+    ? {
+        to: order.retailerEmail,
+        subject: `Order Cancelled: ${order.orderNumber} — Niyansh Pharma`,
+        html: await renderBrandedEmail({
+          previewText: `Order ${order.orderNumber} was cancelled. Reason: ${reasonText}`,
+          headerSubtitle: 'Niyansh Pharma • Order Cancellation Notice',
+          bannerText: `ORDER CANCELLED • ${order.orderNumber}`,
+          bannerTone: 'red',
+          greeting: `Dear ${order?.shopName || 'Partner'},`,
+          introHtml: `Your wholesale order <strong>${escapeHtml(order?.orderNumber)}</strong> has been <strong>cancelled</strong> by <strong>${escapeHtml(cancelledByLabel)}</strong>.`,
+          detailsRows,
+          calloutTitle: 'Cancellation Remark / Reason',
+          calloutHtml: `<strong>${escapeHtml(reasonText)}</strong><br/>Any unpaid ledger balance linked to this order has been automatically reversed. For assistance, call <strong>${SUPPORT_PHONE}</strong>.`,
+          calloutTone: 'red',
+          ctaText: 'View Your Orders',
+          ctaUrl: portalOrdersUrl,
+        }),
+      }
+    : null;
+
+  const adminMail = {
+    subject: `[Order Cancelled] ${order.orderNumber} — ${order.shopName}`,
+    html: await renderBrandedEmail({
+      previewText: `${order.orderNumber} cancelled by ${cancelledByLabel}: ${reasonText}`,
+      headerSubtitle: 'Admin Order Cancellation Alert',
+      bannerText: `CANCELLED BY ${String(order?.cancelledBy || 'ADMIN').toUpperCase()}`,
+      bannerTone: 'red',
+      greeting: `Order ${order?.orderNumber} Cancelled`,
+      introHtml: `Wholesale order <strong>${escapeHtml(order?.orderNumber)}</strong> for <strong>${escapeHtml(order?.shopName)}</strong> was cancelled.`,
+      detailsRows,
+      calloutTitle: 'Cancellation Remark / Reason',
+      calloutHtml: `<strong>${escapeHtml(reasonText)}</strong>`,
+      calloutTone: 'red',
+      ctaText: 'Open Orders in Admin',
+      ctaUrl: `${ADMIN_URL}?tab=orders`,
+    }),
+  };
+
+  return { userMail, adminMail };
+}
+
 module.exports = {
   renderBrandedEmail,
   buildEnquiryEmails,
   buildCareerEmails,
   buildOrderCreatedEmails,
   buildOrderDispatchTrackingEmail,
+  buildOrderCancelledEmails,
   buildPaymentSubmittedEmails,
   buildPaymentVerificationEmail,
   buildLedgerStatementEmail,
