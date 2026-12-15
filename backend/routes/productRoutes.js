@@ -1574,10 +1574,10 @@ router.post('/', protect, adminOnly, checkPermission('canManageProducts'), async
       isOurProduct: isNiyanshManufacturer(resolvedManufacturer),
       isActive: isPendingReview ? false : (isActive !== undefined ? Boolean(isActive) : true),
       qualitySpecs: (qualitySpecs && qualitySpecs.trim()) || 'WHO-GMP Certified',
-      gstRate: !isNaN(parseFloat(salesGst)) ? parseFloat(salesGst) : (!isNaN(parseFloat(gstRate)) ? parseFloat(gstRate) : 12),
-      purchaseGst: !isNaN(parseFloat(purchaseGst)) ? parseFloat(purchaseGst) : 12,
-      salesGst: !isNaN(parseFloat(salesGst)) ? parseFloat(salesGst) : (!isNaN(parseFloat(gstRate)) ? parseFloat(gstRate) : 12),
-      hsnCode: (hsnCode && hsnCode.trim()) || '3004',
+      gstRate: !isNaN(parseFloat(salesGst)) ? parseFloat(salesGst) : (!isNaN(parseFloat(gstRate)) ? parseFloat(gstRate) : 5),
+      purchaseGst: !isNaN(parseFloat(purchaseGst)) ? parseFloat(purchaseGst) : 5,
+      salesGst: !isNaN(parseFloat(salesGst)) ? parseFloat(salesGst) : (!isNaN(parseFloat(gstRate)) ? parseFloat(gstRate) : 5),
+      hsnCode: (hsnCode && hsnCode.trim()) || '30049099',
       rackId: (rackId && rackId.trim()) || '',
       batchNumber: (batchNumber && batchNumber.trim()) || '',
       expiryDate: (expiryDate && expiryDate.trim()) || '',
@@ -1948,8 +1948,8 @@ router.post('/bulk', protect, adminOnly, checkPermission('canBulkImport'), async
       const assignedCategory = cleanField(p.category, 'Pharma Products');
       const images = Array.isArray(p.images) ? p.images : p.imageUrl ? [p.imageUrl] : [];
       const mainImage = p.imageUrl || (images.length > 0 ? images[0] : '');
-      const salesGstVal = !isNaN(parseFloat(p.salesGst)) ? parseFloat(p.salesGst) : (!isNaN(parseFloat(p.gstRate)) ? parseFloat(p.gstRate) : 12);
-      const purchaseGstVal = !isNaN(parseFloat(p.purchaseGst)) ? parseFloat(p.purchaseGst) : 12;
+      const salesGstVal = !isNaN(parseFloat(p.salesGst)) ? parseFloat(p.salesGst) : (!isNaN(parseFloat(p.gstRate)) ? parseFloat(p.gstRate) : 5);
+      const purchaseGstVal = !isNaN(parseFloat(p.purchaseGst)) ? parseFloat(p.purchaseGst) : 5;
 
       const parsedPrice = parseFloat(p.price) || 0;
       const parsedMrp = parseFloat(p.mrp) || parsedPrice || 0;
@@ -1974,7 +1974,7 @@ router.post('/bulk', protect, adminOnly, checkPermission('canBulkImport'), async
         manufacturer: cleanField(p.manufacturer, assignedCompany),
         rackId: cleanField(p.rackId, ''),
         batchNumber: cleanField(p.batchNumber || p.batchNo, ''),
-        hsnCode: cleanField(p.hsnCode, '3004'),
+        hsnCode: cleanField(p.hsnCode, '30049099'),
         expiryDate: cleanField(p.expiryDate, ''),
         salesGst: salesGstVal,
         purchaseGst: purchaseGstVal,

@@ -3,6 +3,7 @@ import { useParams, Link } from 'react-router-dom';
 import ProductCard from '../components/ProductCard';
 import SkeletonLoader from '../components/SkeletonLoader';
 import WatermarkedImage from '../components/WatermarkedImage';
+import { isOurNiyanshProduct } from '../utils/watermark';
 import { useAuth } from '../context/AuthContext';
 import { useLiveSync, SYNC_EVENTS } from '../utils/liveSync';
 import { 
@@ -340,6 +341,7 @@ function ProductDetail({ addToCart }) {
                   src={currentPhoto}
                   alt={t('productDetail.packagingAlt', { name: product.name })}
                   loading="lazy"
+                  disableWatermark={isOurNiyanshProduct(product)}
                   style={{
                     width: '100%',
                     height: '100%',
@@ -445,6 +447,7 @@ function ProductDetail({ addToCart }) {
                       alt={t('productDetail.thumbnailAlt', { num: idx + 1 })}
                       loading="lazy"
                       compact
+                      disableWatermark={isOurNiyanshProduct(product)}
                       style={{ width: '100%', height: '100%', objectFit: 'contain' }}
                     />
                   </button>

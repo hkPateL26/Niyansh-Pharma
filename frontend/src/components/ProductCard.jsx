@@ -8,6 +8,7 @@ import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { useCartStore } from '../store/useCartStore';
 import WatermarkedImage from './WatermarkedImage';
+import { isOurNiyanshProduct } from '../utils/watermark';
 import { cleanPharmaText, getEffectiveMrp, getEffectivePtr, getMarginPercent, canViewPtr } from '../utils/pricing';
 
 function getFormIcon(form) {
@@ -187,6 +188,7 @@ function ProductCard({ product, addToCart }) {
             src={candidateImage}
             alt={product.name}
             loading="lazy"
+            disableWatermark={isOurNiyanshProduct(product)}
             onError={() => {
               setImgError(true);
             }}

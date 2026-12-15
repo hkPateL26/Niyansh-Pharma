@@ -36,7 +36,7 @@ import {
   buildWhatsAppSendUrl,
 } from '../utils/whatsappTemplates';
 import { getPaymentStatusMeta, getMethodLabel } from '../utils/paymentStatusBadge';
-import { openWholesaleInvoiceWindow } from '../utils/invoiceTemplate';
+import { openWholesaleInvoiceWindow, downloadWholesaleInvoiceCsv, downloadWholesaleInvoicePdf } from '../utils/invoiceTemplate';
 import {
   generateTrackingId,
   formatDispatchSummary,
@@ -46,7 +46,7 @@ import {
 } from '../utils/dispatchUtils';
 import ErrorBoundary from '../components/ErrorBoundary';
 import WatermarkedImage, { markUrlAsWatermarked } from '../components/WatermarkedImage';
-import { applyNiyanshWatermark } from '../utils/watermark';
+import { applyNiyanshWatermark, isOurNiyanshProduct } from '../utils/watermark';
 import { useAutoAnimate } from '@formkit/auto-animate/react';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { motion } from 'framer-motion';
@@ -715,6 +715,9 @@ function Admin() {
     };
   }, [orderContextMenu]); // Full breakdown modal
   const [dispatchModalOrder, setDispatchModalOrder] = useState(null); // 3-option Dispatch modal
+  const [cancelModalOrder, setCancelModalOrder] = useState(null);
+  const [cancelReasonInput, setCancelReasonInput] = useState('');
+  const [cancellingOrder, setCancellingOrder] = useState(false);
   const [trackingPreviewOrder, setTrackingPreviewOrder] = useState(null); // Live animated tracker modal
   const [waTemplateOrder, setWaTemplateOrder] = useState(null); // Formatted WhatsApp template composer modal
   const [selectedLedger, setSelectedLedger] = useState(null); // Statement modal
@@ -859,9 +862,9 @@ function Admin() {
   // Fixed Pharma Inventory & Tax Fields
   const [prodRackId, setProdRackId] = useState('');
   const [prodBatchNumber, setProdBatchNumber] = useState('');
-  const [prodHsnCode, setProdHsnCode] = useState('3004');
-  const [prodPurchaseGst, setProdPurchaseGst] = useState(12);
-  const [prodSalesGst, setProdSalesGst] = useState(12);
+  const [prodHsnCode, setProdHsnCode] = useState('30049099');
+  const [prodPurchaseGst, setProdPurchaseGst] = useState(5);
+  const [prodSalesGst, setProdSalesGst] = useState(5);
   const [isCustomPurchaseGst, setIsCustomPurchaseGst] = useState(false);
   const [isCustomSalesGst, setIsCustomSalesGst] = useState(false);
   const [prodExpiryDate, setProdExpiryDate] = useState('');
@@ -2567,7 +2570,7 @@ function Admin() {
     Cancelled: ['Cancelled'],
   };
 
-  const handleUpdateOrderStatus = async (orderId, newOrderStatus, newPaymentStatus, dispatchDetails = null) => {
+  const handleUpdateOrderStatus = async (orderId, newOrderStatus, newPaymentStatus, dispatchDetails = null, cancellationReason = null) => {
     const targetOrder =
       orders.find(o => o._id === orderId) ||
       (selectedOrder && selectedOrder._id === orderId ? selectedOrder : null);
@@ -2577,6 +2580,12 @@ function Admin() {
       const allowedNext = ALLOWED_STATUS_TRANSITIONS[currentStatus] || ['Confirmed', 'Cancelled'];
       if (newOrderStatus !== currentStatus && !allowedNext.includes(newOrderStatus)) {
         showToast(`Follow step-by-step order flow: Booked → Confirmed → Dispatched → Delivered.`, 'error');
+        return false;
+      }
+
+      if (newOrderStatus === 'Cancelled' && currentStatus !== 'Cancelled' && !String(cancellationReason || '').trim()) {
+        setCancelModalOrder(targetOrder);
+        setCancelReasonInput('');
         return false;
       }
 
@@ -2635,6 +2644,7 @@ function Admin() {
       if (newOrderStatus) payload.orderStatus = newOrderStatus;
       if (newPaymentStatus) payload.paymentStatus = newPaymentStatus;
       if (dispatchDetails) payload.dispatchDetails = dispatchDetails;
+      if (cancellationReason) payload.cancellationReason = String(cancellationReason).trim();
 
       const res = await fetch(`/api/orders/${orderId}/status`, {
         method: 'PUT',
@@ -2828,74 +2838,75 @@ function Admin() {
     showToast('Orders & Invoices CSV exported successfully!');
   };
 
+  // Generate GST Invoice (PDF or CSV) and publish invoice status to customer portal
+  const handleGenerateOrderInvoice = async (order, format = 'pdf') => {
+    if (!order) return;
+    if (format === 'csv') {
+      downloadWholesaleInvoiceCsv(order);
+    } else if (format === 'download_pdf') {
+      await downloadWholesaleInvoicePdf({
+        invoiceNumber: order.orderNumber,
+        invoiceDate: order.createdAt || new Date().toISOString(),
+        shopName: order.shopName,
+        retailerMobile: order.retailerMobile,
+        retailerEmail: order.retailerEmail || '',
+        address: [order.deliveryAddress, order.city, order.pincode].filter(Boolean).join(', '),
+        gstin: order.gstin || '',
+        drugLicense: order.drugLicense || '',
+        items: order.items || [],
+        taxableSubtotal: order.subTotal || 0,
+        totalGstAmount: order.gstAmount || 0,
+        grandTotal: order.grandTotal || 0,
+        paymentStatus: order.paymentStatus || 'Pending',
+      });
+    } else {
+      openWholesaleInvoiceWindow({
+        invoiceNumber: order.orderNumber,
+        invoiceDate: order.createdAt || new Date().toISOString(),
+        shopName: order.shopName,
+        retailerMobile: order.retailerMobile,
+        retailerEmail: order.retailerEmail || '',
+        address: [order.deliveryAddress, order.city, order.pincode].filter(Boolean).join(', '),
+        gstin: order.gstin || '',
+        drugLicense: order.drugLicense || '',
+        items: order.items || [],
+        taxableSubtotal: order.subTotal || 0,
+        totalGstAmount: order.gstAmount || 0,
+        grandTotal: order.grandTotal || 0,
+        paymentStatus: order.paymentStatus || 'Pending',
+        trackingId: order.trackingId || '',
+        dispatchDetails: order.dispatchDetails || null,
+      });
+    }
+
+    const isDemoOrder = String(order._id || '').startsWith('ord-');
+    if (isDemoOrder) {
+      showToast(`Invoice ${order.orderNumber} generated (${format.toUpperCase()})!`);
+      return;
+    }
+
+    try {
+      const res = await fetch(`/api/orders/${order._id}/generate-invoice`, {
+        method: 'PUT',
+        headers: getAuthHeaders()
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data?.order) {
+        setOrders(prev => prev.map(o => o._id === order._id ? data.order : o));
+        if (selectedOrder && selectedOrder._id === order._id) {
+          setSelectedOrder(data.order);
+        }
+        broadcastLiveEvent(SYNC_EVENTS.ORDER_MUTATED, { orderId: order._id, order: data.order });
+        showToast(`Invoice #${order.orderNumber} generated & published to customer portal!`);
+      }
+    } catch (_) {
+      // Invoice already opened/downloaded locally
+    }
+  };
+
   // Export single order commercial invoice to Excel
   const handleExportSingleOrderInvoiceCSV = (order) => {
-    if (!order) return;
-    const now = new Date();
-    const dateISO = now.toISOString().split('T')[0];
-    const orderDateStr = order.createdAt ? formatDate(order.createdAt) : formatDate(now);
-    const invoiceNo = order.orderNumber || `NP-INV-${Date.now().toString().slice(-6)}`;
-
-    const metaHeader = [
-      `"NIYANSH PHARMA - B2B WHOLESALE TAX INVOICE"`,
-      `"Invoice No: ${invoiceNo}","Invoice Date: ${orderDateStr}","Store Name: ${(order.shopName || 'Chemist Store').replace(/"/g, '""')}","Retailer Mobile: ${order.retailerMobile || 'N/A'}","GSTIN: ${order.gstin || 'N/A'}"`,
-      '""'
-    ];
-
-    const headers = [
-      'Line #',
-      'Invoice No',
-      'Invoice Date',
-      'Product Name',
-      'Manufacturer / Company',
-      'Formulation Form',
-      'Ordered Boxes',
-      'Total Units',
-      'PTR Rate (₹)',
-      'GST %',
-      'Item Total (₹)'
-    ];
-
-    const rows = (order.items || []).map((item, idx) => [
-      idx + 1,
-      `"${invoiceNo}"`,
-      `"${orderDateStr}"`,
-      `"${(item.productName || '').replace(/"/g, '""')}"`,
-      `"${(item.company || 'DAXIA').replace(/"/g, '""')}"`,
-      `"${item.form || 'Tablet'}"`,
-      item.boxes || 1,
-      item.totalUnits || (item.boxes || 1) * 10,
-      (item.unitPrice || 0).toFixed(2),
-      `${item.gstRate || 12}%`,
-      (item.itemTotal || (item.totalUnits || (item.boxes || 1) * 10) * (item.unitPrice || 0)).toFixed(2)
-    ]);
-
-    // Footer summary row
-    rows.push([]);
-    rows.push([
-      '"SUMMARY"',
-      `"Date: ${orderDateStr}"`,
-      `"${(order.shopName || 'Chemist').replace(/"/g, '""')}"`,
-      '""',
-      '""',
-      '""',
-      `"Total Lines: ${(order.items || []).length}"`,
-      '""',
-      `"Subtotal: ₹${(order.subTotal || 0).toFixed(2)}"`,
-      `"GST: ₹${(order.gstAmount || 0).toFixed(2)}"`,
-      `"Grand Total: ₹${(order.grandTotal || 0).toFixed(2)}"`
-    ]);
-
-    const csvContent = '\uFEFF' + [...metaHeader, headers.join(','), ...rows.map(e => (Array.isArray(e) ? e.join(',') : ''))].join('\n');
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.setAttribute('href', url);
-    link.setAttribute('download', `Niyansh_Pharma_Invoice_${invoiceNo}_${dateISO}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    showToast(`Invoice for Order #${invoiceNo} exported successfully!`);
+    handleGenerateOrderInvoice(order, 'csv');
   };
 
   // Export retailer ledger invoices breakdown to Excel
@@ -3494,11 +3505,11 @@ function Admin() {
       setProdManufacturer(mfgValue);
       setProdRackId(product.rackId || '');
       setProdBatchNumber(product.batchNumber || product.batchNo || '');
-      setProdHsnCode(product.hsnCode || '3004');
-      const purVal = Number(product.purchaseGst !== undefined && product.purchaseGst !== null && product.purchaseGst !== '' ? product.purchaseGst : (product.gstRate !== undefined && product.gstRate !== null && product.gstRate !== '' ? product.gstRate : 12));
+      setProdHsnCode(product.hsnCode || '30049099');
+      const purVal = Number(product.purchaseGst !== undefined && product.purchaseGst !== null && product.purchaseGst !== '' ? product.purchaseGst : (product.gstRate !== undefined && product.gstRate !== null && product.gstRate !== '' ? product.gstRate : 5));
       setProdPurchaseGst(purVal);
       setIsCustomPurchaseGst(![0, 5, 12, 18, 28].includes(purVal));
-      const salVal = Number(product.salesGst !== undefined && product.salesGst !== null && product.salesGst !== '' ? product.salesGst : (product.gstRate !== undefined && product.gstRate !== null && product.gstRate !== '' ? product.gstRate : 12));
+      const salVal = Number(product.salesGst !== undefined && product.salesGst !== null && product.salesGst !== '' ? product.salesGst : (product.gstRate !== undefined && product.gstRate !== null && product.gstRate !== '' ? product.gstRate : 5));
       setProdSalesGst(salVal);
       setIsCustomSalesGst(![0, 5, 12, 18, 28].includes(salVal));
       setProdExpiryDate(normalizeExpiryForPicker(product.expiryDate) || '');
@@ -3575,9 +3586,9 @@ function Admin() {
       setProdManufacturer('Daxia Healthcare Pvt. Ltd.');
       setProdRackId('');
       setProdBatchNumber('');
-      setProdHsnCode('3004');
-      setProdPurchaseGst(12);
-      setProdSalesGst(12);
+      setProdHsnCode('30049099');
+      setProdPurchaseGst(5);
+      setProdSalesGst(5);
       setIsCustomPurchaseGst(false);
       setIsCustomSalesGst(false);
       setProdExpiryDate('');
@@ -3663,7 +3674,10 @@ function Admin() {
           }
 
           ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-          await applyNiyanshWatermark(ctx, canvas.width, canvas.height);
+          const skipWatermark = prodIsOurProduct || /niyansh/i.test(prodManufacturer || '') || /niyansh/i.test(prodCompany || '');
+          if (!skipWatermark) {
+            await applyNiyanshWatermark(ctx, canvas.width, canvas.height);
+          }
 
           const finishWithType = (outType, ext, quality) => {
             canvas.toBlob(
@@ -4075,8 +4089,9 @@ function Admin() {
       if (res.ok && Array.isArray(data.urls) && data.urls.length > 0) {
         const latestImages = prodImagesRef.current || [];
         const combined = [...latestImages];
+        const skipWatermark = prodIsOurProduct || /niyansh/i.test(prodManufacturer || '') || /niyansh/i.test(prodCompany || '');
         data.urls.forEach((url) => {
-          const markedUrl = markUrlAsWatermarked(url);
+          const markedUrl = skipWatermark ? url : markUrlAsWatermarked(url);
           if (markedUrl && !combined.includes(markedUrl) && combined.length < 5) {
             combined.push(markedUrl);
           }
@@ -4496,8 +4511,8 @@ function Admin() {
     const finalForm = resolveCanonicalMatch((prodForm || 'Tablet').trim(), availableFormOptions) || 'Tablet';
     const finalManufacturer = resolveCanonicalMatch(prodManufacturer.trim() || assignedCompany, availableCompanyOptions);
 
-    const purGst = !isNaN(parseFloat(prodPurchaseGst)) ? parseFloat(prodPurchaseGst) : 12;
-    const salGst = !isNaN(parseFloat(prodSalesGst)) ? parseFloat(prodSalesGst) : 12;
+    const purGst = !isNaN(parseFloat(prodPurchaseGst)) ? parseFloat(prodPurchaseGst) : 5;
+    const salGst = !isNaN(parseFloat(prodSalesGst)) ? parseFloat(prodSalesGst) : 5;
 
     const actualName = prodName.trim() || 'UNTITLED PRODUCT';
     const fallbackSku = prodSku.trim() || ('SKU-' + Date.now().toString().slice(-6));
@@ -4522,7 +4537,7 @@ function Admin() {
       manufacturer: finalManufacturer,
       rackId: (prodRackId.trim() || '').toUpperCase(),
       batchNumber: (prodBatchNumber.trim() || '').toUpperCase(),
-      hsnCode: (prodHsnCode.trim() || '3004').toUpperCase(),
+      hsnCode: (prodHsnCode.trim() || '30049099').toUpperCase(),
       purchaseGst: purGst,
       salesGst: salGst,
       gstRate: salGst,
@@ -4883,10 +4898,10 @@ function Admin() {
           `${sampleCompany1} Pvt. Ltd., Plot 12, GIDC, Rajkot, Gujarat`,
           'BATCH-2026-A1',
           'R-04, Shelf-B',
-          '3004',
+          '30049099',
           '2027-12',
-          12,
-          12,
+          5,
+          5,
           '10+1 Free',
           'WHO-GMP Certified',
           10,
@@ -4915,10 +4930,10 @@ function Admin() {
           `${sampleCompany2} Labs, Ahmedabad, Gujarat`,
           'BATCH-2026-B4',
           'R-02, Shelf-A',
-          '3004',
+          '30049099',
           '2028-04',
-          12,
-          12,
+          5,
+          5,
           '20+2 Free',
           'WHO-GMP Certified, ISO 9001',
           20,
@@ -4993,10 +5008,10 @@ function Admin() {
         ['Manufacturer Details', productFieldRequirements?.manufacturer ? 'Required' : 'Optional', 'Full firm name / factory address (Contains "Niyansh" -> Our Product)', `${sampleCompany1} Pvt. Ltd.`],
         ['Batch Number', productFieldRequirements?.batchNumber ? 'Required' : 'Optional', 'Alphanumeric batch code', 'BATCH-2026-A1'],
         ['Rack ID / Location', productFieldRequirements?.rackId ? 'Required' : 'Optional', 'Warehouse shelf/rack location', 'R-04, Shelf-B'],
-        ['HSN Code', productFieldRequirements?.hsnCode ? 'Required' : 'Optional', '4 to 8 digit HSN code (Medicines default 3004)', '3004'],
+        ['HSN Code', productFieldRequirements?.hsnCode ? 'Required' : 'Optional', '4 to 8 digit HSN code (Medicines default 30049099)', '30049099'],
         ['Expiry Date (YYYY-MM)', productFieldRequirements?.expiryDate ? 'Required' : 'Optional', 'YYYY-MM format (current/future month)', '2027-12'],
-        ['Purchase GST (%)', productFieldRequirements?.purchaseGst ? 'Required' : 'Optional', 'Number: 0, 5, 12, 18, 28 or custom %', '12'],
-        ['Sales GST (%)', productFieldRequirements?.salesGst ? 'Required' : 'Optional', 'Number: 0, 5, 12, 18, 28 or custom %', '12'],
+        ['Purchase GST (%)', productFieldRequirements?.purchaseGst ? 'Required' : 'Optional', 'Number: 0, 5, 12, 18, 28 or custom %', '5'],
+        ['Sales GST (%)', productFieldRequirements?.salesGst ? 'Required' : 'Optional', 'Number: 0, 5, 12, 18, 28 or custom %', '5'],
         ['Trade Scheme (e.g. 10+1)', 'Optional', 'Free quantity / bonus offer text', '10+1 Free'],
         ['Quality Specs / Certifications', 'Optional', 'Certification text', 'WHO-GMP Certified'],
         ['Units Per Box / Shipper', 'Optional', 'Whole number units per shipper box', '10'],
@@ -5088,7 +5103,7 @@ function Admin() {
           const subCategory = getVal('Subcategory / Variant *', 'Subcategory / Variant', 'Subcategory', 'Variant') || 'General Formulations';
           const batchNumber = getVal('Batch Number *', 'Batch Number', 'Batch No', 'Batch', 'Batch #') || '';
           const rackId = getVal('Rack ID / Location *', 'Rack ID / Location', 'Rack ID', 'Rack', 'Location') || 'R-01';
-          const hsnCode = getVal('HSN Code *', 'HSN Code', 'HSN') || '3004';
+          const hsnCode = getVal('HSN Code *', 'HSN Code', 'HSN') || '30049099';
           const rawExpiry = getVal('Expiry Date (YYYY-MM) *', 'Expiry Date (YYYY-MM)', 'Expiry Date *', 'Expiry Date', 'Expiry', 'Exp', 'Exp Date');
           let expiryDate = rawExpiry || '2027-12';
           if (/^\d{4,6}(\.\d+)?$/.test(expiryDate)) {
@@ -5106,8 +5121,8 @@ function Admin() {
             const mMatch = expiryDate.match(/^(\d{1,2})[\/\-](\d{4})$/);
             if (mMatch) expiryDate = `${mMatch[2]}-${mMatch[1].padStart(2, '0')}`;
           }
-          const purchaseGst = parseFloat(getVal('Purchase GST (%) *', 'Purchase GST (%)', 'Purchase GST', 'Purchase GST Rate (%)', 'Purchase GST Rate')) || 12;
-          const salesGst = parseFloat(getVal('Sales GST (%) *', 'Sales GST (%)', 'Sales GST', 'Sales GST Rate (%)', 'Sales GST Rate', 'GST Rate')) || 12;
+          const purchaseGst = parseFloat(getVal('Purchase GST (%) *', 'Purchase GST (%)', 'Purchase GST', 'Purchase GST Rate (%)', 'Purchase GST Rate')) || 5;
+          const salesGst = parseFloat(getVal('Sales GST (%) *', 'Sales GST (%)', 'Sales GST', 'Sales GST Rate (%)', 'Sales GST Rate', 'GST Rate')) || 5;
           const scheme = getVal('Trade Scheme (e.g. 10+1)', 'Trade Scheme', 'Scheme', 'Bonus Scheme') || '';
           const qualitySpecs = getVal('Quality Specs / Certifications', 'Quality Specs', 'Quality Certifications', 'Quality') || 'WHO-GMP Certified';
           const unitsPerBox = parseInt(getVal('Units Per Box / Shipper', 'Units Per Box', 'Units/Box') || '10', 10);
@@ -5342,10 +5357,10 @@ function Admin() {
               batchNumber: rowObj.batchnumber || rowObj.batch || '',
               manufacturer: rowObj.manufacturer || 'Daxia Healthcare Pvt. Ltd.',
               rackId: rowObj.rackid || 'R-01',
-              hsnCode: rowObj.hsncode || '3004',
+              hsnCode: rowObj.hsncode || '30049099',
               expiryDate: rowObj.expirydate || '2027-12-31',
-              purchaseGst: parseFloat(rowObj.purchasegst || 12),
-              salesGst: parseFloat(rowObj.salesgst || 12),
+              purchaseGst: parseFloat(rowObj.purchasegst || 5),
+              salesGst: parseFloat(rowObj.salesgst || 5),
               scheme: rowObj.scheme || '',
               qualitySpecs: rowObj.qualityspecs || 'WHO-GMP Certified',
               unitsPerBox: parseInt(rowObj.unitsperbox || 10, 10),
@@ -7506,8 +7521,13 @@ function Admin() {
                                       ))}
                                   </select>
                                   {ord.orderStatus === 'Cancelled' && (
-                                    <div style={{ fontSize: '0.7rem', fontWeight: '700', color: '#dc2626', marginTop: '4px', lineHeight: 1.25 }}>
-                                      Cancelled by {ord.cancelledBy || 'Admin'}
+                                    <div style={{ fontSize: '0.7rem', fontWeight: '700', color: '#dc2626', marginTop: '4px', lineHeight: 1.25, maxWidth: '190px' }}>
+                                      <div>Cancelled by {ord.cancelledBy || 'Admin'}</div>
+                                      {ord.cancellationReason && (
+                                        <div style={{ fontWeight: '600', color: '#991b1b', marginTop: '2px' }}>
+                                          Remark: {ord.cancellationReason}
+                                        </div>
+                                      )}
                                     </div>
                                   )}
                                   {ord.dispatchDetails?.mode && (
@@ -7672,9 +7692,14 @@ function Admin() {
                                   ))}
                                 </select>
                                 {ord.orderStatus === 'Cancelled' && (
-                                  <span style={{ fontSize: '0.68rem', fontWeight: '700', color: '#dc2626' }}>
-                                    Cancelled by {ord.cancelledBy || 'Admin'}
-                                  </span>
+                                  <div style={{ fontSize: '0.68rem', fontWeight: '700', color: '#dc2626', textAlign: 'right' }}>
+                                    <div>Cancelled by {ord.cancelledBy || 'Admin'}</div>
+                                    {ord.cancellationReason && (
+                                      <div style={{ fontWeight: '600', color: '#991b1b' }}>
+                                        Remark: {ord.cancellationReason}
+                                      </div>
+                                    )}
+                                  </div>
                                 )}
                               </div>
                             </div>
@@ -8544,6 +8569,7 @@ function Admin() {
                                               src={photoUrl}
                                               alt={p.name}
                                               compact
+                                              disableWatermark={isOurNiyanshProduct(p)}
                                               style={{ width: '100%', height: '100%', objectFit: 'contain' }}
                                             />
                                           ) : (
@@ -8786,7 +8812,7 @@ function Admin() {
                               <div style={{ display: 'flex', gap: '12px', alignItems: 'flex-start' }}>
                                 <div style={{ width: '54px', height: '54px', minWidth: '54px', aspectRatio: '1 / 1', borderRadius: '8px', overflow: 'hidden', backgroundColor: '#ffffff', padding: '4px', border: '1px solid #e2e8f0', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                                   {photoUrl ? (
-                                    <WatermarkedImage src={photoUrl} alt={p.name} compact style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
+                                    <WatermarkedImage src={photoUrl} alt={p.name} compact disableWatermark={isOurNiyanshProduct(p)} style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
                                   ) : (
                                     <ImageIcon size={22} color="#94a3b8" />
                                   )}
@@ -8998,6 +9024,7 @@ function Admin() {
                                 <WatermarkedImage
                                   src={photoUrl}
                                   alt={p.name}
+                                  disableWatermark={isOurNiyanshProduct(p)}
                                   style={{ width: '100%', height: '100%', objectFit: 'contain' }}
                                 />
                               ) : (
@@ -13123,10 +13150,24 @@ function Admin() {
           </button>
           <button
             type="button"
+            onClick={() => { handleGenerateOrderInvoice(orderContextMenu.order, 'pdf'); setOrderContextMenu(null); }}
+            style={{ display: 'flex', alignItems: 'center', gap: '8px', width: '100%', padding: '8px 10px', border: 'none', borderRadius: '7px', background: 'transparent', color: '#0c3d6c', fontSize: '0.82rem', fontWeight: '700', cursor: 'pointer', textAlign: 'left' }}
+          >
+            <Printer size={14} color="#0c3d6c" /> Generate / Print Invoice
+          </button>
+          <button
+            type="button"
+            onClick={() => { handleGenerateOrderInvoice(orderContextMenu.order, 'download_pdf'); setOrderContextMenu(null); }}
+            style={{ display: 'flex', alignItems: 'center', gap: '8px', width: '100%', padding: '8px 10px', border: 'none', borderRadius: '7px', background: 'transparent', color: '#1d4ed8', fontSize: '0.82rem', fontWeight: '700', cursor: 'pointer', textAlign: 'left' }}
+          >
+            <Download size={14} color="#1d4ed8" /> Download PDF Invoice
+          </button>
+          <button
+            type="button"
             onClick={() => { handleExportSingleOrderInvoiceCSV(orderContextMenu.order); setOrderContextMenu(null); }}
             style={{ display: 'flex', alignItems: 'center', gap: '8px', width: '100%', padding: '8px 10px', border: 'none', borderRadius: '7px', background: 'transparent', color: 'var(--text-dark)', fontSize: '0.82rem', fontWeight: '600', cursor: 'pointer', textAlign: 'left' }}
           >
-            <FileSpreadsheet size={14} color="#0284c7" /> Invoice (Excel)
+            <FileSpreadsheet size={14} color="#0284c7" /> Invoice (Excel / CSV)
           </button>
           <button
             type="button"
@@ -13199,6 +13240,14 @@ function Admin() {
                 {selectedOrder.deliveryMethod && (
                   <div style={{ fontSize: '0.82rem', color: 'var(--text-medium)', marginTop: '3px' }}>
                     Dispatch: <strong>{selectedOrder.deliveryMethod}</strong>
+                  </div>
+                )}
+                {selectedOrder.orderStatus === 'Cancelled' && (
+                  <div style={{ fontSize: '0.82rem', color: '#b91c1c', marginTop: '6px', backgroundColor: '#fef2f2', border: '1px solid #fecaca', borderRadius: '6px', padding: '6px 10px' }}>
+                    <strong>Cancelled by {selectedOrder.cancelledBy || 'Admin'}</strong>
+                    {selectedOrder.cancellationReason ? (
+                      <div style={{ marginTop: '2px' }}>Remark: {selectedOrder.cancellationReason}</div>
+                    ) : null}
                   </div>
                 )}
                 {selectedOrder.orderNotes && (
@@ -13369,27 +13418,20 @@ function Admin() {
 
               <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
                 <button
-                  onClick={() => openWholesaleInvoiceWindow({
-                    invoiceNumber: selectedOrder.orderNumber,
-                    invoiceDate: selectedOrder.createdAt || new Date().toISOString(),
-                    shopName: selectedOrder.shopName,
-                    retailerMobile: selectedOrder.retailerMobile,
-                    retailerEmail: selectedOrder.retailerEmail || '',
-                    gstin: selectedOrder.gstin || '',
-                    drugLicense: selectedOrder.drugLicense || '',
-                    items: selectedOrder.items || [],
-                    taxableSubtotal: selectedOrder.subTotal || 0,
-                    totalGstAmount: selectedOrder.gstAmount || 0,
-                    grandTotal: selectedOrder.grandTotal || 0,
-                    paymentStatus: selectedOrder.paymentStatus || 'Pending',
-                    trackingId: selectedOrder.trackingId || '',
-                    dispatchDetails: selectedOrder.dispatchDetails || null,
-                  })}
+                  onClick={() => handleGenerateOrderInvoice(selectedOrder, 'pdf')}
                   className="btn btn-outline btn-sm"
                   style={{ gap: '6px' }}
-                  title={t('admin.orderModal.printInvoiceTitle', 'Print / Download GST Tax Invoice')}
+                  title={t('admin.orderModal.printInvoiceTitle', 'Generate / Print GST Tax Invoice')}
                 >
-                  <Printer size={14} /> {t('admin.orderModal.printGstInvoice', 'Print GST Invoice')}
+                  <Printer size={14} /> {t('admin.orderModal.printGstInvoice', 'View / Print Invoice')}
+                </button>
+                <button
+                  onClick={() => handleGenerateOrderInvoice(selectedOrder, 'download_pdf')}
+                  className="btn btn-outline btn-sm"
+                  style={{ gap: '6px', color: '#1d4ed8', borderColor: '#bfdbfe' }}
+                  title="Download GST Tax Invoice as PDF"
+                >
+                  <Download size={14} /> Download PDF
                 </button>
                 <button
                   onClick={() => handleExportSingleOrderInvoiceCSV(selectedOrder)}
@@ -14405,6 +14447,7 @@ function Admin() {
                                 src={img}
                                 alt={`Photo ${idx + 1}`}
                                 compact
+                                disableWatermark={Boolean(prodIsOurProduct || /niyansh/i.test(prodManufacturer || '') || /niyansh/i.test(prodCompany || ''))}
                                 onClick={() => setPreviewImage(img)}
                                 style={{ width: '100%', height: '100%', objectFit: 'cover', cursor: 'zoom-in' }}
                                 title="Click to view full photo preview"
@@ -14948,7 +14991,7 @@ function Admin() {
                         id="modal-hsn"
                         type="text"
                         required={productFieldRequirements.hsnCode}
-                        placeholder="E.g., 3004" 
+                        placeholder="E.g., 30049099" 
                         value={prodHsnCode} onChange={(e) => setProdHsnCode(e.target.value)}
                         style={{ padding: '9px 13px', border: '1px solid #cbd5e1', borderRadius: '8px', fontSize: '0.9rem', width: '100%', height: '42px', boxSizing: 'border-box' }}
                       />
@@ -17348,6 +17391,7 @@ function Admin() {
             <WatermarkedImage
               src={previewImage}
               alt="Photo Preview"
+              disableWatermark={Boolean(prodIsOurProduct || /niyansh/i.test(prodManufacturer || '') || /niyansh/i.test(prodCompany || ''))}
               wrapperStyle={{
                 width: 'auto',
                 height: 'auto',
@@ -18282,6 +18326,87 @@ function Admin() {
           onSubmitDispatch={handleConfirmDispatch}
           onGenerateTrackingId={handleGenerateTrackingId}
         />,
+        document.body
+      )}
+
+      {/* ==========================================
+          MODAL: MANDATORY ORDER CANCELLATION REASON
+          ========================================== */}
+      {cancelModalOrder && typeof document !== 'undefined' && createPortal(
+        <div
+          data-lenis-prevent
+          role="dialog"
+          aria-modal="true"
+          style={{
+            position: 'fixed', inset: 0, backgroundColor: 'rgba(15, 23, 42, 0.65)',
+            backdropFilter: 'blur(4px)', zIndex: 10090, display: 'flex',
+            alignItems: 'center', justifyContent: 'center', padding: '16px'
+          }}
+        >
+          <div className="card" style={{ maxWidth: '460px', width: '100%', padding: '22px', borderRadius: '14px' }}>
+            <h3 style={{ margin: '0 0 6px', fontSize: '1.1rem', fontWeight: '800', color: '#b91c1c' }}>
+              Cancel Order #{cancelModalOrder.orderNumber}
+            </h3>
+            <p style={{ margin: '0 0 12px', fontSize: '0.84rem', color: 'var(--text-medium)' }}>
+              Please specify the cancellation reason/remark. This will be emailed to the customer and shown on both Admin &amp; Customer portals.
+            </p>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginBottom: '10px' }}>
+              {['Out of stock', 'Customer requested cancellation', 'Payment not verified', 'Duplicate order'].map((preset) => (
+                <button
+                  key={preset}
+                  type="button"
+                  onClick={() => setCancelReasonInput(preset)}
+                  style={{
+                    fontSize: '0.74rem', padding: '4px 9px', borderRadius: '999px',
+                    border: '1px solid #fecaca', backgroundColor: cancelReasonInput === preset ? '#fee2e2' : '#fff',
+                    color: '#991b1b', fontWeight: '700', cursor: 'pointer'
+                  }}
+                >
+                  {preset}
+                </button>
+              ))}
+            </div>
+            <textarea
+              rows={3}
+              value={cancelReasonInput}
+              onChange={(e) => setCancelReasonInput(e.target.value)}
+              placeholder="Enter cancellation reason / remark (required)..."
+              style={{
+                width: '100%', padding: '10px 12px', borderRadius: '8px',
+                border: '1px solid #cbd5e1', fontSize: '0.88rem', boxSizing: 'border-box', marginBottom: '14px'
+              }}
+            />
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px' }}>
+              <button
+                type="button"
+                className="btn btn-outline btn-sm"
+                disabled={cancellingOrder}
+                onClick={() => { setCancelModalOrder(null); setCancelReasonInput(''); }}
+              >
+                Keep Order
+              </button>
+              <button
+                type="button"
+                className="btn btn-sm"
+                disabled={cancellingOrder || !cancelReasonInput.trim()}
+                style={{ backgroundColor: '#dc2626', color: '#fff', fontWeight: '700', opacity: !cancelReasonInput.trim() ? 0.6 : 1 }}
+                onClick={async () => {
+                  const reason = cancelReasonInput.trim();
+                  if (!reason) return;
+                  setCancellingOrder(true);
+                  const ok = await handleUpdateOrderStatus(cancelModalOrder._id, 'Cancelled', null, null, reason);
+                  setCancellingOrder(false);
+                  if (ok) {
+                    setCancelModalOrder(null);
+                    setCancelReasonInput('');
+                  }
+                }}
+              >
+                {cancellingOrder ? 'Cancelling...' : 'Confirm Cancel Order'}
+              </button>
+            </div>
+          </div>
+        </div>,
         document.body
       )}
 
