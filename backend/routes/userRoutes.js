@@ -1953,15 +1953,12 @@ router.post('/chemists/:id/reject', protect, adminOnly, async (req, res) => {
 
     let mailResult = { success: false, error: 'Email dispatch not attempted' };
     try {
-      mailResult = await Promise.race([
-        sendChemistRejectionEmail({
-          to: chemist.email,
-          name: chemist.name,
-          companyName: chemist.companyName,
-          reason: chemist.rejectionReason
-        }),
-        new Promise((resolve) => setTimeout(() => resolve({ success: false, error: 'Email dispatch timed out' }), 8000))
-      ]);
+      mailResult = await sendChemistRejectionEmail({
+        to: chemist.email,
+        name: chemist.name,
+        companyName: chemist.companyName,
+        reason: chemist.rejectionReason
+      });
     } catch (e) {
       console.warn('[Chemist Rejection] Email notification notice:', e.message);
       mailResult = { success: false, error: e.message };
