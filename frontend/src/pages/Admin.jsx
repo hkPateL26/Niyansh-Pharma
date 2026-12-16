@@ -14751,7 +14751,6 @@ function Admin() {
                         onChange={(val) => {
                           setProdCompany(val);
                           setProdManufacturer(val);
-                          setProdIsOurProduct(/niyansh/i.test(val || ''));
                         }}
                         options={availableCompanyOptions}
                       />
@@ -14935,7 +14934,6 @@ function Admin() {
                       value={prodManufacturer} onChange={(e) => {
                         const val = e.target.value;
                         setProdManufacturer(val);
-                        setProdIsOurProduct(/niyansh/i.test(val || ''));
                       }}
                       style={{ padding: '9px 13px', border: '1px solid #cbd5e1', borderRadius: '8px', fontSize: '0.9rem', width: '100%', boxSizing: 'border-box' }}
                     />
