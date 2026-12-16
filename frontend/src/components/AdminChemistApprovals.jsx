@@ -823,9 +823,7 @@ export default function AdminChemistApprovals({ token, showNotification, onChemi
                       borderRadius: '10px',
                       backgroundColor: isApproved ? 'rgba(16, 185, 129, 0.14)' : isRejected ? 'rgba(239, 68, 68, 0.14)' : 'rgba(245, 158, 11, 0.16)',
                       color: isApproved ? '#10b981' : isRejected ? '#ef4444' : '#f59e0b',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
+                      overflow: 'auto',
                       flexShrink: 0
                     }}>
                       <Building2 size={24} />
@@ -1419,11 +1417,8 @@ export default function AdminChemistApprovals({ token, showNotification, onChemi
             backgroundColor: 'rgba(15, 23, 42, 0.82)',
             backdropFilter: 'blur(8px)',
             zIndex: 10050,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            padding: '20px',
             overflow: 'hidden',
+            padding: '20px',
             overscrollBehavior: 'contain'
           }}
         >
@@ -1510,11 +1505,8 @@ export default function AdminChemistApprovals({ token, showNotification, onChemi
             backgroundColor: 'rgba(15, 23, 42, 0.78)',
             backdropFilter: 'blur(6px)',
             zIndex: 10050,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            padding: '20px',
             overflow: 'hidden',
+            padding: '20px',
             overscrollBehavior: 'contain'
           }}
         >
@@ -1606,11 +1598,8 @@ export default function AdminChemistApprovals({ token, showNotification, onChemi
             backgroundColor: 'rgba(15, 23, 42, 0.75)',
             backdropFilter: 'blur(6px)',
             zIndex: 10050,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            padding: '16px',
             overflow: 'hidden',
+            padding: '16px',
             overscrollBehavior: 'contain'
           }}
         >
@@ -1635,7 +1624,7 @@ export default function AdminChemistApprovals({ token, showNotification, onChemi
             {/* Header */}
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', borderBottom: '1px solid #e2e8f0', paddingBottom: '12px' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <div style={{ width: '36px', height: '36px', borderRadius: '8px', backgroundColor: '#e0f2fe', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#0284c7' }}>
+                <div style={{ width: '36px', height: '36px', borderRadius: '8px', backgroundColor: '#e0f2fe', overflow: 'auto', color: '#0284c7' }}>
                   <Key size={20} />
                 </div>
                 <div>
@@ -1737,9 +1726,7 @@ export default function AdminChemistApprovals({ token, showNotification, onChemi
                     padding: '12px',
                     fontWeight: '800',
                     fontSize: '0.88rem',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
+                    overflow: 'auto',
                     gap: '8px',
                     boxShadow: '0 4px 12px rgba(12, 61, 108, 0.25)'
                   }}
@@ -1762,9 +1749,7 @@ export default function AdminChemistApprovals({ token, showNotification, onChemi
                     color: '#ffffff',
                     border: 'none',
                     borderRadius: '8px',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
+                    overflow: 'auto',
                     gap: '8px',
                     textDecoration: 'none',
                     boxShadow: '0 4px 12px rgba(37, 211, 102, 0.25)'
@@ -1816,9 +1801,7 @@ export default function AdminChemistApprovals({ token, showNotification, onChemi
             inset: 0,
             backgroundColor: 'rgba(15, 23, 42, 0.72)',
             zIndex: 99999,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
+            overflow: 'auto',
             padding: '16px',
             backdropFilter: 'blur(4px)',
           }}
@@ -1834,12 +1817,13 @@ export default function AdminChemistApprovals({ token, showNotification, onChemi
               borderRadius: '14px',
               width: '100%',
               maxWidth: '580px',
-              maxHeight: '90vh',
+              maxHeight: 'calc(100vh - 32px)',
               display: 'flex',
               flexDirection: 'column',
               overflow: 'hidden',
               boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.4)',
               border: '1px solid var(--border-light, #e2e8f0)',
+              margin: '0 auto',
             }}
             onClick={(e) => e.stopPropagation()}
           >
@@ -1868,7 +1852,7 @@ export default function AdminChemistApprovals({ token, showNotification, onChemi
                 type="button"
                 disabled={actionLoading}
                 onClick={() => setPtrModal(null)}
-                style={{ background: 'rgba(255,255,255,0.18)', border: 'none', color: '#fff', borderRadius: '8px', width: '32px', height: '32px', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}
+                style={{ background: 'rgba(255,255,255,0.18)', border: 'none', color: '#fff', borderRadius: '8px', width: '32px', height: '32px', overflow: 'auto', cursor: 'pointer' }}
               >
                 <X size={18} />
               </button>
@@ -2013,7 +1997,7 @@ export default function AdminChemistApprovals({ token, showNotification, onChemi
                   </div>
                 )}
 
-                {/* Search + Select All / Clear */}
+                                {/* Search + Select All / Clear */}
                 <div style={{ display: 'flex', gap: '8px', marginBottom: '8px' }}>
                   <input
                     type="text"
@@ -2031,6 +2015,21 @@ export default function AdminChemistApprovals({ token, showNotification, onChemi
                       color: 'var(--text-dark, #0f172a)',
                     }}
                   />
+                  <button
+                    type="button"
+                    disabled={ptrModal.hidePtr}
+                    onClick={() => {
+                      const filtered = allCompanies.filter((co) => !ptrModal.companySearch.trim() || co.toLowerCase().includes(ptrModal.companySearch.trim().toLowerCase()));
+                      setPtrModal((prev) => ({
+                        ...prev,
+                        hiddenPtrCompanies: [...new Set([...prev.hiddenPtrCompanies, ...filtered])],
+                      }));
+                    }}
+                    className="btn btn-outline"
+                    style={{ padding: '6px 10px', fontSize: '0.76rem', fontWeight: '700' }}
+                  >
+                    Select All Visible
+                  </button>
                   <button
                     type="button"
                     disabled={ptrModal.hidePtr}

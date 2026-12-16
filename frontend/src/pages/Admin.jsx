@@ -3674,8 +3674,8 @@ function Admin() {
           }
 
           ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-          const skipWatermark = prodIsOurProduct || /niyansh/i.test(prodManufacturer || '') || /niyansh/i.test(prodCompany || '');
-          if (!skipWatermark) {
+          const applyWatermark = prodIsOurProduct || /niyansh/i.test(prodManufacturer || '') || /niyansh/i.test(prodCompany || '');
+          if (applyWatermark) {
             await applyNiyanshWatermark(ctx, canvas.width, canvas.height);
           }
 
@@ -17391,7 +17391,7 @@ function Admin() {
             <WatermarkedImage
               src={previewImage}
               alt="Photo Preview"
-              disableWatermark={Boolean(prodIsOurProduct || /niyansh/i.test(prodManufacturer || '') || /niyansh/i.test(prodCompany || ''))}
+              disableWatermark={!(prodIsOurProduct || /niyansh/i.test(prodManufacturer || '') || /niyansh/i.test(prodCompany || ''))}
               wrapperStyle={{
                 width: 'auto',
                 height: 'auto',
