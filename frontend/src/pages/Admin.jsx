@@ -3674,8 +3674,8 @@ function Admin() {
           }
 
           ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-          const applyWatermark = prodIsOurProduct || /niyansh/i.test(prodManufacturer || '') || /niyansh/i.test(prodCompany || '');
-          if (applyWatermark) {
+          const skipWatermark = Boolean(prodIsOurProduct);
+          if (!skipWatermark) {
             await applyNiyanshWatermark(ctx, canvas.width, canvas.height);
           }
 
@@ -4089,7 +4089,7 @@ function Admin() {
       if (res.ok && Array.isArray(data.urls) && data.urls.length > 0) {
         const latestImages = prodImagesRef.current || [];
         const combined = [...latestImages];
-        const skipWatermark = prodIsOurProduct || /niyansh/i.test(prodManufacturer || '') || /niyansh/i.test(prodCompany || '');
+        const skipWatermark = Boolean(prodIsOurProduct);
         data.urls.forEach((url) => {
           const markedUrl = skipWatermark ? url : markUrlAsWatermarked(url);
           if (markedUrl && !combined.includes(markedUrl) && combined.length < 5) {
@@ -14447,7 +14447,7 @@ function Admin() {
                                 src={img}
                                 alt={`Photo ${idx + 1}`}
                                 compact
-                                disableWatermark={Boolean(prodIsOurProduct || /niyansh/i.test(prodManufacturer || '') || /niyansh/i.test(prodCompany || ''))}
+                                disableWatermark={Boolean(prodIsOurProduct)}
                                 onClick={() => setPreviewImage(img)}
                                 style={{ width: '100%', height: '100%', objectFit: 'cover', cursor: 'zoom-in' }}
                                 title="Click to view full photo preview"
@@ -14566,14 +14566,9 @@ function Admin() {
                         checked={prodIsOurProduct}
                         onChange={(e) => {
                           const checked = e.target.checked;
-                          const isNiyanshMfg = /niyansh/i.test(prodManufacturer || '');
+                          const isNiyanshMfg = /niyansh/i.test(prodManufacturer || '') || /niyansh/i.test(prodCompany || '');
                           if (checked && !isNiyanshMfg) {
                             showToast('Only products manufactured by Niyansh Pharma can be added to Our Products.', 'error');
-                            return;
-                          }
-                          if (!checked && isNiyanshMfg) {
-                            showToast('Medicines manufactured by Niyansh Pharma are automatically kept in Our Products.', 'info');
-                            setProdIsOurProduct(true);
                             return;
                           }
                           setProdIsOurProduct(checked);
@@ -17389,7 +17384,7 @@ function Admin() {
             <WatermarkedImage
               src={previewImage}
               alt="Photo Preview"
-              disableWatermark={prodIsOurProduct || /niyansh/i.test(prodManufacturer || '') || /niyansh/i.test(prodCompany || '')}
+              disableWatermark={Boolean(prodIsOurProduct)}
               wrapperStyle={{
                 width: 'auto',
                 height: 'auto',
