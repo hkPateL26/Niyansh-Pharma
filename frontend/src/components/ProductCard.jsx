@@ -188,7 +188,7 @@ function ProductCard({ product, addToCart }) {
             src={candidateImage}
             alt={product.name}
             loading="lazy"
-            disableWatermark={!isOurNiyanshProduct(product)}
+            disableWatermark={isOurNiyanshProduct(product)}
             onError={() => {
               setImgError(true);
             }}

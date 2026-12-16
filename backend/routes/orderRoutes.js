@@ -777,7 +777,11 @@ router.put('/:id/cancel', protect, async (req, res) => {
         ...updatedOrder,
         retailerEmail: recipientEmail,
       });
-      await dispatchUserAndAdminEmails({ userMail, adminMail });
+      try {
+        await dispatchUserAndAdminEmails({ userMail, adminMail });
+      } catch (mailErr) {
+        console.error('[Order Cancel] Email dispatch error:', mailErr.message);
+      }
     } catch (cancelMailErr) {
       console.warn('[Order Cancel] Email dispatch notice:', cancelMailErr.message);
     }
@@ -1031,7 +1035,11 @@ router.put('/:id/status', protect, adminOnly, checkPermission('canManageOrders')
           ...updatedOrder,
           retailerEmail: recipientEmail,
         });
-        await dispatchUserAndAdminEmails({ userMail, adminMail });
+        try {
+          await dispatchUserAndAdminEmails({ userMail, adminMail });
+        } catch (mailErr) {
+          console.error('[Admin Order Cancel] Email dispatch error:', mailErr.message);
+        }
       } catch (cancelMailErr) {
         console.warn('[Admin Order Cancel] Email dispatch notice:', cancelMailErr.message);
       }
@@ -1058,22 +1066,25 @@ router.put('/:id/status', protect, adminOnly, checkPermission('canManageOrders')
 
         if (recipientEmail) {
           const trackingMail = await buildOrderDispatchTrackingEmail(updatedOrder);
-          const mailRes = await Promise.race([
-            dispatchEmail({
+          try {
+            const mailRes = await dispatchEmail({
               to: recipientEmail,
               subject: trackingMail.subject,
               html: trackingMail.html,
               relayPayload: { type: 'order_dispatch_tracking', orderNumber: updatedOrder.orderNumber, trackingId: updatedOrder.trackingId },
-            }),
-            new Promise((resolve) => setTimeout(() => resolve({ success: false, error: 'Timed out' }), 8000)),
-          ]);
-          if (mailRes?.success) {
-            updatedOrder.trackingEmailSentFor = updatedOrder.trackingId;
-            updatedOrder.trackingEmailSentAt = new Date().toISOString();
-            updatedOrder = await updatedOrder.save();
-            trackingEmailStatus = { sent: true, alreadySent: false, method: mailRes.method, to: recipientEmail };
-          } else {
-            trackingEmailStatus = { sent: false, alreadySent: false, error: mailRes?.error || 'Dispatch email failed' };
+            });
+            if (mailRes?.success) {
+              updatedOrder.trackingEmailSentFor = updatedOrder.trackingId;
+              updatedOrder.trackingEmailSentAt = new Date().toISOString();
+              updatedOrder = await updatedOrder.save();
+              trackingEmailStatus = { sent: true, alreadySent: false, method: mailRes.method, to: recipientEmail };
+            } else {
+              trackingEmailStatus = { sent: false, alreadySent: false, error: mailRes?.error || 'Dispatch email failed' };
+              console.error('[Order Dispatch] Email failed:', mailRes?.error);
+            }
+          } catch (mailErr) {
+            console.error('[Order Dispatch] Email dispatch error:', mailErr.message);
+            trackingEmailStatus = { sent: false, alreadySent: false, error: mailErr.message };
           }
         }
       } catch (trackMailErr) {

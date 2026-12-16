@@ -1109,12 +1109,14 @@ async function sendChemistRegistrationPendingEmail({ to, name, companyName, drug
 /**
  * Sends approval email to Chemist with username and password once approved by Superadmin.
  * 100% English, fully mobile-responsive with official animated logo GIF.
+ * SECURITY: Plaintext passwords are NEVER sent via email. User sets password via "Forgot Password" flow.
  */
 async function sendChemistApprovalEmail({ to, name, companyName, email, plainPassword, drugLicense }) {
   try {
     const gifUrl = 'https://niyanshpharma.com/niyansh.gif';
     const emailSubject = `🎉 Congratulations! Your Niyansh Pharma Wholesale Account is Approved & Active (${companyName || 'Retail Pharmacy'})`;
-    const passwordDisplay = plainPassword ? plainPassword : 'Your chosen password at registration';
+    // SECURITY: Do not display plainPassword in email. Use secure instruction instead.
+    const passwordDisplay = 'Use <a href="https://niyanshpharma.com/forgot-password" target="_blank" style="color:#0c3d6c;text-decoration:underline;font-weight:600;">Forgot Password</a> on first sign-in to set your secure password.';
 
     const htmlContent = `
 <!DOCTYPE html>
@@ -1205,8 +1207,8 @@ async function sendChemistApprovalEmail({ to, name, companyName, email, plainPas
                   </tr>
                   <tr>
                     <td style="padding: 6px 0; font-size: 13px; color: #64748b;" class="stack-col stack-col-label"><strong>Account Password:</strong></td>
-                    <td style="padding: 6px 0; font-size: 13.5px; color: #0f172a; font-weight: 800;" class="stack-col stack-col-value">
-                      <span style="background-color: #fef3c7; color: #b45309; padding: 4px 10px; border-radius: 5px; font-family: monospace; border: 1px solid #fde68a;">${passwordDisplay}</span>
+                    <td style="padding: 6px 0; font-size: 13.5px; color: #0f172a; font-weight: 600;" class="stack-col stack-col-value">
+                      <span style="background-color: #fef3c7; color: #b45309; padding: 12px 16px; border-radius: 5px; font-family: sans-serif; border: 1.5px dashed #f59e0b; display: inline-block; max-width: 100%; word-break: break-word;">${passwordDisplay}</span>
                     </td>
                   </tr>
                   <tr>

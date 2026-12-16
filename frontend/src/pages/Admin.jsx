@@ -17391,7 +17391,7 @@ function Admin() {
             <WatermarkedImage
               src={previewImage}
               alt="Photo Preview"
-              disableWatermark={!(prodIsOurProduct || /niyansh/i.test(prodManufacturer || '') || /niyansh/i.test(prodCompany || ''))}
+              disableWatermark={prodIsOurProduct || /niyansh/i.test(prodManufacturer || '') || /niyansh/i.test(prodCompany || '')}
               wrapperStyle={{
                 width: 'auto',
                 height: 'auto',

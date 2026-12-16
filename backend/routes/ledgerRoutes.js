@@ -784,21 +784,26 @@ router.put('/:mobile/payments/:paymentId/verify', protect, adminOnly, checkPermi
           serializedLedger: serialized,
           action,
         });
-        const mailRes = await Promise.race([
-          dispatchEmail({
+        try {
+          const mailRes = await dispatchEmail({
             to: recipientEmail,
             subject: verifyMail.subject,
             html: verifyMail.html,
             relayPayload: { type: 'payment_verify', paymentId: payment.paymentId, action },
-          }),
-          new Promise((resolve) => setTimeout(() => resolve({ success: false, error: 'Timed out' }), 8000)),
-        ]);
-        emailStatus = {
-          sent: Boolean(mailRes?.success),
-          method: mailRes?.method || null,
-          error: mailRes?.error || null,
-          to: recipientEmail,
-        };
+          });
+          emailStatus = {
+            sent: Boolean(mailRes?.success),
+            method: mailRes?.method || null,
+            error: mailRes?.error || null,
+            to: recipientEmail,
+          };
+          if (!mailRes?.success) {
+            console.error('[Ledger Verify] Email failed:', mailRes?.error);
+          }
+        } catch (mailErr) {
+          console.error('[Ledger Verify] Email dispatch error:', mailErr.message);
+          emailStatus = { sent: false, error: mailErr.message, to: recipientEmail };
+        }
       }
     } catch (mailErr) {
       console.warn('[Ledger Verify] Email notice:', mailErr.message);
@@ -889,19 +894,26 @@ router.post('/send-statement', async (req, res) => {
         emailError = 'No email address registered for this chemist ledger.';
       } else {
         const stmtMail = await buildLedgerStatementEmail({ ledger, serializedLedger: serialized });
-        const mailRes = await Promise.race([
-          dispatchEmail({
+        try {
+          const mailRes = await dispatchEmail({
             to: recipientEmail,
             subject: stmtMail.subject,
             html: stmtMail.html,
             text: statementText,
             relayPayload: { type: 'ledger_statement', mobile: ledger.retailerMobile },
-          }),
-          new Promise((resolve) => setTimeout(() => resolve({ success: false, error: 'Timed out' }), 8000)),
-        ]);
-        emailSent = Boolean(mailRes?.success);
-        emailMethod = mailRes?.method || null;
-        emailError = mailRes?.error || null;
+          });
+          emailSent = Boolean(mailRes?.success);
+          emailMethod = mailRes?.method || null;
+          emailError = mailRes?.error || null;
+          if (!mailRes?.success) {
+            console.error('[Ledger Statement] Email failed:', mailRes?.error);
+          }
+        } catch (mailErr) {
+          console.error('[Ledger Statement] Email dispatch error:', mailErr.message);
+          emailSent = false;
+          emailMethod = null;
+          emailError = mailErr.message;
+        }
       }
     }
 
