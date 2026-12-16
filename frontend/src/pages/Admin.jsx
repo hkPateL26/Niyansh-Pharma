@@ -45,8 +45,8 @@ import {
   getDispatchModeLabel,
 } from '../utils/dispatchUtils';
 import ErrorBoundary from '../components/ErrorBoundary';
-import WatermarkedImage, { markUrlAsWatermarked } from '../components/WatermarkedImage';
-import { applyNiyanshWatermark, isOurNiyanshProduct } from '../utils/watermark';
+import WatermarkedImage from '../components/WatermarkedImage';
+import { isOurNiyanshProduct } from '../utils/watermark';
 import { useAutoAnimate } from '@formkit/auto-animate/react';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { motion } from 'framer-motion';
@@ -3674,10 +3674,6 @@ function Admin() {
           }
 
           ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-          const skipWatermark = Boolean(prodIsOurProduct);
-          if (!skipWatermark) {
-            await applyNiyanshWatermark(ctx, canvas.width, canvas.height);
-          }
 
           const finishWithType = (outType, ext, quality) => {
             canvas.toBlob(
@@ -4089,11 +4085,9 @@ function Admin() {
       if (res.ok && Array.isArray(data.urls) && data.urls.length > 0) {
         const latestImages = prodImagesRef.current || [];
         const combined = [...latestImages];
-        const skipWatermark = Boolean(prodIsOurProduct);
         data.urls.forEach((url) => {
-          const markedUrl = skipWatermark ? url : markUrlAsWatermarked(url);
-          if (markedUrl && !combined.includes(markedUrl) && combined.length < 5) {
-            combined.push(markedUrl);
+          if (url && !combined.includes(url) && combined.length < 5) {
+            combined.push(url);
           }
         });
         prodImagesRef.current = combined;
