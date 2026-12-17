@@ -5565,6 +5565,65 @@ function Admin() {
     }
   };
 
+  const handleExecuteBulkMrpUpdate = async () => {
+    const items = bulkParsedRows
+      .filter((r) => !r.hasError && Number(r.mrp) > 0)
+      .map((r) => ({ name: r.name, sku: r.sku, mrp: Number(r.mrp) }));
+
+    if (items.length === 0) {
+      showToast('No rows with MRP > 0 found in this Excel.', 'error');
+      return;
+    }
+
+    setIsImportingBulk(true);
+    try {
+      const currentToken = adminToken || localStorage.getItem('niyansh_admin_token');
+      const headers = {
+        'Content-Type': 'application/json',
+        ...(currentToken ? { Authorization: `Bearer ${currentToken}` } : {}),
+      };
+
+      const dryRes = await fetch('/api/products/bulk-mrp', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ items, dryRun: true }),
+      });
+      const dryData = await dryRes.json();
+      if (!dryRes.ok || !dryData.success) {
+        throw new Error(dryData.message || 'Failed to preview MRP update');
+      }
+
+      const confirmed = window.confirm(
+        `Name-wise MRP Update Preview:\n` +
+        `• Products whose MRP will change: ${dryData.updatedCount}\n` +
+        `• Already same MRP: ${dryData.alreadySameCount}\n` +
+        `• Unmatched rows: ${dryData.unmatchedRows}\n\n` +
+        `Proceed to update ONLY MRP on ${dryData.updatedCount} live products?`
+      );
+      if (!confirmed) return;
+
+      const applyRes = await fetch('/api/products/bulk-mrp', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ items, dryRun: false }),
+      });
+      const applyData = await applyRes.json();
+      if (!applyRes.ok || !applyData.success) {
+        throw new Error(applyData.message || 'Failed to update MRP');
+      }
+
+      showToast(
+        `MRP updated for ${applyData.updatedCount} products (${applyData.alreadySameCount} already same).`,
+        'success'
+      );
+      fetchDashboardData(false);
+    } catch (err) {
+      showToast('MRP update error: ' + err.message, 'error');
+    } finally {
+      setIsImportingBulk(false);
+    }
+  };
+
   // ==========================================
   // COMPANY CRUD HANDLERS
   // ==========================================
@@ -12048,28 +12107,7 @@ function Admin() {
                         <Download size={14} /> Export CSV Report
                       </button>
 
-                      <a
-                        href="/security-check"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="btn btn-sm"
-                        style={{
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: '6px',
-                          backgroundColor: '#0f172a',
-                          color: '#ffffff',
-                          border: '1px solid #334155',
-                          borderRadius: '8px',
-                          padding: '6px 12px',
-                          fontSize: '0.82rem',
-                          fontWeight: '600',
-                          textDecoration: 'none'
-                        }}
-                        title="Preview and test the Cloudflare bot security challenge gate"
-                      >
-                        <ShieldCheck size={14} color="#10b981" /> Bot Challenge Preview
-                      </a>
+
                     </div>
                   </div>
 
@@ -16624,15 +16662,33 @@ function Admin() {
                 </button>
 
                 {!isImportingBulk && bulkParsedRows.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={handleExecuteBulkImport}
-                    disabled={selectedCount === 0}
-                    className="btn btn-primary btn-sm"
-                    style={{ padding: '8px 24px', fontWeight: '700', gap: '8px', borderRadius: '8px' }}
-                  >
-                    {`✓ Confirm & Import (${selectedCount.toLocaleString()}) Products`}
-                  </button>
+                  <>
+                    <button
+                      type="button"
+                      onClick={handleExecuteBulkMrpUpdate}
+                      className="btn btn-outline btn-sm"
+                      style={{
+                        padding: '8px 16px',
+                        fontWeight: '700',
+                        borderRadius: '8px',
+                        borderColor: '#0284c7',
+                        color: '#0369a1',
+                        backgroundColor: '#f0f9ff'
+                      }}
+                      title="Safely update ONLY MRP (>0) on existing products matched by Name or SKU without creating duplicates"
+                    >
+                      Update MRP Only (Name-wise)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleExecuteBulkImport}
+                      disabled={selectedCount === 0}
+                      className="btn btn-primary btn-sm"
+                      style={{ padding: '8px 24px', fontWeight: '700', gap: '8px', borderRadius: '8px' }}
+                    >
+                      {`✓ Confirm & Import (${selectedCount.toLocaleString()}) Products`}
+                    </button>
+                  </>
                 )}
               </div>
             </div>

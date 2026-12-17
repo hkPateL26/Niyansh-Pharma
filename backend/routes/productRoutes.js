@@ -2074,4 +2074,140 @@ router.post('/bulk', protect, adminOnly, checkPermission('canBulkImport'), async
   }
 });
 
+// @desc    Safe Name-wise / SKU-wise MRP-only bulk update (never overwrites with 0, never creates duplicates)
+// @route   POST /api/products/bulk-mrp
+// @access  Private / Admin with canBulkImport
+router.post('/bulk-mrp', protect, adminOnly, checkPermission('canBulkImport'), async (req, res) => {
+  try {
+    const { items, dryRun = false } = req.body || {};
+    if (!Array.isArray(items) || items.length === 0) {
+      return res.status(400).json({ success: false, message: 'Please provide an array of items with name/sku and mrp.' });
+    }
+
+    const normalizeName = (str) => String(str || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+    const existingProducts = await Product.find({}, '_id name sku mrp').lean();
+
+    const bySku = new Map();
+    const byExactName = new Map();
+    const byNormName = new Map();
+
+    for (const p of existingProducts) {
+      if (p.sku) {
+        const k = String(p.sku).trim().toLowerCase();
+        if (k && !bySku.has(k)) bySku.set(k, p);
+      }
+      if (p.name) {
+        const exact = String(p.name).trim().toLowerCase();
+        if (exact) {
+          if (!byExactName.has(exact)) byExactName.set(exact, []);
+          byExactName.get(exact).push(p);
+        }
+        const norm = normalizeName(p.name);
+        if (norm) {
+          if (!byNormName.has(norm)) byNormName.set(norm, []);
+          byNormName.get(norm).push(p);
+        }
+      }
+    }
+
+    let validMrpRows = 0;
+    let skippedZeroOrEmptyRows = 0;
+    let unmatchedRows = 0;
+
+    // Group target MRPs by live product _id (take highest valid MRP across batches)
+    const targetById = new Map();
+
+    for (const item of items) {
+      const parsedMrp = parseFloat(item?.mrp);
+      if (!Number.isFinite(parsedMrp) || parsedMrp <= 0) {
+        skippedZeroOrEmptyRows++;
+        continue;
+      }
+      validMrpRows++;
+
+      const rawSku = String(item?.sku || '').trim().toLowerCase();
+      const rawName = String(item?.name || '').trim();
+      const exactKey = rawName.toLowerCase();
+      const normKey = normalizeName(rawName);
+
+      let matchedList = [];
+      const skuMatch = rawSku ? bySku.get(rawSku) : null;
+      if (skuMatch) {
+        matchedList = [skuMatch];
+      } else if (exactKey && byExactName.has(exactKey)) {
+        matchedList = byExactName.get(exactKey);
+      } else if (normKey && byNormName.has(normKey)) {
+        matchedList = byNormName.get(normKey);
+      }
+
+      if (matchedList.length === 0) {
+        unmatchedRows++;
+        continue;
+      }
+
+      const roundedMrp = Math.round(parsedMrp * 100) / 100;
+      for (const liveProd of matchedList) {
+        const idStr = String(liveProd._id);
+        const existingEntry = targetById.get(idStr);
+        if (!existingEntry || roundedMrp > existingEntry.newMrp) {
+          targetById.set(idStr, {
+            _id: liveProd._id,
+            sku: liveProd.sku || '',
+            name: liveProd.name || '',
+            oldMrp: Number(liveProd.mrp) || 0,
+            newMrp: roundedMrp,
+          });
+        }
+      }
+    }
+
+    const updates = [];
+    let alreadySameCount = 0;
+    for (const entry of targetById.values()) {
+      if (entry.oldMrp > 0 && Math.abs(entry.oldMrp - entry.newMrp) <= 0.05) {
+        alreadySameCount++;
+      } else {
+        updates.push(entry);
+      }
+    }
+
+    if (!dryRun && updates.length > 0) {
+      const CHUNK_SIZE = 500;
+      for (let i = 0; i < updates.length; i += CHUNK_SIZE) {
+        const chunk = updates.slice(i, i + CHUNK_SIZE);
+        const bulkOps = chunk.map((u) => ({
+          updateOne: {
+            filter: { _id: u._id },
+            update: { $set: { mrp: u.newMrp } },
+          },
+        }));
+        await Product.bulkWrite(bulkOps, { ordered: false });
+      }
+      invalidateSitemapCache();
+      logAuditEvent({
+        req,
+        action: 'BULK_MRP_UPDATE',
+        category: 'PRODUCT',
+        details: `Name-wise MRP update: ${updates.length} products updated (${alreadySameCount} unchanged, ${skippedZeroOrEmptyRows} zero/empty rows skipped)`,
+      });
+    }
+
+    res.json({
+      success: true,
+      dryRun: Boolean(dryRun),
+      totalRows: items.length,
+      validMrpRows,
+      skippedZeroOrEmptyRows,
+      unmatchedRows,
+      matchedProductsCount: targetById.size,
+      alreadySameCount,
+      updatedCount: updates.length,
+      sampleChanges: updates.slice(0, 25),
+    });
+  } catch (error) {
+    console.error('Bulk MRP update error:', error);
+    res.status(500).json({ success: false, message: 'Server error during bulk MRP update', error: error.message });
+  }
+});
+
 module.exports = router;
