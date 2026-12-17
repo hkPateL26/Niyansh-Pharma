@@ -103,6 +103,21 @@ app.use('/api/uploads', express.static(uploadDir, uploadsStaticOptions));
 // Centralized API router (supports both /api/* and root /* if Passenger strips PassengerBaseURI "/api")
 const apiRouter = express.Router();
 
+// Set to false (or env MAINTENANCE_MODE=false) to re-enable public & portal APIs
+const BACKEND_MAINTENANCE_MODE = process.env.MAINTENANCE_MODE !== 'false';
+
+if (BACKEND_MAINTENANCE_MODE) {
+  apiRouter.use((req, res) => {
+    res.set('Retry-After', '3600');
+    res.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+    return res.status(503).json({
+      success: false,
+      maintenance: true,
+      message: 'Niyansh Pharma portal is currently under scheduled maintenance. All data services are temporarily paused.',
+    });
+  });
+}
+
 const crypto = require('crypto');
 
 const shouldSkipRateLimit = () => process.env.NODE_ENV === 'test';
@@ -234,7 +249,9 @@ apiRouter.use('/audit', require('./routes/auditRoutes'));
 apiRouter.use('/analytics', require('./routes/analyticsRoutes'));
 
 app.use('/api', apiRouter);
-app.use('/', require('./routes/seoRoutes'));
+if (!BACKEND_MAINTENANCE_MODE) {
+  app.use('/', require('./routes/seoRoutes'));
+}
 
 // Serve static frontend build if available (dev / monolithic mode)
 const frontendDist = path.join(__dirname, '../frontend/dist');
@@ -250,6 +267,9 @@ if (fs.existsSync(frontendDist) && !isPassengerMounted) {
   // Server-side SEO & social preview meta injection for dynamic product & company routes
   app.get(['/products/:id', '/companies/:id'], (req, res) => {
     applyNoCacheHeaders(res);
+    if (BACKEND_MAINTENANCE_MODE) {
+      return res.status(503).sendFile(path.join(frontendDist, 'index.html'));
+    }
     return sendSeoHtml(req, res, frontendDist);
   });
 
@@ -279,6 +299,9 @@ if (fs.existsSync(frontendDist) && !isPassengerMounted) {
       return next();
     }
     applyNoCacheHeaders(res);
+    if (BACKEND_MAINTENANCE_MODE) {
+      return res.status(503).sendFile(path.join(frontendDist, 'index.html'));
+    }
     return sendSeoHtml(req, res, frontendDist);
   });
 } else {
