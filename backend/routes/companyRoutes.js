@@ -9,6 +9,7 @@ const { protect, adminOnly, superAdminOnly, checkPermission } = require('../midd
 const { logAuditEvent } = require('../utils/auditLogger');
 const { sanitizeProduct } = require('../utils/productSanitizer');
 const { findVerifiedCompanyLogo, findVerifiedLocalLogo } = require('../utils/companyLogoFinder');
+const { invalidateSitemapCache } = require('./seoRoutes');
 
 // Helper to escape special regex characters to prevent crashes and ReDoS
 const escapeRegex = (str) => {
@@ -219,6 +220,7 @@ router.post('/:id/refresh-logo', protect, adminOnly, checkPermission('canManageC
       company.websiteUrl = result.websiteUrl;
     }
     await company.save();
+    invalidateSitemapCache();
     return res.json({ success: true, company, ...result });
   } catch (err) {
     console.error('Error refreshing company logo:', err);
@@ -284,6 +286,7 @@ router.post('/', protect, adminOnly, checkPermission('canManageCompanies'), asyn
       orderPriority: Number(orderPriority) || 100,
       specialties: Array.isArray(specialties) ? specialties : [],
     });
+    invalidateSitemapCache();
 
     logAuditEvent({
       req,
@@ -327,6 +330,7 @@ router.put('/:id', protect, adminOnly, checkPermission('canManageCompanies'), as
     });
 
     await company.save();
+    invalidateSitemapCache();
 
     logAuditEvent({
       req,
@@ -358,6 +362,7 @@ router.delete('/clear-all', protect, adminOnly, checkPermission('canClearDatabas
       });
     }
     const result = await Company.deleteMany({});
+    invalidateSitemapCache();
     console.log(`[ADMIN ACTION] Cleared all companies from database by ${req.user.name} (${req.user.email}). Count: ${result.deletedCount}`);
 
     logAuditEvent({
@@ -392,6 +397,7 @@ router.delete('/:id', protect, adminOnly, checkPermission('canManageCompanies'),
     }
 
     await Company.findByIdAndDelete(id);
+    invalidateSitemapCache();
 
     logAuditEvent({
       req,

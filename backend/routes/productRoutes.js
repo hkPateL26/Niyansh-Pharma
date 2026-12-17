@@ -16,6 +16,7 @@ const { logAuditEvent } = require('../utils/auditLogger');
 const { sanitizeProduct, cleanStringField, isNiyanshManufacturer } = require('../utils/productSanitizer');
 const { applyPtrVisibilityToProduct } = require('../utils/ptrVisibility');
 const { sanitizeMedicalText, normalizeVariantsList } = require('../utils/aiProductAnalyzer');
+const { invalidateSitemapCache } = require('./seoRoutes');
 
 function sanitizeValidatedAiProductFields(body = {}, reqUser = null, existingProduct = null) {
   const incomingAi = body.aiVerification && typeof body.aiVerification === 'object' ? body.aiVerification : null;
@@ -842,6 +843,7 @@ router.delete('/clear-all', protect, adminOnly, checkPermission('canClearDatabas
     }
 
     const result = await Product.deleteMany({});
+    invalidateSitemapCache();
     console.log(`[ADMIN ACTION] Cleared all products from database by ${req.user.name} (${req.user.email}). Count: ${result.deletedCount}`);
 
     logAuditEvent({
@@ -929,6 +931,9 @@ router.post('/sync-batch', protect, superAdminOnly, async (req, res) => {
     }
 
     const totalInDb = await Product.countDocuments();
+    if (clearProducts || compCount > 0 || prodCount > 0) {
+      invalidateSitemapCache();
+    }
     res.json({
       success: true,
       companiesSynced: compCount,
@@ -1163,6 +1168,10 @@ router.post('/restore-from-backups', protect, adminOnly, async (req, res) => {
       }
     }
 
+    if (restoredCount > 0) {
+      invalidateSitemapCache();
+    }
+
     return res.json({
       success: true,
       message: `Restored ${restoredCount} product image(s) from backup files.`,
@@ -1216,6 +1225,10 @@ router.post('/cloudinary-assign', protect, adminOnly, async (req, res) => {
 
       assignedCount += 1;
       updatedProducts.push({ _id: prod._id, name: prod.name, imageUrl: nextPrimary });
+    }
+
+    if (assignedCount > 0) {
+      invalidateSitemapCache();
     }
 
     return res.json({
@@ -1587,6 +1600,7 @@ router.post('/', protect, adminOnly, checkPermission('canManageProducts'), async
     });
 
     const createdProduct = await product.save();
+    invalidateSitemapCache();
 
     logAuditEvent({
       req,
@@ -1744,6 +1758,7 @@ router.put('/:id', protect, adminOnly, checkPermission('canManageProducts'), asy
 
     Object.assign(product, req.body, aiFieldsPatch);
     const updatedProduct = await product.save();
+    invalidateSitemapCache();
 
     logAuditEvent({
       req,
@@ -1799,6 +1814,7 @@ router.delete('/:id', protect, adminOnly, checkPermission('canDeleteProducts'), 
     }
 
     await Product.deleteOne({ _id: req.params.id });
+    invalidateSitemapCache();
 
     logAuditEvent({
       req,
@@ -2004,6 +2020,7 @@ router.post('/bulk', protect, adminOnly, checkPermission('canBulkImport'), async
     if (bulkOps.length > 0) {
       const bulkRes = await Product.bulkWrite(bulkOps, { ordered: false });
       successCount = (bulkRes.upsertedCount || 0) + (bulkRes.modifiedCount || 0) + (bulkRes.matchedCount || 0);
+      invalidateSitemapCache();
     }
 
     logAuditEvent({
