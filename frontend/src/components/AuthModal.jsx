@@ -1996,11 +1996,15 @@ function AuthModal({ isOpen, onClose, onSuccess }) {
 
               <button 
                 type="submit" 
-                disabled={loading}
+                disabled={loading || retryCountdown > 0}
                 className="btn btn-primary"
                 style={{ width: '100%', padding: '12px', borderRadius: '6px', fontWeight: '700', marginTop: '6px' }}
               >
-                {loading ? 'Updating Password...' : 'Reset Password & Sign In'}
+                {loading 
+                  ? 'Updating Password...' 
+                  : retryCountdown > 0 
+                  ? `Retry in ${retryCountdown}s...`
+                  : 'Reset Password & Sign In'}
               </button>
             </form>
           </div>
