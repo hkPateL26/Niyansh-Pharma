@@ -4,6 +4,7 @@ import { useLanguage } from '../context/LanguageContext';
 import { useLiveSync, SYNC_EVENTS } from '../utils/liveSync';
 import { EnterpriseReveal, SplitWordReveal, ScrollProgressBar } from '../components/EnterpriseMotion';
 import usePageSeo from '../hooks/usePageSeo';
+import TurnstileWidget from '../components/TurnstileWidget';
 
 function Contact() {
   const { t, language } = useLanguage();
@@ -92,6 +93,7 @@ function Contact() {
           phone: cleanPhone,
           email: email.trim().toLowerCase(),
           message: `SUBJECT: ${subject.trim().toUpperCase()}\n\n${message.trim().toUpperCase()}`,
+          turnstileToken,
         }),
       });
 
@@ -419,13 +421,20 @@ function Contact() {
 
                 <button 
                   type="submit" 
-                  disabled={isSubmitting}
+                  disabled={isSubmitting || (turnstileToken && !turnstileToken.trim())}
                   className="btn btn-primary" 
                   style={{ width: '100%', height: '48px', gap: '10px', marginTop: '10px' }}
                 >
                   <Send size={16} />
                   {isSubmitting ? t('common.loading', 'Sending...') : t('contact.submitButton', 'Send Wholesale Inquiry')}
                 </button>
+
+                {/* Turnstile Widget for contact form */}
+                <TurnstileWidget
+                  onVerify={setTurnstileToken}
+                  onExpire={() => setTurnstileToken('')}
+                  onError={() => setTurnstileToken('')}
+                />
               </form>
             )}
           </div>

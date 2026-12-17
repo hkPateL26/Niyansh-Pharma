@@ -65,7 +65,6 @@ const NOINDEX_PREFIXES = [
   '/ledger',
   '/outstanding',
   '/outstanding-ledger',
-  '/security-check',
 ];
 
 function isNoindexPath(cleanPath) {

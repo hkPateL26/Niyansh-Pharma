@@ -360,7 +360,6 @@ Disallow: /order-confirmation
 Disallow: /ledger
 Disallow: /outstanding
 Disallow: /outstanding-ledger
-Disallow: /security-check
 
 Sitemap: ${BASE_URL}/sitemap.xml
 `;

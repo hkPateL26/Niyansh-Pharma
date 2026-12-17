@@ -5,6 +5,7 @@ const Enquiry = require('../models/Enquiry');
 const User = require('../models/User');
 const SiteSetting = require('../models/SiteSetting');
 const { protect, adminOnly, checkPermission } = require('../middleware/authMiddleware');
+const { turnstileMiddleware } = require('../utils/turnstile');
 const { getJwtSecret } = require('../utils/jwtSecret');
 const { logAuditEvent } = require('../utils/auditLogger');
 const { dispatchEmail, dispatchUserAndAdminEmails } = require('../utils/emailService');
@@ -25,7 +26,7 @@ const DEFAULT_SERVICE_NOTIFY_EMAIL = {
 // @desc    Submit a new enquiry (general message, partner, supplier, or quote cart)
 // @route   POST /api/enquiries
 // @access  Public (Optional auth, required for Cart Quote purchases)
-router.post('/', async (req, res) => {
+router.post('/', turnstileMiddleware({ requireToken: false }), async (req, res) => {
   try {
     const { type, name, phone, email, address, message, items, designation, attachment } = req.body;
 

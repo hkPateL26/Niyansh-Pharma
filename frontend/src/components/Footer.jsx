@@ -462,21 +462,19 @@ function Footer({ compact = false }) {
             </div>
             <div className="footer-bottom-tagline">
               <span>{t('topbar.tagline', 'Care • Quality • Trust')}</span>
-              <Link 
-                to="/security-check" 
+              <span 
                 style={{ 
                   display: 'inline-flex', 
                   alignItems: 'center', 
                   gap: '5px', 
                   color: 'inherit', 
-                  textDecoration: 'none', 
                   fontSize: '0.75rem',
                   opacity: 0.8
                 }}
                 title={t('footer.cloudflareTitle', 'Cloudflare Bot & DDoS Security Protected')}
               >
                 <ShieldCheck size={13} color="#10b981" /> {t('footer.cloudflareLabel', 'Cloudflare Protected')}
-              </Link>
+              </span>
             </div>
           </div>
         </div>

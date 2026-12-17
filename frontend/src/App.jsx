@@ -24,7 +24,6 @@ import AIAssistant from './components/AIAssistant';
 import FloatingOrderWidget from './components/FloatingOrderWidget';
 import PwaManager from './components/PwaManager';
 import PullToRefreshShell from './components/PullToRefreshShell';
-import SecurityVerification from './components/SecurityVerification';
 import ErrorBoundary from './components/ErrorBoundary';
 import CommandPalette from './components/CommandPalette';
 import MaintenancePage from './components/MaintenancePage';
@@ -80,7 +79,6 @@ const Checkout = lazyWithRetry(() => import('./pages/Checkout'));
 const OrderConfirmation = lazyWithRetry(() => import('./pages/OrderConfirmation'));
 const CompanyDirectory = lazyWithRetry(() => import('./pages/CompanyDirectory'));
 const CompanyDetail = lazyWithRetry(() => import('./pages/CompanyDetail'));
-const SecurityCheck = lazyWithRetry(() => import('./pages/SecurityCheck'));
 const PrivacyPolicy = lazyWithRetry(() => import('./pages/PrivacyPolicy'));
 const DeleteAccount = lazyWithRetry(() => import('./pages/DeleteAccount'));
 const Admin = lazyWithRetry(() => import('./pages/Admin'));
@@ -122,15 +120,6 @@ function AppContent() {
   
   // Auth state from centralized context
   const { user, token, login, logout, isAuthOpen, openAuth, closeAuth } = useAuth();
-
-  // Cloudflare-Style Bot Security Verification Gate State (Non-blocking for legitimate public visitors)
-  const [isSecurityCleared, setIsSecurityCleared] = useState(() => {
-    if (typeof window === 'undefined') return true;
-    if (localStorage.getItem('niyansh_bypass_security') === 'true') return true;
-    const params = new URLSearchParams(window.location.search);
-    if (params.has('verify') || params.has('test-security')) return false;
-    return true;
-  });
 
   // Detect whether app is opened in PWA Standalone Mode (Installed App on Home Screen)
   const { isStandalone } = usePwaInstall();
@@ -661,12 +650,6 @@ function AppContent() {
 
   return (
     <>
-      {/* Cloudflare Bot Security Challenge Gate */}
-      {!isSecurityCleared && location.pathname !== '/security-check' && (
-        <SecurityVerification 
-          onVerified={() => setIsSecurityCleared(true)} 
-        />
-      )}
       <ScrollToTop />
       <PwaManager />
       <div className={location.pathname.startsWith('/admin') ? 'admin-app-shell-root' : undefined} style={{ display: 'flex', flexDirection: 'column', minHeight: '100dvh', position: 'relative' }}>
@@ -775,7 +758,6 @@ function AppContent() {
               <Route path="/catalog" element={<Navigate to="/products" replace />} />
               <Route path="/admin/*" element={<Admin />} />
               <Route path="/admin" element={<Admin />} />
-              <Route path="/security-check" element={<SecurityCheck />} />
               <Route path="/privacy-policy" element={<PrivacyPolicy />} />
               <Route path="/delete-account" element={<DeleteAccount />} />
               {/* Catch-all route to safely redirect any undefined route back to Home */}

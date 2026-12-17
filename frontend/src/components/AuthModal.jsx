@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { 
@@ -9,6 +9,7 @@ import {
 import { useLanguage } from '../context/LanguageContext';
 import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
 import { openOrFocusChemistPortalTab } from '../utils/portalTab';
+import TurnstileWidget from './TurnstileWidget';
 
 const MAX_DOC_SIZE_MB = 5; // Maximum document upload size in MB
 const MAX_DOC_SIZE_BYTES = MAX_DOC_SIZE_MB * 1024 * 1024;
@@ -92,6 +93,10 @@ function AuthModal({ isOpen, onClose, onSuccess }) {
     }, 1000);
     return () => clearInterval(timer);
   }, [retryCountdown]);
+
+  // Turnstile token state
+  const [turnstileToken, setTurnstileToken] = useState('');
+  const turnstileRef = useRef(null);
 
   const resetAllFields = () => {
     setFormData({
@@ -590,11 +595,12 @@ function AuthModal({ isOpen, onClose, onSuccess }) {
     const url = isLogin ? '/api/users/login' : '/api/users/register';
     const cleanEmail = formData.email.toLowerCase().trim();
     const body = isLogin 
-      ? { email: cleanEmail, password: formData.password, portal: 'chemist' }
+      ? { email: cleanEmail, password: formData.password, portal: 'chemist', turnstileToken }
       : { 
           ...formData, 
           email: cleanEmail,
-          drugLicense: formData.drugLicense1 || formData.drugLicense 
+          drugLicense: formData.drugLicense1 || formData.drugLicense,
+          turnstileToken
         };
 
     try {
@@ -674,7 +680,7 @@ function AuthModal({ isOpen, onClose, onSuccess }) {
       const res = await fetch('/api/users/forgot-password', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: identifier }),
+        body: JSON.stringify({ email: identifier, turnstileToken }),
       });
 
       const data = await res.json();
@@ -727,6 +733,7 @@ function AuthModal({ isOpen, onClose, onSuccess }) {
           email: forgotEmail.toLowerCase().trim(),
           otp: resetData.otp.trim(),
           newPassword: resetData.newPassword,
+          turnstileToken,
         }),
       });
 
@@ -1135,9 +1142,17 @@ function AuthModal({ isOpen, onClose, onSuccess }) {
               </div>
             </div>
 
+            {/* Turnstile Widget - only required for web browser requests */}
+            <TurnstileWidget 
+              ref={turnstileRef}
+              onVerify={setTurnstileToken}
+              onExpire={() => setTurnstileToken('')}
+              onError={() => setTurnstileToken('')}
+            />
+
             <button 
               type="submit" 
-              disabled={loading || retryCountdown > 0}
+              disabled={loading || retryCountdown > 0 || !turnstileToken}
               className="btn btn-primary"
               style={{ width: '100%', padding: '11px', marginTop: '4px', borderRadius: '8px', fontWeight: '700', fontSize: '0.92rem' }}
             >
@@ -1721,6 +1736,9 @@ function AuthModal({ isOpen, onClose, onSuccess }) {
                   </div>
                 </div>
 
+                {/* Turnstile Widget */}
+                <TurnstileWidget ref={turnstileRef} onVerify={setTurnstileToken} onExpire={() => setTurnstileToken('')} onError={() => setTurnstileToken('')} />
+
                 {/* Action Buttons: Back & Complete Registration */}
                 <div style={{ display: 'flex', gap: '10px', marginTop: '4px' }}>
                   <button 
@@ -1802,12 +1820,20 @@ function AuthModal({ isOpen, onClose, onSuccess }) {
 
               <button 
                 type="submit" 
-                disabled={loading}
+                disabled={loading || !turnstileToken}
                 className="btn btn-primary"
                 style={{ width: '100%', padding: '12px', borderRadius: '6px', fontWeight: '700', marginTop: '6px' }}
               >
                 {loading ? 'Sending Code...' : 'Send Verification Code'}
               </button>
+
+              {/* Turnstile Widget for forgot-password */}
+              <TurnstileWidget
+                ref={turnstileRef}
+                onVerify={setTurnstileToken}
+                onExpire={() => setTurnstileToken('')}
+                onError={() => setTurnstileToken('')}
+              />
             </form>
 
             {/* Wholesale WhatsApp Help Banner */}

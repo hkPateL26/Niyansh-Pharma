@@ -10,6 +10,7 @@ const crypto = require('crypto');
 const User = require('../models/User');
 const cloudinary = require('../config/cloudinary');
 const { protect, adminOnly, superAdminOnly } = require('../middleware/authMiddleware');
+const { turnstileMiddleware } = require('../utils/turnstile');
 const { getJwtSecret } = require('../utils/jwtSecret');
 const { logAuditEvent, getDeviceSummary } = require('../utils/auditLogger');
 const { normalizeHiddenPtrCompanies, isHidePtrEnabled } = require('../utils/ptrVisibility');
@@ -275,7 +276,7 @@ function resolveCloudDoc(docString) {
 // @desc    Register a new user / chemist
 // @route   POST /api/users/register
 // @access  Public
-router.post('/register', async (req, res) => {
+router.post('/register', turnstileMiddleware(), async (req, res) => {
   try {
     const { 
       name, 
@@ -519,7 +520,7 @@ router.post('/register', async (req, res) => {
 // @desc    Authenticate user & get token
 // @route   POST /api/users/login
 // @access  Public
-router.post('/login', async (req, res) => {
+router.post('/login', turnstileMiddleware(), async (req, res) => {
   try {
     const { email, password, portal } = req.body;
 
@@ -870,7 +871,7 @@ router.post('/google-auth', async (req, res) => {
 // @desc    Request password reset code (via email or preview fallback)
 // @route   POST /api/users/forgot-password
 // @access  Public
-router.post('/forgot-password', async (req, res) => {
+router.post('/forgot-password', turnstileMiddleware(), async (req, res) => {
   try {
     const { email } = req.body;
     const identifier = (email || req.body.identifier || '').toString().trim();
@@ -1079,7 +1080,7 @@ router.get('/deny-reset', async (req, res) => {
 // @desc    Verify reset OTP code
 // @route   POST /api/users/verify-reset-code
 // @access  Public
-router.post('/verify-reset-code', async (req, res) => {
+router.post('/verify-reset-code', turnstileMiddleware(), async (req, res) => {
   try {
     const { email, otp } = req.body;
 
@@ -1131,7 +1132,7 @@ router.post('/verify-reset-code', async (req, res) => {
 // @desc    Reset password with verified OTP
 // @route   POST /api/users/reset-password
 // @access  Public
-router.post('/reset-password', async (req, res) => {
+router.post('/reset-password', turnstileMiddleware(), async (req, res) => {
   try {
     const { email, otp, newPassword } = req.body;
 
