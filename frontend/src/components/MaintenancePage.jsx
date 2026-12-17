@@ -1,8 +1,8 @@
 import React from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
-import { Phone, MessageCircle, Mail } from 'lucide-react';
+import { Phone, MessageCircle, Mail, ShieldCheck } from 'lucide-react';
 
-export default function MaintenancePage() {
+export default function MaintenancePage({ note = '' }) {
   const prefersReducedMotion = useReducedMotion();
 
   return (
@@ -162,6 +162,43 @@ export default function MaintenancePage() {
           font-weight: 500;
           text-align: center;
         }
+        .np-m-admin-btn {
+          position: fixed;
+          top: 16px;
+          right: 16px;
+          z-index: 20;
+          display: inline-flex;
+          align-items: center;
+          gap: 6px;
+          padding: 8px 14px;
+          border-radius: 999px;
+          background: #ffffff;
+          border: 1px solid #e2e8f0;
+          color: #0c3d6c;
+          font-size: 0.8rem;
+          font-weight: 700;
+          text-decoration: none;
+          box-shadow: 0 4px 14px rgba(15, 23, 42, 0.08);
+          transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+        }
+        .np-m-admin-btn:hover {
+          border-color: #0c3d6c;
+          box-shadow: 0 6px 18px rgba(12, 61, 108, 0.14);
+        }
+        .np-m-admin-btn:active {
+          transform: scale(0.97);
+        }
+        .np-m-note {
+          margin: 0 auto 20px;
+          max-width: 400px;
+          padding: 10px 14px;
+          border-radius: 10px;
+          background: #f8fafc;
+          border: 1px solid #e2e8f0;
+          color: #334155;
+          font-size: 0.84rem;
+          line-height: 1.5;
+        }
         @media (max-width: 480px) {
           .np-m-actions {
             grid-template-columns: 1fr;
@@ -174,6 +211,11 @@ export default function MaintenancePage() {
           }
         }
       `}</style>
+
+      <a href="/admin" className="np-m-admin-btn" aria-label="Admin Console">
+        <ShieldCheck size={14} />
+        <span>Admin</span>
+      </a>
 
       <motion.main
         className="np-m-card"
@@ -206,6 +248,12 @@ export default function MaintenancePage() {
         <p className="np-m-desc">
           Niyansh Pharma is temporarily offline for scheduled system upgrades. We’ll be back shortly.
         </p>
+
+        {note ? (
+          <div className="np-m-note">
+            {note}
+          </div>
+        ) : null}
 
         <div className="np-m-track" aria-hidden="true">
           <div className="np-m-bar" />

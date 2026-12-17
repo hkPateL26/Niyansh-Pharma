@@ -30,9 +30,6 @@ import CommandPalette from './components/CommandPalette';
 import MaintenancePage from './components/MaintenancePage';
 import { usePwaInstall } from './hooks/usePwaInstall';
 
-// Set to false to bring the full website back online
-const MAINTENANCE_MODE = true;
-
 // Retry-capable lazy loader: recovers automatically if a deployment invalidates old chunk hashes
 function lazyWithRetry(importer) {
   return React.lazy(async () => {
@@ -137,6 +134,36 @@ function AppContent() {
 
   // Detect whether app is opened in PWA Standalone Mode (Installed App on Home Screen)
   const { isStandalone } = usePwaInstall();
+
+  // Dynamic Maintenance Mode state (toggled by SuperAdmin from Admin Console)
+  const [maintenanceState, setMaintenanceState] = useState({ enabled: false, note: '' });
+  useEffect(() => {
+    let active = true;
+    const fetchStatus = async () => {
+      try {
+        const res = await fetch('/api/settings/maintenance-status', { cache: 'no-store' });
+        const data = await res.json().catch(() => ({}));
+        if (active && typeof data?.enabled === 'boolean') {
+          setMaintenanceState({ enabled: data.enabled, note: data.note || '' });
+        }
+      } catch (_) {}
+    };
+    fetchStatus();
+    const onUpdated = (e) => {
+      if (e?.detail && typeof e.detail.enabled === 'boolean') {
+        setMaintenanceState({ enabled: e.detail.enabled, note: e.detail.note || '' });
+      } else {
+        fetchStatus();
+      }
+    };
+    window.addEventListener('maintenance:updated', onUpdated);
+    const intervalId = window.setInterval(fetchStatus, 60000);
+    return () => {
+      active = false;
+      window.removeEventListener('maintenance:updated', onUpdated);
+      window.clearInterval(intervalId);
+    };
+  }, []);
 
   useEffect(() => {
     if (typeof document === 'undefined') return;
@@ -628,6 +655,10 @@ function AppContent() {
     });
   };
 
+  if (maintenanceState.enabled && !location.pathname.startsWith('/admin')) {
+    return <MaintenancePage note={maintenanceState.note} />;
+  }
+
   return (
     <>
       {/* Cloudflare Bot Security Challenge Gate */}
@@ -810,10 +841,6 @@ function AppContent() {
 }
 
 function App() {
-  if (MAINTENANCE_MODE) {
-    return <MaintenancePage />;
-  }
-
   return (
     <QueryClientProvider client={queryClient}>
       <LazyMotion features={loadMotionFeatures}>

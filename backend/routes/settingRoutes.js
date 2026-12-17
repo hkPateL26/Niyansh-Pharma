@@ -5,7 +5,14 @@ const path = require('path');
 const crypto = require('crypto');
 const cloudinary = require('../config/cloudinary');
 const SiteSetting = require('../models/SiteSetting');
-const { protect, adminOnly } = require('../middleware/authMiddleware');
+const { protect, adminOnly, superAdminOnly } = require('../middleware/authMiddleware');
+const { logAuditEvent } = require('../utils/auditLogger');
+const {
+  getMaintenanceState,
+  setMaintenanceState,
+  updateHistoryEmailStats,
+  broadcastMaintenanceEmails,
+} = require('../utils/maintenanceManager');
 const {
   getResolvedEmailConfig,
   invalidateEmailConfigCache,
@@ -898,6 +905,82 @@ router.put('/services-email-routing', protect, adminOnly, async (req, res) => {
     });
   } catch (err) {
     return res.status(500).json({ success: false, message: 'Failed to save service routing: ' + err.message });
+  }
+});
+
+// =========================================================================
+// 8. WEBSITE MAINTENANCE MODE (SUPERADMIN ONLY TOGGLE + HISTORY + EMAIL BROADCAST)
+// =========================================================================
+router.get('/maintenance-status', async (req, res) => {
+  try {
+    const state = await getMaintenanceState();
+    return res.json({
+      success: true,
+      enabled: Boolean(state.enabled),
+      note: state.note || '',
+      updatedAt: state.updatedAt || null,
+    });
+  } catch (err) {
+    return res.json({ success: true, enabled: false, note: '', updatedAt: null });
+  }
+});
+
+router.get('/maintenance-admin', protect, superAdminOnly, async (req, res) => {
+  try {
+    const state = await getMaintenanceState({ forceRefresh: true });
+    return res.json({ success: true, ...state });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: 'Failed to load maintenance state: ' + err.message });
+  }
+});
+
+router.post('/maintenance-toggle', protect, superAdminOnly, async (req, res) => {
+  try {
+    const { enabled, note = '' } = req.body || {};
+    const targetEnabled = Boolean(enabled);
+
+    const { state, historyEntryId } = await setMaintenanceState({
+      enabled: targetEnabled,
+      note,
+      user: req.user,
+    });
+
+    logAuditEvent({
+      req,
+      user: req.user,
+      action: targetEnabled ? 'MAINTENANCE_MODE_ENABLED' : 'MAINTENANCE_MODE_DISABLED',
+      category: 'SETTINGS',
+      targetId: historyEntryId,
+      targetName: 'Website Maintenance Mode',
+      details: `SuperAdmin ${req.user?.name || req.user?.email} turned Maintenance Mode ${targetEnabled ? 'ON' : 'OFF'}.${note ? ` Note: ${note}` : ''}`,
+    });
+
+    const broadcastPromise = broadcastMaintenanceEmails({
+      enabled: targetEnabled,
+      note: state.note,
+      changedByName: req.user?.name || 'Niyansh Super Admin',
+    }).then(async (stats) => {
+      await updateHistoryEmailStats(historyEntryId, stats);
+      return stats;
+    });
+
+    const emailSummary = await Promise.race([
+      broadcastPromise,
+      new Promise((resolve) => setTimeout(() => resolve({ pending: true, emailsTotal: 0, emailsSent: 0, emailsFailed: 0 }), 10000)),
+    ]);
+
+    const latestState = await getMaintenanceState({ forceRefresh: true });
+
+    return res.json({
+      success: true,
+      message: targetEnabled
+        ? 'Maintenance Mode enabled. Public & Chemist portals are now locked.'
+        : 'Maintenance Mode disabled. Public & Chemist portals are back online.',
+      state: latestState,
+      emailSummary,
+    });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: 'Failed to toggle maintenance mode: ' + err.message });
   }
 });
 

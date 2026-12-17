@@ -131,23 +131,13 @@ const uploadsStaticOptions = {
 app.use('/uploads', express.static(uploadDir, uploadsStaticOptions));
 app.use('/api/uploads', express.static(uploadDir, uploadsStaticOptions));
 
+const { getMaintenanceState } = require('./utils/maintenanceManager');
+const jwt = require('jsonwebtoken');
+const User = require('./models/User');
+const { getJwtSecret } = require('./utils/jwtSecret');
+
 // Centralized API router (supports both /api/* and root /* if Passenger strips PassengerBaseURI "/api")
 const apiRouter = express.Router();
-
-// Set to false (or env MAINTENANCE_MODE=false) to re-enable public & portal APIs
-const BACKEND_MAINTENANCE_MODE = process.env.MAINTENANCE_MODE !== 'false';
-
-if (BACKEND_MAINTENANCE_MODE) {
-  apiRouter.use((req, res) => {
-    res.set('Retry-After', '3600');
-    res.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
-    return res.status(503).json({
-      success: false,
-      maintenance: true,
-      message: 'Niyansh Pharma portal is currently under scheduled maintenance. All data services are temporarily paused.',
-    });
-  });
-}
 
 const crypto = require('crypto');
 
@@ -256,6 +246,38 @@ apiRouter.use(async (req, res, next) => {
   } catch (err) {
     return res.status(503).json({ message: 'Database unavailable', error: err.message });
   }
+
+  // Dynamic Maintenance Mode gate: block public & chemist APIs, keep Admin & SuperAdmin 100% operational
+  try {
+    const mState = await getMaintenanceState();
+    if (mState.enabled) {
+      const isPublicStatus = req.method === 'GET' && req.path === '/settings/maintenance-status';
+      const isAdminLogin = req.method === 'POST' && req.path === '/users/login' && req.body?.portal === 'admin';
+      if (!isPublicStatus && !isAdminLogin) {
+        let isAdminSession = false;
+        if (hasBearerToken(req)) {
+          try {
+            const token = req.headers.authorization.split(' ')[1];
+            const decoded = jwt.verify(token, getJwtSecret());
+            const u = await User.findById(decoded.id).select('role isActive email');
+            if (u && (u.role === 'admin' || u.role === 'superadmin') && (u.isActive !== false || u.email === 'info@niyanshpharma.com')) {
+              isAdminSession = true;
+            }
+          } catch (_) {}
+        }
+        if (!isAdminSession) {
+          res.set('Retry-After', '3600');
+          res.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+          return res.status(503).json({
+            success: false,
+            maintenance: true,
+            message: 'Niyansh Pharma portal is currently under scheduled maintenance. All public & chemist services are temporarily paused.',
+          });
+        }
+      }
+    }
+  } catch (_) {}
+
   next();
 });
 
@@ -280,9 +302,17 @@ apiRouter.use('/audit', require('./routes/auditRoutes'));
 apiRouter.use('/analytics', require('./routes/analyticsRoutes'));
 
 app.use('/api', apiRouter);
-if (!BACKEND_MAINTENANCE_MODE) {
-  app.use('/', require('./routes/seoRoutes'));
-}
+app.use('/', async (req, res, next) => {
+  if (/^\/(sitemap\.xml|robots\.txt)$/i.test(req.path)) {
+    try {
+      const mState = await getMaintenanceState();
+      if (mState.enabled) {
+        return res.status(503).send('Service Unavailable - Under Maintenance');
+      }
+    } catch (_) {}
+  }
+  return next();
+}, require('./routes/seoRoutes'));
 
 // Serve static frontend build if available (dev / monolithic mode)
 const frontendDist = path.join(__dirname, '../frontend/dist');
@@ -296,11 +326,14 @@ if (fs.existsSync(frontendDist) && !isPassengerMounted) {
   };
 
   // Server-side SEO & social preview meta injection for dynamic product & company routes
-  app.get(['/products/:id', '/companies/:id'], (req, res) => {
+  app.get(['/products/:id', '/companies/:id'], async (req, res) => {
     applyNoCacheHeaders(res);
-    if (BACKEND_MAINTENANCE_MODE) {
-      return res.status(503).sendFile(path.join(frontendDist, 'index.html'));
-    }
+    try {
+      const mState = await getMaintenanceState();
+      if (mState.enabled) {
+        return res.status(503).sendFile(path.join(frontendDist, 'index.html'));
+      }
+    } catch (_) {}
     return sendSeoHtml(req, res, frontendDist);
   });
 
@@ -325,14 +358,20 @@ if (fs.existsSync(frontendDist) && !isPassengerMounted) {
     })
   );
 
-  app.get('*', (req, res, next) => {
+  app.get('*', async (req, res, next) => {
     if (req.path.startsWith('/api') || req.path.startsWith('/uploads')) {
       return next();
     }
     applyNoCacheHeaders(res);
-    if (BACKEND_MAINTENANCE_MODE) {
-      return res.status(503).sendFile(path.join(frontendDist, 'index.html'));
+    if (req.path.startsWith('/admin')) {
+      return res.sendFile(path.join(frontendDist, 'index.html'));
     }
+    try {
+      const mState = await getMaintenanceState();
+      if (mState.enabled) {
+        return res.status(503).sendFile(path.join(frontendDist, 'index.html'));
+      }
+    } catch (_) {}
     return sendSeoHtml(req, res, frontendDist);
   });
 } else {

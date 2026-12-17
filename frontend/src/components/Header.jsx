@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import ThemeToggle from './ThemeToggle';
 import MobileSubHeader from './MobileSubHeader';
+import AdminMaintenanceControl from './AdminMaintenanceControl';
 import { useLanguage, LanguageSelector } from '../context/LanguageContext';
 import { useTheme } from '../context/ThemeContext';
 import { usePwaInstall } from '../hooks/usePwaInstall';
@@ -266,8 +267,11 @@ function Header({
               />
             </Link>
 
-            {/* Right Action Controls: Language, Theme & Admin Profile Dropdown */}
+            {/* Right Action Controls: SuperAdmin Maintenance Toggle, Language, Theme & Admin Profile Dropdown */}
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+            {adminUser && (adminUser?.role === 'superadmin' || adminUser?.email === 'info@niyanshpharma.com') && (
+              <AdminMaintenanceControl isDark={isDark} />
+            )}
             <LanguageSelector />
             <ThemeToggle />
 
