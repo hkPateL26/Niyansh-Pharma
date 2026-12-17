@@ -1,5 +1,6 @@
 // Shared B2B Wholesale GST Tax Invoice / Bill Template Generator for Niyansh Pharma
-// TypeScript port of the web version (frontend/src/utils/invoiceTemplate.js)
+// Corporate Pharma GST Invoice Standard (Mobile WebView + PDF)
+import { NP_LOGO_DATA_URI } from './npLogoBase64';
 
 export interface InvoiceItem {
   productName?: string;
@@ -56,6 +57,11 @@ export interface InvoicePayload {
   outstanding?: number | null;
   billType?: string;
   paymentStatus?: string;
+  orderStatus?: string;
+  dispatchMode?: string;
+  transportName?: string;
+  lrOrTrackingNo?: string;
+  dispatchDate?: string;
   items?: InvoiceItem[];
   taxableSubtotal?: number;
   totalGstAmount?: number;
@@ -130,6 +136,14 @@ function formatWhatsAppPhone(mobile: string): string {
   return '';
 }
 
+function formatINR(val: number): string {
+  const num = Number(val) || 0;
+  return num.toLocaleString('en-IN', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+}
+
 function escapeHtml(str: string | number | null | undefined): string {
   return String(str ?? '')
     .replace(/&/g, '&amp;')
@@ -160,6 +174,11 @@ export function buildWholesaleInvoiceHtml(payload: InvoicePayload): string {
     outstanding = null,
     billType = 'Credit',
     paymentStatus = 'Pending',
+    orderStatus = '',
+    dispatchMode = '',
+    transportName = '',
+    lrOrTrackingNo = '',
+    dispatchDate = '',
     items = [],
     taxableSubtotal = 0,
     totalGstAmount = 0,
@@ -177,8 +196,7 @@ export function buildWholesaleInvoiceHtml(payload: InvoicePayload): string {
   const validDate = Number.isNaN(dateObj.getTime()) ? new Date() : dateObj;
   const shortDate = formatShortDate(validDate);
   const fullDateTime = formatFullDateTime(validDate);
-  const logoSrc = 'https://niyanshpharma.com/logo-header.png';
-  const qrSrc = 'https://niyanshpharma.com/kotak-upi-qr.jpg';
+  const logoSrc = NP_LOGO_DATA_URI;
 
   let sumQty = 0;
   let sumFq = 0;
@@ -230,27 +248,24 @@ export function buildWholesaleInvoiceHtml(payload: InvoicePayload): string {
         .trim()
         .slice(0, 8)
         .toUpperCase();
-      const packText = item.packing || (item.unitsPerBox ? `${item.unitsPerBox}U` : '');
-      const expText = item.expiryDate || item.exp || '';
-      const batchText = item.batchNumber || item.batchNo || item.batch || '';
+      const packText = item.packing || (item.unitsPerBox ? `${item.unitsPerBox}U` : '-');
+      const lineTotal = Math.round((lineTaxable + lineGst) * 100) / 100;
 
       return `
         <tr>
           <td class="num">${idx + 1}</td>
           <td class="center">${escapeHtml(item.hsnCode || '30049099')}</td>
-          <td class="prod-name">${escapeHtml(item.productName || item.name || '')}</td>
+          <td class="prod-name">
+            <div>${escapeHtml(item.productName || item.name || '')}</div>
+            ${item.batchNumber || item.batchNo || item.batch || item.expiryDate || item.exp ? `<div class="prod-sub">${escapeHtml([item.batchNumber || item.batchNo || item.batch ? `B:${item.batchNumber || item.batchNo || item.batch}` : '', item.expiryDate || item.exp ? `E:${item.expiryDate || item.exp}` : ''].filter(Boolean).join(' '))}</div>` : ''}
+          </td>
           <td>${escapeHtml(packText)}</td>
-          <td>${escapeHtml(mfgShort)}</td>
-          <td class="num">${qty.toFixed(1)}</td>
-          <td class="num">${fq.toFixed(1)}</td>
-          <td class="num">${mrp > 0 ? mrp.toFixed(2) : '-'}</td>
-          <td>${escapeHtml(batchText)}</td>
-          <td class="center">${escapeHtml(expText)}</td>
-          <td class="num">${rate.toFixed(2)}</td>
-          <td class="num">${disc.toFixed(1)}</td>
-          <td class="num">${lineTaxable.toFixed(2)}</td>
-          <td class="num">${slabKey}</td>
-          <td class="num">${lineTaxable.toFixed(2)}</td>
+          <td>${escapeHtml(mfgShort || '-')}</td>
+          <td class="num">${qty}</td>
+          <td class="num">${fq > 0 ? fq : '-'}</td>
+          <td class="num">${mrp > 0 ? formatINR(mrp) : '-'}</td>
+          <td class="num">${formatINR(rate)}</td>
+          <td class="num strong">${formatINR(lineTotal)}</td>
         </tr>
       `;
     })
@@ -271,11 +286,11 @@ export function buildWholesaleInvoiceHtml(payload: InvoicePayload): string {
             const halfRate = rate / 2;
             return `
               <tr>
-                <td class="num">${vals.taxable.toFixed(2)}</td>
+                <td class="num">${formatINR(vals.taxable)}</td>
                 <td class="num">${halfRate}</td>
                 <td class="num">${halfRate}</td>
-                <td class="num">${vals.sgst.toFixed(2)}</td>
-                <td class="num">${vals.cgst.toFixed(2)}</td>
+                <td class="num">${formatINR(vals.sgst)}</td>
+                <td class="num">${formatINR(vals.cgst)}</td>
                 <td class="num">0.00</td>
                 <td class="num">0.00</td>
               </tr>
@@ -284,11 +299,11 @@ export function buildWholesaleInvoiceHtml(payload: InvoicePayload): string {
           .join('')
       : `
         <tr>
-          <td class="num">${computedTaxable.toFixed(2)}</td>
+          <td class="num">${formatINR(computedTaxable)}</td>
           <td class="num">2.5</td>
           <td class="num">2.5</td>
-          <td class="num">${sgst.toFixed(2)}</td>
-          <td class="num">${cgst.toFixed(2)}</td>
+          <td class="num">${formatINR(sgst)}</td>
+          <td class="num">${formatINR(cgst)}</td>
           <td class="num">0.00</td>
           <td class="num">0.00</td>
         </tr>
@@ -313,330 +328,365 @@ export function buildWholesaleInvoiceHtml(payload: InvoicePayload): string {
     : `https://wa.me/?text=${encodeURIComponent(waLines.join('\n'))}`;
 
   const resolvedBillType = billType || (String(paymentStatus).toLowerCase().includes('paid') ? 'Paid' : 'Credit');
-
   const fullAddress = [deliveryAddress, city, pincode].filter(Boolean).join(', ') || address;
+  const isDispatched = ['Dispatched', 'Delivered'].includes(String(orderStatus || ''));
+  const hasRealDispatch = isDispatched && Boolean(dispatchMode || transportName || lrOrTrackingNo);
 
   return `<!DOCTYPE html>
 <html lang="${escapeHtml(language)}">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>NIYANSH PHARMA - GST Tax Invoice ${escapeHtml(safeOrderNo)}</title>
+  <title>NIYANSH PHARMA - Tax Invoice ${escapeHtml(safeOrderNo)}</title>
   <style>
     * { box-sizing: border-box; }
     body {
-      font-family: "Times New Roman", Times, Georgia, serif;
+      font-family: 'Plus Jakarta Sans', 'Segoe UI', Arial, sans-serif;
       margin: 0;
-      padding: 14px;
-      color: #000000;
-      background: #f1f5f9;
-      font-size: 11px;
-      line-height: 1.28;
+      padding: 8px;
+      color: #0F172A;
+      background: #FFFFFF;
+      font-size: 10px;
+      line-height: 1.35;
+      font-variant-numeric: tabular-nums;
+      position: relative;
     }
-    .toolbar {
-      max-width: 980px;
-      margin: 0 auto 10px auto;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 8px;
-      flex-wrap: wrap;
-      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    .watermark {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 300px;
+      opacity: 0.06;
+      z-index: 0;
+      pointer-events: none;
     }
-    .toolbar-actions {
-      display: flex;
-      gap: 8px;
-      flex-wrap: wrap;
-    }
-    .btn {
-      border: none;
-      padding: 9px 15px;
-      border-radius: 7px;
-      font-weight: 700;
-      font-size: 13px;
-      cursor: pointer;
-      text-decoration: none;
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-    }
-    .btn-print { background: #0c3d6c; color: #ffffff; }
-    .btn-wa { background: #16a34a; color: #ffffff; }
-    .btn-close { background: #e2e8f0; color: #1e293b; }
     .sheet {
-      max-width: 980px;
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      max-width: 960px;
       margin: 0 auto;
-      background: #ffffff;
-      border: 1.5px solid #000000;
-      padding: 0;
+      background: transparent;
+      border: 1px solid #CBD5E1;
+      border-radius: 6px;
+      overflow: hidden;
     }
-    .header-grid {
-      display: grid;
-      grid-template-columns: 1.28fr 0.72fr 1.28fr;
-      border-bottom: 1.5px solid #000000;
-    }
-    .header-left, .header-center, .header-right {
-      padding: 6px 8px;
-    }
-    .header-center {
-      border-left: 1px solid #000000;
-      border-right: 1px solid #000000;
-      text-align: center;
+    .corp-header {
       display: flex;
-      flex-direction: column;
       justify-content: space-between;
-      align-items: center;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 10px 12px;
+      border-bottom: 2px solid #07223B;
+      background: rgba(248, 250, 252, 0.9);
+    }
+    .corp-brand {
+      display: flex;
+      gap: 8px;
+      align-items: flex-start;
+      flex: 1.3;
+      min-width: 0;
+    }
+    .corp-logo {
+      width: 40px;
+      height: 40px;
+      object-fit: contain;
+      border-radius: 6px;
+      border: 1px solid #E2E8F0;
+      background: #FFFFFF;
+      padding: 3px;
+      flex-shrink: 0;
     }
     .company-name {
-      font-size: 13px;
-      font-weight: 700;
+      font-size: 13.5px;
+      font-weight: 800;
+      color: #07223B;
       letter-spacing: 0.2px;
       margin-bottom: 2px;
     }
     .addr-line {
-      font-size: 10.5px;
+      font-size: 8.5px;
+      color: #475569;
       margin-bottom: 2px;
+      overflow-wrap: break-word;
     }
     .meta-row {
-      font-size: 10.5px;
+      font-size: 8.8px;
+      color: #334155;
       margin-bottom: 1px;
+      overflow-wrap: break-word;
     }
-    .inv-title-row {
-      width: 100%;
-      display: flex;
-      justify-content: space-between;
-      font-size: 11.5px;
-      font-weight: 700;
+    .inv-badge-col {
+      text-align: right;
+      flex: 0.7;
+      min-width: 135px;
     }
-    .bill-row {
-      width: 100%;
-      display: flex;
-      justify-content: space-between;
+    .tax-badge {
+      display: inline-block;
+      background: #07223B;
+      color: #FFFFFF;
       font-size: 10.5px;
-      font-weight: 700;
-      margin-top: 2px;
+      font-weight: 800;
+      letter-spacing: 0.6px;
+      padding: 4px 9px;
+      border-radius: 4px;
+      margin-bottom: 5px;
     }
-    .logo-box {
-      margin: 6px 0 2px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
+    .inv-meta-line {
+      font-size: 9px;
+      color: #334155;
+      margin-bottom: 1.5px;
     }
-    .logo-box img {
-      max-height: 54px;
-      max-width: 150px;
-      object-fit: contain;
+    .inv-meta-line strong {
+      color: #07223B;
     }
-    .to-top {
-      display: flex;
-      justify-content: space-between;
-      font-size: 10.5px;
-      margin-bottom: 2px;
+    .party-dispatch-grid {
+      display: grid;
+      grid-template-columns: 1.15fr 0.85fr;
+      border-bottom: 1px solid #CBD5E1;
+    }
+    .grid-box {
+      padding: 8px 10px;
+      min-width: 0;
+    }
+    .grid-box-left {
+      border-right: 1px solid #CBD5E1;
+    }
+    .box-label {
+      font-size: 8.5px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: #07223B;
+      margin-bottom: 3px;
     }
     .party-name {
-      font-size: 12.5px;
-      font-weight: 700;
+      font-size: 11px;
+      font-weight: 800;
+      color: #0F172A;
       margin-bottom: 2px;
       text-transform: uppercase;
+      overflow-wrap: break-word;
     }
     .table-wrap {
       width: 100%;
-      overflow-x: auto;
     }
     table.items-table {
       width: 100%;
+      table-layout: fixed;
       border-collapse: collapse;
-      font-size: 10.5px;
+      font-size: 8.2px;
+      box-sizing: border-box;
     }
     table.items-table th {
-      border-bottom: 1.5px solid #000000;
-      border-right: 1px solid #94a3b8;
-      padding: 4px 4px;
+      background: #F8FAFC;
+      color: #07223B;
+      border-bottom: 1px solid #CBD5E1;
+      border-right: 1px solid #E2E8F0;
+      padding: 5px 3px;
       text-align: left;
-      font-weight: 700;
-      background: #ffffff;
-      white-space: nowrap;
+      font-weight: 800;
+      overflow: hidden;
     }
     table.items-table th:last-child,
     table.items-table td:last-child {
       border-right: none;
     }
     table.items-table td {
-      padding: 2.5px 4px;
-      border-right: 1px solid #cbd5e1;
+      padding: 4px 3px;
+      border-bottom: 1px solid #E2E8F0;
+      border-right: 1px solid #E2E8F0;
       vertical-align: top;
-      white-space: nowrap;
+      color: #1E293B;
+      overflow-wrap: break-word;
+      word-break: break-word;
     }
     table.items-table td.prod-name {
-      white-space: normal;
-      min-width: 155px;
-    }
-    .num { text-align: right !important; }
-    .center { text-align: center !important; }
-    .table-subtotal-bar {
-      display: grid;
-      grid-template-columns: 1.6fr 0.7fr 0.5fr 1fr;
-      border-top: 1.5px solid #000000;
-      border-bottom: 1.5px solid #000000;
-      padding: 3px 8px;
-      font-size: 10.5px;
       font-weight: 600;
+    }
+    .prod-sub {
+      font-size: 7.5px;
+      color: #64748B;
+      font-weight: 400;
+      margin-top: 1px;
+    }
+    .num { text-align: right !important; font-variant-numeric: tabular-nums; }
+    .center { text-align: center !important; }
+    .strong { font-weight: 800; color: #07223B; }
+    .table-subtotal-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      background: #F8FAFC;
+      border-bottom: 1px solid #CBD5E1;
+      padding: 5px 10px;
+      font-size: 8.8px;
+      font-weight: 700;
+      color: #334155;
     }
     .bottom-section {
       display: grid;
-      grid-template-columns: 1.85fr 1fr;
-      border-bottom: 1.5px solid #000000;
+      grid-template-columns: 1.4fr 1fr;
+      border-bottom: 1px solid #CBD5E1;
     }
     .bottom-left {
-      border-right: 1.5px solid #000000;
-      padding: 0;
+      border-right: 1px solid #CBD5E1;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
+      min-width: 0;
     }
     table.gst-table {
       width: 100%;
+      table-layout: fixed;
       border-collapse: collapse;
-      font-size: 10.5px;
-      border-bottom: 1.5px solid #000000;
+      font-size: 8.2px;
+      border-bottom: 1px solid #CBD5E1;
     }
     table.gst-table th, table.gst-table td {
-      border-right: 1px solid #000000;
-      padding: 3px 6px;
+      border-right: 1px solid #E2E8F0;
+      padding: 4px 3px;
       text-align: right;
+      overflow-wrap: break-word;
     }
     table.gst-table th:last-child, table.gst-table td:last-child {
       border-right: none;
     }
     table.gst-table th {
-      background: #e2e8f0;
-      border-bottom: 1px solid #000000;
-      font-weight: 700;
+      background: #F8FAFC;
+      color: #07223B;
+      border-bottom: 1px solid #CBD5E1;
+      font-weight: 800;
     }
-    .words-upi-row {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
+    .words-box {
       padding: 8px 10px;
-      gap: 12px;
-    }
-    .upi-qr img {
-      width: 82px;
-      height: 82px;
-      object-fit: contain;
-      border: 1px solid #cbd5e1;
+      font-weight: 700;
+      font-size: 9.2px;
+      color: #07223B;
     }
     .bottom-right {
       display: flex;
       flex-direction: column;
       justify-content: space-between;
+      min-width: 0;
     }
     .totals-rows {
       padding: 6px 10px;
-      font-size: 11px;
+      font-size: 9.2px;
     }
     .tot-line {
       display: flex;
       justify-content: space-between;
+      gap: 8px;
       padding: 2px 0;
+      color: #334155;
     }
     .grand-box {
-      border-top: 1.5px solid #000000;
-      background: #e2e8f0;
-      padding: 7px 10px;
+      border-top: 1px solid #07223B;
+      background: #07223B;
+      color: #FFFFFF;
+      padding: 8px 10px;
       display: flex;
       justify-content: space-between;
       align-items: center;
-      font-size: 14px;
-      font-weight: 700;
+      font-size: 12px;
+      font-weight: 800;
     }
-    .bank-row {
+    .sign-row {
       display: flex;
       justify-content: space-between;
-      padding: 5px 8px 16px;
-      font-size: 10.5px;
-      font-weight: 700;
+      align-items: flex-end;
+      padding: 8px 12px 10px;
+      font-size: 8.8px;
+      font-weight: 600;
+      color: #475569;
+      border-bottom: 1px solid #CBD5E1;
     }
     .footer-bar {
       display: flex;
       justify-content: space-between;
-      padding: 4px 8px 6px;
-      font-size: 10px;
+      padding: 5px 12px;
+      font-size: 8.5px;
       font-weight: 600;
+      color: #64748B;
+      background: #F8FAFC;
       flex-wrap: wrap;
-      gap: 8px;
-    }
-    @media (max-width: 720px) {
-      body { padding: 6px; }
-      .header-grid, .bottom-section { grid-template-columns: 1fr; }
-      .header-center { border-left: none; border-right: none; border-top: 1px solid #000000; border-bottom: 1px solid #000000; }
-      .bottom-left { border-right: none; border-bottom: 1.5px solid #000000; }
+      gap: 6px;
     }
     @media print {
-      @page { size: A4 portrait; margin: 8mm; }
-      body { background: #ffffff; padding: 0; }
-      .toolbar { display: none !important; }
-      .sheet { border: 1.5px solid #000000; }
+      @page { size: A4 portrait; margin: 10mm; }
+      body { background: #FFFFFF; padding: 0; }
+      .sheet { border: 1px solid #CBD5E1; }
     }
   </style>
 </head>
 <body>
-  <div class="toolbar">
-    <span style="font-size:13px;font-weight:700;color:#334155;">NIYANSH PHARMA &bull; GST Tax Invoice (${escapeHtml(safeOrderNo)})</span>
-    <div class="toolbar-actions">
-      <button type="button" class="btn btn-print" onclick="window.print()">Print / Save PDF</button>
-      <a class="btn btn-wa" href="${escapeHtml(waUrl)}" target="_blank" rel="noopener noreferrer">Send on WhatsApp</a>
-      <button type="button" class="btn btn-close" onclick="window.close()">Close</button>
-    </div>
-  </div>
-
+  <img class="watermark" src="${logoSrc}" alt="" />
   <div class="sheet">
-    <div class="header-grid">
-      <div class="header-left">
-        <div class="company-name">NIYANSH PHARMA</div>
-        <div class="addr-line">BLOCK NO.52B, FIRST FLOOR,PANCHAYAT NAGAR-RAM PARK MAIN ROAD,UNI. ROAD , RAJKOT</div>
-        <div class="meta-row"><strong>Ph. : 9909923770, 9909923130</strong></div>
-        <div class="meta-row">D.L.No.:20B, 264618, 21B, 264619</div>
-        <div class="meta-row">GSTIN: 24BVXPP6108F2Z7</div>
-        <div class="meta-row">PAN No.BVXPP6108F</div>
-        <div class="meta-row">FSSAI NO.20726030000567</div>
-      </div>
-
-      <div class="header-center">
-        <div style="width:100%;">
-          <div class="inv-title-row">
-            <span>GST Tax Invoice</span>
-            <span>${escapeHtml(resolvedBillType)}</span>
-          </div>
-          <div class="bill-row">
-            <span>Bill # ${escapeHtml(safeOrderNo)}</span>
-            <span>${escapeHtml(shortDate)}</span>
-          </div>
-        </div>
-        <div class="logo-box">
-          <img src="${escapeHtml(logoSrc)}" alt="NIYANSH PHARMA" onerror="this.style.display='none'" />
+    <div class="corp-header">
+      <div class="corp-brand">
+        <img class="corp-logo" src="${logoSrc}" alt="NIYANSH PHARMA" />
+        <div>
+          <div class="company-name">NIYANSH PHARMA</div>
+          <div class="addr-line">BLOCK NO.52B, FIRST FLOOR, PANCHAYAT NAGAR - RAM PARK MAIN ROAD, UNI. ROAD, RAJKOT</div>
+          <div class="meta-row"><strong>Ph:</strong> 9909923770, 9909923130 &nbsp;|&nbsp; <strong>DL:</strong> 20B-264618, 21B-264619</div>
+          <div class="meta-row"><strong>GSTIN:</strong> 24BVXPP6108F2Z7 &nbsp;|&nbsp; <strong>PAN:</strong> BVXPP6108F &nbsp;|&nbsp; <strong>FSSAI:</strong> 20726030000567</div>
         </div>
       </div>
 
-      <div class="header-right">
-        <div class="to-top">
-          <span>To,</span>
-          <strong>Original / Duplicate</strong>
-        </div>
+      <div class="inv-badge-col">
+        <div class="tax-badge">TAX INVOICE</div>
+        <div class="inv-meta-line">Invoice No: <strong>${escapeHtml(safeOrderNo)}</strong></div>
+        <div class="inv-meta-line">Date: <strong>${escapeHtml(shortDate)}</strong></div>
+        <div class="inv-meta-line">Payment Terms: <strong>${escapeHtml(resolvedBillType)}</strong></div>
+        <div class="inv-meta-line" style="color:#64748B;">Original for Recipient</div>
+      </div>
+    </div>
+
+    <div class="party-dispatch-grid">
+      <div class="grid-box grid-box-left">
+        <div class="box-label">Billed &amp; Shipped To</div>
         <div class="party-name">${escapeHtml(shopName)}</div>
         ${fullAddress ? `<div class="addr-line">${escapeHtml(fullAddress)}</div>` : ''}
-        <div class="meta-row">Ph: ${escapeHtml(retailerMobile)}${gstin ? ` &nbsp;&nbsp; GSTIN: ${escapeHtml(gstin)}` : ' &nbsp;&nbsp; GSTIN:'}</div>
-        ${retailerEmail ? `<div class="meta-row">Email: ${escapeHtml(retailerEmail)}</div>` : ''}
-        <div class="meta-row">D.L.NO: ${escapeHtml(drugLicense || drugLicense1 || '')}</div>
-        <div class="meta-row">PAN.. ${escapeHtml(pan || '')} &nbsp;&nbsp;&nbsp;&nbsp; State Code: ${escapeHtml(stateCode || '')}</div>
+        <div class="meta-row"><strong>Ph:</strong> ${escapeHtml(retailerMobile)} &nbsp;|&nbsp; <strong>GSTIN:</strong> ${escapeHtml(gstin || 'Unregistered')}</div>
+        <div class="meta-row"><strong>DL No:</strong> ${escapeHtml(drugLicense || drugLicense1 || 'N/A')}${drugLicense2 ? `, ${escapeHtml(drugLicense2)}` : ''} &nbsp;|&nbsp; <strong>PAN:</strong> ${escapeHtml(pan || 'N/A')}</div>
+        ${retailerEmail ? `<div class="meta-row"><strong>Email:</strong> ${escapeHtml(retailerEmail)}</div>` : ''}
+      </div>
+
+      <div class="grid-box">
+        <div class="box-label">Dispatch &amp; Transport</div>
+        ${hasRealDispatch ? `
+          ${dispatchMode ? `<div class="meta-row"><strong>Mode:</strong> ${escapeHtml(dispatchMode)}</div>` : ''}
+          ${transportName ? `<div class="meta-row"><strong>Transport / Courier:</strong> ${escapeHtml(transportName)}</div>` : ''}
+          ${lrOrTrackingNo ? `<div class="meta-row"><strong>LR / Bilty / Tracking:</strong> ${escapeHtml(lrOrTrackingNo)}</div>` : ''}
+          ${dispatchDate ? `<div class="meta-row"><strong>Dispatch Date:</strong> ${escapeHtml(dispatchDate)}</div>` : ''}
+        ` : `
+          <div class="meta-row"><strong>Dispatch Status:</strong> Pending Dispatch</div>
+        `}
+        ${stateCode ? `<div class="meta-row"><strong>State Code:</strong> ${escapeHtml(stateCode)}</div>` : ''}
       </div>
     </div>
 
     <div class="table-wrap">
       <table class="items-table">
+        <colgroup>
+          <col style="width: 4%;" />
+          <col style="width: 9%;" />
+          <col style="width: 24%;" />
+          <col style="width: 8%;" />
+          <col style="width: 9%;" />
+          <col style="width: 5%;" />
+          <col style="width: 5%;" />
+          <col style="width: 11%;" />
+          <col style="width: 11%;" />
+          <col style="width: 14%;" />
+        </colgroup>
         <thead>
           <tr>
-            <th class="num">Sr.</th>
+            <th class="num">Sr</th>
             <th class="center">HSN</th>
             <th>Product</th>
             <th>Pack</th>
@@ -644,12 +694,7 @@ export function buildWholesaleInvoiceHtml(payload: InvoicePayload): string {
             <th class="num">Qty</th>
             <th class="num">FQ</th>
             <th class="num">MRP</th>
-            <th>Batch</th>
-            <th class="center">Exp.</th>
-            <th class="num">Rate</th>
-            <th class="num">Disc</th>
-            <th class="num">Taxable</th>
-            <th class="num">GST%</th>
+            <th class="num">PTR</th>
             <th class="num">Amount</th>
           </tr>
         </thead>
@@ -660,10 +705,9 @@ export function buildWholesaleInvoiceHtml(payload: InvoicePayload): string {
     </div>
 
     <div class="table-subtotal-bar">
-      <span>${escapeHtml(fullDateTime)}</span>
-      <span class="num">${Math.round(sumQty)} &nbsp;&nbsp; ${sumFq.toFixed(2)}</span>
-      <span></span>
-      <span class="num">${computedTaxable.toFixed(2)}</span>
+      <span>Generated: ${escapeHtml(fullDateTime)}</span>
+      <span>Qty: ${Math.round(sumQty)}${sumFq > 0 ? ` (+${Math.round(sumFq)} Free)` : ''}</span>
+      <span>Taxable: ₹${formatINR(computedTaxable)}</span>
     </div>
 
     <div class="bottom-section">
@@ -685,46 +729,37 @@ export function buildWholesaleInvoiceHtml(payload: InvoicePayload): string {
           </tbody>
         </table>
 
-        <div class="words-upi-row">
-          <div>
-            <div style="font-weight:700;margin-bottom:8px;">
-              Rupees: ${escapeHtml(numberToIndianWords(roundedGrand))}
-            </div>
-            <div style="font-weight:700;font-size:11px;">
-              UPI ID: &nbsp;&nbsp; 9909923130@kotak
-            </div>
-          </div>
-          <div class="upi-qr">
-            <img id="np-upi-qr" src="${escapeHtml(qrSrc)}" alt="UPI QR 9909923130@kotak" onerror="this.style.display='none'" />
-          </div>
+        <div class="words-box">
+          Amount in Words: Rupees ${escapeHtml(numberToIndianWords(roundedGrand))}
         </div>
       </div>
 
       <div class="bottom-right">
         <div class="totals-rows">
-          <div class="tot-line"><span>SGST</span><span>${sgst.toFixed(2)}</span></div>
-          <div class="tot-line"><span>CGST</span><span>${cgst.toFixed(2)}</span></div>
-          <div class="tot-line"><span>Rounding Off</span><span>${roundingOff.toFixed(2)}</span></div>
-          ${typeof outstanding === 'number' && Number.isFinite(outstanding) ? `<div class="tot-line"><span><strong>Outstanding:</strong></span><span><strong>${outstanding.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong></span></div>` : ''}
+          <div class="tot-line"><span>Taxable Amount</span><span>₹${formatINR(computedTaxable)}</span></div>
+          <div class="tot-line"><span>SGST</span><span>₹${formatINR(sgst)}</span></div>
+          <div class="tot-line"><span>CGST</span><span>₹${formatINR(cgst)}</span></div>
+          <div class="tot-line"><span>Rounding Off</span><span>₹${formatINR(roundingOff)}</span></div>
+          ${typeof outstanding === 'number' && Number.isFinite(outstanding) ? `<div class="tot-line"><span><strong>Outstanding</strong></span><span><strong>₹${formatINR(outstanding)}</strong></span></div>` : ''}
         </div>
         <div class="grand-box">
-          <span>Grand Total &nbsp;&nbsp; ₹</span>
-          <span>${roundedGrand.toFixed(2)}</span>
+          <span>Grand Total</span>
+          <span>₹${formatINR(roundedGrand)}</span>
         </div>
       </div>
     </div>
 
-    <div class="bank-row">
-      <span>KOTAK BANK &nbsp;&nbsp; AC no.99099 23130 &nbsp; IFSC CODE : KKBK0002805</span>
-      <span>For, NIYANSH PHARMA</span>
+    <div class="sign-row">
+      <div>Subject to RAJKOT Jurisdiction &bull; E &amp; O.E.</div>
+      <div style="text-align:right;">
+        <div style="color:#07223B;font-weight:800;">For, NIYANSH PHARMA</div>
+        <div style="margin-top:12px;">Authorized Signatory</div>
+      </div>
     </div>
 
     <div class="footer-bar">
-      <span>Subject to RAJKOT Jurisdiction</span>
-      <span>E &amp; O.E.</span>
-      <span>18% Interest P.a. Will be Charges after due date</span>
+      <span>18% Interest P.A. will be charged after due date</span>
       <span>Page 1 of 1</span>
-      <span>Authorized Signatory</span>
     </div>
   </div>
 </body>

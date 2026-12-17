@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -21,7 +21,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Surface } from 'react-native-paper';
 import {
@@ -55,6 +55,7 @@ import { useAuth } from '../src/context/AuthContext';
 import { useCartStore } from '../src/store/useCartStore';
 import { computeCartSummary } from '../src/shared/cartPricing';
 import { formatCurrency } from '../src/shared/formatters';
+import { computeCreditStatus } from '../src/utils/creditStatus';
 import { AnimatedButton } from '../src/components/AnimatedPrimitives';
 import {
   CheckoutPaymentReceipt,
@@ -123,7 +124,7 @@ export default function CheckoutScreen() {
   const router = useRouter();
   const { colors, isDark } = useTheme();
   const { language, t } = useLanguage();
-  const { user } = useAuth();
+  const { user, refreshUserProfile } = useAuth();
 
   const items = useCartStore((s) => s.items);
   const updateQuantity = useCartStore((s) => s.updateQuantity);
@@ -280,15 +281,43 @@ export default function CheckoutScreen() {
     };
   }, [retailerMobile, shopName, user]);
 
+  useFocusEffect(
+    useCallback(() => {
+      if (user?._id) {
+        void refreshUserProfile();
+      }
+    }, [user?._id, refreshUserProfile])
+  );
+
   // Freight charge removed per Swiggy/Zomato checkout spec (deliveryCharge = 0)
   const deliveryCharge = 0;
   const finalOrderTotal = Math.round(summary.grandTotal * 100) / 100;
 
-  const creditLimit = ledgerInfo?.creditLimit ?? 100000;
-  const outstandingBalance = ledgerInfo?.outstandingBalance ?? 0;
-  const availableCredit = Math.max(0, creditLimit - outstandingBalance);
-  const exceedsCredit = ledgerInfo !== null && finalOrderTotal > availableCredit;
-  const isBillingHold = ledgerInfo?.isBillingHold === true;
+  const checkoutCredit = useMemo(
+    () => computeCreditStatus(user, ledgerInfo),
+    [user, ledgerInfo]
+  );
+  const creditLimit = checkoutCredit.creditLimit;
+  const availableCredit = checkoutCredit.availableCredit;
+  const exceedsCredit = creditLimit > 0 && finalOrderTotal > availableCredit;
+  const isBillingHold = checkoutCredit.mode === 'HOLD_OR_OVERDUE';
+  const isPrepaidOnly = checkoutCredit.mode === 'PREPAID' || checkoutCredit.mode === 'PREPAID_WITH_DUES';
+  const creditDisabledReason = isPrepaidOnly
+    ? 'Prepaid Only — Pay via UPI / COD'
+    : isBillingHold
+      ? `Overdue Hold: Clear ${formatCurrency(checkoutCredit.overdueAmount || checkoutCredit.outstanding, language)}`
+      : checkoutCredit.mode === 'LIMIT_REACHED'
+        ? 'Credit Limit Reached (100% Used)'
+        : exceedsCredit
+          ? `Order exceeds available credit (${formatCurrency(availableCredit, language)})`
+          : '';
+  const canSelectCredit = checkoutCredit.mode === 'ACTIVE' && !exceedsCredit;
+
+  useEffect(() => {
+    if (!canSelectCredit && paymentOption === 'credit') {
+      setPaymentOption('online');
+    }
+  }, [canSelectCredit, paymentOption]);
 
   const persistCheckoutDraft = async () => {
     try {
@@ -423,10 +452,10 @@ export default function CheckoutScreen() {
       );
       return false;
     }
-    if (paymentOption === 'credit' && isBillingHold) {
+    if (paymentOption === 'credit' && !canSelectCredit) {
       focusSectionError(
         'payment',
-        `Billing Hold Active: ${ledgerInfo?.holdReason || 'Clear overdue balance or choose Pay via UPI/NEFT.'}`
+        creditDisabledReason || 'Credit line is not available. Please pay via UPI / NEFT.'
       );
       return false;
     }
@@ -1056,8 +1085,8 @@ export default function CheckoutScreen() {
                   style={[
                     styles.creditPill,
                     {
-                      backgroundColor: isBillingHold || exceedsCredit ? colors.dangerBg : colors.successBg,
-                      borderColor: isBillingHold || exceedsCredit ? colors.danger : colors.success,
+                      backgroundColor: !canSelectCredit ? colors.dangerBg : colors.successBg,
+                      borderColor: !canSelectCredit ? colors.danger : colors.success,
                     },
                   ]}
                 >
@@ -1065,10 +1094,14 @@ export default function CheckoutScreen() {
                     allowFontScaling={false}
                     style={[
                       styles.creditPillText,
-                      { color: isBillingHold || exceedsCredit ? colors.danger : colors.success },
+                      { color: !canSelectCredit ? colors.danger : colors.success },
                     ]}
                   >
-                    Available Credit: {formatCurrency(availableCredit, language)}
+                    {isPrepaidOnly
+                      ? 'Prepaid Only'
+                      : isBillingHold
+                        ? 'Billing Hold'
+                        : `Available Credit: ${formatCurrency(availableCredit, language)}`}
                   </Text>
                 </View>
               )}
@@ -1076,8 +1109,10 @@ export default function CheckoutScreen() {
 
             {/* Option 1: 21-Day Credit Line */}
             <TouchableOpacity
-              activeOpacity={0.85}
+              activeOpacity={canSelectCredit ? 0.85 : 1}
+              disabled={!canSelectCredit}
               onPress={() => {
+                if (!canSelectCredit) return;
                 triggerSelectionHaptic();
                 setPaymentOption('credit');
                 if (errorSection === 'payment') {
@@ -1088,34 +1123,30 @@ export default function CheckoutScreen() {
               style={[
                 styles.payCard,
                 {
-                  backgroundColor: paymentOption === 'credit' ? colors.badgeTealBg : colors.surfaceAlt,
-                  borderColor: paymentOption === 'credit' ? colors.teal : colors.border,
-                  borderWidth: paymentOption === 'credit' ? 1.8 : 1,
+                  backgroundColor: paymentOption === 'credit' && canSelectCredit ? colors.badgeTealBg : colors.surfaceAlt,
+                  borderColor: paymentOption === 'credit' && canSelectCredit ? colors.teal : colors.border,
+                  borderWidth: paymentOption === 'credit' && canSelectCredit ? 1.8 : 1,
+                  opacity: canSelectCredit ? 1 : 0.72,
                 },
               ]}
             >
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                <Building2 color={colors.teal} size={15} />
+                <Building2 color={canSelectCredit ? colors.teal : colors.textMuted} size={15} />
                 <Text allowFontScaling={false} style={[styles.optTitle, { color: colors.text }]}>
-                  21-Day Wholesale Credit Line (Ledger)
+                  {checkoutCredit.creditDays}-Day Wholesale Credit Line (Ledger)
                 </Text>
               </View>
               <Text style={[styles.optSub, { color: colors.textMuted, marginTop: 3 }]}>
-                Invoice added to your Chemist Ledger with 21-day settlement window.
+                {canSelectCredit
+                  ? `Invoice added to your Chemist Ledger with ${checkoutCredit.creditDays}-day settlement window.`
+                  : creditDisabledReason}
               </Text>
 
-              {isBillingHold ? (
+              {!canSelectCredit ? (
                 <View style={[styles.holdAlert, { backgroundColor: colors.dangerBg, borderColor: colors.danger }]}>
                   <AlertCircle color={colors.danger} size={14} />
                   <Text style={[styles.holdAlertText, { color: colors.danger }]}>
-                    Billing Hold Active: {ledgerInfo?.holdReason || 'Clear overdue/bounced balance or choose Pay via UPI/NEFT.'}
-                  </Text>
-                </View>
-              ) : exceedsCredit ? (
-                <View style={[styles.holdAlert, { backgroundColor: colors.amberBg, borderColor: colors.amber }]}>
-                  <AlertTriangle color={colors.amber} size={14} />
-                  <Text style={[styles.holdAlertText, { color: colors.amber }]}>
-                    Credit Limit Exceeded ({formatCurrency(availableCredit, language)} available). Accounts desk may request partial settlement or pay online now.
+                    {creditDisabledReason}. Please pay via UPI / NEFT below.
                   </Text>
                 </View>
               ) : null}
@@ -1334,7 +1365,7 @@ export default function CheckoutScreen() {
           disabled={submitting}
           style={[
             styles.placeBtn,
-            { backgroundColor: paymentOption === 'online' ? '#16A34A' : '#0F766E' },
+            { backgroundColor: '#07223B' },
           ]}
         >
           {submitting ? (

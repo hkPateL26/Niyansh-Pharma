@@ -48,10 +48,24 @@ export function CreditLimitBar({
         : '#0F766E';
 
   const badgeBg = isCritical
-    ? 'rgba(220, 38, 38, 0.16)'
+    ? isDark
+      ? 'rgba(239, 68, 68, 0.28)'
+      : 'rgba(220, 38, 38, 0.16)'
     : isNear
-      ? 'rgba(180, 83, 9, 0.16)'
+      ? isDark
+        ? 'rgba(245, 158, 11, 0.28)'
+        : 'rgba(180, 83, 9, 0.16)'
       : 'transparent';
+
+  const badgeTextColor = isCritical
+    ? isDark
+      ? '#FEE2E2'
+      : '#DC2626'
+    : isNear
+      ? isDark
+        ? '#FEF3C7'
+        : '#B45309'
+      : barColor;
 
   const progressWidth = useSharedValue(0);
   const pulseOpacity = useSharedValue(1);
@@ -99,8 +113,8 @@ export function CreditLimitBar({
               warningPulseStyle,
             ]}
           >
-            <AlertTriangle color={barColor} size={11} />
-            <Text allowFontScaling={false} style={[styles.warnText, { color: barColor }]}>
+            <AlertTriangle color={badgeTextColor} size={11} />
+            <Text allowFontScaling={false} style={[styles.warnText, { color: badgeTextColor }]}>
               {isCritical ? 'Credit Limit Almost Exhausted' : 'Near Credit Limit'}
             </Text>
           </Animated.View>

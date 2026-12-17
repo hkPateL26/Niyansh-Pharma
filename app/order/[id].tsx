@@ -1,13 +1,16 @@
-import React, { useEffect, useState, useMemo } from 'react';
+import React, { useCallback, useEffect, useState, useMemo } from 'react';
 import {
   View,
   Text,
   StyleSheet,
   ScrollView,
+  RefreshControl,
   TouchableOpacity,
   ActivityIndicator,
   Alert,
   Platform,
+  Linking,
+  Modal,
 } from 'react-native';
 import Animated, {
   Easing,
@@ -20,7 +23,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
@@ -49,6 +52,7 @@ import {
   Copy as CopyIcon,
   ExternalLink,
   Download,
+  X,
 } from 'lucide-react-native';
 import { apiClient } from '../../src/api/client';
 import { useTheme } from '../../src/context/ThemeContext';
@@ -181,6 +185,50 @@ function PulsingStageHalo({ color }: { color: string }) {
   return <Animated.View style={[styles.pulseHalo, { backgroundColor: color }, animStyle]} />;
 }
 
+function AnimatedTimelineConnector({ active, activeColor, trackColor }: { active: boolean; activeColor: string; trackColor: string }) {
+  const fill = useSharedValue(active ? 1 : 0);
+
+  useEffect(() => {
+    fill.value = withTiming(active ? 1 : 0, { duration: 600, easing: Easing.out(Easing.cubic) });
+  }, [active, fill]);
+
+  const fillStyle = useAnimatedStyle(() => ({
+    height: `${fill.value * 100}%`,
+  }));
+
+  return (
+    <View style={[styles.stageLine, { backgroundColor: trackColor, overflow: 'hidden' }]}>
+      <Animated.View style={[{ width: '100%', backgroundColor: activeColor }, fillStyle]} />
+    </View>
+  );
+}
+
+function LiveTransitBadge() {
+  const pulse = useSharedValue(0.45);
+
+  useEffect(() => {
+    pulse.value = withRepeat(
+      withSequence(
+        withTiming(1, { duration: 750, easing: Easing.inOut(Easing.ease) }),
+        withTiming(0.45, { duration: 750, easing: Easing.inOut(Easing.ease) })
+      ),
+      -1,
+      false
+    );
+  }, [pulse]);
+
+  const dotStyle = useAnimatedStyle(() => ({ opacity: pulse.value }));
+
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: '#DCFCE7', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999 }}>
+      <Animated.View style={[{ width: 7, height: 7, borderRadius: 4, backgroundColor: '#16A34A' }, dotStyle]} />
+      <Text allowFontScaling={false} style={{ color: '#15803D', fontFamily: FONT_BOLD, fontSize: 10 }}>
+        Live in Transit
+      </Text>
+    </View>
+  );
+}
+
 function ModeBadge({ mode }: { mode: string }) {
   const configs: Record<string, { label: string; icon: any; bg: string; fg: string }> = {
     transport: { label: 'Transport', icon: Truck, bg: '#1E3A5F', fg: '#38BDF8' },
@@ -251,7 +299,7 @@ export default function OrderDetailScreen() {
   const [invoiceHtml, setInvoiceHtml] = useState('');
   const [invoiceCsv, setInvoiceCsv] = useState('');
 
-  const { data: order, isLoading, isError, refetch } = useQuery({
+  const { data: order, isLoading, isError, isRefetching, refetch } = useQuery({
     queryKey: ['order-detail', id],
     queryFn: async () => {
       const res = await apiClient.get(`/orders/${encodeURIComponent(String(id))}`);
@@ -259,6 +307,14 @@ export default function OrderDetailScreen() {
     },
     enabled: Boolean(id),
   });
+
+  useFocusEffect(
+    useCallback(() => {
+      if (id) {
+        void refetch();
+      }
+    }, [id, refetch])
+  );
 
   useEffect(() => {
     if (!snackMsg) return;
@@ -282,15 +338,26 @@ export default function OrderDetailScreen() {
 
   const handleCall = (phone: string) => {
     triggerLightHaptic();
-    const url = `tel:${phone.replace(/\D/g, '')}`;
-    if (Platform.OS === 'ios') {
-      window.open(url, '_system');
-    } else {
-      window.open(url);
-    }
+    const cleaned = phone.replace(/\D/g, '');
+    if (!cleaned) return;
+    Linking.openURL(`tel:${cleaned}`).catch(() =>
+      Alert.alert('Call Failed', 'Could not open phone dialer.')
+    );
   };
 
   const buildInvoiceHtml = (ord: OrderRecord): string => {
+    const dd = ord.dispatchDetails;
+    const isDisp = ['Dispatched', 'Delivered'].includes(ord.orderStatus);
+    const hasRealDispatch = Boolean(
+      dd?.mode || dd?.transportName || dd?.courierName || dd?.personName || dd?.biltyNo || dd?.courierTrackingId || ord.courierName || ord.lrNumber || ord.trackingId
+    );
+    const dMode = isDisp && hasRealDispatch
+      ? (dd?.mode === 'transport' ? 'Transport' : dd?.mode === 'courier' ? 'Courier' : dd?.mode === 'in_person' ? 'In-Person' : ord.deliveryMethod || '')
+      : '';
+    const tName = isDisp && hasRealDispatch ? (dd?.transportName || dd?.courierName || dd?.personName || ord.courierName || '') : '';
+    const lrNo = isDisp && hasRealDispatch ? (dd?.biltyNo || dd?.courierTrackingId || ord.lrNumber || ord.trackingId || '') : '';
+    const rawDispDate = isDisp && hasRealDispatch ? (dd?.dispatchDate || dd?.dispatchedAt || '') : '';
+    const dDate = rawDispDate ? formatDateTime(rawDispDate) : '';
     const payload = {
       invoiceNumber: ord.orderNumber,
       orderNumber: ord.orderNumber,
@@ -309,6 +376,12 @@ export default function OrderDetailScreen() {
       grandTotal: getOrderGrandTotal(ord),
       deliveryCharge: ord.deliveryCharge || 0,
       paymentStatus: ord.paymentStatus || 'Pending',
+      billType: ord.paymentMethod || 'Credit',
+      orderStatus: ord.orderStatus,
+      dispatchMode: dMode,
+      transportName: tName,
+      lrOrTrackingNo: lrNo,
+      dispatchDate: dDate,
       language,
     };
     return buildWholesaleInvoiceHtml(payload);
@@ -445,7 +518,9 @@ export default function OrderDetailScreen() {
       } else if (action === 'csv') {
         await Sharing.shareAsync(csvUri, { mimeType: 'text/csv', dialogTitle: `Invoice CSV ${order.orderNumber}` });
       } else if (action === 'whatsapp') {
-        window.open(waUrl, '_system');
+        await Linking.openURL(waUrl).catch(() =>
+          Alert.alert('WhatsApp', 'Could not open WhatsApp.')
+        );
       }
     } catch {
       Alert.alert('Share Error', 'Could not share invoice.');
@@ -565,7 +640,13 @@ export default function OrderDetailScreen() {
         </View>
       </View>
 
-      <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        contentContainerStyle={styles.body}
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl refreshing={isRefetching} onRefresh={() => { void refetch(); }} tintColor={colors.teal} />
+        }
+      >
         {/* Animated Live Dispatch Timeline */}
         <Surface elevation={1} style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -609,11 +690,10 @@ export default function OrderDetailScreen() {
                         </View>
                       </View>
                       {idx < ORDER_STAGES.length - 1 ? (
-                        <View
-                          style={[
-                            styles.stageLine,
-                            { backgroundColor: idx < stageIdx ? colors.teal : colors.border },
-                          ]}
+                        <AnimatedTimelineConnector
+                          active={idx < stageIdx}
+                          activeColor={colors.teal}
+                          trackColor={colors.border}
                         />
                       ) : null}
                     </View>
@@ -643,11 +723,14 @@ export default function OrderDetailScreen() {
 
         {/* Logistics & Transport Card - Show for Dispatched AND Delivered, and for Booked/Confirmed show awaiting note */}
         <Surface elevation={1} style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            <Truck color={colors.teal} size={17} />
-            <Text allowFontScaling={false} style={[styles.cardTitle, { color: colors.text }]}>
-              {t('mobile.order.dispatchTracking', 'Dispatch & Tracking Details')}
-            </Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <Truck color={colors.teal} size={17} />
+              <Text allowFontScaling={false} style={[styles.cardTitle, { color: colors.text }]}>
+                {t('mobile.order.dispatchTracking', 'Dispatch & Tracking Details')}
+              </Text>
+            </View>
+            {order.orderStatus === 'Dispatched' ? <LiveTransitBadge /> : null}
           </View>
 
           {isDispatchedOrDelivered && mode ? (
@@ -781,26 +864,31 @@ export default function OrderDetailScreen() {
         </Surface>
       </ScrollView>
 
-      {/* Sticky Bottom Action Bar */}
-      <View style={[styles.stickyActionBar, { backgroundColor: colors.surface, borderTopColor: colors.border }]}>
+      {/* Sticky Bottom Action Bar (Single Full-Width Tax Invoice Button) */}
+      <View
+        style={[
+          styles.stickyActionBar,
+          {
+            backgroundColor: '#FFFFFF',
+            borderTopColor: '#E2E8F0',
+            paddingBottom: Math.max(insets.bottom, 12) + 12,
+          },
+        ]}
+      >
         <AnimatedButton
           onPress={openInvoiceModal}
           disabled={pdfLoading}
-          style={[styles.stickyBtnPrimary, { backgroundColor: colors.primaryNavy }]}
+          style={[styles.stickyBtnPrimary, { backgroundColor: '#07223B' }]}
         >
           {pdfLoading ? <ActivityIndicator color="#FFFFFF" size="small" /> : <FileText color="#FFFFFF" size={16} />}
-          <Text allowFontScaling={false} style={styles.stickyBtnText}>
-            View & Export Bill
-          </Text>
-        </AnimatedButton>
-
-        <AnimatedButton
-          onPress={handleReorder}
-          style={[styles.stickyBtnSecondary, { borderColor: colors.teal }]}
-        >
-          <RotateCcw color={colors.teal} size={16} />
-          <Text allowFontScaling={false} style={[styles.stickyBtnTextSecondary, { color: colors.teal }]}>
-            1-Click Reorder
+          <Text
+            allowFontScaling={false}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.8}
+            style={styles.stickyBtnText}
+          >
+            View &amp; Export Tax Invoice
           </Text>
         </AnimatedButton>
       </View>
@@ -823,76 +911,89 @@ export default function OrderDetailScreen() {
         </View>
       ) : null}
 
-      {/* Invoice Modal */}
-      {invoiceModalVisible && invoiceHtml && (
-        <View style={styles.invoiceModalOverlay}>
-          <View style={[styles.invoiceModal, { backgroundColor: colors.card, borderColor: colors.border }]}>
-            {/* Modal Header */}
-            <View style={styles.invoiceModalHeader}>
-              <Text allowFontScaling={false} style={[styles.invoiceModalTitle, { color: colors.text }]}>
-                GST Tax Invoice
-              </Text>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                <TouchableOpacity
-                  onPress={handleDownloadPdf}
-                  disabled={pdfLoading}
-                  style={[styles.invoiceModalActionBtn, { backgroundColor: '#E0F2FE' }]}
-                >
-                  <Download color="#0369A1" size={16} />
-                  <Text allowFontScaling={false} style={{ color: '#0369A1', fontFamily: FONT_BOLD, fontSize: 11 }}>
-                    PDF
-                  </Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  onPress={handleDownloadCsv}
-                  style={[styles.invoiceModalActionBtn, { backgroundColor: '#D1FAE5' }]}
-                >
-                  <FileText color="#059669" size={16} />
-                  <Text allowFontScaling={false} style={{ color: '#059669', fontFamily: FONT_BOLD, fontSize: 11 }}>
-                    CSV
-                  </Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  onPress={handlePrint}
-                  style={[styles.invoiceModalActionBtn, { backgroundColor: '#F1F5F9' }]}
-                >
-                  <ExternalLink color="#475569" size={16} />
-                  <Text allowFontScaling={false} style={{ color: '#475569', fontFamily: FONT_BOLD, fontSize: 11 }}>
-                    Print
-                  </Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  onPress={handleShare}
-                  style={[styles.invoiceModalActionBtn, { backgroundColor: '#ECFDF5' }]}
-                >
-                  <Share2 color="#059669" size={16} />
-                  <Text allowFontScaling={false} style={{ color: '#059669', fontFamily: FONT_BOLD, fontSize: 11 }}>
-                    Share
-                  </Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  onPress={() => setInvoiceModalVisible(false)}
-                  style={styles.invoiceModalCloseBtn}
-                >
-                  <XCircle color={colors.textMuted} size={20} />
-                </TouchableOpacity>
-              </View>
-            </View>
+      {/* Clean Full-Screen Invoice Modal (Single Header + Single Bottom Export Bar) */}
+      <Modal
+        visible={invoiceModalVisible && Boolean(invoiceHtml)}
+        animationType="slide"
+        statusBarTranslucent
+        onRequestClose={() => setInvoiceModalVisible(false)}
+      >
+        <View style={{ flex: 1, backgroundColor: '#FFFFFF' }}>
+          {/* Top Modal Header (Navy #07223B) */}
+          <View style={[styles.invoiceModalHeader, { paddingTop: Math.max(insets.top, 12) + 8 }]}>
+            <Text allowFontScaling={false} numberOfLines={1} style={styles.invoiceModalTitle}>
+              Tax Invoice • #{order.orderNumber}
+            </Text>
+            <TouchableOpacity
+              onPress={() => setInvoiceModalVisible(false)}
+              activeOpacity={0.8}
+              style={styles.invoiceModalCloseBtn}
+            >
+              <X color="#FFFFFF" size={20} />
+            </TouchableOpacity>
+          </View>
 
-            {/* WebView for Invoice HTML */}
-            <WebView
-              originWhitelist={['*']}
-              source={{ html: invoiceHtml }}
-              style={styles.invoiceWebView}
-              scalesPageToFit={true}
-              allowFileAccess={true}
-              mixedContentMode="always"
-              javaScriptEnabled={true}
-              domStorageEnabled={true}
-            />
+          {/* WebView for Printable Invoice HTML */}
+          <WebView
+            originWhitelist={['*']}
+            source={{ html: invoiceHtml }}
+            style={styles.invoiceWebView}
+            scalesPageToFit={true}
+            allowFileAccess={true}
+            mixedContentMode="always"
+            javaScriptEnabled={true}
+            domStorageEnabled={true}
+          />
+
+          {/* Bottom Export Bar (4 Equal-Width Actions) */}
+          <View style={[styles.invoiceExportBar, { paddingBottom: Math.max(insets.bottom, 12) + 8 }]}>
+            <TouchableOpacity
+              onPress={handleDownloadPdf}
+              disabled={pdfLoading}
+              activeOpacity={0.85}
+              style={[styles.invoiceModalActionBtn, { backgroundColor: '#07223B' }]}
+            >
+              <Download color="#FFFFFF" size={16} />
+              <Text allowFontScaling={false} numberOfLines={1} style={[styles.invoiceActionText, { color: '#FFFFFF' }]}>
+                PDF
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              onPress={handleDownloadCsv}
+              activeOpacity={0.85}
+              style={[styles.invoiceModalActionBtn, { backgroundColor: '#F1F5F9', borderWidth: 1, borderColor: '#CBD5E1' }]}
+            >
+              <FileText color="#07223B" size={16} />
+              <Text allowFontScaling={false} numberOfLines={1} style={[styles.invoiceActionText, { color: '#07223B' }]}>
+                CSV
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              onPress={handlePrint}
+              activeOpacity={0.85}
+              style={[styles.invoiceModalActionBtn, { backgroundColor: '#F1F5F9', borderWidth: 1, borderColor: '#CBD5E1' }]}
+            >
+              <ExternalLink color="#07223B" size={16} />
+              <Text allowFontScaling={false} numberOfLines={1} style={[styles.invoiceActionText, { color: '#07223B' }]}>
+                Print
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              onPress={handleShare}
+              activeOpacity={0.85}
+              style={[styles.invoiceModalActionBtn, { backgroundColor: '#F1F5F9', borderWidth: 1, borderColor: '#CBD5E1' }]}
+            >
+              <Share2 color="#07223B" size={16} />
+              <Text allowFontScaling={false} numberOfLines={1} style={[styles.invoiceActionText, { color: '#07223B' }]}>
+                Share
+              </Text>
+            </TouchableOpacity>
           </View>
         </View>
-      )}
+      </Modal>
 
       {snackMsg ? (
         <Animated.View
@@ -1051,11 +1152,10 @@ const styles = StyleSheet.create({
     right: 0,
     bottom: 0,
     paddingHorizontal: 16,
-    paddingBottom: 12,
-    paddingTop: 8,
+    paddingTop: 12,
     flexDirection: 'row',
-    gap: 10,
-    borderTopWidth: StyleSheet.hairlineWidth,
+    gap: 12,
+    borderTopWidth: 1,
     borderTopColor: '#E2E8F0',
     backgroundColor: '#FFFFFF',
     shadowColor: '#000',
@@ -1066,20 +1166,22 @@ const styles = StyleSheet.create({
   },
   stickyBtnPrimary: {
     flex: 1,
+    height: 50,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 7,
-    paddingVertical: 13,
+    paddingHorizontal: 14,
     borderRadius: 14,
   },
   stickyBtnSecondary: {
     flex: 1,
+    height: 50,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 7,
-    paddingVertical: 13,
+    paddingHorizontal: 14,
     borderRadius: 14,
     borderWidth: 1.5,
   },
@@ -1114,45 +1216,56 @@ const styles = StyleSheet.create({
     borderRadius: 8,
   },
   toastBtnText: { color: '#FFFFFF', fontFamily: FONT_BOLD, fontSize: 11.5 },
-  invoiceModalOverlay: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    backgroundColor: 'rgba(0,0,0,0.5)',
-    justifyContent: 'flex-end',
-    zIndex: 1000,
-  },
-  invoiceModal: {
-    flex: 1,
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
-    overflow: 'hidden',
-    maxHeight: '95%',
-  },
   invoiceModalHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 12,
     paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: '#E2E8F0',
+    paddingBottom: 12,
+    backgroundColor: '#07223B',
   },
-  invoiceModalTitle: { fontFamily: FONT_BOLD, fontSize: 16 },
-  invoiceModalActionBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 8,
+  invoiceModalTitle: {
+    flex: 1,
+    color: '#FFFFFF',
+    fontFamily: FONT_BOLD,
+    fontSize: 15.5,
   },
   invoiceModalCloseBtn: {
-    padding: 8,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: 'rgba(255,255,255,0.16)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
+  invoiceExportBar: {
+    flexDirection: 'row',
+    gap: 8,
+    paddingHorizontal: 14,
+    paddingTop: 10,
+    borderTopWidth: 1,
+    borderTopColor: '#E2E8F0',
+    backgroundColor: '#FFFFFF',
+  },
+  invoiceModalActionBtn: {
+    flex: 1,
+    height: 44,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+    borderRadius: 12,
+    paddingHorizontal: 8,
+  },
+  invoiceActionText: {
+    fontFamily: FONT_BOLD,
+    fontSize: 12,
+    includeFontPadding: false,
   },
   invoiceWebView: {
     flex: 1,
+    backgroundColor: '#FFFFFF',
   },
 });

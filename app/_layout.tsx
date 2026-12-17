@@ -33,6 +33,44 @@ const queryClient = new QueryClient({
   },
 });
 
+class GlobalErrorBoundary extends React.Component<
+  { children: React.ReactNode },
+  { hasError: boolean; errorMsg: string }
+> {
+  constructor(props: { children: React.ReactNode }) {
+    super(props);
+    this.state = { hasError: false, errorMsg: '' };
+  }
+
+  static getDerivedStateFromError(error: Error) {
+    return { hasError: true, errorMsg: error?.message || 'Unexpected error' };
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <View style={{ flex: 1, backgroundColor: '#07223B', alignItems: 'center', justifyContent: 'center', padding: 24 }}>
+          <Text allowFontScaling={false} style={{ color: '#FFFFFF', fontFamily: 'PlusJakartaSans_700Bold', fontSize: 18, marginBottom: 8 }}>
+            Something went wrong
+          </Text>
+          <Text allowFontScaling={false} style={{ color: '#94A3B8', fontFamily: 'PlusJakartaSans_400Regular', fontSize: 13, textAlign: 'center', marginBottom: 20 }}>
+            {this.state.errorMsg}
+          </Text>
+          <TouchableOpacity
+            onPress={() => this.setState({ hasError: false, errorMsg: '' })}
+            style={{ backgroundColor: '#07223B', paddingHorizontal: 20, paddingVertical: 12, borderRadius: 12 }}
+          >
+            <Text allowFontScaling={false} style={{ color: '#FFFFFF', fontFamily: 'PlusJakartaSans_700Bold', fontSize: 14 }}>
+              Tap to Reload
+            </Text>
+          </TouchableOpacity>
+        </View>
+      );
+    }
+    return this.props.children;
+  }
+}
+
 function GlobalOfflineBanner() {
   const insets = useSafeAreaInsets();
   const [isOffline, setIsOffline] = useState(false);
@@ -147,10 +185,12 @@ export default function RootLayout() {
           <ThemeProvider>
             <LanguageProvider>
               <AuthProvider>
-                <View style={{ flex: 1 }}>
-                  <RootNavigator />
-                  {!splashDone && <AnimatedSplash onFinish={handleSplashFinish} />}
-                </View>
+                <GlobalErrorBoundary>
+                  <View style={{ flex: 1 }}>
+                    <RootNavigator />
+                    {!splashDone && <AnimatedSplash onFinish={handleSplashFinish} />}
+                  </View>
+                </GlobalErrorBoundary>
               </AuthProvider>
             </LanguageProvider>
           </ThemeProvider>

@@ -13,7 +13,7 @@ import {
 } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as ImagePicker from 'expo-image-picker';
@@ -41,7 +41,7 @@ import {
   Truck,
   Copy,
   Check,
-  Eye,
+  ChevronRight,
 } from 'lucide-react-native';
 import { apiClient } from '../../src/api/client';
 import { useTheme } from '../../src/context/ThemeContext';
@@ -51,6 +51,7 @@ import { useCartStore } from '../../src/store/useCartStore';
 import { formatCurrency, formatDate, formatDateTime } from '../../src/shared/formatters';
 import { AnimatedButton, AnimatedPressCard } from '../../src/components/AnimatedPrimitives';
 import { CreditLimitBar } from '../../src/components/CreditLimitBar';
+import { computeCreditStatus } from '../../src/utils/creditStatus';
 import {
   CheckoutPaymentReceipt,
   PaymentGatewayModal,
@@ -176,7 +177,7 @@ export default function LedgerScreen() {
   const queryClient = useQueryClient();
   const { colors, isDark } = useTheme();
   const { language, t } = useLanguage();
-  const { user, isAuthenticated } = useAuth();
+  const { user, isAuthenticated, refreshUserProfile } = useAuth();
   const addToCart = useCartStore((s) => s.addToCart);
 
   const [segment, setSegment] = useState<SegmentTab>('orders');
@@ -516,9 +517,19 @@ export default function LedgerScreen() {
     );
   }
 
-  const outstanding = ledger?.outstandingBalance || 0;
-  const creditLimit = ledger?.creditLimit || 100000;
-  const availableCredit = Math.max(0, creditLimit - outstanding);
+  const ledgerCredit = computeCreditStatus(user, ledger);
+  const outstanding = ledgerCredit.outstanding;
+  const creditLimit = ledgerCredit.creditLimit;
+  const availableCredit = ledgerCredit.availableCredit;
+
+  useFocusEffect(
+    useCallback(() => {
+      if (isAuthenticated) {
+        void refreshUserProfile();
+        void refetchLedger();
+      }
+    }, [isAuthenticated, refreshUserProfile, refetchLedger])
+  );
 
   // Orders segment stats
   const totalOrders = orders.length;
@@ -564,7 +575,7 @@ export default function LedgerScreen() {
                   triggerSelectionHaptic();
                   setSegment(tab.key);
                 }}
-                style={[styles.segmentBtn, active && { backgroundColor: '#0F766E' }]}
+                style={[styles.segmentBtn, active && { backgroundColor: '#07223B' }]}
               >
                 <Text
                   allowFontScaling={false}
@@ -592,19 +603,35 @@ export default function LedgerScreen() {
         <View style={{ flex: 1 }}>
           {/* 3-Stat Summary Strip */}
           <View style={styles.statsStrip}>
-            <View style={styles.statItem}>
-              <Text allowFontScaling={false} style={styles.statValue}>{totalOrders}</Text>
-              <Text allowFontScaling={false} style={styles.statLabel}>Total Orders</Text>
+            <View style={[styles.statItem, { flex: 0.8 }]}>
+              <Text allowFontScaling={false} style={styles.statValue} numberOfLines={1}>
+                {totalOrders}
+              </Text>
+              <Text allowFontScaling={false} style={styles.statLabel} numberOfLines={1}>
+                Total Orders
+              </Text>
             </View>
-            <View style={[styles.statItem, { borderLeftColor: colors.border, borderRightColor: colors.border }]}>
-              <Text allowFontScaling={false} style={styles.statValue}>{inTransitOrders}</Text>
-              <Text allowFontScaling={false} style={styles.statLabel}>In Transit</Text>
+            <View style={[styles.statItem, { flex: 0.8, borderLeftWidth: StyleSheet.hairlineWidth, borderRightWidth: StyleSheet.hairlineWidth, borderLeftColor: colors.border, borderRightColor: colors.border }]}>
+              <Text allowFontScaling={false} style={styles.statValue} numberOfLines={1}>
+                {inTransitOrders}
+              </Text>
+              <Text allowFontScaling={false} style={styles.statLabel} numberOfLines={1}>
+                In Transit
+              </Text>
             </View>
-            <View style={styles.statItem}>
-              <Text allowFontScaling={false} style={[styles.statValue, { color: colors.teal }]}>
+            <View style={[styles.statItem, { flex: 1.6 }]}>
+              <Text
+                allowFontScaling={false}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.75}
+                style={[styles.statValue, { color: '#07223B' }]}
+              >
                 {formatCurrency(totalBilled, language)}
               </Text>
-              <Text allowFontScaling={false} style={styles.statLabel}>Total Billed</Text>
+              <Text allowFontScaling={false} style={styles.statLabel} numberOfLines={1}>
+                Total Billed
+              </Text>
             </View>
           </View>
 
@@ -774,39 +801,16 @@ export default function LedgerScreen() {
                         </View>
 
                         <View style={styles.orderActionsRow}>
-                          {/* Bill icon button - always shown */}
-                          <TouchableOpacity
-                            onPress={() => handleOpenInvoice(ord)}
-                            style={[styles.miniActionBtn, { backgroundColor: colors.badgeTealBg }]}
-                          >
-                            <Eye color={colors.teal} size={12} />
-                            <Text allowFontScaling={false} style={[styles.miniActionText, { color: colors.teal }]}>
-                              Bill
-                            </Text>
-                          </TouchableOpacity>
-
-                          {/* Track button - HIDE for cancelled */}
-                          {!isCancelled ? (
-                            <TouchableOpacity
-                              onPress={() => router.push(`/order/${encodeURIComponent(ord._id || ord.orderNumber)}`)}
-                              style={[styles.miniActionBtn, { backgroundColor: '#07223B' }]}
-                            >
-                              <Navigation color="#FFFFFF" size={12} />
-                              <Text allowFontScaling={false} style={[styles.miniActionText, { color: '#FFFFFF' }]}>
-                                Track
-                              </Text>
-                            </TouchableOpacity>
-                          ) : null}
-
                           <TouchableOpacity
                             onPress={() => handleQuickReorder(ord)}
-                            style={[styles.miniActionBtn, { backgroundColor: isCancelled ? '#07223B' : '#07223B' }]}
+                            style={[styles.miniActionBtn, { backgroundColor: '#07223B' }]}
                           >
                             <RotateCcw color="#FFFFFF" size={12} />
                             <Text allowFontScaling={false} style={[styles.miniActionText, { color: '#FFFFFF' }]}>
                               Reorder
                             </Text>
                           </TouchableOpacity>
+                          <ChevronRight color={colors.textMuted} size={18} />
                         </View>
                       </View>
                     </AnimatedPressCard>
@@ -828,18 +832,20 @@ export default function LedgerScreen() {
           <ScrollView
             contentContainerStyle={styles.listBody}
             refreshControl={
-              <RefreshControl refreshing={ledgerRefetching} onRefresh={() => { refetchLedger(); }} tintColor={colors.teal} />
+              <RefreshControl refreshing={ledgerRefetching} onRefresh={() => { void refreshUserProfile(); void refetchLedger(); }} tintColor={colors.teal} />
             }
           >
-            {ledger?.isBillingHold === true ? (
+            {ledgerCredit.mode === 'HOLD_OR_OVERDUE' ? (
               <Surface elevation={1} style={[styles.holdBanner, { backgroundColor: colors.dangerBg, borderColor: colors.danger }]}>
                 <AlertTriangle color={colors.danger} size={18} />
                 <View style={{ flex: 1 }}>
                   <Text allowFontScaling={false} style={[styles.holdTitle, { color: colors.danger }]}>
-                    Account on Billing Hold
+                    {ledgerCredit.overdueCount > 0
+                      ? `Billing Hold • ${ledgerCredit.overdueCount} Overdue Invoice(s) (${formatCurrency(ledgerCredit.overdueAmount, language)})`
+                      : 'Account on Billing Hold'}
                   </Text>
                   <Text style={[styles.holdSub, { color: colors.danger }]}>
-                    {ledger.holdReason || 'Please clear overdue balance or contact Rajkot Accounts Desk.'}
+                    {ledgerCredit.holdReason || 'Please clear overdue balance or contact Rajkot Accounts Desk.'}
                   </Text>
                 </View>
               </Surface>
@@ -856,7 +862,11 @@ export default function LedgerScreen() {
                 <View style={styles.walletBadge}>
                   <Wallet color="#99F6E4" size={13} />
                   <Text allowFontScaling={false} style={styles.walletBadgeText}>
-                    21-Day Credit Wallet
+                    {creditLimit > 0
+                      ? `${ledgerCredit.creditDays}-Day Credit Wallet`
+                      : ledgerCredit.mode === 'PREPAID_WITH_DUES'
+                        ? 'Pending Dues (No Credit Line)'
+                        : 'Prepaid Account'}
                   </Text>
                 </View>
                 <Text allowFontScaling={false} style={styles.walletMobile}>
@@ -875,10 +885,10 @@ export default function LedgerScreen() {
                 </View>
                 <View style={{ flex: 1, alignItems: 'flex-end' }}>
                   <Text allowFontScaling={false} style={styles.walletLabel}>
-                    {t('mobile.ledger.availableCredit', 'Available Credit')}
+                    {creditLimit > 0 ? t('mobile.ledger.availableCredit', 'Available Credit') : 'Account Mode'}
                   </Text>
-                  <Text allowFontScaling={false} style={[styles.walletAvailVal, { color: '#6EE7B7' }]}>
-                    {formatCurrency(availableCredit, language)}
+                  <Text allowFontScaling={false} style={[styles.walletAvailVal, { color: creditLimit > 0 ? '#6EE7B7' : '#FDE68A' }]}>
+                    {creditLimit > 0 ? formatCurrency(availableCredit, language) : 'Prepaid'}
                   </Text>
                 </View>
               </View>
@@ -892,15 +902,18 @@ export default function LedgerScreen() {
                 </Text>
               </View>
 
-              {/* Reanimated Credit Utilization Progress Bar */}
-              <View style={styles.walletBarBox}>
-                <CreditLimitBar
-                  creditLimit={creditLimit}
-                  usedAmount={outstanding}
-                  trackColor="rgba(255,255,255,0.18)"
-                  textMutedColor="#CBD5E1"
-                />
-              </View>
+              {/* Reanimated Credit Utilization Progress Bar (only when creditLimit > 0) */}
+              {creditLimit > 0 ? (
+                <View style={styles.walletBarBox}>
+                  <CreditLimitBar
+                    creditLimit={creditLimit}
+                    usedAmount={outstanding}
+                    isDark={true}
+                    trackColor="rgba(255,255,255,0.18)"
+                    textMutedColor="#CBD5E1"
+                  />
+                </View>
+              ) : null}
 
               <TouchableOpacity
                 activeOpacity={0.85}
@@ -1379,12 +1392,13 @@ const styles = StyleSheet.create({
   statItem: {
     flex: 1,
     alignItems: 'center',
-    paddingHorizontal: 8,
+    justifyContent: 'space-between',
+    paddingHorizontal: 6,
     paddingVertical: 4,
   },
   statValue: {
     fontFamily: FONT_BOLD,
-    fontSize: 17,
+    fontSize: 16,
     color: '#0F172A',
     includeFontPadding: false,
   },
@@ -1392,7 +1406,7 @@ const styles = StyleSheet.create({
     fontFamily: FONT_REGULAR,
     fontSize: 10.5,
     color: '#64748B',
-    marginTop: 2,
+    marginTop: 4,
     includeFontPadding: false,
   },
   dispatchPill: {
