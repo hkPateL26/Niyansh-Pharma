@@ -100,12 +100,12 @@ function computeOrderLinePricing(rawProduct, user, boxes, unitsPerBox, totalUnit
     : (fallbackItem.gstRate !== undefined ? Number(fallbackItem.gstRate) : 12);
 
   const effectiveMrp = sanitized
-    ? (Number(sanitized.mrp) > 0 ? Number(sanitized.mrp) : Number(sanitized.price) || 0)
-    : (Number(fallbackItem.mrp) > 0 ? Number(fallbackItem.mrp) : Number(fallbackItem.unitPrice) || 0);
+    ? (Number(sanitized.mrp) > 0 ? Number(sanitized.mrp) : 0)
+    : (Number(fallbackItem.mrp) > 0 ? Number(fallbackItem.mrp) : 0);
 
   const effectivePtr = sanitized
-    ? (Number(sanitized.price) > 0 ? Number(sanitized.price) : roundCurrency(effectiveMrp * 0.7))
-    : (Number(fallbackItem.unitPrice) || 0);
+    ? (Number(sanitized.price) > 0 ? Number(sanitized.price) : 0)
+    : (Number(fallbackItem.unitPrice) > 0 ? Number(fallbackItem.unitPrice) : 0);
 
   if (ptrVisible) {
     const unitPrice = roundCurrency(effectivePtr);

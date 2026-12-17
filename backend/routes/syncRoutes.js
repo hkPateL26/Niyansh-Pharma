@@ -685,7 +685,7 @@ router.post('/add-unmatched-to-catalog', protect, adminOnly, async (req, res) =>
       }
 
       const rateVal = parseFloat(raw.rate || raw.price) || 0;
-      const mrpVal = parseFloat(raw.mrp) || rateVal;
+      const mrpVal = parseFloat(raw.mrp) || 0;
       const stockVal = parseInt(raw.stockQty ?? raw.stock ?? 0, 10) || 0;
       const finalSku = skuRaw || `PRM-${Date.now().toString().slice(-6)}-${i + 1}`;
 

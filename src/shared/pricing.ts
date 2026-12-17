@@ -75,27 +75,22 @@ function roundCurrency(value: number): number {
 }
 
 /**
- * Resolve effective Retail MRP (falls back to PTR if MRP is missing).
+ * Resolve effective Retail MRP (returns 0 if MRP is missing).
  */
 export function getEffectiveMrp(product?: ProductLike | null): number {
   if (!product || typeof product !== 'object') return 0;
   const mrp = Number(product.mrp);
   if (Number.isFinite(mrp) && mrp > 0) return roundCurrency(mrp);
-  const ptr = Number(product.price ?? product.ptr);
-  if (Number.isFinite(ptr) && ptr > 0) return roundCurrency(ptr);
   return 0;
 }
 
 /**
- * Resolve effective Wholesale PTR price.
- * When DB PTR is 0/missing and MRP > 0, derives wholesale PTR at standard 30% trade margin (70% of MRP).
+ * Resolve effective Wholesale PTR price (returns 0 if PTR is missing).
  */
 export function getEffectivePtr(product?: ProductLike | null): number {
   if (!product || typeof product !== 'object') return 0;
   const rawPtr = Number(product.price ?? product.ptr);
   if (Number.isFinite(rawPtr) && rawPtr > 0) return roundCurrency(rawPtr);
-  const mrp = Number(product.mrp);
-  if (Number.isFinite(mrp) && mrp > 0) return roundCurrency(mrp * 0.7);
   return 0;
 }
 

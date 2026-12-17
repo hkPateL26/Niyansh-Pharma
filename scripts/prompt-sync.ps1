@@ -144,7 +144,7 @@ function Extract-ItemsFromCsv([string]$filePath) {
 
         $qtyRaw = if ($null -ne $r.StockQty -and "$($r.StockQty)" -ne "") { $r.StockQty } elseif ($null -ne $r.Qty -and "$($r.Qty)" -ne "") { $r.Qty } elseif ($null -ne $r.Stock -and "$($r.Stock)" -ne "") { $r.Stock } else { "0" }
         $rateRaw = if ($null -ne $r.Rate -and "$($r.Rate)" -ne "") { $r.Rate } elseif ($null -ne $r.Price -and "$($r.Price)" -ne "") { $r.Price } else { "0" }
-        $mrpRaw = if ($null -ne $r.MRP -and "$($r.MRP)" -ne "") { $r.MRP } else { $rateRaw }
+        $mrpRaw = if ($null -ne $r.MRP -and "$($r.MRP)" -ne "") { $r.MRP } else { "0" }
 
         $qtyVal = 0; [double]::TryParse("$qtyRaw".Replace(",", "").Trim(), [ref]$qtyVal) | Out-Null
         $rateVal = 0; [double]::TryParse("$rateRaw".Replace(",", "").Trim(), [ref]$rateVal) | Out-Null

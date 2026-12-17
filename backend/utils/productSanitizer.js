@@ -78,15 +78,9 @@ function sanitizeProduct(product, options = {}) {
   const rawPrice = Number(product.price);
   const rawMrp = Number(product.mrp);
 
-  const effectiveMrp = rawMrp > 0
-    ? roundCurrency(rawMrp)
-    : (rawPrice > 0 ? roundCurrency(rawPrice) : 0);
+  const effectiveMrp = rawMrp > 0 ? roundCurrency(rawMrp) : 0;
 
-  const effectivePrice = preserveRawPrice
-    ? (rawPrice > 0 ? roundCurrency(rawPrice) : 0)
-    : (rawPrice > 0
-      ? roundCurrency(rawPrice)
-      : (effectiveMrp > 0 ? roundCurrency(effectiveMrp * 0.70) : 0));
+  const effectivePrice = rawPrice > 0 ? roundCurrency(rawPrice) : 0;
 
   const fallbackCompany = cleanStringField(product.brand, 'Daxia Healthcare');
   const resolvedSalesGst = parseGstValue(product.salesGst) ?? parseGstValue(product.gstRate) ?? inferDefaultPharmaGst(product);

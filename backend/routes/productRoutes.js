@@ -1993,10 +1993,8 @@ router.post('/bulk', protect, adminOnly, checkPermission('canBulkImport'), async
       const purchaseGstVal = !isNaN(parseFloat(p.purchaseGst)) ? parseFloat(p.purchaseGst) : 5;
 
       const parsedPrice = parseFloat(p.price) || 0;
-      const parsedMrp = parseFloat(p.mrp) || parsedPrice || 0;
-      const resolvedPtr = parsedPrice > 0
-        ? Math.round(parsedPrice * 100) / 100
-        : (parsedMrp > 0 ? Math.round(parsedMrp * 0.70 * 100) / 100 : 0);
+      const parsedMrp = parseFloat(p.mrp) || 0;
+      const resolvedPtr = parsedPrice > 0 ? Math.round(parsedPrice * 100) / 100 : 0;
 
       const rawProductName = cleanField(p._trimmedName, 'Generic Formulation');
       const rawSkuVal = cleanField(p._sku, `NP-${Date.now().toString().slice(-6)}`);
