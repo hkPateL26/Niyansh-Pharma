@@ -1087,38 +1087,113 @@ router.post('/reset-password', async (req, res) => {
   }
 });
 
-// @desc    Get user profile
+const buildProfileWithCredit = async (user) => {
+  const cleanPhone = String(user.phone || '').replace(/\D/g, '').slice(-10);
+  let ledger = null;
+  try {
+    const Ledger = require('../models/Ledger');
+    if (cleanPhone) {
+      ledger = await Ledger.findOne({ $or: [{ retailerMobile: cleanPhone }, { retailerMobile: user.phone }] });
+    }
+    if (!ledger && user.email) {
+      ledger = await Ledger.findOne({ email: String(user.email).toLowerCase().trim() });
+    }
+  } catch {
+    ledger = null;
+  }
+
+  const creditDays = Number(ledger?.creditDays ?? user.creditDays ?? 21) || 21;
+  const creditLimit = Number(
+    ledger?.creditLimit !== undefined && ledger?.creditLimit !== null
+      ? ledger.creditLimit
+      : (user.creditLimit ?? 0)
+  ) || 0;
+  const outstanding = Math.round(Math.max(0, Number(ledger?.outstandingBalance ?? 0)) * 100) / 100;
+  const now = new Date();
+  const overdueInvoices = (ledger?.invoices || []).filter((inv) => {
+    const bal = Number(inv.balance || 0);
+    if (bal <= 0) return false;
+    if (inv.status === 'Overdue') return true;
+    if (inv.dueDate && new Date(inv.dueDate) < now) return true;
+    if (inv.date) {
+      const ageDays = (now.getTime() - new Date(inv.date).getTime()) / 86400000;
+      if (ageDays > creditDays) return true;
+    }
+    return false;
+  });
+  const overdueCount = overdueInvoices.length;
+  const overdueAmount = Math.round(
+    overdueInvoices.reduce((sum, inv) => sum + Number(inv.balance || 0), 0) * 100
+  ) / 100;
+  const billingHold = Boolean(user.billingHold || ledger?.isBillingHold);
+  const availableCredit = creditLimit > 0 ? Math.round(Math.max(0, creditLimit - outstanding) * 100) / 100 : 0;
+
+  return {
+    _id: user._id,
+    name: user.name,
+    email: user.email,
+    companyName: user.companyName,
+    gstin: user.gstin,
+    pan: user.pan || '',
+    drugLicense: user.drugLicense,
+    drugLicense1: user.drugLicense1 || user.drugLicense,
+    drugLicense2: user.drugLicense2 || '',
+    gstinDoc: user.gstinDoc || '',
+    panDoc: user.panDoc || '',
+    drugLicense1Doc: user.drugLicense1Doc || '',
+    drugLicense2Doc: user.drugLicense2Doc || '',
+    avatar: user.avatar || '',
+    address: user.address || '',
+    city: user.city || '',
+    state: user.state || '',
+    pincode: user.pincode || '',
+    phone: user.phone,
+    role: user.role,
+    isApproved: user.isApproved,
+    status: user.status,
+    creditLimit,
+    creditDays,
+    billingHold,
+    isBillingHold: billingHold,
+    outstanding,
+    availableCredit,
+    overdueAmount,
+    overdueCount,
+    totalBilled: Math.round(Number(ledger?.totalBilled ?? 0) * 100) / 100,
+    totalPaid: Math.round(Number(ledger?.totalPaid ?? 0) * 100) / 100,
+    hidePtr: isHidePtrEnabled(user),
+    hiddenPtrCompanies: normalizeHiddenPtrCompanies(user.hiddenPtrCompanies),
+  };
+};
+
+// @desc    Get user profile (and /me alias) with live credit & overdue metrics
 // @route   GET /api/users/profile
 // @access  Private
 router.get('/profile', protect, async (req, res) => {
   try {
     const user = await User.findById(req.user._id);
-
-    if (user) {
-      return res.json({
-        _id: user._id,
-        name: user.name,
-        email: user.email,
-        companyName: user.companyName,
-        gstin: user.gstin,
-        pan: user.pan || '',
-        drugLicense: user.drugLicense,
-        drugLicense1: user.drugLicense1 || user.drugLicense,
-        drugLicense2: user.drugLicense2 || '',
-        gstinDoc: user.gstinDoc || '',
-        panDoc: user.panDoc || '',
-        drugLicense1Doc: user.drugLicense1Doc || '',
-        drugLicense2Doc: user.drugLicense2Doc || '',
-        phone: user.phone,
-        role: user.role,
-        hidePtr: isHidePtrEnabled(user),
-        hiddenPtrCompanies: normalizeHiddenPtrCompanies(user.hiddenPtrCompanies),
-      });
-    } else {
+    if (!user) {
       return res.status(404).json({ message: 'User not found' });
     }
+    return res.json(await buildProfileWithCredit(user));
   } catch (error) {
     console.error('Profile error:', error);
+    return res.status(500).json({ message: 'Server error fetching profile' });
+  }
+});
+
+// @desc    Get current user profile + live credit/overdue metrics
+// @route   GET /api/users/me
+// @access  Private
+router.get('/me', protect, async (req, res) => {
+  try {
+    const user = await User.findById(req.user._id);
+    if (!user) {
+      return res.status(404).json({ message: 'User not found' });
+    }
+    return res.json(await buildProfileWithCredit(user));
+  } catch (error) {
+    console.error('Get /me error:', error);
     return res.status(500).json({ message: 'Server error fetching profile' });
   }
 });
@@ -1575,12 +1650,37 @@ router.get('/inspect/:identifier', async (req, res) => {
   }
 });
 
+const selfDeleteAttempts = new Map();
+
 // @desc    Delete currently authenticated chemist/user account
 // @route   DELETE /api/users/me
 // @access  Private (Authenticated User)
 router.delete('/me', protect, async (req, res) => {
   try {
     const userId = req.user?._id || req.user?.id;
+    const rateKey = String(userId || req.ip || 'anon');
+    const now = Date.now();
+    const entry = selfDeleteAttempts.get(rateKey);
+    if (entry && now - entry.windowStart < 15 * 60 * 1000) {
+      if (entry.count >= 5) {
+        return res.status(429).json({
+          success: false,
+          message: 'Too many deletion attempts. Please try again after 15 minutes.',
+        });
+      }
+      entry.count += 1;
+    } else {
+      selfDeleteAttempts.set(rateKey, { count: 1, windowStart: now });
+    }
+
+    const confirmText = String(req.body?.confirmText || '').trim();
+    if (confirmText !== 'DELETE') {
+      return res.status(400).json({
+        success: false,
+        message: 'Confirmation required: type DELETE to permanently delete your account.',
+      });
+    }
+
     const currentUser = userId ? await User.findById(userId) : null;
     if (!currentUser) {
       return res.status(404).json({ success: false, message: 'Account not found' });
@@ -1853,15 +1953,12 @@ router.post('/chemists/:id/reject', protect, adminOnly, async (req, res) => {
 
     let mailResult = { success: false, error: 'Email dispatch not attempted' };
     try {
-      mailResult = await Promise.race([
-        sendChemistRejectionEmail({
-          to: chemist.email,
-          name: chemist.name,
-          companyName: chemist.companyName,
-          reason: chemist.rejectionReason
-        }),
-        new Promise((resolve) => setTimeout(() => resolve({ success: false, error: 'Email dispatch timed out' }), 8000))
-      ]);
+      mailResult = await sendChemistRejectionEmail({
+        to: chemist.email,
+        name: chemist.name,
+        companyName: chemist.companyName,
+        reason: chemist.rejectionReason
+      });
     } catch (e) {
       console.warn('[Chemist Rejection] Email notification notice:', e.message);
       mailResult = { success: false, error: e.message };

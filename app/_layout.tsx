@@ -1,0 +1,197 @@
+import 'react-native-gesture-handler';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { View, ActivityIndicator, Text, TouchableOpacity, StyleSheet } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as ImagePicker from 'expo-image-picker';
+import * as Location from 'expo-location';
+import { Stack } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { WifiOff, RefreshCw } from 'lucide-react-native';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { MD3DarkTheme, MD3LightTheme, PaperProvider } from 'react-native-paper';
+import { BottomSheetModalProvider } from '@gorhom/bottom-sheet';
+import {
+  useFonts,
+  PlusJakartaSans_400Regular,
+  PlusJakartaSans_600SemiBold,
+  PlusJakartaSans_700Bold,
+} from '@expo-google-fonts/plus-jakarta-sans';
+import { ThemeProvider, useTheme } from '../src/context/ThemeContext';
+import { LanguageProvider } from '../src/context/LanguageContext';
+import { AuthProvider } from '../src/context/AuthContext';
+import { AnimatedSplash } from '../src/components/AnimatedSplash';
+import { setNetworkOffline, subscribeNetworkState } from '../src/api/client';
+
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      retry: 1,
+      staleTime: 60 * 1000,
+    },
+  },
+});
+
+function GlobalOfflineBanner() {
+  const insets = useSafeAreaInsets();
+  const [isOffline, setIsOffline] = useState(false);
+
+  useEffect(() => {
+    return subscribeNetworkState(setIsOffline);
+  }, []);
+
+  if (!isOffline) return null;
+
+  return (
+    <View style={[offlineStyles.bar, { paddingTop: insets.top + 6 }]}>
+      <View style={offlineStyles.left}>
+        <WifiOff color="#FFFFFF" size={14} />
+        <Text allowFontScaling={false} style={offlineStyles.text}>
+          No Internet Connection
+        </Text>
+      </View>
+      <TouchableOpacity
+        onPress={() => {
+          setNetworkOffline(false);
+          queryClient.refetchQueries({ type: 'active' });
+        }}
+        style={offlineStyles.retryBtn}
+      >
+        <RefreshCw color="#FFFFFF" size={12} />
+        <Text allowFontScaling={false} style={offlineStyles.retryText}>
+          Retry
+        </Text>
+      </TouchableOpacity>
+    </View>
+  );
+}
+
+function RootNavigator() {
+  const { isDark, colors } = useTheme();
+
+  const paperTheme = useMemo(() => {
+    const base = isDark ? MD3DarkTheme : MD3LightTheme;
+    return {
+      ...base,
+      colors: {
+        ...base.colors,
+        primary: colors.teal,
+        secondary: colors.corporateBlue,
+        tertiary: colors.amber,
+        background: colors.background,
+        surface: colors.surface,
+        surfaceVariant: colors.surfaceAlt,
+        onSurface: colors.text,
+        outline: colors.border,
+      },
+    };
+  }, [isDark, colors]);
+
+  return (
+    <PaperProvider theme={paperTheme}>
+      <BottomSheetModalProvider>
+        <StatusBar style="light" />
+        <GlobalOfflineBanner />
+        <Stack screenOptions={{ headerShown: false }}>
+          <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+          <Stack.Screen name="product/[id]" options={{ headerShown: false }} />
+          <Stack.Screen name="cart" options={{ headerShown: false }} />
+          <Stack.Screen name="checkout" options={{ headerShown: false }} />
+          <Stack.Screen name="order-confirmation/[orderNumber]" options={{ headerShown: false }} />
+          <Stack.Screen name="order/[id]" options={{ headerShown: false }} />
+          <Stack.Screen name="admin/index" options={{ headerShown: false }} />
+          <Stack.Screen name="ai-assistant" options={{ headerShown: false }} />
+          <Stack.Screen name="auth" options={{ headerShown: false }} />
+        </Stack>
+      </BottomSheetModalProvider>
+    </PaperProvider>
+  );
+}
+
+export default function RootLayout() {
+  const [splashDone, setSplashDone] = useState(false);
+  const [fontsLoaded] = useFonts({
+    PlusJakartaSans_400Regular,
+    PlusJakartaSans_600SemiBold,
+    PlusJakartaSans_700Bold,
+  });
+
+  const handleSplashFinish = useCallback(async () => {
+    setSplashDone(true);
+    try {
+      const asked = await AsyncStorage.getItem('niyansh_permissions_asked');
+      if (asked !== 'true') {
+        await AsyncStorage.setItem('niyansh_permissions_asked', 'true');
+        await ImagePicker.requestCameraPermissionsAsync();
+        await ImagePicker.requestMediaLibraryPermissionsAsync();
+        await Location.requestForegroundPermissionsAsync();
+      }
+    } catch {
+      // Non-blocking first-launch permission request
+    }
+  }, []);
+
+  if (!fontsLoaded) {
+    return (
+      <View style={{ flex: 1, backgroundColor: '#07223B', alignItems: 'center', justifyContent: 'center' }}>
+        <ActivityIndicator size="large" color="#2DD4BF" />
+      </View>
+    );
+  }
+
+  return (
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <SafeAreaProvider>
+        <QueryClientProvider client={queryClient}>
+          <ThemeProvider>
+            <LanguageProvider>
+              <AuthProvider>
+                <View style={{ flex: 1 }}>
+                  <RootNavigator />
+                  {!splashDone && <AnimatedSplash onFinish={handleSplashFinish} />}
+                </View>
+              </AuthProvider>
+            </LanguageProvider>
+          </ThemeProvider>
+        </QueryClientProvider>
+      </SafeAreaProvider>
+    </GestureHandlerRootView>
+  );
+}
+
+const offlineStyles = StyleSheet.create({
+  bar: {
+    backgroundColor: '#DC2626',
+    paddingHorizontal: 14,
+    paddingBottom: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+  },
+  left: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+  },
+  text: {
+    color: '#FFFFFF',
+    fontFamily: 'PlusJakartaSans_700Bold',
+    fontSize: 12,
+  },
+  retryBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: 'rgba(255,255,255,0.2)',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 7,
+  },
+  retryText: {
+    color: '#FFFFFF',
+    fontFamily: 'PlusJakartaSans_700Bold',
+    fontSize: 11.5,
+  },
+});

@@ -262,8 +262,8 @@ const buildWhatsAppUrl = (mobile, message) => {
   return `https://api.whatsapp.com/send?phone=${targetPhone}&text=${encodeURIComponent(message)}`;
 };
 
-// Helper to serialize ledger consistently with sorted invoices, sorted payments & pendingClearanceAmount
-const serializeLedger = (ledger) => {
+// Helper to serialize ledger consistently with sorted invoices, sorted payments, overdue metrics & pendingClearanceAmount
+const serializeLedger = (ledger, userDoc = null) => {
   const obj = typeof ledger.toObject === 'function' ? ledger.toObject() : ledger;
   const sortedInvoices = [...(obj.invoices || [])].sort(
     (a, b) => new Date(b.date) - new Date(a.date)
@@ -272,8 +272,40 @@ const serializeLedger = (ledger) => {
     .map((p) => ({ ...p, status: p.status || 'Cleared' }))
     .sort((a, b) => new Date(b.date) - new Date(a.date));
 
+  const creditDays = Number(obj.creditDays ?? userDoc?.creditDays ?? 21) || 21;
+  const creditLimit = Number(
+    obj.creditLimit !== undefined && obj.creditLimit !== null
+      ? obj.creditLimit
+      : (userDoc?.creditLimit ?? 0)
+  ) || 0;
+  const outstanding = round2(Math.max(0, Number(obj.outstandingBalance ?? 0)));
+  const now = new Date();
+  const overdueInvoices = sortedInvoices.filter((inv) => {
+    const bal = Number(inv.balance || 0);
+    if (bal <= 0) return false;
+    if (inv.status === 'Overdue') return true;
+    if (inv.dueDate && new Date(inv.dueDate) < now) return true;
+    if (inv.date) {
+      const ageDays = (now.getTime() - new Date(inv.date).getTime()) / 86400000;
+      if (ageDays > creditDays) return true;
+    }
+    return false;
+  });
+  const overdueCount = overdueInvoices.length;
+  const overdueAmount = round2(overdueInvoices.reduce((sum, inv) => sum + Number(inv.balance || 0), 0));
+  const isBillingHold = Boolean(obj.isBillingHold || userDoc?.billingHold);
+  const availableCredit = creditLimit > 0 ? round2(Math.max(0, creditLimit - outstanding)) : 0;
+
   return {
     ...obj,
+    creditLimit,
+    creditDays,
+    isBillingHold,
+    billingHold: isBillingHold,
+    outstanding,
+    availableCredit,
+    overdueAmount,
+    overdueCount,
     invoices: sortedInvoices,
     payments: sortedPayments,
     pendingClearanceAmount: computePendingClearanceTotal(obj),
@@ -752,21 +784,26 @@ router.put('/:mobile/payments/:paymentId/verify', protect, adminOnly, checkPermi
           serializedLedger: serialized,
           action,
         });
-        const mailRes = await Promise.race([
-          dispatchEmail({
+        try {
+          const mailRes = await dispatchEmail({
             to: recipientEmail,
             subject: verifyMail.subject,
             html: verifyMail.html,
             relayPayload: { type: 'payment_verify', paymentId: payment.paymentId, action },
-          }),
-          new Promise((resolve) => setTimeout(() => resolve({ success: false, error: 'Timed out' }), 8000)),
-        ]);
-        emailStatus = {
-          sent: Boolean(mailRes?.success),
-          method: mailRes?.method || null,
-          error: mailRes?.error || null,
-          to: recipientEmail,
-        };
+          });
+          emailStatus = {
+            sent: Boolean(mailRes?.success),
+            method: mailRes?.method || null,
+            error: mailRes?.error || null,
+            to: recipientEmail,
+          };
+          if (!mailRes?.success) {
+            console.error('[Ledger Verify] Email failed:', mailRes?.error);
+          }
+        } catch (mailErr) {
+          console.error('[Ledger Verify] Email dispatch error:', mailErr.message);
+          emailStatus = { sent: false, error: mailErr.message, to: recipientEmail };
+        }
       }
     } catch (mailErr) {
       console.warn('[Ledger Verify] Email notice:', mailErr.message);
@@ -857,19 +894,26 @@ router.post('/send-statement', async (req, res) => {
         emailError = 'No email address registered for this chemist ledger.';
       } else {
         const stmtMail = await buildLedgerStatementEmail({ ledger, serializedLedger: serialized });
-        const mailRes = await Promise.race([
-          dispatchEmail({
+        try {
+          const mailRes = await dispatchEmail({
             to: recipientEmail,
             subject: stmtMail.subject,
             html: stmtMail.html,
             text: statementText,
             relayPayload: { type: 'ledger_statement', mobile: ledger.retailerMobile },
-          }),
-          new Promise((resolve) => setTimeout(() => resolve({ success: false, error: 'Timed out' }), 8000)),
-        ]);
-        emailSent = Boolean(mailRes?.success);
-        emailMethod = mailRes?.method || null;
-        emailError = mailRes?.error || null;
+          });
+          emailSent = Boolean(mailRes?.success);
+          emailMethod = mailRes?.method || null;
+          emailError = mailRes?.error || null;
+          if (!mailRes?.success) {
+            console.error('[Ledger Statement] Email failed:', mailRes?.error);
+          }
+        } catch (mailErr) {
+          console.error('[Ledger Statement] Email dispatch error:', mailErr.message);
+          emailSent = false;
+          emailMethod = null;
+          emailError = mailErr.message;
+        }
       }
     }
 
@@ -917,13 +961,19 @@ router.get('/:mobile', optionalProtect, async (req, res) => {
     }
 
     let ledger = await findLedgerByMobile(rawMobile);
+    const User = require('../models/User');
+    const userDoc = req.user?._id
+      ? req.user
+      : await User.findOne({ $or: [{ phone: cleanMobile }, { phone: rawMobile }] }).catch(() => null);
 
     if (!ledger) {
       // Auto-create initial dynamic ledger for this retailer (no static demo fixtures)
-      const shopName = req.query.shopName || `Retailer ${cleanMobile}`;
-      const email = req.query.email || '';
-      const gstin = req.query.gstin || '';
-      const creditLimit = parseFloat(req.query.creditLimit) || 100000;
+      const shopName = req.query.shopName || userDoc?.companyName || `Retailer ${cleanMobile}`;
+      const email = req.query.email || userDoc?.email || '';
+      const gstin = req.query.gstin || userDoc?.gstin || '';
+      const creditLimit = req.query.creditLimit !== undefined
+        ? (parseFloat(req.query.creditLimit) || 0)
+        : (Number(userDoc?.creditLimit) || 0);
 
       ledger = new Ledger({
         retailerMobile: cleanMobile,
@@ -943,7 +993,7 @@ router.get('/:mobile', optionalProtect, async (req, res) => {
 
     res.json({
       success: true,
-      ledger: serializeLedger(ledger),
+      ledger: serializeLedger(ledger, userDoc),
     });
   } catch (error) {
     console.error('Get ledger by mobile error:', error);

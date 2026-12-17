@@ -164,7 +164,7 @@ function ProductCard({ product, addToCart }) {
     >
       {/* Product Image Container - Fixed 1:1 Aspect Ratio (Amazon / Flipkart Standard) */}
       <Link 
-        to={`/products/${product._id}`} 
+        to={`/products/${product.slug || product._id}`} 
         className="product-card-img-wrap"
         style={{ 
           display: 'flex', 
@@ -398,7 +398,7 @@ function ProductCard({ product, addToCart }) {
         </div>
 
         {/* Product Name (2-Line Clamp - Amazon Standard) */}
-        <Link to={`/products/${product._id}`} style={{ textDecoration: 'none' }}>
+        <Link to={`/products/${product.slug || product._id}`} style={{ textDecoration: 'none' }}>
           <h3 
             style={{
               fontSize: '0.9rem', 
@@ -717,7 +717,7 @@ function ProductCard({ product, addToCart }) {
 
       {/* Details Link */}
       <Link 
-        to={`/products/${product._id}`}
+        to={`/products/${product.slug || product._id}`}
         style={{
           display: 'flex', 
           alignItems: 'center', 

@@ -45,8 +45,8 @@ import {
   getDispatchModeLabel,
 } from '../utils/dispatchUtils';
 import ErrorBoundary from '../components/ErrorBoundary';
-import WatermarkedImage, { markUrlAsWatermarked } from '../components/WatermarkedImage';
-import { applyNiyanshWatermark, isOurNiyanshProduct } from '../utils/watermark';
+import WatermarkedImage from '../components/WatermarkedImage';
+import { isOurNiyanshProduct } from '../utils/watermark';
 import { useAutoAnimate } from '@formkit/auto-animate/react';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { motion } from 'framer-motion';
@@ -3674,10 +3674,6 @@ function Admin() {
           }
 
           ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-          const skipWatermark = prodIsOurProduct || /niyansh/i.test(prodManufacturer || '') || /niyansh/i.test(prodCompany || '');
-          if (!skipWatermark) {
-            await applyNiyanshWatermark(ctx, canvas.width, canvas.height);
-          }
 
           const finishWithType = (outType, ext, quality) => {
             canvas.toBlob(
@@ -4089,11 +4085,9 @@ function Admin() {
       if (res.ok && Array.isArray(data.urls) && data.urls.length > 0) {
         const latestImages = prodImagesRef.current || [];
         const combined = [...latestImages];
-        const skipWatermark = prodIsOurProduct || /niyansh/i.test(prodManufacturer || '') || /niyansh/i.test(prodCompany || '');
         data.urls.forEach((url) => {
-          const markedUrl = skipWatermark ? url : markUrlAsWatermarked(url);
-          if (markedUrl && !combined.includes(markedUrl) && combined.length < 5) {
-            combined.push(markedUrl);
+          if (url && !combined.includes(url) && combined.length < 5) {
+            combined.push(url);
           }
         });
         prodImagesRef.current = combined;
@@ -14447,7 +14441,7 @@ function Admin() {
                                 src={img}
                                 alt={`Photo ${idx + 1}`}
                                 compact
-                                disableWatermark={Boolean(prodIsOurProduct || /niyansh/i.test(prodManufacturer || '') || /niyansh/i.test(prodCompany || ''))}
+                                disableWatermark={Boolean(prodIsOurProduct)}
                                 onClick={() => setPreviewImage(img)}
                                 style={{ width: '100%', height: '100%', objectFit: 'cover', cursor: 'zoom-in' }}
                                 title="Click to view full photo preview"
@@ -14566,14 +14560,9 @@ function Admin() {
                         checked={prodIsOurProduct}
                         onChange={(e) => {
                           const checked = e.target.checked;
-                          const isNiyanshMfg = /niyansh/i.test(prodManufacturer || '');
+                          const isNiyanshMfg = /niyansh/i.test(prodManufacturer || '') || /niyansh/i.test(prodCompany || '');
                           if (checked && !isNiyanshMfg) {
                             showToast('Only products manufactured by Niyansh Pharma can be added to Our Products.', 'error');
-                            return;
-                          }
-                          if (!checked && isNiyanshMfg) {
-                            showToast('Medicines manufactured by Niyansh Pharma are automatically kept in Our Products.', 'info');
-                            setProdIsOurProduct(true);
                             return;
                           }
                           setProdIsOurProduct(checked);
@@ -14751,7 +14740,6 @@ function Admin() {
                         onChange={(val) => {
                           setProdCompany(val);
                           setProdManufacturer(val);
-                          setProdIsOurProduct(/niyansh/i.test(val || ''));
                         }}
                         options={availableCompanyOptions}
                       />
@@ -14935,7 +14923,6 @@ function Admin() {
                       value={prodManufacturer} onChange={(e) => {
                         const val = e.target.value;
                         setProdManufacturer(val);
-                        setProdIsOurProduct(/niyansh/i.test(val || ''));
                       }}
                       style={{ padding: '9px 13px', border: '1px solid #cbd5e1', borderRadius: '8px', fontSize: '0.9rem', width: '100%', boxSizing: 'border-box' }}
                     />
@@ -17391,7 +17378,7 @@ function Admin() {
             <WatermarkedImage
               src={previewImage}
               alt="Photo Preview"
-              disableWatermark={Boolean(prodIsOurProduct || /niyansh/i.test(prodManufacturer || '') || /niyansh/i.test(prodCompany || ''))}
+              disableWatermark={Boolean(prodIsOurProduct)}
               wrapperStyle={{
                 width: 'auto',
                 height: 'auto',

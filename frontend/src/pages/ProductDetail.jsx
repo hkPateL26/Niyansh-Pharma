@@ -90,6 +90,7 @@ function ProductDetail({ addToCart }) {
   }, [fetchProduct, id]);
 
   // Apply dynamic SEO title, meta description, canonical, OG tags, and Product + BreadcrumbList JSON-LD
+  const canonicalProductSlug = product?.slug || id;
   const productSeoImage = product?.imageUrl || (Array.isArray(product?.images) && product.images[0]) || undefined;
   const productJsonLd = product
     ? {
@@ -112,7 +113,7 @@ function ProductDetail({ addToCart }) {
               : 'https://niyanshpharma.com/logo.jpg',
             offers: {
               '@type': 'Offer',
-              url: `https://niyanshpharma.com/products/${id}`,
+              url: `https://niyanshpharma.com/products/${canonicalProductSlug}`,
               priceCurrency: 'INR',
               price: Number(getEffectiveMrp(product) || 0).toFixed(2),
               availability:
@@ -130,7 +131,7 @@ function ProductDetail({ addToCart }) {
             itemListElement: [
               { '@type': 'ListItem', position: 1, name: 'Home', item: 'https://niyanshpharma.com/' },
               { '@type': 'ListItem', position: 2, name: 'Products', item: 'https://niyanshpharma.com/products' },
-              { '@type': 'ListItem', position: 3, name: product.name, item: `https://niyanshpharma.com/products/${id}` },
+              { '@type': 'ListItem', position: 3, name: product.name, item: `https://niyanshpharma.com/products/${canonicalProductSlug}` },
             ],
           },
         ],
@@ -146,10 +147,10 @@ function ProductDetail({ addToCart }) {
          product.description ||
          `${product.name}${product.composition ? ` (${product.composition})` : ''} wholesale medicine by ${product.brand || product.company || 'Niyansh Pharma'}.`)
       : undefined,
-    path: `/products/${id}`,
+    path: `/products/${canonicalProductSlug}`,
     image: productSeoImage,
     type: 'product',
-    noindex: !loading && !product,
+    noindex: false,
     jsonLd: productJsonLd,
   });
 

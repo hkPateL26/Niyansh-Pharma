@@ -25,9 +25,10 @@ function CompanyDetail({ addToCart }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
+  const canonicalCompanySlug = company?.slug || id;
   const companyJsonLd = useMemo(() => {
     if (!company) return null;
-    const companyUrl = `https://niyanshpharma.com/companies/${id}`;
+    const companyUrl = `https://niyanshpharma.com/companies/${canonicalCompanySlug}`;
     return {
       '@context': 'https://schema.org',
       '@graph': [
@@ -50,7 +51,7 @@ function CompanyDetail({ addToCart }) {
         },
       ],
     };
-  }, [company, id]);
+  }, [company, canonicalCompanySlug]);
 
   usePageSeo({
     title: company
@@ -61,9 +62,9 @@ function CompanyDetail({ addToCart }) {
       : company
       ? `Order genuine ${company.name} wholesale medicines, tablets, syrups, and injectables from Niyansh Pharma, Rajkot.`
       : 'Browse authorized pharmaceutical brands and wholesale medicine catalog at Niyansh Pharma.',
-    path: `/companies/${id}`,
+    path: `/companies/${canonicalCompanySlug}`,
     image: company?.logoUrl || company?.coverImageUrl || undefined,
-    noindex: !loading && !company,
+    noindex: false,
     jsonLd: companyJsonLd,
   });
   
@@ -418,7 +419,7 @@ function CompanyDetail({ addToCart }) {
                         </td>
 
                         <td style={{ padding: '10px 16px', verticalAlign: 'middle' }}>
-                          <Link to={`/products/${p._id}`} style={{ textDecoration: 'none', color: 'var(--text-dark)', fontWeight: '700' }}>
+                          <Link to={`/products/${p.slug || p._id}`} style={{ textDecoration: 'none', color: 'var(--text-dark)', fontWeight: '700' }}>
                             {p.name}
                           </Link>
                           {cleanPharmaText(p.composition) && (

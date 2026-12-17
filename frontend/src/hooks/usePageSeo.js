@@ -6,6 +6,25 @@ const DEFAULT_DESCRIPTION =
   'Niyansh Pharma is a leading pharmaceutical wholesale distributor in Rajkot, Gujarat. Distributing genuine WHO-GMP medicines, OTC products, critical care injectables, and surgical medical supplies across Gujarat with fast dispatch.';
 const DEFAULT_IMAGE = `${SITE_ORIGIN}/logo.jpg`;
 
+const NOINDEX_PREFIXES = [
+  '/admin',
+  '/dashboard',
+  '/my-orders',
+  '/portal',
+  '/retailer-dashboard',
+  '/quick-order',
+  '/order',
+  '/order-confirmation',
+  '/ledger',
+  '/outstanding',
+  '/outstanding-ledger',
+  '/security-check',
+];
+
+function isPrivateNoindexRoute(cleanPath) {
+  return NOINDEX_PREFIXES.some((prefix) => cleanPath === prefix || cleanPath.startsWith(`${prefix}/`));
+}
+
 function setMetaTag(attrName, attrValue, content) {
   if (typeof document === 'undefined' || !content) return;
   let el = document.head.querySelector(`meta[${attrName}="${attrValue}"]`);
@@ -64,15 +83,16 @@ export function usePageSeo({
     const cleanPath = rawPath === '/' ? '/' : rawPath.replace(/\/+$/, '');
     const canonicalUrl = `${SITE_ORIGIN}${cleanPath}`;
     const finalImage = toAbsoluteUrl(image || DEFAULT_IMAGE);
+    const effectiveNoindex = isPrivateNoindexRoute(cleanPath) && Boolean(noindex);
 
     document.title = finalTitle;
     setMetaTag('name', 'title', finalTitle);
     setMetaTag('name', 'description', finalDescription);
-    setMetaTag('name', 'robots', noindex ? 'noindex, nofollow' : 'index, follow');
+    setMetaTag('name', 'robots', effectiveNoindex ? 'noindex, nofollow' : 'index, follow');
 
     // Canonical & hreflang alternates for current route
     setLinkTag('canonical', canonicalUrl);
-    if (!noindex) {
+    if (!effectiveNoindex) {
       setLinkTag('alternate', canonicalUrl, { hreflang: 'en' });
       setLinkTag('alternate', `${canonicalUrl}?lang=gu`, { hreflang: 'gu' });
       setLinkTag('alternate', `${canonicalUrl}?lang=hi`, { hreflang: 'hi' });

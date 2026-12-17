@@ -671,7 +671,7 @@ function Header({
                         <div
                           key={prod._id}
                           onClick={() => {
-                            navigate(isB2B ? `/quick-order?search=${encodeURIComponent(prod.name)}` : `/products/${prod._id}`);
+                            navigate(isB2B ? `/quick-order?search=${encodeURIComponent(prod.name)}` : `/products/${prod.slug || prod._id}`);
                             setIsTypeaheadOpen(false);
                           }}
                           style={{
@@ -1187,7 +1187,7 @@ function Header({
                         <div
                           key={prod._id}
                           onClick={() => {
-                            navigate(isB2B ? `/quick-order?search=${encodeURIComponent(prod.name)}` : `/products/${prod._id}`);
+                            navigate(isB2B ? `/quick-order?search=${encodeURIComponent(prod.name)}` : `/products/${prod.slug || prod._id}`);
                             setIsTypeaheadOpen(false);
                           }}
                           style={{

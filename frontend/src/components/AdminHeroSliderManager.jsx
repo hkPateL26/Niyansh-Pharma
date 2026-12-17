@@ -710,7 +710,7 @@ export default function AdminHeroSliderManager({ token, showToast }) {
               composition: s.composition || product.composition || '',
               mrpLabel: s.mrpLabel || (product.mrp ? `MRP ₹${product.mrp}` : ''),
               ctaText: s.ctaText && s.ctaText !== 'Explore Products' ? s.ctaText : `Order ${cleanName.split(/\s+/)[0]}`,
-              ctaLink: `/products/${product._id}`
+              ctaLink: `/products/${product.slug || product._id}`
             }
           : s
       )

@@ -37,11 +37,7 @@ export const WATERMARK_DATA_URI = `url("data:image/svg+xml,${encodeURIComponent(
 
 export function isOurNiyanshProduct(product) {
   if (!product || typeof product !== 'object') return false;
-  return Boolean(
-    product.isOurProduct ||
-    /niyansh/i.test(String(product.manufacturer || '')) ||
-    /niyansh/i.test(String(product.company || ''))
-  );
+  return Boolean(product.isOurProduct);
 }
 
 export function hasBakedNiyanshWatermark(url) {

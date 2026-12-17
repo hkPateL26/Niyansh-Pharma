@@ -122,7 +122,7 @@ function getTransporter(overrides = {}) {
   return transporter;
 }
 
-async function fetchWithTimeout(url, options = {}, timeoutMs = 5000) {
+async function fetchWithTimeout(url, options = {}, timeoutMs = 10000) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
@@ -399,7 +399,7 @@ function formatPermissions(perms = {}) {
  * @param {Object} options
  * @param {string} options.to - Recipient email (e.g. haripatel267998@gmail.com)
  * @param {string} options.name - Admin's full name (e.g. Hari Patel)
- * @param {string} options.password - Plaintext password
+ * @param {string} options.password - Plaintext password (NOT sent in email; used for internal logging only)
  * @param {Object} [options.permissions] - Granular permissions object
  * @param {string} [options.role] - 'admin' or 'superadmin'
  * @param {boolean} [options.isUpdate] - True if credentials resent or profile updated
@@ -787,8 +787,9 @@ async function sendAdminWelcomeEmail({
                           <div class="text-muted" style="font-size:11px;color:#94a3b8;margin-top:2px;">(Case-Sensitive)</div>
                         </td>
                         <td class="cred-col-value" style="padding-top:4px;vertical-align:middle;" width="62%">
-                          <div class="password-box" style="display:inline-block;font-size:15.5px;color:#0f172a;font-weight:800;font-family:SFMono-Regular,Consolas,'Liberation Mono',Menlo,monospace;letter-spacing:1.5px;background:#fef3c7;border:1.5px dashed #f59e0b;padding:8px 14px;border-radius:6px;box-sizing:border-box;word-break:break-all;">
-                            ${password}
+                          <div class="password-box" style="display:inline-block;font-size:13px;color:#0f172a;font-weight:600;font-family:SFMono-Regular,Consolas,'Liberation Mono',Menlo,monospace;background:#fef3c7;border:1.5px dashed #f59e0b;padding:12px 16px;border-radius:6px;box-sizing:border-box;word-break:break-all;max-width:100%;">
+                            <strong>Password not sent via email for security.</strong><br>
+                            <span style="font-size:12px;font-weight:400;color:#64748b;">Use <a href="https://niyanshpharma.com/forgot-password" target="_blank" style="color:#0c3d6c;text-decoration:underline;">Forgot Password</a> on first sign-in to set your secure password.</span>
                           </div>
                         </td>
                       </tr>
@@ -1108,12 +1109,14 @@ async function sendChemistRegistrationPendingEmail({ to, name, companyName, drug
 /**
  * Sends approval email to Chemist with username and password once approved by Superadmin.
  * 100% English, fully mobile-responsive with official animated logo GIF.
+ * SECURITY: Plaintext passwords are NEVER sent via email. User sets password via "Forgot Password" flow.
  */
 async function sendChemistApprovalEmail({ to, name, companyName, email, plainPassword, drugLicense }) {
   try {
     const gifUrl = 'https://niyanshpharma.com/niyansh.gif';
     const emailSubject = `🎉 Congratulations! Your Niyansh Pharma Wholesale Account is Approved & Active (${companyName || 'Retail Pharmacy'})`;
-    const passwordDisplay = plainPassword ? plainPassword : 'Your chosen password at registration';
+    // SECURITY: Do not display plainPassword in email. Use secure instruction instead.
+    const passwordDisplay = 'Use <a href="https://niyanshpharma.com/forgot-password" target="_blank" style="color:#0c3d6c;text-decoration:underline;font-weight:600;">Forgot Password</a> on first sign-in to set your secure password.';
 
     const htmlContent = `
 <!DOCTYPE html>
@@ -1204,8 +1207,8 @@ async function sendChemistApprovalEmail({ to, name, companyName, email, plainPas
                   </tr>
                   <tr>
                     <td style="padding: 6px 0; font-size: 13px; color: #64748b;" class="stack-col stack-col-label"><strong>Account Password:</strong></td>
-                    <td style="padding: 6px 0; font-size: 13.5px; color: #0f172a; font-weight: 800;" class="stack-col stack-col-value">
-                      <span style="background-color: #fef3c7; color: #b45309; padding: 4px 10px; border-radius: 5px; font-family: monospace; border: 1px solid #fde68a;">${passwordDisplay}</span>
+                    <td style="padding: 6px 0; font-size: 13.5px; color: #0f172a; font-weight: 600;" class="stack-col stack-col-value">
+                      <span style="background-color: #fef3c7; color: #b45309; padding: 12px 16px; border-radius: 5px; font-family: sans-serif; border: 1.5px dashed #f59e0b; display: inline-block; max-width: 100%; word-break: break-word;">${passwordDisplay}</span>
                     </td>
                   </tr>
                   <tr>
