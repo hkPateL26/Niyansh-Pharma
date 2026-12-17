@@ -10,6 +10,8 @@ const { logAuditEvent } = require('../utils/auditLogger');
 const { sanitizeProduct } = require('../utils/productSanitizer');
 const { findVerifiedCompanyLogo, findVerifiedLocalLogo } = require('../utils/companyLogoFinder');
 const { invalidateSitemapCache } = require('./seoRoutes');
+const { ensureUniqueSlug } = require('../utils/slugUtils');
+const { notifyIndexNow } = require('../utils/indexNow');
 
 // Helper to escape special regex characters to prevent crashes and ReDoS
 const escapeRegex = (str) => {
@@ -146,13 +148,13 @@ router.get('/:id', async (req, res) => {
     const { id } = req.params;
     let company;
 
-    if (isValidObjectId(id)) {
-      company = await Company.findById(id).lean();
-    }
-    if (!company) {
+    if (id) {
       company = await Company.findOne({ slug: id.toLowerCase() }).lean();
     }
-    if (!company) {
+    if (!company && isValidObjectId(id)) {
+      company = await Company.findById(id).lean();
+    }
+    if (!company && id) {
       company = await Company.findOne({ name: { $regex: new RegExp(`^${escapeRegex(id)}$`, 'i') } }).lean();
     }
 
@@ -221,6 +223,7 @@ router.post('/:id/refresh-logo', protect, adminOnly, checkPermission('canManageC
     }
     await company.save();
     invalidateSitemapCache();
+    notifyIndexNow([`/companies/${company.slug || company._id}`]);
     return res.json({ success: true, company, ...result });
   } catch (err) {
     console.error('Error refreshing company logo:', err);
@@ -273,8 +276,11 @@ router.post('/', protect, adminOnly, checkPermission('canManageCompanies'), asyn
       }
     }
 
+    const resolvedSlug = await ensureUniqueSlug(Company, req.body.slug || name.trim());
+
     const company = await Company.create({
       name: name.trim(),
+      slug: resolvedSlug,
       logoUrl: resolvedLogoUrl,
       coverImageUrl: coverImageUrl ? coverImageUrl.trim() : '',
       category: category ? category.trim() : 'Pharmaceutical Formulations',
@@ -287,6 +293,9 @@ router.post('/', protect, adminOnly, checkPermission('canManageCompanies'), asyn
       specialties: Array.isArray(specialties) ? specialties : [],
     });
     invalidateSitemapCache();
+    if (company.isPublished !== false) {
+      notifyIndexNow([`/companies/${company.slug || company._id}`, '/companies', '/sitemap.xml']);
+    }
 
     logAuditEvent({
       req,
@@ -323,14 +332,24 @@ router.put('/:id', protect, adminOnly, checkPermission('canManageCompanies'), as
       'specialties', 'divisionCodes'
     ];
 
+    const prevName = company.name;
     allowedFields.forEach(f => {
       if (req.body[f] !== undefined) {
         company[f] = req.body[f];
       }
     });
 
+    if (req.body.slug && String(req.body.slug).trim()) {
+      company.slug = await ensureUniqueSlug(Company, req.body.slug, company._id);
+    } else if (!company.slug || (req.body.name !== undefined && String(req.body.name).trim().toLowerCase() !== String(prevName || '').toLowerCase())) {
+      company.slug = await ensureUniqueSlug(Company, company.name, company._id);
+    }
+
     await company.save();
     invalidateSitemapCache();
+    if (company.isPublished !== false) {
+      notifyIndexNow([`/companies/${company.slug || company._id}`, '/companies', '/sitemap.xml']);
+    }
 
     logAuditEvent({
       req,
@@ -398,6 +417,7 @@ router.delete('/:id', protect, adminOnly, checkPermission('canManageCompanies'),
 
     await Company.findByIdAndDelete(id);
     invalidateSitemapCache();
+    notifyIndexNow([`/companies/${company.slug || company._id}`, '/companies', '/sitemap.xml']);
 
     logAuditEvent({
       req,

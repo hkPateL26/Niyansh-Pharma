@@ -17,6 +17,8 @@ const { sanitizeProduct, cleanStringField, isNiyanshManufacturer } = require('..
 const { applyPtrVisibilityToProduct } = require('../utils/ptrVisibility');
 const { sanitizeMedicalText, normalizeVariantsList } = require('../utils/aiProductAnalyzer');
 const { invalidateSitemapCache } = require('./seoRoutes');
+const { ensureUniqueSlug, generateSlug } = require('../utils/slugUtils');
+const { notifyIndexNow } = require('../utils/indexNow');
 
 function sanitizeValidatedAiProductFields(body = {}, reqUser = null, existingProduct = null) {
   const incomingAi = body.aiVerification && typeof body.aiVerification === 'object' ? body.aiVerification : null;
@@ -735,7 +737,7 @@ router.get('/', optionalProtect, async (req, res) => {
 
     let findQuery = Product.find(query).sort(sortOptions).skip(skip).limit(limitNum);
     if (req.query.fields === 'catalog') {
-      findQuery = findQuery.select('name brand company category subCategory sku price mrp stockQuantity inStock packing composition form manufacturer rackId batchNumber hsnCode purchaseGst salesGst gstRate expiryDate scheme qualitySpecs unitsPerBox minReorderQty imageUrl images featured isOurProduct isActive verificationStatus strength therapeuticCategory uses keyFeatures variants packagingInfo storageInstructions warnings prescriptionRequired scheduleCategory seoTitle seoDescription extractedOcrText imageHashes aiVerification description');
+      findQuery = findQuery.select('name slug brand company category subCategory sku price mrp stockQuantity inStock packing composition form manufacturer rackId batchNumber hsnCode purchaseGst salesGst gstRate expiryDate scheme qualitySpecs unitsPerBox minReorderQty imageUrl images featured isOurProduct isActive verificationStatus strength therapeuticCategory uses keyFeatures variants packagingInfo storageInstructions warnings prescriptionRequired scheduleCategory seoTitle seoDescription extractedOcrText imageHashes aiVerification description');
     }
 
     const [total, rawProducts, activeCount, outOfStockCount, featuredCount] = await Promise.all([
@@ -933,6 +935,7 @@ router.post('/sync-batch', protect, superAdminOnly, async (req, res) => {
     const totalInDb = await Product.countDocuments();
     if (clearProducts || compCount > 0 || prodCount > 0) {
       invalidateSitemapCache();
+      notifyIndexNow(['/products', '/companies', '/sitemap.xml']);
     }
     res.json({
       success: true,
@@ -1403,7 +1406,11 @@ router.get('/:id', optionalProtect, async (req, res) => {
     const rawId = (req.params.id || '').trim();
     let product = null;
 
-    if (isValidObjectId(rawId)) {
+    if (rawId) {
+      product = await Product.findOne({ slug: rawId.toLowerCase() }).lean();
+    }
+
+    if (!product && isValidObjectId(rawId)) {
       product = await Product.findById(rawId).lean();
     }
 
@@ -1564,9 +1571,11 @@ router.post('/', protect, adminOnly, checkPermission('canManageProducts'), async
     }
 
     const { patch: aiFieldsPatch, isPendingReview } = sanitizeValidatedAiProductFields(req.body, req.user, null);
+    const resolvedSlug = await ensureUniqueSlug(Product, req.body.slug || finalName, null, finalSku);
 
     const product = new Product({
       name: finalName,
+      slug: resolvedSlug,
       brand: (brand && brand.trim()) || finalName || 'Daxia Healthcare',
       company: finalCompany,
       category: finalCategory,
@@ -1601,6 +1610,9 @@ router.post('/', protect, adminOnly, checkPermission('canManageProducts'), async
 
     const createdProduct = await product.save();
     invalidateSitemapCache();
+    if (createdProduct.isActive !== false && createdProduct.verificationStatus !== 'pending_review') {
+      notifyIndexNow([`/products/${createdProduct.slug || createdProduct._id}`, '/products', '/sitemap.xml']);
+    }
 
     logAuditEvent({
       req,
@@ -1756,9 +1768,21 @@ router.put('/:id', protect, adminOnly, checkPermission('canManageProducts'), asy
       });
     }
 
-    Object.assign(product, req.body, aiFieldsPatch);
+    const nextName = req.body.name !== undefined ? String(req.body.name).trim() : product.name;
+    const requestedSlug = req.body.slug !== undefined ? String(req.body.slug).trim() : '';
+    let resolvedSlug = product.slug;
+    if (requestedSlug) {
+      resolvedSlug = await ensureUniqueSlug(Product, requestedSlug, product._id, product.sku);
+    } else if (!product.slug || (req.body.name !== undefined && nextName.toLowerCase() !== String(product.name || '').toLowerCase())) {
+      resolvedSlug = await ensureUniqueSlug(Product, nextName, product._id, product.sku);
+    }
+
+    Object.assign(product, req.body, aiFieldsPatch, { slug: resolvedSlug });
     const updatedProduct = await product.save();
     invalidateSitemapCache();
+    if (updatedProduct.isActive !== false && updatedProduct.verificationStatus !== 'pending_review') {
+      notifyIndexNow([`/products/${updatedProduct.slug || updatedProduct._id}`, '/products', '/sitemap.xml']);
+    }
 
     logAuditEvent({
       req,
@@ -1815,6 +1839,7 @@ router.delete('/:id', protect, adminOnly, checkPermission('canDeleteProducts'), 
 
     await Product.deleteOne({ _id: req.params.id });
     invalidateSitemapCache();
+    notifyIndexNow([`/products/${product.slug || product._id}`, '/products', '/sitemap.xml']);
 
     logAuditEvent({
       req,
@@ -1973,8 +1998,14 @@ router.post('/bulk', protect, adminOnly, checkPermission('canBulkImport'), async
         ? Math.round(parsedPrice * 100) / 100
         : (parsedMrp > 0 ? Math.round(parsedMrp * 0.70 * 100) / 100 : 0);
 
+      const rawProductName = cleanField(p._trimmedName, 'Generic Formulation');
+      const rawSkuVal = cleanField(p._sku, `NP-${Date.now().toString().slice(-6)}`);
+      const bulkSlugBase = generateSlug(p.slug || rawProductName) || 'product';
+      const bulkSlug = `${bulkSlugBase}-${generateSlug(rawSkuVal) || p._rowIdx}`;
+
       const productData = {
-        name: cleanField(p._trimmedName, 'Generic Formulation'),
+        name: rawProductName,
+        slug: bulkSlug,
         brand: cleanField(p.brand, cleanField(p._trimmedName, 'Generic Formulation')),
         company: assignedCompany,
         category: assignedCategory,
@@ -2021,6 +2052,7 @@ router.post('/bulk', protect, adminOnly, checkPermission('canBulkImport'), async
       const bulkRes = await Product.bulkWrite(bulkOps, { ordered: false });
       successCount = (bulkRes.upsertedCount || 0) + (bulkRes.modifiedCount || 0) + (bulkRes.matchedCount || 0);
       invalidateSitemapCache();
+      notifyIndexNow(['/products', '/sitemap.xml']);
     }
 
     logAuditEvent({

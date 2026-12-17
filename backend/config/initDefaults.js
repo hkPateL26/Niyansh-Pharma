@@ -1,5 +1,6 @@
 const { getPool } = require('./db');
 const { ensureSchema } = require('./ensureSchema');
+const { backfillMissingSlugs } = require('../utils/slugUtils');
 const User = require('../models/User');
 const NewsUpdate = require('../models/NewsUpdate');
 const Ledger = require('../models/Ledger');
@@ -529,6 +530,16 @@ const initDefaults = async () => {
           }
         } catch (ourErr) {
           console.warn('Our Products sync notice:', ourErr.message);
+        }
+
+        // Backfill missing SEO slugs idempotently for existing products & companies
+        try {
+          const slugRes = await backfillMissingSlugs({ Product, Company });
+          if (slugRes.productsUpdated > 0 || slugRes.companiesUpdated > 0) {
+            console.log(`✅ Backfilled SEO slugs: ${slugRes.productsUpdated} products, ${slugRes.companiesUpdated} companies`);
+          }
+        } catch (slugErr) {
+          console.warn('Slug backfill notice:', slugErr.message);
         }
       } catch (catErr) {
         console.warn('Catalog check notice:', catErr.message);

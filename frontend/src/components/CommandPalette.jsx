@@ -170,7 +170,7 @@ export default function CommandPalette({ onOpenCart }) {
                   <Command.Item
                     key={prod._id || prod.sku || idx}
                     value={`${prod.name} ${prod.composition || ''} ${prod.company || prod.brand || ''}`}
-                    onSelect={() => runAction(() => navigate(`/products/${prod._id}`))}
+                    onSelect={() => runAction(() => navigate(`/products/${prod.slug || prod._id}`))}
                     className="np-cmdk-item"
                   >
                     <div className="np-cmdk-item-left">

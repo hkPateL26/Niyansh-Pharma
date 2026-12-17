@@ -2,6 +2,7 @@ const express = require('express');
 const crypto = require('crypto');
 const Product = require('../models/Product');
 const Company = require('../models/Company');
+const { getIndexNowKey } = require('../utils/indexNow');
 
 const router = express.Router();
 
@@ -168,7 +169,7 @@ async function buildProductsSitemapEntry() {
     const modDate = formatDate(p.updatedAt || p.createdAt);
     if (!latestDate || modDate > latestDate) latestDate = modDate;
 
-    const loc = `${BASE_URL}/products/${encodeURIComponent(String(p._id))}`;
+    const loc = `${BASE_URL}/products/${encodeURIComponent((p.slug && String(p.slug).trim()) || String(p._id))}`;
     const priority = p.featured ? '0.9' : '0.8';
     const rawImages = [
       p.imageUrl,
@@ -228,7 +229,7 @@ async function buildCompaniesSitemapEntry() {
     const modDate = formatDate(c.updatedAt || c.createdAt);
     if (!latestDate || modDate > latestDate) latestDate = modDate;
 
-    const loc = `${BASE_URL}/companies/${encodeURIComponent(String(c._id))}`;
+    const loc = `${BASE_URL}/companies/${encodeURIComponent((c.slug && String(c.slug).trim()) || String(c._id))}`;
     const logoUrl = normalizeSitemapImageUrl(c.logoUrl);
 
     xml += `  <url>\n`;
@@ -369,5 +370,14 @@ Sitemap: ${BASE_URL}/sitemap.xml
 });
 
 router.invalidateSitemapCache = invalidateSitemapCache;
+
+// @desc    IndexNow verification key file
+// @route   GET /:key.txt
+// @access  Public
+router.get(`/${getIndexNowKey()}.txt`, (req, res) => {
+  res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+  res.setHeader('Cache-Control', 'public, max-age=86400');
+  return res.status(200).send(getIndexNowKey());
+});
 
 module.exports = router;

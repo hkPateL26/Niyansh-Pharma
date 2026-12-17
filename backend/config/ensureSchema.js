@@ -7,6 +7,7 @@ const TABLE_DDLS = [
   `CREATE TABLE IF NOT EXISTS \`products\` (
     \`_id\` VARCHAR(64) NOT NULL,
     \`name\` TEXT NULL,
+    \`slug\` VARCHAR(255) NULL,
     \`company\` VARCHAR(255) NULL,
     \`brand\` VARCHAR(255) NULL,
     \`category\` VARCHAR(255) NULL,
@@ -49,6 +50,7 @@ const TABLE_DDLS = [
     \`createdAt\` VARCHAR(64) NULL,
     \`updatedAt\` VARCHAR(64) NULL,
     PRIMARY KEY (\`_id\`),
+    KEY \`idx_products_slug\` (\`slug\`(120)),
     KEY \`idx_products_sku\` (\`sku\`(120)),
     KEY \`idx_products_company\` (\`company\`(120)),
     KEY \`idx_products_category\` (\`category\`(120))
@@ -332,6 +334,19 @@ async function ensureSchema() {
       const pool = getPool();
       for (const ddl of TABLE_DDLS) {
         await pool.query(ddl);
+      }
+      // Safe column & index migration for existing products table
+      try {
+        const [slugCols] = await pool.query("SHOW COLUMNS FROM `products` LIKE 'slug'");
+        if (!slugCols || slugCols.length === 0) {
+          await pool.query('ALTER TABLE `products` ADD COLUMN `slug` VARCHAR(255) NULL AFTER `name`');
+        }
+        const [slugIdx] = await pool.query("SHOW INDEX FROM `products` WHERE Key_name = 'idx_products_slug'");
+        if (!slugIdx || slugIdx.length === 0) {
+          await pool.query('ALTER TABLE `products` ADD KEY `idx_products_slug` (`slug`(120))');
+        }
+      } catch (migErr) {
+        console.warn('Products slug migration notice:', migErr.message);
       }
       schemaReady = true;
     } catch (err) {
