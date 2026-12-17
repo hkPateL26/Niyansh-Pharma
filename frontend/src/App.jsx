@@ -27,7 +27,11 @@ import PullToRefreshShell from './components/PullToRefreshShell';
 import SecurityVerification from './components/SecurityVerification';
 import ErrorBoundary from './components/ErrorBoundary';
 import CommandPalette from './components/CommandPalette';
+import MaintenancePage from './components/MaintenancePage';
 import { usePwaInstall } from './hooks/usePwaInstall';
+
+// Set to false to bring the full website back online
+const MAINTENANCE_MODE = true;
 
 // Retry-capable lazy loader: recovers automatically if a deployment invalidates old chunk hashes
 function lazyWithRetry(importer) {
@@ -806,6 +810,10 @@ function AppContent() {
 }
 
 function App() {
+  if (MAINTENANCE_MODE) {
+    return <MaintenancePage />;
+  }
+
   return (
     <QueryClientProvider client={queryClient}>
       <LazyMotion features={loadMotionFeatures}>
