@@ -2,6 +2,29 @@ const crypto = require('crypto');
 const { getPool } = require('./db');
 const { ensureSchema } = require('./ensureSchema');
 
+// Safe identifier validator - only alphanumeric and underscore allowed
+const SAFE_IDENTIFIER_REGEX = /^[a-zA-Z0-9_]+$/;
+const MAX_LIMIT = 1000; // Safe upper cap for LIMIT
+
+function validateIdentifier(identifier, context = 'identifier') {
+  if (!identifier || typeof identifier !== 'string' || !SAFE_IDENTIFIER_REGEX.test(identifier)) {
+    throw new Error(`Invalid ${context}: ${identifier}. Only alphanumeric and underscore allowed.`);
+  }
+  return identifier;
+}
+
+function sanitizeLimit(limit) {
+  const num = Number(limit);
+  if (!Number.isFinite(num)) return 0;
+  return Math.max(0, Math.min(Math.floor(num), MAX_LIMIT));
+}
+
+function sanitizeOffset(offset) {
+  const num = Number(offset);
+  if (!Number.isFinite(num)) return 0;
+  return Math.max(0, Math.floor(num));
+}
+
 // Cached table column sets for automatic schema evolution
 const tableColumnsCache = new Map(); // tableName -> Set<string>
 
@@ -348,14 +371,21 @@ function buildOrderBy(sortObj) {
   if (!sortObj) return '';
   if (typeof sortObj === 'string') {
     const parts = sortObj.trim().split(/\s+/).map((p) => {
-      if (p.startsWith('-')) return `\`${p.slice(1)}\` DESC`;
-      return `\`${p}\` ASC`;
+      const field = p.startsWith('-') ? p.slice(1) : p;
+      // Validate field identifier
+      validateIdentifier(field, 'sort field');
+      if (p.startsWith('-')) return `\`${field}\` DESC`;
+      return `\`${field}\` ASC`;
     });
     return parts.length ? `ORDER BY ${parts.join(', ')}` : '';
   }
   const parts = Object.entries(sortObj)
     .filter(([, v]) => !(v && typeof v === 'object' && v.$meta))
-    .map(([k, v]) => `\`${k}\` ${v === -1 || v === 'desc' ? 'DESC' : 'ASC'}`);
+    .map(([k, v]) => {
+      // Validate field identifier
+      validateIdentifier(k, 'sort field');
+      return `\`${k}\` ${v === -1 || v === 'desc' ? 'DESC' : 'ASC'}`;
+    });
   return parts.length ? `ORDER BY ${parts.join(', ')}` : '';
 }
 
@@ -442,8 +472,15 @@ function createMySQLModel(tableName, defaults = {}) {
   };
 
   Model.find = (query = {}) => {
+    // Validate tableName to prevent SQL injection
+    validateIdentifier(tableName, 'tableName');
+    
     return new QueryBuilder(async ({ sort, limit, skip, select }) => {
-      const cacheKey = `find:${stringifyQueryForCache({ query, sort, limit, skip })}`;
+      // Sanitize limit and offset
+      const safeLimit = limit !== null ? sanitizeLimit(limit) : null;
+      const safeSkip = skip !== null ? sanitizeOffset(skip) : null;
+      
+      const cacheKey = `find:${stringifyQueryForCache({ query, sort, limit: safeLimit, skip: safeSkip })}`;
       const cached = getCached(tableName, cacheKey);
       if (cached !== undefined) {
         return cached.map((r) => attachMethods(applySelectProjection({ ...r }, select)));
@@ -463,13 +500,13 @@ function createMySQLModel(tableName, defaults = {}) {
           let idSql = `SELECT \`_id\` FROM \`${tableName}\``;
           if (whereSql) idSql += ` WHERE ${whereSql}`;
           idSql += ` ${orderSql}`;
-          if (limit !== null && Number.isFinite(limit)) {
-            idSql += ` LIMIT ${limit}`;
-            if (skip !== null && Number.isFinite(skip)) {
-              idSql += ` OFFSET ${skip}`;
+          if (safeLimit !== null) {
+            idSql += ` LIMIT ${safeLimit}`;
+            if (safeSkip !== null) {
+              idSql += ` OFFSET ${safeSkip}`;
             }
-          } else if (skip !== null && Number.isFinite(skip)) {
-            idSql += ` LIMIT 18446744073709551615 OFFSET ${skip}`;
+          } else if (safeSkip !== null) {
+            idSql += ` LIMIT 18446744073709551615 OFFSET ${safeSkip}`;
           }
           const [idRows] = await pool.query(idSql, params);
           if (!idRows.length) {
@@ -508,19 +545,19 @@ function createMySQLModel(tableName, defaults = {}) {
               return 0;
             });
           }
-          const start = skip !== null && Number.isFinite(skip) ? skip : 0;
-          rows = limit !== null && Number.isFinite(limit) ? sorted.slice(start, start + limit) : sorted.slice(start);
+          const start = safeSkip !== null ? safeSkip : 0;
+          rows = safeLimit !== null ? sorted.slice(start, start + safeLimit) : sorted.slice(start);
         }
       } else {
         let sql = `SELECT * FROM \`${tableName}\``;
         if (whereSql) sql += ` WHERE ${whereSql}`;
-        if (limit !== null && Number.isFinite(limit)) {
-          sql += ` LIMIT ${limit}`;
-          if (skip !== null && Number.isFinite(skip)) {
-            sql += ` OFFSET ${skip}`;
+        if (safeLimit !== null) {
+          sql += ` LIMIT ${safeLimit}`;
+          if (safeSkip !== null) {
+            sql += ` OFFSET ${safeSkip}`;
           }
-        } else if (skip !== null && Number.isFinite(skip)) {
-          sql += ` LIMIT 18446744073709551615 OFFSET ${skip}`;
+        } else if (safeSkip !== null) {
+          sql += ` LIMIT 18446744073709551615 OFFSET ${safeSkip}`;
         }
         const [rawRows] = await pool.query(sql, params);
         rows = rawRows;
@@ -533,6 +570,9 @@ function createMySQLModel(tableName, defaults = {}) {
   };
 
   Model.findOne = (query = {}) => {
+    // Validate tableName to prevent SQL injection
+    validateIdentifier(tableName, 'tableName');
+    
     return new QueryBuilder(async ({ sort, select }) => {
       await ensureSchema();
       const queryCols = extractQueryColumns(query, sort);

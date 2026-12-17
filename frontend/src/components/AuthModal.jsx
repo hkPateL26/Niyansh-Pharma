@@ -67,6 +67,9 @@ function AuthModal({ isOpen, onClose, onSuccess }) {
   const [serverOtp, setServerOtp] = useState('');
   const [countdown, setCountdown] = useState(0);
 
+  // Exponential Backoff countdown for login/verify (429 retry-after)
+  const [retryCountdown, setRetryCountdown] = useState(0);
+
   // Password Visibility Toggles
   const [showLoginPassword, setShowLoginPassword] = useState(false);
   const [showNewPassword, setShowNewPassword] = useState(false);
@@ -80,6 +83,15 @@ function AuthModal({ isOpen, onClose, onSuccess }) {
     }, 1000);
     return () => clearInterval(timer);
   }, [countdown]);
+
+  // Exponential Backoff retry countdown (for 429 responses)
+  useEffect(() => {
+    if (retryCountdown <= 0) return;
+    const timer = setInterval(() => {
+      setRetryCountdown((prev) => prev - 1);
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [retryCountdown]);
 
   const resetAllFields = () => {
     setFormData({
@@ -594,6 +606,13 @@ function AuthModal({ isOpen, onClose, onSuccess }) {
 
       const data = await response.json();
 
+      if (response.status === 429 && data.retryAfterSeconds) {
+        setRetryCountdown(data.retryAfterSeconds);
+        setError(data.message || 'Too many failed attempts. Please wait before trying again.');
+        setLoading(false);
+        return;
+      }
+
       if (!response.ok) {
         throw new Error(data.message || 'Authentication failed');
       }
@@ -712,6 +731,13 @@ function AuthModal({ isOpen, onClose, onSuccess }) {
       });
 
       const data = await res.json();
+      if (res.status === 429 && data.retryAfterSeconds) {
+        setRetryCountdown(data.retryAfterSeconds);
+        setError(data.message || 'Too many failed attempts. Please wait before trying again.');
+        setLoading(false);
+        return;
+      }
+
       if (!res.ok) {
         throw new Error(data.message || 'Failed to reset password');
       }
@@ -1111,11 +1137,15 @@ function AuthModal({ isOpen, onClose, onSuccess }) {
 
             <button 
               type="submit" 
-              disabled={loading}
+              disabled={loading || retryCountdown > 0}
               className="btn btn-primary"
               style={{ width: '100%', padding: '11px', marginTop: '4px', borderRadius: '8px', fontWeight: '700', fontSize: '0.92rem' }}
             >
-              {loading ? t('auth.authenticating', 'Signing In...') : t('auth.loginBtn', 'Sign In to Account')}
+              {loading 
+                ? t('auth.authenticating', 'Signing In...') 
+                : retryCountdown > 0 
+                  ? `Retry in ${retryCountdown}s...`
+                  : t('auth.loginBtn', 'Sign In to Account')}
             </button>
 
             <div style={{ display: 'flex', alignItems: 'center', gap: '10px', margin: '4px 0' }}>

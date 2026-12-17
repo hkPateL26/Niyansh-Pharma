@@ -8,6 +8,7 @@ const dotenv = require('dotenv');
 const connectDB = require('./config/db');
 const initDefaults = require('./config/initDefaults');
 const { sendSeoHtml } = require('./utils/seoHtmlInjector');
+const { tokenBucketMiddleware } = require('./utils/tokenBucket');
 
 // Load environment variables (supports starting from repo root or backend/)
 dotenv.config({ path: path.join(__dirname, '../.env') });
@@ -61,6 +62,14 @@ app.use(
     xFrameOptions: { action: 'sameorigin' },
     crossOriginOpenerPolicy: { policy: 'same-origin-allow-popups' },
     crossOriginResourcePolicy: { policy: 'cross-origin' },
+    xssFilter: true,
+    noSniff: true,
+    hidePoweredBy: true,
+    hsts: {
+      maxAge: 31536000,
+      includeSubDomains: true,
+      preload: true,
+    },
   })
 );
 
@@ -210,12 +219,22 @@ const publicFormLimiter = rateLimit({
   message: { message: 'Too many submissions from this IP. Please try again in a few minutes.' },
 });
 
+// Token Bucket middleware for general API burst protection (capacity: 30, refill: 2/sec)
+const tokenBucketApi = tokenBucketMiddleware({
+  capacity: 30,
+  refillPerSecond: 2,
+  keyFn: getClientIpKey,
+});
+
 apiRouter.use(apiLimiter);
 apiRouter.use(authenticatedLimiter);
 apiRouter.use('/users/login', authLimiter);
+apiRouter.use('/users/register', authLimiter);
+apiRouter.use('/users/google-auth', authLimiter);
 apiRouter.use('/users/forgot-password', authLimiter);
 apiRouter.use('/users/reset-password', authLimiter);
 apiRouter.use('/users/verify-otp', authLimiter);
+apiRouter.use('/users/verify-reset-code', authLimiter);
 apiRouter.use('/enquiries', publicFormLimiter);
 apiRouter.use('/careers', publicFormLimiter);
 
@@ -280,6 +299,9 @@ apiRouter.use(async (req, res, next) => {
 
   next();
 });
+
+// Apply token bucket for general API burst protection
+apiRouter.use(tokenBucketApi);
 
 // API Health / Landing Check
 apiRouter.get('/', (req, res) => {

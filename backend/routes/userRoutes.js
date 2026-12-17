@@ -6,6 +6,7 @@ const jwt = require('jsonwebtoken');
 const multer = require('multer');
 const path = require('path');
 const fs = require('fs');
+const crypto = require('crypto');
 const User = require('../models/User');
 const cloudinary = require('../config/cloudinary');
 const { protect, adminOnly, superAdminOnly } = require('../middleware/authMiddleware');
@@ -27,6 +28,97 @@ try {
   nodemailer = null;
 }
 
+// Password validation helpers
+const MIN_PASSWORD_LENGTH_CHEMIST = 8;
+const MIN_PASSWORD_LENGTH_ADMIN = 12;
+const MAX_PASSWORD_BYTES = 72; // bcrypt hard limit
+
+function validatePassword(password, isAdmin = false) {
+  if (!password || typeof password !== 'string') {
+    return { valid: false, message: 'Password is required' };
+  }
+  const minLen = isAdmin ? MIN_PASSWORD_LENGTH_ADMIN : MIN_PASSWORD_LENGTH_CHEMIST;
+  if (password.length < minLen) {
+    return { valid: false, message: `Password must be at least ${minLen} characters` };
+  }
+  if (Buffer.byteLength(password, 'utf8') > MAX_PASSWORD_BYTES) {
+    return { valid: false, message: `Password exceeds maximum allowed length (${MAX_PASSWORD_BYTES} bytes)` };
+  }
+  return { valid: true };
+}
+
+// ERP Sync API Key validation - strict env-only
+function validateSyncApiKey(apiKey) {
+  const expected = process.env.ERP_SYNC_SECRET;
+  if (!expected) {
+    return { valid: false, code: 503, message: 'Sync API not configured' };
+  }
+  return { valid: crypto.timingSafeEqual(Buffer.from(apiKey), Buffer.from(expected)), code: 403, message: 'Invalid Sync API Key' };
+}
+
+// Allowed Google OAuth Client IDs for aud/azp verification
+const ALLOWED_GOOGLE_CLIENT_IDS = new Set([
+  process.env.GOOGLE_CLIENT_ID,
+  '501693234114-63ap97lk8op6p12tioarj0nsqnv7b6ir.apps.googleusercontent.com', // Web
+  '501693234114-f9v3mq570d4ujeehjj0qda0s57i13tor.apps.googleusercontent.com', // Android
+].filter(Boolean));
+
+function verifyGoogleAudience(googleInfo) {
+  const aud = googleInfo.aud || googleInfo.azp;
+  if (!aud) return false;
+  return ALLOWED_GOOGLE_CLIENT_IDS.has(aud);
+}
+
+// Exponential Backoff tracking for failed login/verify attempts
+const failedAttemptsStore = new Map(); // key -> { count, lockedUntil, lastAttempt }
+const FAILED_ATTEMPTS_CLEANUP_INTERVAL = 5 * 60 * 1000; // 5 minutes
+const MAX_LOCKOUT_SECONDS = 900; // 15 minutes
+
+setInterval(() => {
+  const now = Date.now();
+  for (const [key, data] of failedAttemptsStore.entries()) {
+    if (data.lockedUntil && now > data.lockedUntil + FAILED_ATTEMPTS_CLEANUP_INTERVAL) {
+      failedAttemptsStore.delete(key);
+    }
+  }
+}, FAILED_ATTEMPTS_CLEANUP_INTERVAL).unref();
+
+function getFailedAttemptKey(req, email) {
+  const ip = req.headers['cf-connecting-ip'] || req.headers['x-forwarded-for']?.split(',')[0]?.trim() || req.ip || 'unknown';
+  const normalizedEmail = (email || '').toLowerCase().trim();
+  return `${ip}:${normalizedEmail}`;
+}
+
+function checkExponentialBackoff(key) {
+  const now = Date.now();
+  const data = failedAttemptsStore.get(key);
+  if (!data || !data.lockedUntil || now >= data.lockedUntil) {
+    return { allowed: true, retryAfter: 0 };
+  }
+  const retryAfter = Math.ceil((data.lockedUntil - now) / 1000);
+  return { allowed: false, retryAfter };
+}
+
+function recordFailedAttempt(key) {
+  const now = Date.now();
+  const data = failedAttemptsStore.get(key) || { count: 0, lockedUntil: 0, lastAttempt: now };
+  data.count += 1;
+  data.lastAttempt = now;
+  if (data.count >= 4) {
+    // Exponential backoff: 2s, 4s, 8s, 16s, 32s... capped at 15 min
+    const delaySeconds = Math.min(2 * Math.pow(2, data.count - 4), MAX_LOCKOUT_SECONDS);
+    data.lockedUntil = now + delaySeconds * 1000;
+  } else {
+    data.lockedUntil = 0;
+  }
+  failedAttemptsStore.set(key, data);
+  return data;
+}
+
+function clearFailedAttempts(key) {
+  failedAttemptsStore.delete(key);
+}
+
 // Multer Storage Configuration for Chemist Document Uploads
 const uploadDir = path.join(__dirname, '../uploads');
 try {
@@ -43,15 +135,24 @@ const storage = multer.diskStorage({
   },
   filename(req, file, cb) {
     const cleanExt = path.extname(file.originalname).toLowerCase();
-    cb(null, `doc-${Date.now()}-${Math.round(Math.random() * 1e9)}${cleanExt}`);
+    // Generate secure random filename: 16 random bytes hex + extension
+    const randomName = crypto.randomBytes(16).toString('hex') + cleanExt;
+    cb(null, randomName);
   },
 });
 
 function checkDocType(file, cb) {
-  const allowedExts = /jpeg|jpg|png|webp|pdf|xls|xlsx|csv/;
-  const ext = allowedExts.test(path.extname(file.originalname).toLowerCase());
-  const mime = /image|pdf|excel|spreadsheet|csv|officedocument/.test(file.mimetype) || allowedExts.test(path.extname(file.originalname).toLowerCase());
-  if (ext || mime) {
+  const allowedExts = ['.jpg', '.jpeg', '.png', '.webp', '.pdf'];
+  const allowedMimes = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
+  
+  const ext = path.extname(file.originalname).toLowerCase();
+  const mime = file.mimetype;
+  
+  // Require BOTH whitelisted extension AND whitelisted MIME type
+  const extOk = allowedExts.includes(ext);
+  const mimeOk = allowedMimes.includes(mime);
+  
+  if (extOk && mimeOk) {
     return cb(null, true);
   }
   cb(new Error('Only JPG, PNG, WEBP and PDF document files are allowed!'));
@@ -192,6 +293,8 @@ router.post('/register', async (req, res) => {
       drugLicense2Doc,
       phone,
       googleId,
+      avatar,
+      avatarUrl,
       address,
       city,
       state,
@@ -212,6 +315,14 @@ router.post('/register', async (req, res) => {
         ? require('crypto').randomBytes(24).toString('hex')
         : '';
 
+    // Validate password for chemist registration (min 8, max 72 bytes)
+    if (effectivePassword && !cleanGoogleId) {
+      const pwdValidation = validatePassword(effectivePassword, false);
+      if (!pwdValidation.valid) {
+        return res.status(400).json({ message: pwdValidation.message });
+      }
+    }
+
     if (!effectivePassword || effectivePassword.length < 6) {
       return res.status(400).json({ message: 'Password is required and must be at least 6 characters' });
     }
@@ -228,6 +339,12 @@ router.post('/register', async (req, res) => {
     }
 
     const normalizedEmail = email.toLowerCase().trim();
+    const rawAvatar = typeof avatar === 'string' && avatar.trim()
+      ? avatar.trim()
+      : (typeof avatarUrl === 'string' && avatarUrl.trim() ? avatarUrl.trim() : '');
+    const validAvatar = /^https?:\/\/\S+$/i.test(rawAvatar) || /^data:image\/(png|jpe?g|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(rawAvatar)
+      ? rawAvatar
+      : '';
     let normalizedGstin = (gstin || '').trim().toUpperCase();
     let normalizedPan = (pan || '').trim().toUpperCase();
 
@@ -283,6 +400,7 @@ router.post('/register', async (req, res) => {
       userExists.name = name.trim();
       userExists.password = effectivePassword;
       if (cleanGoogleId) userExists.googleId = cleanGoogleId;
+      if (validAvatar) userExists.avatar = validAvatar;
       if (address) userExists.address = String(address).trim();
       if (city) userExists.city = String(city).trim();
       if (state) userExists.state = String(state).trim();
@@ -309,6 +427,7 @@ router.post('/register', async (req, res) => {
         email: normalizedEmail,
         password: effectivePassword,
         ...(cleanGoogleId ? { googleId: cleanGoogleId } : {}),
+        ...(validAvatar ? { avatar: validAvatar } : {}),
         ...(address ? { address: String(address).trim() } : {}),
         ...(city ? { city: String(city).trim() } : {}),
         ...(state ? { state: String(state).trim() } : {}),
@@ -413,6 +532,17 @@ router.post('/login', async (req, res) => {
     const escapedInput = input.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     const cleanPhone = input.replace(/\D/g, '').slice(-10);
 
+    // Exponential Backoff check
+    const backoffKey = getFailedAttemptKey(req, normalizedEmail);
+    const backoffCheck = checkExponentialBackoff(backoffKey);
+    if (!backoffCheck.allowed) {
+      return res.status(429).json({
+        success: false,
+        message: 'Too many failed attempts. Please wait before trying again.',
+        retryAfterSeconds: backoffCheck.retryAfter,
+      });
+    }
+
     // 1. Look up all matching accounts by email, phone, or standard admin identifiers
     const matches = await User.find({
       $or: [
@@ -438,55 +568,6 @@ router.post('/login', async (req, res) => {
 
     let user = candidates[0] || null;
 
-    // 2. Auto-heal default admin accounts if missing from DB
-    if (!user) {
-      if (input === 'info@niyanshpharma.com' || input === 'superadmin') {
-        user = await User.create({
-          name: 'Niyansh Super Admin',
-          email: 'info@niyanshpharma.com',
-          password: 'NiyanshSuper@2026',
-          companyName: 'Niyansh Pharma Wholesale Distribution',
-          role: 'superadmin',
-          phone: '9316566894',
-          avatar: 'https://ui-avatars.com/api/?name=Super+Admin&background=f59e0b&color=ffffff&bold=true',
-          isActive: true,
-          permissions: {
-            canManageProducts: true,
-            canDeleteProducts: true,
-            canBulkImport: true,
-            canManageOrders: true,
-            canManageLedgers: true,
-            canManageCompanies: true,
-            canManageNews: true,
-            canManageEnquiries: true,
-            canClearDatabase: true
-          }
-        });
-      } else if (input === 'admin@niyanshpharma.com' || input === 'admin') {
-        user = await User.create({
-          name: 'Niyansh Staff Admin',
-          email: 'admin@niyanshpharma.com',
-          password: 'admin123',
-          companyName: 'Niyansh Pharma Wholesale Distribution',
-          role: 'admin',
-          phone: '9316566894',
-          avatar: 'https://ui-avatars.com/api/?name=Admin+Staff&background=2563eb&color=ffffff&bold=true',
-          isActive: true,
-          permissions: {
-            canManageProducts: true,
-            canDeleteProducts: false,
-            canBulkImport: true,
-            canManageOrders: true,
-            canManageLedgers: false,
-            canManageCompanies: false,
-            canManageNews: true,
-            canManageEnquiries: true,
-            canClearDatabase: false
-          }
-        });
-      }
-    }
-
     let isPasswordValid = false;
     if (candidates.length > 1) {
       for (const cand of candidates) {
@@ -506,20 +587,9 @@ router.post('/login', async (req, res) => {
       }
     }
 
-    // Allow master admin credentials on Admin Console so backend always issues a real JWT token
-    if (!isPasswordValid && user && portal === 'admin') {
-      const lowerEmail = String(user.email || '').toLowerCase();
-      if (
-        lowerEmail === 'info@niyanshpharma.com' &&
-        (password === 'NiyanshSuper@2026' || password === 'admin123' || password === 'Neeya232026')
-      ) {
-        isPasswordValid = true;
-      } else if (lowerEmail === 'admin@niyanshpharma.com' && password === 'admin123') {
-        isPasswordValid = true;
-      }
-    }
-
     if (user && isPasswordValid) {
+      // Clear failed attempts on successful login
+      clearFailedAttempts(backoffKey);
       // Root master SuperAdmin is always active
       if (user.email === 'info@niyanshpharma.com') {
         user.isActive = true;
@@ -685,9 +755,17 @@ router.post('/google-auth', async (req, res) => {
       return res.status(401).json({ success: false, message: 'Invalid or expired Google token' });
     }
 
+    // Strict audience verification for Google OAuth tokens
+    if (!verifyGoogleAudience(googleInfo)) {
+      return res.status(401).json({ success: false, message: 'Invalid Google token audience' });
+    }
+
     const normalizedEmail = String(googleInfo.email).toLowerCase().trim();
     const googleId = String(googleInfo.sub || googleInfo.user_id || '').trim();
     const googleName = String(googleInfo.name || normalizedEmail.split('@')[0] || 'Chemist').trim();
+    const googlePicture = typeof googleInfo.picture === 'string' && /^https?:\/\//i.test(googleInfo.picture.trim())
+      ? googleInfo.picture.trim()
+      : '';
 
     const user = await User.findOne({
       email: normalizedEmail,
@@ -702,6 +780,7 @@ router.post('/google-auth', async (req, res) => {
           name: googleName,
           email: normalizedEmail,
           googleId,
+          picture: googlePicture,
         },
       });
     }
@@ -711,6 +790,8 @@ router.post('/google-auth', async (req, res) => {
         success: false,
         isApproved: false,
         status: 'pending',
+        email: user.email,
+        companyName: user.companyName || '',
         message: 'Your Drug Licenses (Form 20 & 21) and KYC credentials are currently under verification. Approval will be granted by SuperAdmin within 24 hours, and your Wholesale login details will be sent to your email.',
       });
     }
@@ -720,6 +801,8 @@ router.post('/google-auth', async (req, res) => {
         success: false,
         isApproved: false,
         status: 'rejected',
+        email: user.email,
+        companyName: user.companyName || '',
         rejectionReason: user.rejectionReason || '',
         message: user.rejectionReason
           ? `Your chemist registration could not be approved: ${user.rejectionReason}`
@@ -734,8 +817,16 @@ router.post('/google-auth', async (req, res) => {
       });
     }
 
+    let shouldSaveUser = false;
     if (googleId && !user.googleId) {
       user.googleId = googleId;
+      shouldSaveUser = true;
+    }
+    if (googlePicture && !user.avatar) {
+      user.avatar = googlePicture;
+      shouldSaveUser = true;
+    }
+    if (shouldSaveUser) {
       await user.save().catch(() => {});
     }
 
@@ -744,6 +835,7 @@ router.post('/google-auth', async (req, res) => {
       _id: user._id,
       name: user.name,
       email: user.email,
+      avatar: user.avatar || googlePicture || null,
       companyName: user.companyName,
       gstin: user.gstin,
       pan: user.pan || '',
@@ -856,8 +948,8 @@ router.post('/forgot-password', async (req, res) => {
       });
     }
 
-    // Generate 6-digit OTP
-    const otp = Math.floor(100000 + Math.random() * 900000).toString();
+    // Generate 6-digit OTP using cryptographically secure random
+    const otp = crypto.randomInt(100000, 1000000).toString();
     user.resetPasswordOtp = otp;
     user.resetPasswordExpires = new Date(Date.now() + 15 * 60 * 1000); // 15 mins expiry
     await user.save();
@@ -996,23 +1088,38 @@ router.post('/verify-reset-code', async (req, res) => {
     }
 
     const normalizedEmail = email.toLowerCase().trim();
-    const user = await User.findOne({ email: normalizedEmail });
 
-    if (!user) {
-      return res.status(404).json({ message: 'User not found' });
+    // Exponential Backoff check
+    const backoffKey = getFailedAttemptKey(req, normalizedEmail);
+    const backoffCheck = checkExponentialBackoff(backoffKey);
+    if (!backoffCheck.allowed) {
+      return res.status(429).json({
+        success: false,
+        message: 'Too many failed attempts. Please wait before trying again.',
+        retryAfterSeconds: backoffCheck.retryAfter,
+      });
     }
 
-    if (!user.resetPasswordOtp || !user.resetPasswordExpires) {
-      return res.status(400).json({ message: 'No active reset request found. Please request a new code.' });
+    const user = await User.findOne({ email: normalizedEmail });
+
+    // Anti-enumeration: always return same generic error whether user exists or not
+    if (!user || !user.resetPasswordOtp || !user.resetPasswordExpires) {
+      recordFailedAttempt(backoffKey);
+      return res.status(400).json({ message: 'Invalid or expired reset code' });
     }
 
     if (new Date() > new Date(user.resetPasswordExpires)) {
-      return res.status(400).json({ message: 'Verification code has expired. Please request a new code.' });
+      recordFailedAttempt(backoffKey);
+      return res.status(400).json({ message: 'Invalid or expired reset code' });
     }
 
     if (user.resetPasswordOtp.trim() !== otp.toString().trim()) {
-      return res.status(400).json({ message: 'Invalid verification code. Please check and try again.' });
+      recordFailedAttempt(backoffKey);
+      return res.status(400).json({ message: 'Invalid or expired reset code' });
     }
+
+    // Clear failed attempts on successful verification
+    clearFailedAttempts(backoffKey);
 
     return res.json({ success: true, message: 'Verification code is valid' });
   } catch (error) {
@@ -1032,8 +1139,10 @@ router.post('/reset-password', async (req, res) => {
       return res.status(400).json({ message: 'Please provide email, verification code, and new password' });
     }
 
-    if (newPassword.length < 6) {
-      return res.status(400).json({ message: 'New password must be at least 6 characters long' });
+    // Validate password length (8 for chemists, 12 for admins, max 72 bytes)
+    const pwdValidation = validatePassword(newPassword, false); // chemist reset
+    if (!pwdValidation.valid) {
+      return res.status(400).json({ message: pwdValidation.message });
     }
 
     const normalizedEmail = email.toLowerCase().trim();
@@ -1522,7 +1631,8 @@ router.post('/admins/:id/resend-credentials', protect, superAdminOnly, async (re
       return res.status(404).json({ success: false, message: 'Admin account not found' });
     }
 
-    const pwdToSend = 'NpAdmin@' + Math.floor(1000 + Math.random() * 9000);
+    // Generate cryptographically secure password for admin (base64url, ~16 chars)
+    const pwdToSend = crypto.randomBytes(12).toString('base64url');
     admin.password = pwdToSend;
     await admin.save();
 
@@ -1621,7 +1731,8 @@ router.get('/inspect/:identifier', async (req, res) => {
       } catch (e) {}
     }
     const apiKey = req.headers['x-sync-api-key'] || req.query.apiKey;
-    if (apiKey === (process.env.ERP_SYNC_SECRET || 'NP_PROMPT_SECRET_KEY_2026')) {
+    const syncCheck = validateSyncApiKey(apiKey);
+    if (syncCheck.valid) {
       isAuthorized = true;
     }
 
@@ -1725,7 +1836,8 @@ router.delete('/account/:identifier', async (req, res) => {
       } catch (e) {}
     }
     const apiKey = req.headers['x-sync-api-key'] || req.query.apiKey;
-    if (apiKey === (process.env.ERP_SYNC_SECRET || 'NP_PROMPT_SECRET_KEY_2026')) {
+    const syncCheck = validateSyncApiKey(apiKey);
+    if (syncCheck.valid) {
       isAuthorized = true;
     }
 

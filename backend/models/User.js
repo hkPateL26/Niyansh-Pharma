@@ -7,7 +7,7 @@ const isBcryptHash = (val) => typeof val === 'string' && /^\$2[aby]\$\d{2}\$/.te
 
 async function hashPasswordIfNeeded(pwd) {
   if (!pwd || typeof pwd !== 'string' || isBcryptHash(pwd)) return pwd;
-  const salt = await bcrypt.genSalt(10);
+  const salt = await bcrypt.genSalt(12);
   return bcrypt.hash(pwd, salt);
 }
 
@@ -26,7 +26,8 @@ function attachUserMethods(doc) {
         if (isBcryptHash(this.password)) {
           return bcrypt.compare(candidate, this.password);
         }
-        return candidate === String(this.password);
+        // Reject non-bcrypt hashes (legacy plaintext) - security hardening
+        return false;
       },
     });
   }
