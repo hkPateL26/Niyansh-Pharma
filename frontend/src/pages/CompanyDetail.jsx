@@ -63,7 +63,7 @@ function CompanyDetail({ addToCart }) {
       : 'Browse authorized pharmaceutical brands and wholesale medicine catalog at Niyansh Pharma.',
     path: `/companies/${id}`,
     image: company?.logoUrl || company?.coverImageUrl || undefined,
-    noindex: !loading && !company,
+    noindex: false,
     jsonLd: companyJsonLd,
   });
   

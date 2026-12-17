@@ -61,10 +61,20 @@ const NOINDEX_PREFIXES = [
   '/retailer-dashboard',
   '/quick-order',
   '/order',
+  '/order-confirmation',
   '/ledger',
   '/outstanding',
+  '/outstanding-ledger',
   '/security-check',
 ];
+
+function isNoindexPath(cleanPath) {
+  return NOINDEX_PREFIXES.some((prefix) => cleanPath === prefix || cleanPath.startsWith(`${prefix}/`));
+}
+
+function escapeRegex(str) {
+  return String(str || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
 
 let cachedHtml = null;
 let cachedMtimeMs = 0;
@@ -129,13 +139,16 @@ function injectMetaIntoHtml(html, { title, description, canonicalPath, image, ty
   out = out.replace(/<meta\s+property="og:image"\s+content="[^"]*"\s*\/?>/i, `<meta property="og:image" content="${escapeHtmlAttr(absImage)}" />`);
   out = out.replace(/<meta\s+name="twitter:image"\s+content="[^"]*"\s*\/?>/i, `<meta name="twitter:image" content="${escapeHtmlAttr(absImage)}" />`);
 
-  if (noindex) {
-    out = out.replace(/<meta\s+name="robots"\s+content="[^"]*"\s*\/?>/i, `<meta name="robots" content="noindex, nofollow" />`);
+  const robotsDirective = noindex ? 'noindex, nofollow' : 'index, follow';
+  if (/<meta\s+name="robots"\s+content="[^"]*"\s*\/?>/i.test(out)) {
+    out = out.replace(/<meta\s+name="robots"\s+content="[^"]*"\s*\/?>/i, `<meta name="robots" content="${robotsDirective}" />`);
+  } else {
+    out = out.replace(/<\/head>/i, `    <meta name="robots" content="${robotsDirective}" />\n  </head>`);
   }
 
   if (jsonLd) {
     const safeJson = JSON.stringify(jsonLd).replace(/<\/script/gi, '<\\/script');
-    out = out.replace('</head>', `    <script id="np-page-jsonld" type="application/ld+json">${safeJson}</script>\n  </head>`);
+    out = out.replace(/<\/head>/i, `    <script id="np-page-jsonld" type="application/ld+json">${safeJson}</script>\n  </head>`);
   }
 
   return out;
@@ -144,7 +157,7 @@ function injectMetaIntoHtml(html, { title, description, canonicalPath, image, ty
 async function resolveRouteSeo(reqPath) {
   const cleanPath = reqPath === '/' ? '/' : reqPath.replace(/\/+$/, '');
 
-  if (NOINDEX_PREFIXES.some((prefix) => cleanPath === prefix || cleanPath.startsWith(`${prefix}/`))) {
+  if (isNoindexPath(cleanPath)) {
     return {
       title: 'Portal | Niyansh Pharma',
       canonicalPath: cleanPath,
@@ -161,10 +174,21 @@ async function resolveRouteSeo(reqPath) {
 
   const productMatch = cleanPath.match(/^\/products\/([^/]+)$/);
   if (productMatch) {
-    const id = decodeURIComponent(productMatch[1]);
+    const id = decodeURIComponent(productMatch[1]).trim();
     try {
-      const product = await Product.findById(id).lean();
-      if (product) {
+      let product = null;
+      if (/^[a-fA-F0-9]{24}$/.test(id)) {
+        product = await Product.findById(id).lean();
+      }
+      if (!product && id) {
+        product = await Product.findOne({
+          $or: [
+            { sku: id },
+            { name: new RegExp(`^${escapeRegex(id)}$`, 'i') },
+          ],
+        }).lean();
+      }
+      if (product && product.verificationStatus !== 'pending_review') {
         const title = (product.seoTitle && product.seoTitle.trim()) || `${product.name} | Niyansh Pharma`;
         const description =
           (product.seoDescription && product.seoDescription.trim()) ||
@@ -222,9 +246,18 @@ async function resolveRouteSeo(reqPath) {
 
   const companyMatch = cleanPath.match(/^\/companies\/([^/]+)$/);
   if (companyMatch) {
-    const id = decodeURIComponent(companyMatch[1]);
+    const id = decodeURIComponent(companyMatch[1]).trim();
     try {
-      const company = await Company.findById(id).lean();
+      let company = null;
+      if (/^[a-fA-F0-9]{24}$/.test(id)) {
+        company = await Company.findById(id).lean();
+      }
+      if (!company && id) {
+        company = await Company.findOne({ slug: id.toLowerCase() }).lean();
+      }
+      if (!company && id) {
+        company = await Company.findOne({ name: new RegExp(`^${escapeRegex(id)}$`, 'i') }).lean();
+      }
       if (company) {
         const title = `${company.name} Wholesale Products | Niyansh Pharma`;
         const description =

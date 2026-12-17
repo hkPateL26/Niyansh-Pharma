@@ -149,7 +149,7 @@ function ProductDetail({ addToCart }) {
     path: `/products/${id}`,
     image: productSeoImage,
     type: 'product',
-    noindex: !loading && !product,
+    noindex: false,
     jsonLd: productJsonLd,
   });
 
