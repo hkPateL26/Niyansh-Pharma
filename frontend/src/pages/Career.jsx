@@ -3,6 +3,7 @@ import { Briefcase, Upload, Send, CheckCircle2, Clock, AlertCircle, Mail } from 
 import { useLanguage } from '../context/LanguageContext';
 import { EnterpriseReveal, EnterpriseStaggerItem, SplitWordReveal, ScrollProgressBar } from '../components/EnterpriseMotion';
 import usePageSeo from '../hooks/usePageSeo';
+import TurnstileWidget from '../components/TurnstileWidget';
 
 function Career() {
   const { t, language } = useLanguage();
@@ -23,6 +24,14 @@ function Career() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
+  const [turnstileToken, setTurnstileToken] = useState('');
+  const [turnstileResetKey, setTurnstileResetKey] = useState(0);
+  const [turnstileWarning, setTurnstileWarning] = useState('');
+
+  const resetTurnstile = () => {
+    setTurnstileToken('');
+    setTurnstileResetKey((k) => k + 1);
+  };
 
   const positions = [
     { 
@@ -119,6 +128,12 @@ function Career() {
       return;
     }
 
+    if (!turnstileToken || !turnstileToken.trim()) {
+      setTurnstileWarning('Please complete the security verification below.');
+      return;
+    }
+    setTurnstileWarning('');
+
     setIsSubmitting(true);
 
     try {
@@ -130,6 +145,7 @@ function Career() {
       formData.append('experience', (experience || '').trim().toUpperCase());
       formData.append('coverLetter', (coverLetter || '').trim().toUpperCase());
       formData.append('resume', resumeFile);
+      formData.append('turnstileToken', turnstileToken);
 
       const response = await fetch('/api/careers', {
         method: 'POST',
@@ -149,13 +165,16 @@ function Career() {
         setResumeFile(null);
         const fileInput = document.getElementById('career-resume');
         if (fileInput) fileInput.value = '';
+        resetTurnstile();
         
         setTimeout(() => setIsSuccess(false), 6000);
       } else {
         setErrorMessage(data.message || t('common.error', 'Failed to submit application. Please check your details.'));
+        resetTurnstile();
       }
     } catch (error) {
       console.error('Error submitting career form:', error);
+      resetTurnstile();
       setErrorMessage(
         language === 'gu'
           ? 'નેટવર્ક કનેક્શન એરર. કૃપા કરીને ફરી પ્રયાસ કરો.'
@@ -409,6 +428,22 @@ function Career() {
                     />
                   </div>
                 </div>
+
+                <TurnstileWidget
+                  key={turnstileResetKey}
+                  onVerify={(token) => {
+                    setTurnstileToken(token);
+                    setTurnstileWarning('');
+                  }}
+                  onExpire={() => setTurnstileToken('')}
+                  onError={() => setTurnstileToken('')}
+                />
+
+                {turnstileWarning && (
+                  <div style={{ fontSize: '0.85rem', color: '#ef4444', fontWeight: 600 }}>
+                    {turnstileWarning}
+                  </div>
+                )}
 
                 <button 
                   type="submit" 

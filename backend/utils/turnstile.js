@@ -20,6 +20,7 @@
  *   TURNSTILE_SECRET_KEY  – Cloudflare Turnstile secret key (never commit).
  */
 
+const fs = require('fs');
 const https = require('https');
 const { URLSearchParams } = require('url');
 
@@ -139,6 +140,15 @@ function getClientIp(req) {
 }
 
 /**
+ * Clean up any multer temp file if Turnstile rejects a multipart request.
+ */
+function cleanupUploadedFile(req) {
+  if (req && req.file && req.file.path) {
+    fs.unlink(req.file.path, () => {});
+  }
+}
+
+/**
  * Express middleware factory.
  *
  * Behavior:
@@ -180,6 +190,7 @@ function turnstileMiddleware(options = {}) {
         origin: req.headers && (req.headers.origin || req.headers.referer),
         remoteIp: remoteIp || 'unknown',
       });
+      cleanupUploadedFile(req);
       return res.status(403).json({
         success: false,
         message: 'Security verification failed. Please try again.',
@@ -197,6 +208,7 @@ function turnstileMiddleware(options = {}) {
         origin: req.headers && (req.headers.origin || req.headers.referer),
         remoteIp: remoteIp || 'unknown',
       });
+      cleanupUploadedFile(req);
       return res.status(403).json({
         success: false,
         message: 'Security verification failed. Please try again.',

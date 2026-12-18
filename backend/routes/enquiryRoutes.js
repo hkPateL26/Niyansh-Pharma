@@ -23,10 +23,24 @@ const DEFAULT_SERVICE_NOTIFY_EMAIL = {
   supplier: 'sales@niyanshpharma.com',
 };
 
+// Public web forms under /api/enquiries that must carry a Turnstile token
+const TURNSTILE_REQUIRED_TYPES = new Set([
+  'General Enquiry',
+  'Manufacturing',
+  'Partner',
+  'Supplier',
+]);
+
+const enquiryTurnstileGuard = (req, res, next) => {
+  const enquiryType = req.body && req.body.type;
+  const requireToken = TURNSTILE_REQUIRED_TYPES.has(enquiryType);
+  return turnstileMiddleware({ requireToken })(req, res, next);
+};
+
 // @desc    Submit a new enquiry (general message, partner, supplier, or quote cart)
 // @route   POST /api/enquiries
 // @access  Public (Optional auth, required for Cart Quote purchases)
-router.post('/', turnstileMiddleware({ requireToken: false }), async (req, res) => {
+router.post('/', enquiryTurnstileGuard, async (req, res) => {
   try {
     const { type, name, phone, email, address, message, items, designation, attachment } = req.body;
 

@@ -3,6 +3,7 @@ import { Send, CheckCircle2, ShieldCheck, Award, Handshake, AlertCircle, Buildin
 import { useLanguage } from '../context/LanguageContext';
 import { EnterpriseReveal, EnterpriseStaggerItem, SplitWordReveal, ScrollProgressBar } from '../components/EnterpriseMotion';
 import usePageSeo from '../hooks/usePageSeo';
+import TurnstileWidget from '../components/TurnstileWidget';
 
 function Partner() {
   const { t, language } = useLanguage();
@@ -26,6 +27,14 @@ function Partner() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
+  const [turnstileToken, setTurnstileToken] = useState('');
+  const [turnstileResetKey, setTurnstileResetKey] = useState(0);
+  const [turnstileWarning, setTurnstileWarning] = useState('');
+
+  const resetTurnstile = () => {
+    setTurnstileToken('');
+    setTurnstileResetKey((k) => k + 1);
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -43,6 +52,12 @@ function Partner() {
       );
       return;
     }
+
+    if (!turnstileToken || !turnstileToken.trim()) {
+      setTurnstileWarning('Please complete the security verification below.');
+      return;
+    }
+    setTurnstileWarning('');
 
     setIsSubmitting(true);
 
@@ -62,6 +77,7 @@ function Partner() {
           address: address.trim().toUpperCase(),
           designation: designation.trim().toUpperCase(),
           message: fullMessage,
+          turnstileToken,
         }),
       });
 
@@ -79,12 +95,15 @@ function Partner() {
         setGstNumber('');
         setAddress('');
         setMessage('');
+        resetTurnstile();
         setTimeout(() => setIsSuccess(false), 6000);
       } else {
         setErrorMessage(data.message || t('common.error', 'Failed to submit registration request.'));
+        resetTurnstile();
       }
     } catch (error) {
       console.error('Error submitting partner form:', error);
+      resetTurnstile();
       setErrorMessage(
         language === 'gu'
           ? 'નેટવર્ક કનેક્શન એરર. કૃપા કરીને ફરી પ્રયાસ કરો.'
@@ -374,6 +393,22 @@ function Partner() {
                   style={{ padding: '10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.9rem', resize: 'vertical' }}
                 />
               </div>
+
+              <TurnstileWidget
+                key={turnstileResetKey}
+                onVerify={(token) => {
+                  setTurnstileToken(token);
+                  setTurnstileWarning('');
+                }}
+                onExpire={() => setTurnstileToken('')}
+                onError={() => setTurnstileToken('')}
+              />
+
+              {turnstileWarning && (
+                <div style={{ fontSize: '0.85rem', color: '#ef4444', fontWeight: 600 }}>
+                  {turnstileWarning}
+                </div>
+              )}
 
               <button 
                 type="submit" 

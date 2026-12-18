@@ -22,6 +22,14 @@ function Contact() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
+  const [turnstileToken, setTurnstileToken] = useState('');
+  const [turnstileResetKey, setTurnstileResetKey] = useState(0);
+  const [turnstileWarning, setTurnstileWarning] = useState('');
+
+  const resetTurnstile = () => {
+    setTurnstileToken('');
+    setTurnstileResetKey((k) => k + 1);
+  };
 
   // Dynamic Contact & Hub Details from Admin
   const [contactInfo, setContactInfo] = useState({
@@ -79,6 +87,12 @@ function Contact() {
       return;
     }
 
+    if (!turnstileToken || !turnstileToken.trim()) {
+      setTurnstileWarning('Please complete the security verification below.');
+      return;
+    }
+    setTurnstileWarning('');
+
     setIsSubmitting(true);
 
     try {
@@ -106,12 +120,15 @@ function Contact() {
         setEmail('');
         setSubject('');
         setMessage('');
+        resetTurnstile();
         setTimeout(() => setIsSuccess(false), 6000);
       } else {
         setErrorMessage(data.message || t('common.error', 'Failed to send message. Please try again.'));
+        resetTurnstile();
       }
     } catch (error) {
       console.error('Error submitting contact form:', error);
+      resetTurnstile();
       setErrorMessage(
         language === 'gu'
           ? 'નેટવર્ક કનેક્શન એરર. કૃપા કરીને ફરી પ્રયાસ કરો.'
@@ -419,22 +436,32 @@ function Contact() {
                   />
                 </div>
 
+                {/* Turnstile Widget for contact form */}
+                <TurnstileWidget
+                  key={turnstileResetKey}
+                  onVerify={(token) => {
+                    setTurnstileToken(token);
+                    setTurnstileWarning('');
+                  }}
+                  onExpire={() => setTurnstileToken('')}
+                  onError={() => setTurnstileToken('')}
+                />
+
+                {turnstileWarning && (
+                  <div style={{ fontSize: '0.85rem', color: '#ef4444', fontWeight: 600 }}>
+                    {turnstileWarning}
+                  </div>
+                )}
+
                 <button 
                   type="submit" 
-                  disabled={isSubmitting || (turnstileToken && !turnstileToken.trim())}
+                  disabled={isSubmitting}
                   className="btn btn-primary" 
                   style={{ width: '100%', height: '48px', gap: '10px', marginTop: '10px' }}
                 >
                   <Send size={16} />
                   {isSubmitting ? t('common.loading', 'Sending...') : t('contact.submitButton', 'Send Wholesale Inquiry')}
                 </button>
-
-                {/* Turnstile Widget for contact form */}
-                <TurnstileWidget
-                  onVerify={setTurnstileToken}
-                  onExpire={() => setTurnstileToken('')}
-                  onError={() => setTurnstileToken('')}
-                />
               </form>
             )}
           </div>

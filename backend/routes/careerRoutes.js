@@ -7,6 +7,7 @@ const Career = require('../models/Career');
 const SiteSetting = require('../models/SiteSetting');
 const cloudinary = require('../config/cloudinary');
 const { protect, adminOnly } = require('../middleware/authMiddleware');
+const { turnstileMiddleware } = require('../utils/turnstile');
 const { logAuditEvent } = require('../utils/auditLogger');
 const { dispatchEmail, dispatchUserAndAdminEmails } = require('../utils/emailService');
 const { buildCareerEmails, buildServiceReplyEmail } = require('../utils/emailTemplates');
@@ -80,7 +81,8 @@ const handleUpload = (req, res, next) => {
 // @desc    Submit a job application
 // @route   POST /api/careers
 // @access  Public
-router.post('/', handleUpload, async (req, res) => {
+// Note: handleUpload (multer) MUST run before turnstileMiddleware so req.body.turnstileToken is populated.
+router.post('/', handleUpload, turnstileMiddleware(), async (req, res) => {
   try {
     const { name, email, phone, position, experience, coverLetter } = req.body;
 

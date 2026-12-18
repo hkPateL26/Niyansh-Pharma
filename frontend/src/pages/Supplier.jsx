@@ -3,6 +3,7 @@ import { Send, CheckCircle2, Factory, ShieldCheck, TrendingUp, AlertCircle, Uplo
 import { useLanguage } from '../context/LanguageContext';
 import { EnterpriseReveal, EnterpriseStaggerItem, SplitWordReveal, ScrollProgressBar } from '../components/EnterpriseMotion';
 import usePageSeo from '../hooks/usePageSeo';
+import TurnstileWidget from '../components/TurnstileWidget';
 
 function Supplier() {
   const { t, language } = useLanguage();
@@ -29,6 +30,14 @@ function Supplier() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
+  const [turnstileToken, setTurnstileToken] = useState('');
+  const [turnstileResetKey, setTurnstileResetKey] = useState(0);
+  const [turnstileWarning, setTurnstileWarning] = useState('');
+
+  const resetTurnstile = () => {
+    setTurnstileToken('');
+    setTurnstileResetKey((k) => k + 1);
+  };
 
   const handlePortfolioUpload = async (e) => {
     const file = e.target.files && e.target.files[0];
@@ -123,6 +132,12 @@ function Supplier() {
       return;
     }
 
+    if (!turnstileToken || !turnstileToken.trim()) {
+      setTurnstileWarning('Please complete the security verification below.');
+      return;
+    }
+    setTurnstileWarning('');
+
     setIsSubmitting(true);
 
     try {
@@ -145,6 +160,7 @@ function Supplier() {
           designation: designation.trim().toUpperCase(),
           attachment: portfolioUrl || '',
           message: fullMessage,
+          turnstileToken,
         }),
       });
 
@@ -162,12 +178,15 @@ function Supplier() {
         setMessage('');
         setPortfolioFile(null);
         setPortfolioUrl('');
+        resetTurnstile();
         setTimeout(() => setIsSuccess(false), 6000);
       } else {
         setErrorMessage(data.message || t('common.error', 'Failed to submit supplier details.'));
+        resetTurnstile();
       }
     } catch (error) {
       console.error('Error submitting supplier form:', error);
+      resetTurnstile();
       setErrorMessage(
         language === 'gu'
           ? 'નેટવર્ક કનેક્શન એરર. કૃપા કરીને ફરી પ્રયાસ કરો.'
@@ -532,6 +551,22 @@ function Supplier() {
                   style={{ padding: '10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.9rem', resize: 'vertical' }}
                 />
               </div>
+
+              <TurnstileWidget
+                key={turnstileResetKey}
+                onVerify={(token) => {
+                  setTurnstileToken(token);
+                  setTurnstileWarning('');
+                }}
+                onExpire={() => setTurnstileToken('')}
+                onError={() => setTurnstileToken('')}
+              />
+
+              {turnstileWarning && (
+                <div style={{ fontSize: '0.85rem', color: '#ef4444', fontWeight: 600 }}>
+                  {turnstileWarning}
+                </div>
+              )}
 
               <button 
                 type="submit" 

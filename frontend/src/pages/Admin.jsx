@@ -45,6 +45,7 @@ import {
   getDispatchModeLabel,
 } from '../utils/dispatchUtils';
 import ErrorBoundary from '../components/ErrorBoundary';
+import TurnstileWidget from '../components/TurnstileWidget';
 import WatermarkedImage from '../components/WatermarkedImage';
 import { isOurNiyanshProduct } from '../utils/watermark';
 import { useAutoAnimate } from '@formkit/auto-animate/react';
@@ -332,6 +333,9 @@ function Admin() {
   const [password, setPassword] = useState('');
   const [showAdminLoginPassword, setShowAdminLoginPassword] = useState(false);
   const [loginError, setLoginError] = useState('');
+  const [turnstileToken, setTurnstileToken] = useState('');
+  const [turnstileResetKey, setTurnstileResetKey] = useState(0);
+  const [turnstileWarning, setTurnstileWarning] = useState('');
   const [currentUser, setCurrentUser] = useState(() => {
     try {
       const saved = localStorage.getItem('niyansh_admin_user');
@@ -1902,13 +1906,19 @@ function Admin() {
   const handleLogin = async (e) => {
     e.preventDefault();
     setLoginError('');
+
+    if (!turnstileToken || !turnstileToken.trim()) {
+      setTurnstileWarning('Please complete the security verification below.');
+      return;
+    }
+    setTurnstileWarning('');
     setIsLoading(true);
 
     try {
       const res = await fetch('/api/users/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: email.trim(), password: password.trim(), portal: 'admin' })
+        body: JSON.stringify({ email: email.trim(), password: password.trim(), portal: 'admin', turnstileToken })
       });
 
       const data = await res.json().catch(() => ({}));
@@ -1928,13 +1938,19 @@ function Admin() {
         setAdminToken(data.token);
         setCurrentUser(userObj);
         setIsAuthenticated(true);
+        setTurnstileToken('');
+        setTurnstileResetKey((k) => k + 1);
         showToast(`Welcome back, ${userObj.name}! (${userObj.role === 'superadmin' ? 'Super Admin Console' : 'Operations Admin Console'} active)`);
         return;
       } else if (res.status === 429) {
         setLoginError(data.message || 'Too many requests. Please wait a moment and try again.');
+        setTurnstileToken('');
+        setTurnstileResetKey((k) => k + 1);
         return;
       } else {
         setLoginError(data.message || 'Invalid email or password.');
+        setTurnstileToken('');
+        setTurnstileResetKey((k) => k + 1);
         return;
       }
     } catch (err) {
@@ -2004,12 +2020,17 @@ function Admin() {
     }
 
     setLoginError('Invalid email or password. SuperAdmin: info@niyanshpharma.com / NiyanshSuper@2026 or Admin: admin@niyanshpharma.com / admin123');
+    setTurnstileToken('');
+    setTurnstileResetKey((k) => k + 1);
   };
 
   const handleLogout = (reasonMsg = 'Logged out successfully.') => {
     setIsAuthenticated(false);
     setAdminToken('');
     setCurrentUser(null);
+    setTurnstileToken('');
+    setTurnstileWarning('');
+    setTurnstileResetKey((k) => k + 1);
     localStorage.removeItem('niyansh_admin_session');
     localStorage.removeItem('niyansh_admin_token');
     localStorage.removeItem('niyansh_admin_user');
@@ -6301,6 +6322,22 @@ function Admin() {
                 </button>
               </div>
             </div>
+
+            <TurnstileWidget
+              key={turnstileResetKey}
+              onVerify={(token) => {
+                setTurnstileToken(token);
+                setTurnstileWarning('');
+              }}
+              onExpire={() => setTurnstileToken('')}
+              onError={() => setTurnstileToken('')}
+            />
+
+            {turnstileWarning && (
+              <div style={{ fontSize: '0.85rem', color: '#ef4444', fontWeight: 600 }}>
+                {turnstileWarning}
+              </div>
+            )}
 
             <button 
               type="submit" 
