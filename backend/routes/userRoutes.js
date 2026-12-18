@@ -65,9 +65,9 @@ const ALLOWED_GOOGLE_CLIENT_IDS = new Set([
 ].filter(Boolean));
 
 function verifyGoogleAudience(googleInfo) {
-  const aud = googleInfo.aud || googleInfo.azp;
-  if (!aud) return false;
-  return ALLOWED_GOOGLE_CLIENT_IDS.has(aud);
+  const candidates = [googleInfo.aud, googleInfo.azp].filter(Boolean);
+  if (candidates.length === 0) return false;
+  return candidates.some((id) => ALLOWED_GOOGLE_CLIENT_IDS.has(id));
 }
 
 // Exponential Backoff tracking for failed login/verify attempts
