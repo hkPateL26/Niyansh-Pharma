@@ -97,6 +97,15 @@ function AuthModal({ isOpen, onClose, onSuccess }) {
   // Turnstile token state
   const [turnstileToken, setTurnstileToken] = useState('');
   const turnstileRef = useRef(null);
+  const [turnstileResetKey, setTurnstileResetKey] = useState(0);
+  const [turnstileWarning, setTurnstileWarning] = useState('');
+
+  // Turnstile tokens are single-use. After any failed submit or step change,
+  // clear the token and remount the widget (via key bump) for a fresh one.
+  const refreshTurnstile = () => {
+    setTurnstileToken('');
+    setTurnstileResetKey((k) => k + 1);
+  };
 
   const resetAllFields = () => {
     setFormData({
@@ -498,6 +507,14 @@ function AuthModal({ isOpen, onClose, onSuccess }) {
     setInfoMessage('');
     setLoading(true);
 
+    // Turnstile token validation - show inline message if missing
+    if (!turnstileToken || !turnstileToken.trim()) {
+      setTurnstileWarning('Please complete the security verification below.');
+      setLoading(false);
+      return;
+    }
+    setTurnstileWarning('');
+
     if (isRegister) {
       // Step 1 Validation
       if (!formData.companyName || !formData.companyName.trim()) {
@@ -615,6 +632,8 @@ function AuthModal({ isOpen, onClose, onSuccess }) {
       if (response.status === 429 && data.retryAfterSeconds) {
         setRetryCountdown(data.retryAfterSeconds);
         setError(data.message || 'Too many failed attempts. Please wait before trying again.');
+        // Token may have been consumed by a failed attempt — remount widget.
+        refreshTurnstile();
         setLoading(false);
         return;
       }
@@ -651,6 +670,8 @@ function AuthModal({ isOpen, onClose, onSuccess }) {
       });
     } catch (err) {
       setError(err.message);
+      // Login/Register failed — the token may have been consumed; get a fresh one.
+      refreshTurnstile();
     } finally {
       setLoading(false);
     }
@@ -659,6 +680,14 @@ function AuthModal({ isOpen, onClose, onSuccess }) {
   // 2. Request Password Reset OTP
   const handleRequestResetOtp = async (e) => {
     if (e) e.preventDefault();
+
+    // Turnstile token validation - show inline message if missing
+    if (!turnstileToken || !turnstileToken.trim()) {
+      setTurnstileWarning('Please complete the security verification below.');
+      return;
+    }
+    setTurnstileWarning('');
+
     const identifier = (forgotEmail || formData.email || '').trim();
     if (!identifier) {
       setError(t('auth.errForgotEmailPhone', 'Please enter your registered email address or phone number'));
@@ -692,11 +721,16 @@ function AuthModal({ isOpen, onClose, onSuccess }) {
       if (data.otp) {
         setServerOtp(data.otp);
       }
+      // Reset turnstile token and increment key before advancing to next step
+      setTurnstileToken('');
+      setTurnstileResetKey((k) => k + 1);
       setInfoMessage(data.message || 'Verification code sent.');
       setCountdown(30);
       setAuthMode('forgot-verify');
     } catch (err) {
       setError(err.message);
+      // Token may have been consumed by the failed request — get a fresh one.
+      refreshTurnstile();
     } finally {
       setLoading(false);
     }
@@ -707,6 +741,13 @@ function AuthModal({ isOpen, onClose, onSuccess }) {
     e.preventDefault();
     setError('');
     setInfoMessage('');
+
+    // Turnstile token validation (single-use tokens need a fresh one each step)
+    if (!turnstileToken || !turnstileToken.trim()) {
+      setTurnstileWarning('Please complete the security verification below.');
+      return;
+    }
+    setTurnstileWarning('');
 
     if (!resetData.otp || resetData.otp.trim().length !== 6) {
       setError(t('auth.errOtp6', 'Please enter the complete 6-digit verification code'));
@@ -766,6 +807,8 @@ function AuthModal({ isOpen, onClose, onSuccess }) {
 
     } catch (err) {
       setError(err.message);
+      // Token may have been consumed — remount widget for a fresh one.
+      refreshTurnstile();
     } finally {
       setLoading(false);
     }
@@ -1143,12 +1186,18 @@ function AuthModal({ isOpen, onClose, onSuccess }) {
             </div>
 
             {/* Turnstile Widget - only required for web browser requests */}
-            <TurnstileWidget 
+            <TurnstileWidget key={turnstileResetKey}
               ref={turnstileRef}
               onVerify={setTurnstileToken}
               onExpire={() => setTurnstileToken('')}
               onError={() => setTurnstileToken('')}
             />
+
+            {turnstileWarning && (
+              <div style={{ fontSize: '0.85rem', color: '#ef4444', fontWeight: 600, marginBottom: '4px' }}>
+                {turnstileWarning}
+              </div>
+            )}
 
             <button 
               type="submit" 
@@ -1737,7 +1786,20 @@ function AuthModal({ isOpen, onClose, onSuccess }) {
                 </div>
 
                 {/* Turnstile Widget */}
-                <TurnstileWidget ref={turnstileRef} onVerify={setTurnstileToken} onExpire={() => setTurnstileToken('')} onError={() => setTurnstileToken('')} />
+                <TurnstileWidget
+                  key={turnstileResetKey}
+                  ref={turnstileRef}
+                  onVerify={setTurnstileToken}
+                  onExpire={() => setTurnstileToken('')}
+                  onError={() => setTurnstileToken('')}
+                />
+                
+                {/* Turnstile Status Warning */}
+                {turnstileWarning && (
+                  <div style={{ fontSize: '0.85rem', color: '#ef4444', fontWeight: 600, marginBottom: '4px' }}>
+                    {turnstileWarning}
+                  </div>
+                )}
 
                 {/* Action Buttons: Back & Complete Registration */}
                 <div style={{ display: 'flex', gap: '10px', marginTop: '4px' }}>
@@ -1818,22 +1880,29 @@ function AuthModal({ isOpen, onClose, onSuccess }) {
                 </div>
               </div>
 
-              <button 
-                type="submit" 
+              {/* Turnstile Widget for forgot-password (single-use token) */}
+              <TurnstileWidget
+                key={turnstileResetKey}
+                ref={turnstileRef}
+                onVerify={setTurnstileToken}
+                onExpire={() => setTurnstileToken('')}
+                onError={() => setTurnstileToken('')}
+              />
+
+              {turnstileWarning && (
+                <div style={{ fontSize: '0.85rem', color: '#ef4444', fontWeight: 600 }}>
+                  {turnstileWarning}
+                </div>
+              )}
+
+              <button
+                type="submit"
                 disabled={loading || !turnstileToken}
                 className="btn btn-primary"
                 style={{ width: '100%', padding: '12px', borderRadius: '6px', fontWeight: '700', marginTop: '6px' }}
               >
                 {loading ? 'Sending Code...' : 'Send Verification Code'}
               </button>
-
-              {/* Turnstile Widget for forgot-password */}
-              <TurnstileWidget
-                ref={turnstileRef}
-                onVerify={setTurnstileToken}
-                onExpire={() => setTurnstileToken('')}
-                onError={() => setTurnstileToken('')}
-              />
             </form>
 
             {/* Wholesale WhatsApp Help Banner */}
@@ -2019,6 +2088,21 @@ function AuthModal({ isOpen, onClose, onSuccess }) {
                   </button>
                 </div>
               </div>
+
+              {/* Turnstile Widget for password reset verification */}
+              <TurnstileWidget
+                key={turnstileResetKey}
+                ref={turnstileRef}
+                onVerify={setTurnstileToken}
+                onExpire={() => setTurnstileToken('')}
+                onError={() => setTurnstileToken('')}
+              />
+
+              {turnstileWarning && (
+                <div style={{ fontSize: '0.85rem', color: '#ef4444', fontWeight: 600 }}>
+                  {turnstileWarning}
+                </div>
+              )}
 
               <button 
                 type="submit" 

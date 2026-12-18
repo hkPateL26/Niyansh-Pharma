@@ -172,8 +172,14 @@ function turnstileMiddleware(options = {}) {
     const remoteIp = getClientIp(req);
 
     // 3a. Missing token on a protected web form.
-    if (!token) {
+    if (!token || typeof token !== 'string' || !token.trim()) {
       if (!requireToken) return next();
+      console.warn('[turnstile] rejected request:', {
+        reason: 'missing-token',
+        path: req.originalUrl || req.path,
+        origin: req.headers && (req.headers.origin || req.headers.referer),
+        remoteIp: remoteIp || 'unknown',
+      });
       return res.status(403).json({
         success: false,
         message: 'Security verification failed. Please try again.',
@@ -184,6 +190,13 @@ function turnstileMiddleware(options = {}) {
     // 3b. Verify with Cloudflare siteverify.
     const result = await verifyTurnstileToken(token, remoteIp);
     if (!result.success) {
+      console.warn('[turnstile] rejected request:', {
+        reason: 'siteverify-failed',
+        errorCodes: result.errors || [],
+        path: req.originalUrl || req.path,
+        origin: req.headers && (req.headers.origin || req.headers.referer),
+        remoteIp: remoteIp || 'unknown',
+      });
       return res.status(403).json({
         success: false,
         message: 'Security verification failed. Please try again.',
