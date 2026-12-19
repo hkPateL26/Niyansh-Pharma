@@ -10,6 +10,7 @@ import { useLanguage } from '../context/LanguageContext';
 import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
 import { openOrFocusChemistPortalTab } from '../utils/portalTab';
 import TurnstileWidget from './TurnstileWidget';
+import { sanitizePincode, usePincodeLookup } from '../utils/pincodeLookup';
 
 const MAX_DOC_SIZE_MB = 5; // Maximum document upload size in MB
 const MAX_DOC_SIZE_BYTES = MAX_DOC_SIZE_MB * 1024 * 1024;
@@ -45,6 +46,24 @@ function AuthModal({ isOpen, onClose, onSuccess }) {
     panDoc: '',
     drugLicense1Doc: '',
     drugLicense2Doc: '',
+    address: '',
+    pincode: '',
+    city: '',
+    state: '',
+  });
+
+  const {
+    status: pinStatus,
+    loading: pinLoading,
+    resolvedLabel: pinLabel,
+    triggerLookup: triggerPinLookup,
+    reset: resetPinLookup,
+  } = usePincodeLookup((result) => {
+    setFormData((prev) => ({
+      ...prev,
+      city: result.city || prev.city,
+      state: result.state || prev.state,
+    }));
   });
 
   // Uploaded Document Files State
@@ -124,7 +143,12 @@ function AuthModal({ isOpen, onClose, onSuccess }) {
       panDoc: '',
       drugLicense1Doc: '',
       drugLicense2Doc: '',
+      address: '',
+      pincode: '',
+      city: '',
+      state: '',
     });
+    resetPinLookup();
     setDocFiles({
       gstin: null,
       pan: null,
@@ -195,6 +219,10 @@ function AuthModal({ isOpen, onClose, onSuccess }) {
     } else if (name === 'phone') {
       val = val.replace(/\D/g, '').slice(0, 10);
       setFormData(prev => ({ ...prev, [name]: val }));
+    } else if (name === 'pincode') {
+      val = sanitizePincode(val);
+      setFormData(prev => ({ ...prev, pincode: val }));
+      void triggerPinLookup(val);
     } else if (name === 'gstin') {
       val = val.toUpperCase().trim();
       let derivedPan = formData.pan;
@@ -1534,6 +1562,105 @@ function AuthModal({ isOpen, onClose, onSuccess }) {
                   </div>
                 </div>
                 )}
+
+                {/* Shop Address, Pincode Auto-fill, City & State */}
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                  <label style={{ fontSize: '0.82rem', fontWeight: '700', color: 'var(--text-dark)' }}>
+                    Shop / Godown Address
+                  </label>
+                  <input
+                    type="text"
+                    name="address"
+                    value={formData.address || ''}
+                    onChange={handleChange}
+                    placeholder="Building / Street / Area"
+                    style={{ width: '100%', padding: '9px 12px', borderRadius: '7px', border: '1px solid var(--border-light)', fontSize: '0.86rem' }}
+                  />
+                </div>
+
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                  <label style={{ fontSize: '0.82rem', fontWeight: '700', color: 'var(--text-dark)' }}>
+                    Pincode
+                  </label>
+                  <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
+                    <input
+                      type="text"
+                      name="pincode"
+                      inputMode="numeric"
+                      maxLength={6}
+                      value={formData.pincode || ''}
+                      onChange={handleChange}
+                      placeholder="e.g. 360001"
+                      style={{
+                        width: '100%',
+                        padding: '9px 12px',
+                        paddingRight: pinLoading ? '34px' : '12px',
+                        borderRadius: '7px',
+                        border: '1px solid var(--border-light)',
+                        fontSize: '0.86rem',
+                      }}
+                    />
+                    {pinLoading && (
+                      <span
+                        aria-label="Looking up pincode"
+                        style={{
+                          position: 'absolute',
+                          right: '10px',
+                          width: '14px',
+                          height: '14px',
+                          border: '2px solid #cbd5e1',
+                          borderTopColor: '#0f766e',
+                          borderRadius: '50%',
+                          animation: 'spin 0.7s linear infinite',
+                        }}
+                      />
+                    )}
+                  </div>
+                  {pinStatus === 'success' && pinLabel && (
+                    <span style={{ fontSize: '0.75rem', color: '#0f766e', fontWeight: '600' }}>
+                      ✓ {pinLabel}
+                    </span>
+                  )}
+                  {pinStatus === 'not_found' && (
+                    <span style={{ fontSize: '0.75rem', color: '#64748b' }}>
+                      Pincode not found — please enter City &amp; State manually.
+                    </span>
+                  )}
+                  {pinStatus === 'error' && (
+                    <span style={{ fontSize: '0.75rem', color: '#64748b' }}>
+                      Could not look up pincode — enter City &amp; State manually.
+                    </span>
+                  )}
+                </div>
+
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                    <label style={{ fontSize: '0.82rem', fontWeight: '700', color: 'var(--text-dark)' }}>
+                      City / District
+                    </label>
+                    <input
+                      type="text"
+                      name="city"
+                      value={formData.city || ''}
+                      onChange={handleChange}
+                      placeholder="City / District"
+                      style={{ width: '100%', padding: '9px 12px', borderRadius: '7px', border: '1px solid var(--border-light)', fontSize: '0.86rem' }}
+                    />
+                  </div>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                    <label style={{ fontSize: '0.82rem', fontWeight: '700', color: 'var(--text-dark)' }}>
+                      State
+                    </label>
+                    <input
+                      type="text"
+                      name="state"
+                      value={formData.state || ''}
+                      onChange={handleChange}
+                      placeholder="State"
+                      style={{ width: '100%', padding: '9px 12px', borderRadius: '7px', border: '1px solid var(--border-light)', fontSize: '0.86rem' }}
+                    />
+                  </div>
+                </div>
 
                 {/* Continue to Step 2 Button */}
                 <button 

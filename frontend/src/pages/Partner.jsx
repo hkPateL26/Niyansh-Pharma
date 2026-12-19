@@ -4,6 +4,7 @@ import { useLanguage } from '../context/LanguageContext';
 import { EnterpriseReveal, EnterpriseStaggerItem, SplitWordReveal, ScrollProgressBar } from '../components/EnterpriseMotion';
 import usePageSeo from '../hooks/usePageSeo';
 import TurnstileWidget from '../components/TurnstileWidget';
+import { sanitizePincode, usePincodeLookup } from '../utils/pincodeLookup';
 
 function Partner() {
   const { t, language } = useLanguage();
@@ -22,7 +23,21 @@ function Partner() {
   const [drugLicense, setDrugLicense] = useState('');
   const [gstNumber, setGstNumber] = useState('');
   const [address, setAddress] = useState('');
+  const [pincode, setPincode] = useState('');
+  const [city, setCity] = useState('');
+  const [stateName, setStateName] = useState('');
   const [message, setMessage] = useState('');
+
+  const {
+    status: pinStatus,
+    loading: pinLoading,
+    resolvedLabel: pinLabel,
+    triggerLookup: triggerPinLookup,
+    reset: resetPinLookup,
+  } = usePincodeLookup((result) => {
+    if (result.city) setCity(result.city);
+    if (result.state) setStateName(result.state);
+  });
   
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
@@ -62,7 +77,13 @@ function Partner() {
     setIsSubmitting(true);
 
     try {
-      const fullMessage = `DISTRIBUTOR NAME: ${distributorName.trim().toUpperCase()}\nSTORE/HOSPITAL NAME: ${storeName.trim().toUpperCase()}\nOWNER/CONTACT PERSON: ${ownerName.trim().toUpperCase()}\nDESIGNATION: ${designation.trim().toUpperCase()}\nDRUG LICENSE: ${drugLicense.trim().toUpperCase()}\nGSTIN: ${gstNumber.trim().toUpperCase()}\n\nMESSAGE: ${message.trim().toUpperCase()}`;
+      const formattedAddress = [
+        address.trim(),
+        city.trim(),
+        stateName.trim(),
+        pincode.trim() ? `- ${pincode.trim()}` : '',
+      ].filter(Boolean).join(', ');
+      const fullMessage = `DISTRIBUTOR NAME: ${distributorName.trim().toUpperCase()}\nSTORE/HOSPITAL NAME: ${storeName.trim().toUpperCase()}\nOWNER/CONTACT PERSON: ${ownerName.trim().toUpperCase()}\nDESIGNATION: ${designation.trim().toUpperCase()}\nDRUG LICENSE: ${drugLicense.trim().toUpperCase()}\nGSTIN: ${gstNumber.trim().toUpperCase()}\nPINCODE: ${pincode.trim()}\nCITY: ${city.trim().toUpperCase()}\nSTATE: ${stateName.trim().toUpperCase()}\n\nMESSAGE: ${message.trim().toUpperCase()}`;
 
       const response = await fetch('/api/enquiries', {
         method: 'POST',
@@ -74,7 +95,7 @@ function Partner() {
           name: ownerName.trim().toUpperCase(),
           phone: cleanPhone,
           email: email.trim().toLowerCase(),
-          address: address.trim().toUpperCase(),
+          address: (formattedAddress || address.trim()).toUpperCase(),
           designation: designation.trim().toUpperCase(),
           message: fullMessage,
           turnstileToken,
@@ -94,6 +115,10 @@ function Partner() {
         setDrugLicense('');
         setGstNumber('');
         setAddress('');
+        setPincode('');
+        setCity('');
+        setStateName('');
+        resetPinLookup();
         setMessage('');
         resetTurnstile();
         setTimeout(() => setIsSuccess(false), 6000);
@@ -377,6 +402,87 @@ function Partner() {
                   onChange={(e) => setAddress(e.target.value)}
                   style={{ padding: '10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.9rem' }}
                 />
+              </div>
+
+              {/* Row 5b: Pincode Auto-fill -> City & State */}
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '12px' }}>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
+                  <label htmlFor="partner-pincode" style={{ fontSize: '0.85rem', fontWeight: '600', color: 'var(--text-medium)' }}>
+                    Pincode
+                  </label>
+                  <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
+                    <input
+                      id="partner-pincode"
+                      type="text"
+                      inputMode="numeric"
+                      maxLength={6}
+                      placeholder="e.g. 360001"
+                      value={pincode}
+                      onChange={(e) => {
+                        const clean = sanitizePincode(e.target.value);
+                        setPincode(clean);
+                        void triggerPinLookup(clean);
+                      }}
+                      style={{ width: '100%', padding: '10px', paddingRight: pinLoading ? '34px' : '10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.9rem' }}
+                    />
+                    {pinLoading && (
+                      <span
+                        aria-label="Looking up pincode"
+                        style={{
+                          position: 'absolute',
+                          right: '10px',
+                          width: '15px',
+                          height: '15px',
+                          border: '2px solid #cbd5e1',
+                          borderTopColor: '#0f766e',
+                          borderRadius: '50%',
+                          animation: 'spin 0.7s linear infinite',
+                        }}
+                      />
+                    )}
+                  </div>
+                  {pinStatus === 'success' && pinLabel && (
+                    <span style={{ fontSize: '0.76rem', color: '#0f766e', fontWeight: '600' }}>
+                      ✓ {pinLabel}
+                    </span>
+                  )}
+                  {pinStatus === 'not_found' && (
+                    <span style={{ fontSize: '0.76rem', color: '#64748b' }}>
+                      Pincode not found — please enter City &amp; State manually.
+                    </span>
+                  )}
+                  {pinStatus === 'error' && (
+                    <span style={{ fontSize: '0.76rem', color: '#64748b' }}>
+                      Could not look up pincode — enter City &amp; State manually.
+                    </span>
+                  )}
+                </div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
+                  <label htmlFor="partner-city" style={{ fontSize: '0.85rem', fontWeight: '600', color: 'var(--text-medium)' }}>
+                    City / District
+                  </label>
+                  <input
+                    id="partner-city"
+                    type="text"
+                    placeholder="City / District"
+                    value={city}
+                    onChange={(e) => setCity(e.target.value)}
+                    style={{ padding: '10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.9rem' }}
+                  />
+                </div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
+                  <label htmlFor="partner-state" style={{ fontSize: '0.85rem', fontWeight: '600', color: 'var(--text-medium)' }}>
+                    State
+                  </label>
+                  <input
+                    id="partner-state"
+                    type="text"
+                    placeholder="State"
+                    value={stateName}
+                    onChange={(e) => setStateName(e.target.value)}
+                    style={{ padding: '10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.9rem' }}
+                  />
+                </div>
               </div>
 
               {/* Row 6: Message / Query Details */}

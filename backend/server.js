@@ -53,6 +53,7 @@ app.use(
           'https://www.googleapis.com',
           'https://res.cloudinary.com',
           'https://challenges.cloudflare.com',
+          'https://api.postalpincode.in',
         ],
         frameSrc: ["'self'", 'https://accounts.google.com', 'https://challenges.cloudflare.com'],
         objectSrc: ["'none'"],
