@@ -65,7 +65,7 @@ const ALLOWED_GOOGLE_CLIENT_IDS = new Set([
 ].filter(Boolean));
 
 function verifyGoogleAudience(googleInfo) {
-  const candidates = [googleInfo.aud, googleInfo.azp].filter(Boolean);
+  const candidates = [googleInfo.aud, googleInfo.azp, googleInfo.issued_to].filter(Boolean);
   if (candidates.length === 0) return false;
   return candidates.some((id) => ALLOWED_GOOGLE_CLIENT_IDS.has(id));
 }
@@ -735,20 +735,40 @@ router.post('/google-auth', async (req, res) => {
         googleInfo = await verifyRes.json();
       }
     } else if (accessToken) {
-      const userInfoRes = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
-        headers: { Authorization: `Bearer ${accessToken}` },
-      });
-      if (userInfoRes.ok) {
-        googleInfo = await userInfoRes.json();
-      } else {
-        const tokenInfoRes = await fetch(
-          `https://oauth2.googleapis.com/tokeninfo?access_token=${encodeURIComponent(accessToken)}`
-        );
-        if (tokenInfoRes.ok) {
-          googleInfo = await tokenInfoRes.json();
-        } else {
-          console.warn('[GoogleAuth] userinfo & tokeninfo failed:', userInfoRes.status, tokenInfoRes.status);
+      const tokenInfoRes = await fetch(
+        `https://oauth2.googleapis.com/tokeninfo?access_token=${encodeURIComponent(accessToken)}`
+      );
+      if (tokenInfoRes.ok) {
+        const tokenInfo = await tokenInfoRes.json();
+        if (!verifyGoogleAudience(tokenInfo)) {
+          console.warn('[GoogleAuth] audience verification failed:', {
+            aud: tokenInfo.aud || null,
+            azp: tokenInfo.azp || null,
+            issued_to: tokenInfo.issued_to || null,
+          });
+          return res.status(401).json({ success: false, message: 'Invalid Google token audience' });
         }
+        googleInfo = { ...tokenInfo };
+        if (!googleInfo.email || !googleInfo.name || !googleInfo.picture || (!googleInfo.sub && !googleInfo.user_id)) {
+          const userInfoRes = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
+            headers: { Authorization: `Bearer ${accessToken}` },
+          });
+          if (userInfoRes.ok) {
+            const profileInfo = await userInfoRes.json();
+            googleInfo = {
+              ...profileInfo,
+              ...googleInfo,
+              email: googleInfo.email || profileInfo.email,
+              name: googleInfo.name || profileInfo.name,
+              picture: googleInfo.picture || profileInfo.picture,
+              sub: googleInfo.sub || googleInfo.user_id || profileInfo.sub,
+            };
+          } else {
+            console.warn('[GoogleAuth] userinfo failed after valid tokeninfo:', userInfoRes.status);
+          }
+        }
+      } else {
+        console.warn('[GoogleAuth] tokeninfo failed for accessToken:', tokenInfoRes.status);
       }
     }
 
@@ -758,6 +778,11 @@ router.post('/google-auth', async (req, res) => {
 
     // Strict audience verification for Google OAuth tokens
     if (!verifyGoogleAudience(googleInfo)) {
+      console.warn('[GoogleAuth] audience verification failed:', {
+        aud: googleInfo.aud || null,
+        azp: googleInfo.azp || null,
+        issued_to: googleInfo.issued_to || null,
+      });
       return res.status(401).json({ success: false, message: 'Invalid Google token audience' });
     }
 
