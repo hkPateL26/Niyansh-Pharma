@@ -64,10 +64,13 @@ class TokenBucket {
   }
 }
 
-function tokenBucketMiddleware({ capacity = 30, refillPerSecond = 2, keyFn = (req) => req.ip }) {
+function tokenBucketMiddleware({ capacity = 30, refillPerSecond = 2, keyFn = (req) => req.ip, skip = null }) {
   const bucket = new TokenBucket(capacity, refillPerSecond);
 
   return (req, res, next) => {
+    if (typeof skip === 'function' && skip(req)) {
+      return next();
+    }
     const key = keyFn(req);
     const result = bucket.consume(key);
 

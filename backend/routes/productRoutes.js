@@ -740,13 +740,28 @@ router.get('/', optionalProtect, async (req, res) => {
       findQuery = findQuery.select('name slug brand company category subCategory sku price mrp stockQuantity inStock packing composition form manufacturer rackId batchNumber hsnCode purchaseGst salesGst gstRate expiryDate scheme qualitySpecs unitsPerBox minReorderQty imageUrl images featured isOurProduct isActive verificationStatus strength therapeuticCategory uses keyFeatures variants packagingInfo storageInstructions warnings prescriptionRequired scheduleCategory seoTitle seoDescription extractedOcrText imageHashes aiVerification description');
     }
 
-    const [total, rawProducts, activeCount, outOfStockCount, featuredCount] = await Promise.all([
-      Product.countDocuments(query),
-      findQuery.lean(),
-      Product.countDocuments({ ...query, isActive: { $ne: false } }),
-      Product.countDocuments({ ...query, $or: [{ inStock: false }, { stockQuantity: { $lte: 0 } }] }),
-      Product.countDocuments({ ...query, featured: true })
-    ]);
+    const skipStats = req.query.skipStats === 'true';
+
+    let total = 0;
+    let rawProducts = [];
+    let activeCount = 0;
+    let outOfStockCount = 0;
+    let featuredCount = 0;
+
+    if (skipStats) {
+      [total, rawProducts] = await Promise.all([
+        Product.countDocuments(query),
+        findQuery.lean(),
+      ]);
+    } else {
+      [total, rawProducts, activeCount, outOfStockCount, featuredCount] = await Promise.all([
+        Product.countDocuments(query),
+        findQuery.lean(),
+        Product.countDocuments({ ...query, isActive: { $ne: false } }),
+        Product.countDocuments({ ...query, $or: [{ inStock: false }, { stockQuantity: { $lte: 0 } }] }),
+        Product.countDocuments({ ...query, featured: true })
+      ]);
+    }
 
     const products = rawProducts.map((p) => applyPtrVisibilityToProduct(sanitizeProduct(p), req.user));
 
@@ -756,12 +771,16 @@ router.get('/', optionalProtect, async (req, res) => {
       page: pageNum,
       pages: Math.ceil(total / limitNum),
       total,
-      stats: {
-        totalProducts: total,
-        activeProducts: activeCount,
-        outOfStock: outOfStockCount,
-        featuredProducts: featuredCount
-      }
+      ...(skipStats
+        ? {}
+        : {
+            stats: {
+              totalProducts: total,
+              activeProducts: activeCount,
+              outOfStock: outOfStockCount,
+              featuredProducts: featuredCount
+            }
+          }),
     });
   } catch (error) {
     console.error('Get products error:', error);

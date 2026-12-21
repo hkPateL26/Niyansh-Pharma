@@ -1774,24 +1774,89 @@ function Admin() {
         })
         .catch(err => console.warn('Product stats initial fast fetch notice:', err));
 
-      // 2. Fetch Products catalog immediately with lean projection for fast rendering
+      // 2. Fetch Products catalog with automatic retry & chunked fallback so transient 520/429/503 never breaks Admin load
       const fetchProducts = async () => {
-        try {
-          const token = localStorage.getItem('niyansh_admin_token') || sessionStorage.getItem('niyansh_admin_token');
-          let res = await fetch('/api/products?limit=15000&fields=catalog&includeInactive=true', { 
-            headers: { 'Authorization': `Bearer ${token}` } 
-          }).catch(() => null);
+        const token = adminToken || localStorage.getItem('niyansh_admin_token') || sessionStorage.getItem('niyansh_admin_token');
+        const authHeaders = token ? { 'Authorization': `Bearer ${token}` } : {};
 
-          if (res && res.ok) {
-            const data = await res.json();
-            if (Array.isArray(data.products)) {
-              setProducts(data.products);
-              try { localStorage.removeItem('cached_admin_products'); } catch (_) {}
-              if (data.stats) setProductAdminStats(data.stats);
+        const attemptCatalogFetch = async (url) => {
+          const delays = [0, 900, 1800];
+          let lastStatus = null;
+          let lastErr = null;
+          for (let i = 0; i < delays.length; i++) {
+            if (delays[i] > 0) {
+              await new Promise((resolve) => setTimeout(resolve, delays[i]));
+            }
+            try {
+              const res = await fetch(url, { headers: authHeaders });
+              lastStatus = res.status;
+              if (res.ok) {
+                const data = await res.json().catch(() => null);
+                if (data && Array.isArray(data.products)) {
+                  return { ok: true, data };
+                }
+              }
+              // Only retry transient server/proxy/rate-limit errors (500, 502, 503, 504, 520-524, 429)
+              if (res.status !== 429 && res.status < 500) {
+                break;
+              }
+            } catch (err) {
+              lastErr = err;
+            }
+          }
+          return { ok: false, status: lastStatus, error: lastErr };
+        };
+
+        try {
+          // Primary fast fetch (skipStats=true cuts DB queries per call from 5 to 2)
+          const primary = await attemptCatalogFetch(
+            '/api/products?limit=1000&fields=catalog&includeInactive=true&skipStats=true'
+          );
+
+          if (primary.ok) {
+            setProducts(primary.data.products);
+            setDataSyncError('');
+            try { localStorage.removeItem('cached_admin_products'); } catch (_) {}
+            if (primary.data.stats) setProductAdminStats(primary.data.stats);
+            return;
+          }
+
+          // Chunked fallback if 1,000-row payload tripped GoDaddy/Cloudflare limits
+          const chunkedProducts = [];
+          const chunkLimit = 250;
+          let totalChunks = 4;
+          let chunkStatus = primary.status;
+          let chunkFailed = false;
+
+          for (let pageIdx = 1; pageIdx <= totalChunks; pageIdx++) {
+            const chunkRes = await attemptCatalogFetch(
+              `/api/products?limit=${chunkLimit}&page=${pageIdx}&fields=catalog&includeInactive=true&skipStats=true`
+            );
+            if (!chunkRes.ok) {
+              chunkStatus = chunkRes.status || chunkStatus;
+              chunkFailed = true;
+              break;
+            }
+            chunkedProducts.push(...chunkRes.data.products);
+            if (chunkRes.data.products.length < chunkLimit) break;
+            if (chunkRes.data.pages) {
+              totalChunks = Math.min(4, Number(chunkRes.data.pages) || 4);
+            }
+          }
+
+          if (chunkedProducts.length > 0) {
+            setProducts(chunkedProducts);
+            try { localStorage.removeItem('cached_admin_products'); } catch (_) {}
+            if (!chunkFailed) {
+              setDataSyncError('');
               return;
             }
           }
-          setDataSyncError(t('admin.alerts.errLoadCatalog', 'Could not load live product catalog from server.'));
+
+          const statusSuffix = chunkStatus ? ` (HTTP ${chunkStatus})` : '';
+          setDataSyncError(
+            `${t('admin.alerts.errLoadCatalog', 'Could not load live product catalog from server.')}${statusSuffix}`
+          );
         } catch (err) {
           console.warn('Products fast fetch error:', err.message);
           setDataSyncError(t('admin.alerts.errLoadCatalogNetwork', 'Network issue while loading product catalog.'));
@@ -1801,7 +1866,7 @@ function Admin() {
         }
       };
 
-      // Trigger products fetch immediately
+      // Trigger products fetch immediately, then stagger secondary tabs slightly to avoid exhausting GoDaddy's MySQL pool
       fetchProducts();
 
       // Fetch real chemist roster counts for Overview & navigation badges
@@ -1843,56 +1908,58 @@ function Admin() {
 
       fetchPendingPayments(pendingScope);
 
-      fetch('/api/news?limit=150', { headers })
-        .then(r => r.ok ? r.json() : null)
-        .then(nData => {
-          if (Array.isArray(nData?.news)) setNews(nData.news);
-        })
-        .catch(() => {});
+      setTimeout(() => {
+        fetch('/api/news?limit=150', { headers })
+          .then(r => r.ok ? r.json() : null)
+          .then(nData => {
+            if (Array.isArray(nData?.news)) setNews(nData.news);
+          })
+          .catch(() => {});
 
-      fetch('/api/enquiries', { headers })
-        .then(async (r) => ({ ok: r.ok, status: r.status, data: await r.json().catch(() => null) }))
-        .then(({ ok, status, data: enq }) => {
-          if (ok && Array.isArray(enq)) {
-            setEnquiries(enq);
-          } else if (status === 401 || status === 403 || status >= 500) {
-            setDataSyncError((prev) => prev || translateServerMessage(t, enq?.message, 'admin.alerts.errSyncEnquiries', 'Could not sync enquiries (HTTP {{status}}).', { status }));
-          }
-        })
-        .catch(() => {});
+        fetch('/api/enquiries', { headers })
+          .then(async (r) => ({ ok: r.ok, status: r.status, data: await r.json().catch(() => null) }))
+          .then(({ ok, status, data: enq }) => {
+            if (ok && Array.isArray(enq)) {
+              setEnquiries(enq);
+            } else if (status === 401 || status === 403 || status >= 500) {
+              setDataSyncError((prev) => prev || translateServerMessage(t, enq?.message, 'admin.alerts.errSyncEnquiries', 'Could not sync enquiries (HTTP {{status}}).', { status }));
+            }
+          })
+          .catch(() => {});
 
-      fetch('/api/careers', { headers })
-        .then(async (r) => ({ ok: r.ok, status: r.status, data: await r.json().catch(() => null) }))
-        .then(({ ok, data: car }) => {
-          if (ok && Array.isArray(car)) {
-            setCareers(car);
-          }
-        })
-        .catch(() => {});
+        fetch('/api/careers', { headers })
+          .then(async (r) => ({ ok: r.ok, status: r.status, data: await r.json().catch(() => null) }))
+          .then(({ ok, data: car }) => {
+            if (ok && Array.isArray(car)) {
+              setCareers(car);
+            }
+          })
+          .catch(() => {});
 
-      fetch('/api/companies?limit=1000&admin=true', { headers })
-        .then(r => r.ok ? r.json() : null)
-        .then(cData => {
-          if (cData && Array.isArray(cData.companies)) {
-            setCompanies(cData.companies);
-            if (cData.total) setTotalCompaniesCount(cData.total);
-          }
-        })
-        .catch(() => {});
+        fetch('/api/companies?limit=1000&admin=true', { headers })
+          .then(r => r.ok ? r.json() : null)
+          .then(cData => {
+            if (cData && Array.isArray(cData.companies)) {
+              setCompanies(cData.companies);
+              if (cData.total) setTotalCompaniesCount(cData.total);
+            }
+          })
+          .catch(() => {});
 
-      fetch('/api/products/custom-fields', { headers })
-        .then(r => r.ok ? r.json() : { fields: [] })
-        .then(cf => {
-          if (cf?.fields) setCustomFieldDefs(cf.fields);
-        })
-        .catch(() => {});
+        fetch('/api/products/custom-fields', { headers })
+          .then(r => r.ok ? r.json() : { fields: [] })
+          .then(cf => {
+            if (cf?.fields) setCustomFieldDefs(cf.fields);
+          })
+          .catch(() => {});
 
-      fetch('/api/settings/contact')
-        .then(r => r.ok ? r.json() : null)
-        .then(cSet => {
-          if (cSet?.contact) setContactSettings(prev => ({ ...prev, ...cSet.contact }));
-        })
-        .catch(() => {});
+        fetch('/api/settings/contact')
+          .then(r => r.ok ? r.json() : null)
+          .then(cSet => {
+            if (cSet?.contact) setContactSettings(prev => ({ ...prev, ...cSet.contact }));
+          })
+          .catch(() => {});
+      }, 180);
 
     } catch (error) {
       console.error('Error in fetchDashboardData:', error);

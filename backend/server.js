@@ -222,10 +222,12 @@ const publicFormLimiter = rateLimit({
 });
 
 // Token Bucket middleware for general API burst protection (capacity: 30, refill: 2/sec)
+// Skip authenticated GET bursts (already governed by authenticatedLimiter at 3000/15m)
 const tokenBucketApi = tokenBucketMiddleware({
   capacity: 30,
   refillPerSecond: 2,
   keyFn: getClientIpKey,
+  skip: (req) => shouldSkipRateLimit() || (hasBearerToken(req) && req.method === 'GET'),
 });
 
 apiRouter.use(apiLimiter);
@@ -242,6 +244,10 @@ apiRouter.use('/careers', publicFormLimiter);
 
 // Database readiness & cache-busting middleware for all API routes
 let isDefaultsInitialized = false;
+let lastDbPingAt = 0;
+let inflightDbPing = null;
+const DB_PING_TTL_MS = 30 * 1000;
+
 apiRouter.use(async (req, res, next) => {
   // Public GET endpoints use no-cache (revalidates without blocking bfcache);
   // mutating or authenticated/sensitive endpoints use no-store.
@@ -259,7 +265,18 @@ apiRouter.use(async (req, res, next) => {
   res.set('Pragma', 'no-cache');
   res.set('Expires', '0');
   try {
-    await connectDB();
+    if (Date.now() - lastDbPingAt > DB_PING_TTL_MS) {
+      if (!inflightDbPing) {
+        inflightDbPing = connectDB()
+          .then(() => {
+            lastDbPingAt = Date.now();
+          })
+          .finally(() => {
+            inflightDbPing = null;
+          });
+      }
+      await inflightDbPing;
+    }
     if (!isDefaultsInitialized) {
       await initDefaults();
       isDefaultsInitialized = true;
