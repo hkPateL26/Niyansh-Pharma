@@ -1,7 +1,7 @@
 /**
  * Shared product field & wholesale pricing sanitizer.
- * Ensures dirty spreadsheet strings ('NULL', 'undefined', '#N/A') are cleaned
- * and wholesale PTR price is derived from MRP (70% of MRP) when PTR is missing/0.
+ * Ensures dirty spreadsheet strings ('NULL', 'undefined', '#N/A') are cleaned.
+ * Missing or zero PTR stays 0 (never fabricated from MRP). Missing stockQuantity defaults to 0.
  */
 
 const DIRTY_VALUES = new Set(['null', 'undefined', 'none', '#n/a', 'nil', '']);
@@ -87,8 +87,8 @@ function sanitizeProduct(product, options = {}) {
   const resolvedPurchaseGst = parseGstValue(product.purchaseGst) ?? resolvedSalesGst;
   const rawStock = (product.stockQuantity !== undefined && product.stockQuantity !== null && product.stockQuantity !== '')
     ? Number(product.stockQuantity)
-    : 100;
-  const resolvedStock = Number.isFinite(rawStock) ? Math.max(0, rawStock) : 100;
+    : 0;
+  const resolvedStock = Number.isFinite(rawStock) ? Math.max(0, rawStock) : 0;
   const resolvedUnitsPerBox = Number(product.unitsPerBox) > 0 ? Number(product.unitsPerBox) : 10;
   const resolvedMinReorder = Number(product.minReorderQty) > 0 ? Number(product.minReorderQty) : 1;
 

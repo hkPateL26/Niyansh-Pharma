@@ -6,15 +6,114 @@ const Order = require('../models/Order');
 const Ledger = require('../models/Ledger');
 const User = require('../models/User');
 const Product = require('../models/Product');
+const { getPool } = require('../config/db');
+const { invalidateTableCache } = require('../config/mysqlModel');
 const { protect, optionalProtect, adminOnly, checkPermission } = require('../middleware/authMiddleware');
 const { computeOrderLinePricing } = require('../utils/ptrVisibility');
 const { logAuditEvent } = require('../utils/auditLogger');
 const {
   round2,
   cleanMobile10,
+  getOverdueSummary,
   hasOverdueInvoices,
   syncUserBillingHoldByMobile,
 } = require('../utils/billingSync');
+
+// Helper to find ledger matching raw or normalized 10-digit mobile (+91 / spaces / dashes safe)
+const findLedgerByMobileNormalized = async (mobileInput) => {
+  const raw = String(mobileInput || '').trim();
+  const clean10 = cleanMobile10(raw);
+  if (!clean10 && !raw) return null;
+  const orClauses = [];
+  if (raw) orClauses.push({ retailerMobile: raw });
+  if (clean10) {
+    orClauses.push(
+      { retailerMobile: clean10 },
+      { retailerMobile: `+91${clean10}` },
+      { retailerMobile: `91${clean10}` },
+      { retailerMobile: `0${clean10}` },
+      { retailerMobile: { $regex: clean10.split('').join('[^0-9]*') } }
+    );
+  }
+  return Ledger.findOne({ $or: orClauses });
+};
+
+const readSafeStockBoxes = (prod) => {
+  if (!prod || prod.stockQuantity === undefined || prod.stockQuantity === null || prod.stockQuantity === '') {
+    return 0;
+  }
+  const n = Number(prod.stockQuantity);
+  return Number.isFinite(n) ? Math.max(0, Math.floor(n)) : 0;
+};
+
+// Atomically deduct box stock per product; rolls back prior deductions if any line runs short.
+const deductOrderStockAtomically = async (deductions) => {
+  const pool = getPool();
+  const applied = [];
+  const nowIso = new Date().toISOString();
+  try {
+    for (const [productId, info] of deductions.entries()) {
+      const [result] = await pool.query(
+        'UPDATE `products` SET `stockQuantity` = COALESCE(`stockQuantity`, 0) - ?, `inStock` = CASE WHEN (COALESCE(`stockQuantity`, 0) - ?) > 0 THEN 1 ELSE 0 END, `updatedAt` = ? WHERE `_id` = ? AND COALESCE(`inStock`, 1) != 0 AND COALESCE(`stockQuantity`, 0) >= ?',
+        [info.boxes, info.boxes, nowIso, productId, info.boxes]
+      );
+      if (!result || result.affectedRows !== 1) {
+        // Roll back previously deducted items
+        for (const prev of applied) {
+          await pool
+            .query(
+              'UPDATE `products` SET `stockQuantity` = COALESCE(`stockQuantity`, 0) + ?, `inStock` = 1, `updatedAt` = ? WHERE `_id` = ?',
+              [prev.boxes, new Date().toISOString(), prev.productId]
+            )
+            .catch(() => {});
+        }
+        invalidateTableCache('products');
+        return { ok: false, failedName: info.name };
+      }
+      applied.push({ productId, boxes: info.boxes });
+    }
+    if (applied.length > 0) invalidateTableCache('products');
+    return { ok: true, applied };
+  } catch (err) {
+    for (const prev of applied) {
+      await pool
+        .query(
+          'UPDATE `products` SET `stockQuantity` = COALESCE(`stockQuantity`, 0) + ?, `inStock` = 1, `updatedAt` = ? WHERE `_id` = ?',
+          [prev.boxes, new Date().toISOString(), prev.productId]
+        )
+        .catch(() => {});
+    }
+    invalidateTableCache('products');
+    throw err;
+  }
+};
+
+const rollbackDeductedStock = async (applied = []) => {
+  if (!applied.length) return;
+  const pool = getPool();
+  const nowIso = new Date().toISOString();
+  for (const prev of applied) {
+    await pool
+      .query(
+        'UPDATE `products` SET `stockQuantity` = COALESCE(`stockQuantity`, 0) + ?, `inStock` = 1, `updatedAt` = ? WHERE `_id` = ?',
+        [prev.boxes, nowIso, prev.productId]
+      )
+      .catch(() => {});
+  }
+  invalidateTableCache('products');
+};
+
+const restoreOrderStock = async (items = []) => {
+  const toRestore = [];
+  for (const it of Array.isArray(items) ? items : []) {
+    const pid = it?.product ? String(it.product).trim() : '';
+    const boxes = Math.max(0, parseInt(it?.boxes, 10) || 0);
+    if (isValidObjectId(pid) && boxes > 0) {
+      toRestore.push({ productId: pid, boxes });
+    }
+  }
+  await rollbackDeductedStock(toRestore);
+};
 const { sendPushToUser } = require('../utils/pushService');
 const { dispatchEmail, dispatchUserAndAdminEmails } = require('../utils/emailService');
 const { buildOrderCreatedEmails, buildOrderDispatchTrackingEmail, buildOrderCancelledEmails } = require('../utils/emailTemplates');
@@ -312,10 +411,14 @@ router.post('/', optionalProtect, async (req, res) => {
       }
     }
 
-    // Process and calculate items (reject unpriced / ₹0 items outright)
+    const isAdminActor = Boolean(req.user && (req.user.role === 'admin' || req.user.role === 'superadmin'));
+
+    // Process and calculate items (reject unpriced / ₹0, out-of-stock, insufficient-stock, and below-MOQ items)
     let calculatedSubTotal = 0;
     let calculatedGstAmount = 0;
     const unpricedItems = [];
+    const requestedBoxesByProduct = new Map();
+    const resolvedProductById = new Map();
 
     const processedItems = items.map((item) => {
       const boxes = Math.max(1, parseInt(item.boxes, 10) || 1);
@@ -334,6 +437,18 @@ router.post('/', optionalProtect, async (req, res) => {
 
       if (!(Number(pricing.unitPrice) > 0) || !(Number(pricing.itemTotal) > 0)) {
         unpricedItems.push(resolvedName);
+      }
+
+      if (dbProduct && dbProduct._id) {
+        const pid = String(dbProduct._id);
+        resolvedProductById.set(pid, { prod: dbProduct, name: resolvedName });
+        const prevEntry = requestedBoxesByProduct.get(pid) || { boxes: 0, name: resolvedName, minMoq: 0 };
+        const prodMoq = Number(dbProduct.minReorderQty) > 0 ? Math.floor(Number(dbProduct.minReorderQty)) : 0;
+        requestedBoxesByProduct.set(pid, {
+          boxes: prevEntry.boxes + boxes,
+          name: resolvedName,
+          minMoq: Math.max(prevEntry.minMoq, prodMoq),
+        });
       }
 
       calculatedSubTotal += pricing.itemTotal;
@@ -366,11 +481,36 @@ router.post('/', optionalProtect, async (req, res) => {
       });
     }
 
-    const finalDiscount = parseFloat(discountAmount) || 0;
-    const isSelfPickup = /self-pickup|self pickup|in_person/i.test(String(deliveryMethod || ''));
-    const finalDeliveryCharge = isSelfPickup ? 0 : Math.max(0, Math.round((parseFloat(deliveryCharge) || 0) * 100) / 100);
+    // Pre-save stock & MOQ validation using resolved products (including SKU/name-fallback matches)
+    for (const [pid, reqInfo] of requestedBoxesByProduct.entries()) {
+      const dbProd = resolvedProductById.get(pid)?.prod;
+      if (!dbProd) continue;
+      if (reqInfo.minMoq > 0 && reqInfo.boxes < reqInfo.minMoq) {
+        return res.status(400).json({
+          message: `Minimum order quantity for ${reqInfo.name} is ${reqInfo.minMoq} box${reqInfo.minMoq === 1 ? '' : 'es'}.`,
+        });
+      }
+      const currentStock = readSafeStockBoxes(dbProd);
+      const isAvailable = dbProd.inStock !== false && dbProd.inStock !== 0 && currentStock > 0;
+      if (!isAvailable) {
+        return res.status(400).json({
+          message: `${reqInfo.name} is currently out of stock.`,
+        });
+      }
+      if (reqInfo.boxes > currentStock) {
+        return res.status(400).json({
+          message: `Only ${currentStock} box${currentStock === 1 ? '' : 'es'} in stock for ${reqInfo.name}.`,
+        });
+      }
+    }
+
     const finalSubTotal = Math.round(calculatedSubTotal * 100) / 100;
     const finalGstAmount = Math.round(calculatedGstAmount * 100) / 100;
+    const isSelfPickup = /self-pickup|self pickup|in_person/i.test(String(deliveryMethod || ''));
+    const finalDeliveryCharge = isSelfPickup ? 0 : Math.max(0, Math.round((parseFloat(deliveryCharge) || 0) * 100) / 100);
+    // [C-02] Only admins may apply discounts; clamp safely to [0, finalSubTotal]
+    const rawDiscount = parseFloat(discountAmount) || 0;
+    const finalDiscount = isAdminActor ? Math.min(finalSubTotal, Math.max(0, round2(rawDiscount))) : 0;
     const finalGrandTotal = Math.max(
       0,
       Math.round((finalSubTotal + finalGstAmount + finalDeliveryCharge - finalDiscount) * 100) / 100
@@ -382,27 +522,100 @@ router.post('/', optionalProtect, async (req, res) => {
       });
     }
 
-    const validPayStatuses = ['Pending', 'Pending Verification', 'In Clearing', 'Partially Paid', 'Paid', 'Bounced', 'Rejected'];
-    let safePaymentStatus = validPayStatuses.includes(paymentStatus) ? paymentStatus : 'Pending';
-    const isAdminActor = Boolean(req.user && (req.user.role === 'admin' || req.user.role === 'superadmin'));
-    // Prevent client-side spoofing of 'Paid' without verified payment gateway webhook or admin override
-    if (!isAdminActor && safePaymentStatus === 'Paid' && paymentRef) {
-      safePaymentStatus = paymentMethod === 'Cheque' ? 'In Clearing' : 'Pending Verification';
+    // Look up ledger & user once for credit validation and default creditLimit
+    let existingLedger = await findLedgerByMobileNormalized(cleanMobile);
+    let linkedUser = req.user || null;
+    if (!linkedUser && cleanMobile) {
+      linkedUser = await User.findOne({
+        $or: [{ phone: cleanMobile }, { phone: `+91${cleanMobile}` }, { phone: `91${cleanMobile}` }],
+        role: { $nin: ['admin', 'superadmin'] },
+      }).catch(() => null);
     }
-    const isClearedOrderPay = safePaymentStatus === 'Paid' || safePaymentStatus === 'Partially Paid';
-    const numericPaid = safePaymentStatus === 'Paid'
-      ? finalGrandTotal
-      : isClearedOrderPay
-      ? Math.min(finalGrandTotal, Math.max(0, parseFloat(paidAmount) || 0))
-      : 0;
+
+    // [M-06] Enforce active billingHold and availableCredit on non-admin Credit orders
+    const isCreditOrder = /credit/i.test(String(paymentMethod || ''));
+    if (!isAdminActor && isCreditOrder) {
+      const creditLimit = Math.max(
+        0,
+        Number(
+          existingLedger?.creditLimit !== undefined && existingLedger?.creditLimit !== null
+            ? existingLedger.creditLimit
+            : (linkedUser?.creditLimit ?? 0)
+        ) || 0
+      );
+      const creditDays = Number(existingLedger?.creditDays ?? linkedUser?.creditDays ?? 21) || 21;
+      const outstanding = round2(Math.max(0, Number(existingLedger?.outstandingBalance ?? 0)));
+      const { overdueCount } = getOverdueSummary(existingLedger?.invoices || [], creditDays);
+      const isManualHold = Boolean(existingLedger?.isManualHold);
+      const hasDuesOrOverdue = outstanding > 0 || overdueCount > 0;
+      const isBillingHold = !hasDuesOrOverdue && !isManualHold
+        ? false
+        : Boolean(existingLedger?.isBillingHold || linkedUser?.billingHold || isManualHold);
+      const holdReason = String(existingLedger?.holdReason || linkedUser?.billingHoldReason || '').trim();
+
+      if (isBillingHold || overdueCount > 0) {
+        return res.status(400).json({
+          message: `Cannot place credit order: account is on billing hold${holdReason ? ` (${holdReason})` : ' due to overdue invoices'}. Please clear dues or choose UPI / COD.`,
+        });
+      }
+      if (creditLimit <= 0) {
+        return res.status(400).json({
+          message: 'No active credit line is enabled for your account. Please select Online Payment or Cash on Delivery.',
+        });
+      }
+      const availableCredit = round2(Math.max(0, creditLimit - outstanding));
+      if (finalGrandTotal > availableCredit) {
+        return res.status(400).json({
+          message: `Order total (₹${finalGrandTotal.toFixed(2)}) exceeds available credit (₹${availableCredit.toFixed(2)}). Please clear dues or pay online.`,
+        });
+      }
+    }
+
+    // [C-01] Never trust client Paid / Partially Paid / paidAmount for non-admin orders
+    const validPayStatuses = ['Pending', 'Pending Verification', 'In Clearing', 'Partially Paid', 'Paid', 'Bounced', 'Rejected'];
+    let safePaymentStatus = 'Pending';
+    let numericPaid = 0;
+    if (isAdminActor) {
+      safePaymentStatus = validPayStatuses.includes(paymentStatus) ? paymentStatus : 'Pending';
+      const isClearedOrderPay = safePaymentStatus === 'Paid' || safePaymentStatus === 'Partially Paid';
+      numericPaid = safePaymentStatus === 'Paid'
+        ? finalGrandTotal
+        : isClearedOrderPay
+        ? Math.min(finalGrandTotal, Math.max(0, parseFloat(paidAmount) || 0))
+        : 0;
+    } else {
+      const hasProofOrRef = Boolean(String(paymentRef || '').trim() || paymentProof?.proofUrl);
+      if (paymentStatus === 'In Clearing' || (paymentMethod === 'Cheque' && hasProofOrRef)) {
+        safePaymentStatus = 'In Clearing';
+      } else if (paymentStatus === 'Pending Verification' || hasProofOrRef) {
+        safePaymentStatus = 'Pending Verification';
+      } else {
+        safePaymentStatus = 'Pending';
+      }
+      numericPaid = 0;
+    }
+
+    // [C-03] Non-admins always get orderStatus = 'Booked' and server-generated orderNumber / trackingId
+    const validOrderStatuses = ['Booked', 'Confirmed', 'Dispatched', 'Delivered', 'Cancelled'];
+    const safeOrderStatus = isAdminActor && validOrderStatuses.includes(orderStatus) ? orderStatus : 'Booked';
 
     const generatedOrderNumber =
-      req.body.orderNumber ||
-      `NP-ORD-${Date.now().toString().slice(-6)}-${crypto.randomInt(1000, 10000)}`;
+      isAdminActor && req.body.orderNumber && String(req.body.orderNumber).trim()
+        ? String(req.body.orderNumber).trim()
+        : `NP-ORD-${Date.now().toString().slice(-6)}-${crypto.randomInt(1000, 10000)}`;
 
     const generatedTrackingId =
-      (req.body.trackingId && String(req.body.trackingId).trim()) ||
-      (await ensureUniqueTrackingId());
+      isAdminActor && req.body.trackingId && String(req.body.trackingId).trim()
+        ? String(req.body.trackingId).trim()
+        : await ensureUniqueTrackingId();
+
+    // [C-06] Atomic box-based stock deduction BEFORE saving order (rolls back cleanly if any line fails)
+    const stockDeduct = await deductOrderStockAtomically(requestedBoxesByProduct);
+    if (!stockDeduct.ok) {
+      return res.status(400).json({
+        message: `Insufficient stock for ${stockDeduct.failedName}. Please refresh cart and try again.`,
+      });
+    }
 
     const order = new Order({
       orderNumber: generatedOrderNumber,
@@ -430,37 +643,20 @@ router.post('/', optionalProtect, async (req, res) => {
       grandTotal: finalGrandTotal,
       paymentStatus: safePaymentStatus,
       paymentProofUrl: paymentProof?.proofUrl ? String(paymentProof.proofUrl).trim() : '',
-      orderStatus,
+      orderStatus: safeOrderStatus,
     });
 
-    const createdOrder = await order.save();
-
-    // Deduct stockQuantity dynamically and mark Out of Stock when stock reaches 0
+    let createdOrder;
     try {
-      for (const item of processedItems) {
-        if (!item.product) continue;
-        const dbProd = productMap.get(String(item.product));
-        if (!dbProd) continue;
-        const currentStock = Number.isFinite(Number(dbProd.stockQuantity)) ? Number(dbProd.stockQuantity) : 100;
-        const deductQty = Math.max(1, Number(item.totalUnits) || Number(item.boxes) || 1);
-        const nextStock = Math.max(0, currentStock - deductQty);
-        await Product.findByIdAndUpdate(String(item.product), {
-          stockQuantity: nextStock,
-          inStock: nextStock > 0 && dbProd.inStock !== false && dbProd.inStock !== 0,
-        });
-      }
-    } catch (stockErr) {
-      console.warn('[Order Stock Deduction] Failed to deduct stock:', stockErr.message);
+      createdOrder = await order.save();
+    } catch (saveErr) {
+      await rollbackDeductedStock(stockDeduct.applied);
+      throw saveErr;
     }
 
     // Automatically record this B2B order into the Chemist's live Ledger
     try {
-      let ledger = await Ledger.findOne({
-        $or: [
-          { retailerMobile: cleanMobile },
-          { retailerMobile: retailerMobile.toString().trim() }
-        ]
-      });
+      let ledger = existingLedger || (await findLedgerByMobileNormalized(cleanMobile));
 
       const invPaid = numericPaid;
       const invBalance = Math.max(0, Math.round((createdOrder.grandTotal - invPaid) * 100) / 100);
@@ -529,7 +725,7 @@ router.post('/', optionalProtect, async (req, res) => {
           totalBilled: createdOrder.grandTotal,
           totalPaid: invPaid,
           outstandingBalance: invBalance,
-          creditLimit: 100000,
+          creditLimit: Number(linkedUser?.creditLimit) || 0,
           invoices: [invoiceItem],
           payments: paymentEntry ? [paymentEntry] : []
         });
@@ -758,7 +954,7 @@ router.put('/:id/cancel', protect, async (req, res) => {
     const isAdmin = req.user.role === 'admin' || req.user.role === 'superadmin';
     const userPhone = (req.user.phone || '').replace(/\D/g, '').slice(-10);
     const ownsByUser = order.user && String(order.user) === String(req.user._id);
-    const ownsByPhone = userPhone && order.retailerMobile === userPhone;
+    const ownsByPhone = userPhone && cleanMobile10(order.retailerMobile) === userPhone;
 
     if (!isAdmin && !ownsByUser && !ownsByPhone) {
       return res.status(403).json({ message: 'You are not authorized to cancel this order' });
@@ -787,9 +983,16 @@ router.put('/:id/cancel', protect, async (req, res) => {
     order.cancellationReason = reasonText;
     const updatedOrder = await order.save();
 
-    // Reverse unpaid ledger invoice balance for cancelled order & remove unpaid cancelled invoice
+    // [C-06] Restore box stock once when transitioning from Booked -> Cancelled
     try {
-      const ledger = await Ledger.findOne({ retailerMobile: order.retailerMobile });
+      await restoreOrderStock(updatedOrder.items);
+    } catch (restoreErr) {
+      console.warn('[Order Cancel] Stock restore skipped:', restoreErr.message);
+    }
+
+    // [H-05] Reverse unpaid ledger invoice balance using normalized 10-digit mobile lookup
+    try {
+      const ledger = await findLedgerByMobileNormalized(order.retailerMobile);
       if (ledger && Array.isArray(ledger.invoices)) {
         const inv = ledger.invoices.find((i) => i.invoiceNumber === order.orderNumber);
         if (inv) {
@@ -1025,7 +1228,12 @@ router.put('/:id/status', protect, adminOnly, checkPermission('canManageOrders')
         order.cancelledAt = new Date().toISOString();
         order.cancellationReason = reasonText;
         try {
-          const ledger = await Ledger.findOne({ retailerMobile: order.retailerMobile });
+          await restoreOrderStock(order.items);
+        } catch (restoreErr) {
+          console.warn('[Admin Order Cancel] Stock restore skipped:', restoreErr.message);
+        }
+        try {
+          const ledger = await findLedgerByMobileNormalized(order.retailerMobile);
           if (ledger && Array.isArray(ledger.invoices)) {
             const inv = ledger.invoices.find((i) => i.invoiceNumber === order.orderNumber);
             if (inv) {

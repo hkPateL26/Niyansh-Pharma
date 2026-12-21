@@ -244,7 +244,7 @@ const buildStatementText = (ledger) => {
     `• Total Cleared Paid: ₹${formatINR(ledger.totalPaid)}${pendingLine}`,
     `• *Current Outstanding: ₹${formatINR(ledger.outstandingBalance)}*`,
     `• Credit Limit: ₹${formatINR(ledger.creditLimit)}`,
-    `• Available Credit: *₹${formatINR(Math.max(0, (ledger.creditLimit || 100000) - (ledger.outstandingBalance || 0)))}*${overdueWarning}`,
+    `• Available Credit: *₹${formatINR(Math.max(0, (Number(ledger.creditLimit) || 0) - (Number(ledger.outstandingBalance) || 0)))}*${overdueWarning}`,
     '',
     '*RECENT INVOICES*',
     recentInvoices || '• No invoices recorded',
@@ -436,7 +436,7 @@ router.get('/pending-payments', protect, adminOnly, checkPermission('canManageLe
             shopName: ledger.shopName,
             gstin: ledger.gstin || '',
             outstandingBalance: ledger.outstandingBalance || 0,
-            creditLimit: ledger.creditLimit || 100000,
+            creditLimit: Number(ledger.creditLimit) || 0,
             isBillingHold: Boolean(ledger.isBillingHold),
           });
         }

@@ -64,9 +64,12 @@ function canUserViewPtrForProduct(user, product) {
 function applyPtrVisibilityToProduct(product, user) {
   if (!product || typeof product !== 'object') return product;
   const isAdmin = Boolean(user && (user.role === 'admin' || user.role === 'superadmin'));
+  const isVerifiedChemist = Boolean(
+    user && (isAdmin || user.isApproved === true || user.isApproved === 1 || user.status === 'approved')
+  );
   const sanitizedProduct = { ...product };
-  if (!isAdmin) {
-    // Never expose exact stock counts on public/chemist website; only inStock boolean is shown
+  if (!isVerifiedChemist) {
+    // Hide exact box counts from unauthenticated / unverified visitors; authenticated chemists see real stock caps
     delete sanitizedProduct.stockQuantity;
   }
 

@@ -978,4 +978,4 @@ function createMySQLModel(tableName, defaults = {}) {
   return Model;
 }
 
-module.exports = { createMySQLModel };
+module.exports = { createMySQLModel, invalidateTableCache };
