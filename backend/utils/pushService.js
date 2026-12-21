@@ -1,5 +1,6 @@
 const fs = require('fs');
 const path = require('path');
+const crypto = require('crypto');
 const User = require('../models/User');
 const { cleanMobile10 } = require('./billingSync');
 
@@ -7,13 +8,19 @@ let admin = null;
 try {
   admin = require('firebase-admin');
 } catch {
-  console.warn('[PushService] firebase-admin is not installed. Push notifications disabled.');
+  admin = null;
 }
 
 let initAttempted = false;
 let initSucceeded = false;
+let activeTransport = null; // 'firebase-admin' | 'fcm-http-v1' | null
 let lastInitError = null;
 let lastProjectId = null;
+let cachedServiceAccount = null;
+let cachedOAuthToken = null; // { accessToken: string, expiresAtMs: number }
+
+const FCM_SCOPE = 'https://www.googleapis.com/auth/firebase.messaging';
+const DEFAULT_TOKEN_URI = 'https://oauth2.googleapis.com/token';
 
 const INVALID_TOKEN_CODES = new Set([
   'messaging/registration-token-not-registered',
@@ -67,48 +74,141 @@ function loadServiceAccountFromEnv() {
   return null;
 }
 
-function getFirebaseMessaging() {
-  if (!admin) {
-    lastInitError = 'firebase-admin module is not installed';
-    return null;
+function normalizeServiceAccount(sa) {
+  if (!sa || typeof sa !== 'object') return null;
+  const normalized = { ...sa };
+  if (typeof normalized.private_key === 'string') {
+    normalized.private_key = normalized.private_key.replace(/\\n/g, '\n');
   }
-  if (admin.apps && admin.apps.length > 0) {
+  return normalized;
+}
+
+/**
+ * Create a signed RS256 OAuth2 assertion JWT using Node's built-in crypto module.
+ * Never logs or exposes private keys or generated JWT strings.
+ */
+function createServiceAccountJwt(serviceAccount, nowSec = Math.floor(Date.now() / 1000)) {
+  if (!serviceAccount?.client_email || !serviceAccount?.private_key) {
+    throw new Error('Service account is missing client_email or private_key');
+  }
+  const tokenUri = serviceAccount.token_uri || DEFAULT_TOKEN_URI;
+  const headerB64 = Buffer.from(JSON.stringify({ alg: 'RS256', typ: 'JWT' })).toString('base64url');
+  const claimsB64 = Buffer.from(
+    JSON.stringify({
+      iss: serviceAccount.client_email,
+      scope: FCM_SCOPE,
+      aud: tokenUri,
+      iat: nowSec,
+      exp: nowSec + 3600,
+    })
+  ).toString('base64url');
+
+  const unsigned = `${headerB64}.${claimsB64}`;
+  const signer = crypto.createSign('RSA-SHA256');
+  signer.update(unsigned);
+  signer.end();
+  const privateKey = String(serviceAccount.private_key).replace(/\\n/g, '\n');
+  const signatureB64 = signer.sign(privateKey, 'base64url');
+  return `${unsigned}.${signatureB64}`;
+}
+
+async function getGoogleOAuthAccessToken(serviceAccount) {
+  if (cachedOAuthToken && Date.now() < cachedOAuthToken.expiresAtMs - 120000) {
+    return cachedOAuthToken.accessToken;
+  }
+  if (typeof fetch !== 'function') {
+    throw new Error('Global fetch() is unavailable; Node.js >= 18 is required for fcm-http-v1 transport');
+  }
+
+  const assertion = createServiceAccountJwt(serviceAccount);
+  const tokenUri = serviceAccount.token_uri || DEFAULT_TOKEN_URI;
+  const body = new URLSearchParams({
+    grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer',
+    assertion,
+  });
+
+  const resp = await fetch(tokenUri, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: body.toString(),
+  });
+
+  const data = await resp.json().catch(() => ({}));
+  if (!resp.ok || !data?.access_token) {
+    const errCode = data?.error || `http-${resp.status}`;
+    throw new Error(`OAuth2 token exchange failed (${errCode})`);
+  }
+
+  const expiresInSec = Math.max(60, Number(data.expires_in) || 3600);
+  cachedOAuthToken = {
+    accessToken: data.access_token,
+    expiresAtMs: Date.now() + expiresInSec * 1000,
+  };
+  return cachedOAuthToken.accessToken;
+}
+
+function ensureInitialized() {
+  if (admin && admin.apps && admin.apps.length > 0) {
     initSucceeded = true;
+    activeTransport = 'firebase-admin';
     if (!lastProjectId) {
       lastProjectId = admin.app()?.options?.projectId || null;
     }
-    return admin.messaging();
+    lastInitError = null;
+    return true;
   }
-  if (initAttempted && !initSucceeded) return null;
+  if (initAttempted && initSucceeded && activeTransport) {
+    return true;
+  }
+  if (initAttempted && !initSucceeded) {
+    return false;
+  }
   initAttempted = true;
 
   try {
-    const serviceAccount = loadServiceAccountFromEnv();
-    if (!serviceAccount) {
+    const rawSa = loadServiceAccountFromEnv();
+    if (!rawSa) {
       lastInitError = 'No Firebase credentials configured (FIREBASE_SERVICE_ACCOUNT_BASE64 / JSON / PATH unset)';
+      activeTransport = null;
       console.warn(`[PushService] ${lastInitError}. Push notifications disabled.`);
-      return null;
+      return false;
     }
 
+    const serviceAccount = normalizeServiceAccount(rawSa);
     lastProjectId = typeof serviceAccount.project_id === 'string' ? serviceAccount.project_id : null;
 
-    if (typeof serviceAccount.private_key === 'string') {
-      serviceAccount.private_key = serviceAccount.private_key.replace(/\\n/g, '\n');
+    if (!lastProjectId || !serviceAccount.client_email || !serviceAccount.private_key) {
+      throw new Error('Firebase service account JSON is missing project_id, client_email, or private_key');
     }
 
-    admin.initializeApp({
-      credential: admin.credential.cert(serviceAccount),
-      projectId: lastProjectId || undefined,
-    });
+    if (admin) {
+      admin.initializeApp({
+        credential: admin.credential.cert(serviceAccount),
+        projectId: lastProjectId,
+      });
+      initSucceeded = true;
+      activeTransport = 'firebase-admin';
+      lastInitError = null;
+      console.log(`[PushService] Initialized via firebase-admin (projectId=${lastProjectId}).`);
+      return true;
+    }
+
+    if (typeof fetch !== 'function') {
+      throw new Error('firebase-admin missing and global fetch() unavailable (requires Node.js >= 18)');
+    }
+
+    cachedServiceAccount = serviceAccount;
     initSucceeded = true;
+    activeTransport = 'fcm-http-v1';
     lastInitError = null;
-    console.log(`[PushService] Firebase Admin initialized (projectId=${lastProjectId || 'unknown'}).`);
-    return admin.messaging();
+    console.log(`[PushService] Initialized via zero-dep fcm-http-v1 fallback (projectId=${lastProjectId}).`);
+    return true;
   } catch (err) {
     initSucceeded = false;
-    lastInitError = err?.message || 'Firebase Admin initialization failed';
-    console.warn('[PushService] Failed to initialize Firebase Admin (server continuing):', lastInitError);
-    return null;
+    activeTransport = null;
+    lastInitError = err?.message || 'Firebase initialization failed';
+    console.warn('[PushService] Failed to initialize FCM (server continuing):', lastInitError);
+    return false;
   }
 }
 
@@ -116,11 +216,12 @@ function getFirebaseMessaging() {
  * Returns safe Firebase initialization status without exposing any keys or secrets.
  */
 function getPushStatus() {
-  const messaging = getFirebaseMessaging();
+  const ready = ensureInitialized();
   return {
-    configured: Boolean(messaging),
-    initError: messaging ? null : lastInitError,
+    configured: Boolean(ready),
+    initError: ready ? null : lastInitError,
     projectId: lastProjectId,
+    transport: ready ? activeTransport : null,
   };
 }
 
@@ -195,9 +296,80 @@ function logPushSummary({ sent = 0, failed = 0, skipped = false, error = null })
   );
 }
 
+async function sendViaFcmHttpV1(tokens, { title, body, channelId, stringData }) {
+  const accessToken = await getGoogleOAuthAccessToken(cachedServiceAccount);
+  const endpoint = `https://fcm.googleapis.com/v1/projects/${encodeURIComponent(lastProjectId)}/messages:send`;
+
+  const results = await Promise.all(
+    tokens.map(async (token) => {
+      try {
+        const resp = await fetch(endpoint, {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${accessToken}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            message: {
+              token,
+              notification: {
+                title: String(title),
+                body: String(body),
+              },
+              data: stringData,
+              android: {
+                priority: 'HIGH',
+                notification: {
+                  channel_id: String(channelId || 'orders'),
+                  sound: 'default',
+                  notification_priority: 'PRIORITY_HIGH',
+                },
+              },
+            },
+          }),
+        });
+
+        if (resp.ok) {
+          return { success: true };
+        }
+
+        if (resp.status === 401) {
+          cachedOAuthToken = null;
+        }
+
+        const errJson = await resp.json().catch(() => ({}));
+        const fcmDetail = Array.isArray(errJson?.error?.details)
+          ? errJson.error.details.find((d) => d?.errorCode)
+          : null;
+        const rawCode = fcmDetail?.errorCode || errJson?.error?.status || `HTTP_${resp.status}`;
+        const rawMsg = String(errJson?.error?.message || '').toLowerCase();
+
+        let normalizedCode = `fcm/${String(rawCode).toLowerCase()}`;
+        if (rawCode === 'UNREGISTERED' || rawCode === 'NOT_FOUND') {
+          normalizedCode = 'messaging/registration-token-not-registered';
+        } else if (rawCode === 'INVALID_ARGUMENT' && rawMsg.includes('registration token')) {
+          normalizedCode = 'messaging/invalid-registration-token';
+        }
+
+        return { success: false, error: { code: normalizedCode } };
+      } catch (reqErr) {
+        return { success: false, error: { code: reqErr?.message || 'network-error' } };
+      }
+    })
+  );
+
+  const successCount = results.filter((r) => r.success).length;
+  return {
+    successCount,
+    failureCount: results.length - successCount,
+    responses: results,
+  };
+}
+
 /**
  * Send a high-priority Android FCM notification to a single target OR an array of targets
- * (e.g. [order.user, order.retailerMobile]). Deduplicates users and tokens across targets,
+ * (e.g. [order.user, order.retailerMobile]). Uses firebase-admin if installed, otherwise
+ * zero-dependency FCM HTTP v1 (Node crypto RS256 JWT + fetch). Deduplicates users and tokens,
  * never throws, logs a concise summary, and prunes unregistered/invalid tokens.
  */
 async function sendPushToUser(targets, { title, body, channelId = 'orders', data = {} } = {}) {
@@ -208,8 +380,7 @@ async function sendPushToUser(targets, { title, body, channelId = 'orders', data
       return res;
     }
 
-    const messaging = getFirebaseMessaging();
-    if (!messaging) {
+    if (!ensureInitialized()) {
       const res = {
         sent: 0,
         failed: 0,
@@ -228,7 +399,6 @@ async function sendPushToUser(targets, { title, body, channelId = 'orders', data
       return res;
     }
 
-    // Deduplicate tokens across all matched users while tracking owners for stale-token cleanup
     const uniqueTokens = [];
     const seenTokens = new Set();
     const tokenOwners = new Map();
@@ -256,22 +426,30 @@ async function sendPushToUser(targets, { title, body, channelId = 'orders', data
       channelId: String(channelId || 'orders'),
     });
 
-    const response = await messaging.sendEachForMulticast({
-      tokens: uniqueTokens,
-      notification: {
-        title: String(title),
-        body: String(body),
-      },
-      data: stringData,
-      android: {
-        priority: 'high',
-        notification: {
-          channelId: String(channelId || 'orders'),
-          sound: 'default',
-          priority: 'high',
-        },
-      },
-    });
+    const response =
+      activeTransport === 'firebase-admin'
+        ? await admin.messaging().sendEachForMulticast({
+            tokens: uniqueTokens,
+            notification: {
+              title: String(title),
+              body: String(body),
+            },
+            data: stringData,
+            android: {
+              priority: 'high',
+              notification: {
+                channelId: String(channelId || 'orders'),
+                sound: 'default',
+                priority: 'high',
+              },
+            },
+          })
+        : await sendViaFcmHttpV1(uniqueTokens, {
+            title,
+            body,
+            channelId,
+            stringData,
+          });
 
     const totalSent = Number(response.successCount || 0);
     const totalFailed = Number(response.failureCount || 0);
@@ -318,11 +496,12 @@ async function sendPushToUser(targets, { title, body, channelId = 'orders', data
       pruned: totalPruned,
       skipped: false,
       reason: errSummary,
+      transport: activeTransport,
     };
   } catch (err) {
     const msg = err?.message || 'send-error';
     logPushSummary({ sent: 0, failed: 0, skipped: false, error: msg });
-    return { sent: 0, failed: 0, pruned: 0, skipped: false, reason: msg };
+    return { sent: 0, failed: 0, pruned: 0, skipped: false, reason: msg, transport: activeTransport };
   }
 }
 
@@ -331,4 +510,5 @@ module.exports = {
   resolveTargetUsers,
   getPushStatus,
   sendPushToUser,
+  createServiceAccountJwt,
 };
