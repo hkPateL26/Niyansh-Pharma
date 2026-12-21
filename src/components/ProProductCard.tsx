@@ -35,6 +35,7 @@ import {
   getEffectiveMrp,
   getEffectivePtr,
   getMarginPercent,
+  getStockBoxCount,
   ProductLike,
 } from '../shared/pricing';
 import { AnimatedPressCard } from './AnimatedPrimitives';
@@ -122,7 +123,8 @@ export function ProProductCard({ item, width, variant = 'grid' }: ProProductCard
       ? resolveMediaUrl(candidateImg)
       : '';
 
-  const inStock = item.inStock !== false;
+  const stockCap = getStockBoxCount(item);
+  const inStock = item.inStock !== false && (stockCap === null || stockCap > 0);
   const qty = cartItem?.quantity || 0;
 
   const handleWhatsAppOrder = () => {
@@ -319,8 +321,10 @@ export function ProProductCard({ item, width, variant = 'grid' }: ProProductCard
                 )}
               </View>
               <View style={styles.rowBetween}>
-                <Text allowFontScaling={false} style={[styles.ptrValue, { color: colors.teal }]} numberOfLines={1}>
-                  {t('mobile.product.ptr', 'PTR')}: {ptr > 0 ? formatCurrency(ptr, language) : 'Quote'}
+                <Text allowFontScaling={false} style={[styles.ptrValue, { color: ptr > 0 ? colors.teal : colors.textMuted }]} numberOfLines={1}>
+                  {item.ptrVisible === false
+                    ? `${t('mobile.product.mrp', 'MRP')}: ${mrp > 0 ? formatCurrency(mrp, language) : 'Quote / N/A'}`
+                    : `${t('mobile.product.ptr', 'PTR')}: ${ptr > 0 ? formatCurrency(ptr, language) : 'Price N/A'}`}
                 </Text>
                 <View style={styles.stockInline}>
                   {inStock ? <CheckCircle2 color="#059669" size={11} /> : <AlertTriangle color="#EF4444" size={11} />}
@@ -392,13 +396,13 @@ export function ProProductCard({ item, width, variant = 'grid' }: ProProductCard
               </View>
             ) : (
               <TouchableOpacity
-                disabled={!inStock}
+                disabled={!inStock || (isApprovedChemist && item.ptrVisible !== false && ptr <= 0)}
                 onPress={handleAddPress}
                 style={[
                   styles.addBtn,
                   {
-                    backgroundColor: !inStock ? colors.border : justAdded ? '#059669' : '#0c3d6c',
-                    opacity: inStock ? 1 : 0.6,
+                    backgroundColor: !inStock || (isApprovedChemist && item.ptrVisible !== false && ptr <= 0) ? colors.border : justAdded ? '#059669' : '#0c3d6c',
+                    opacity: inStock && !(isApprovedChemist && item.ptrVisible !== false && ptr <= 0) ? 1 : 0.6,
                   },
                 ]}
               >

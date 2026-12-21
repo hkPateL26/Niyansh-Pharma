@@ -208,8 +208,8 @@ function AnimatedBannerSlide({
         </Animated.View>
       ) : null}
       <LinearGradient
-        colors={['rgba(7,34,59,0.12)', 'rgba(7,34,59,0.58)', 'rgba(7,34,59,0.94)']}
-        locations={[0, 0.45, 1]}
+        colors={['rgba(7,34,59,0.06)', 'rgba(7,34,59,0.48)', 'rgba(7,34,59,0.95)']}
+        locations={[0, 0.42, 1]}
         style={styles.bannerScrim}
       >
         <Animated.View style={[styles.bannerTopRow, badgeAnimStyle]}>
@@ -232,7 +232,7 @@ function AnimatedBannerSlide({
 
         <View style={styles.bannerBottomRow}>
           <Animated.View style={[{ flex: 1, minWidth: 0 }, textAnimStyle]}>
-            <Text allowFontScaling={false} style={styles.bannerTitle} numberOfLines={1}>
+            <Text allowFontScaling={false} style={styles.bannerTitle} numberOfLines={2}>
               {heading}
             </Text>
             {sub ? (
@@ -464,30 +464,31 @@ const styles = StyleSheet.create({
   bannerTitle: {
     color: '#FFFFFF',
     fontFamily: FONT_BOLD,
-    fontSize: 16,
+    fontSize: 14.5,
+    lineHeight: 19,
     includeFontPadding: false,
   },
   bannerSub: {
     color: '#CBD5E1',
     fontFamily: FONT_REGULAR,
-    fontSize: 11.5,
+    fontSize: 11,
     marginTop: 3,
     includeFontPadding: false,
   },
   ctaPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
+    gap: 4,
     backgroundColor: '#FFFFFF',
-    paddingHorizontal: 11,
-    paddingVertical: 7,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
     borderRadius: 9,
     flexShrink: 0,
   },
   ctaPillText: {
     color: '#07223B',
     fontFamily: FONT_BOLD,
-    fontSize: 11,
+    fontSize: 10.5,
     includeFontPadding: false,
   },
   splitCard: {

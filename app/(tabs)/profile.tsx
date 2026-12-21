@@ -6,7 +6,6 @@ import {
   ScrollView,
   TouchableOpacity,
   ActivityIndicator,
-  Alert,
   KeyboardAvoidingView,
   Platform,
   TextInput,
@@ -21,8 +20,15 @@ import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as ImagePicker from 'expo-image-picker';
 import * as DocumentPicker from 'expo-document-picker';
-import * as WebBrowser from 'expo-web-browser';
 import * as Linking from 'expo-linking';
+import Toast from 'react-native-toast-message';
+import {
+  GoogleSignin,
+  isCancelledResponse,
+  isErrorWithCode,
+  isSuccessResponse,
+  statusCodes,
+} from '@react-native-google-signin/google-signin';
 import { Modal, Portal, Surface } from 'react-native-paper';
 import {
   ShieldCheck,
@@ -61,15 +67,18 @@ import {
 } from 'lucide-react-native';
 import { apiClient } from '../../src/api/client';
 import { AuthUser, useAuth } from '../../src/context/AuthContext';
+import { useDialog } from '../../src/context/DialogContext';
 import { useTheme } from '../../src/context/ThemeContext';
 import { SUPPORTED_LANGUAGES, useLanguage } from '../../src/context/LanguageContext';
 import type { SupportedLanguage } from '../../src/shared/formatters';
 import { formatCurrency } from '../../src/shared/formatters';
 import { triggerLightHaptic, triggerSelectionHaptic, triggerSuccessHaptic } from '../../src/utils/haptics';
 import { CreditLimitBar } from '../../src/components/CreditLimitBar';
+import { ProfileSkeleton } from '../../src/components/Skeleton';
 import { resolveMediaUrl } from '../../src/shared/utils';
 import {
   authenticateWithBiometrics,
+  BiometricAvailability,
   checkBiometricAvailability,
   clearBiometricSecret,
   clearBiometricSession,
@@ -77,6 +86,9 @@ import {
   saveBiometricPendingCredentials,
   saveBiometricSession,
 } from '../../src/utils/biometricAuth';
+import { sanitizePincode, usePincodeLookup } from '../../src/utils/pincodeLookup';
+import { KycDocState, KycDocUploadCard } from '../../src/components/KycDocUploadCard';
+import { FieldError } from '../../src/components/FieldError';
 
 const FONT_REGULAR = 'PlusJakartaSans_400Regular';
 const FONT_SEMIBOLD = 'PlusJakartaSans_600SemiBold';
@@ -84,24 +96,27 @@ const FONT_BOLD = 'PlusJakartaSans_700Bold';
 
 type AuthMode = 'login' | 'register' | 'forgot' | 'pending-approval' | 'rejected';
 type DocKey = 'gstinDoc' | 'panDoc' | 'drugLicense1Doc' | 'drugLicense2Doc';
+type Step2ErrorKey = 'gstin' | 'pan' | 'panDoc' | 'dl20' | 'dl20Doc' | 'dl21' | 'dl21Doc' | 'terms';
+type Step2AnchorKey = 'gstin' | 'pan' | 'dl20' | 'dl21' | 'terms';
+type RegStep1ErrorKey = 'companyName' | 'name' | 'email' | 'phone' | 'password';
 
-interface UploadedDocState {
-  url: string;
-  filename: string;
-  uploading: boolean;
-}
+const EMPTY_DOC_STATE: KycDocState = {
+  status: 'idle',
+  progress: 0,
+  indeterminate: false,
+  fileName: '',
+  fileSize: undefined,
+  uri: '',
+  url: '',
+  mimeType: '',
+  errorMessage: '',
+};
 
-const GOOGLE_WEB_CLIENT_ID = (process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID || '').trim();
-const GOOGLE_ANDROID_CLIENT_ID = (process.env.EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID || '').trim();
+const GOOGLE_WEB_CLIENT_ID =
+  (process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID || '').trim() ||
+  '501693234114-63ap97lk8op6p12tioarj0nsqnv7b6ir.apps.googleusercontent.com';
 const HAS_WEB_CLIENT = Boolean(GOOGLE_WEB_CLIENT_ID && !GOOGLE_WEB_CLIENT_ID.includes('your-web-client-id'));
-const HAS_ANDROID_CLIENT = Boolean(
-  GOOGLE_ANDROID_CLIENT_ID && !GOOGLE_ANDROID_CLIENT_ID.includes('your-android-client-id')
-);
-
-const IS_GOOGLE_CONFIGURED = HAS_WEB_CLIENT || HAS_ANDROID_CLIENT;
-
-const MOBILE_OAUTH_CALLBACK = 'https://niyanshpharma.com/api/users/google-mobile-callback';
-const redirectUri = MOBILE_OAUTH_CALLBACK;
+const IS_GOOGLE_CONFIGURED = HAS_WEB_CLIENT;
 
 export default function ProfileScreen() {
   const insets = useSafeAreaInsets();
@@ -109,18 +124,21 @@ export default function ProfileScreen() {
   const { user, token, isAuthenticated, isLoading: authLoading, creditStatus, signIn, signOut, refreshProfile, refreshUserProfile } = useAuth();
   const { colors, isDark } = useTheme();
   const { language, t, setLanguage } = useLanguage();
+  const { showDialog } = useDialog();
 
   // --- State ---
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
-  const [errorMsg, setErrorMsg] = useState('');
-  const [infoMsg, setInfoMsg] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [loginErrors, setLoginErrors] = useState<{ email?: string; password?: string }>({});
+  const [forgotErrors, setForgotErrors] = useState<{ email?: string; otp?: string; newPassword?: string }>({});
+  const [regStep1Errors, setRegStep1Errors] = useState<Partial<Record<RegStep1ErrorKey, string>>>({});
+  const [editProfileErrors, setEditProfileErrors] = useState<{ name?: string; phone?: string }>({});
+  const [changePwdErrors, setChangePwdErrors] = useState<{ newPwd?: string; confirmPwd?: string }>({});
 
   // T&C and 24-Hour Confirmation Popup Modals
   const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [termsModalVisible, setTermsModalVisible] = useState(false);
-  const [approvalPopupVisible, setApprovalPopupVisible] = useState(false);
 
   // Logged-in Profile Actions State
   const [avatarUploading, setAvatarUploading] = useState(false);
@@ -163,6 +181,13 @@ export default function ProfileScreen() {
   // 2-Step Registration State
   const [googleId, setGoogleId] = useState('');
   const googleSourceRef = useRef<'login' | 'register'>('login');
+  const [bioStatus, setBioStatus] = useState<BiometricAvailability>({
+    available: false,
+    hasHardware: false,
+    isEnrolled: false,
+    label: 'Fingerprint',
+    biometryType: 'Fingerprint',
+  });
   const [bioAvailable, setBioAvailable] = useState(false);
   const [bioType, setBioType] = useState('Fingerprint');
   const [bioEnabled, setBioEnabled] = useState(false);
@@ -185,22 +210,67 @@ export default function ProfileScreen() {
   });
   const [regStep, setRegStep] = useState(1);
 
-  const [docs, setDocs] = useState<Record<DocKey, UploadedDocState>>({
-    gstinDoc: { url: '', filename: '', uploading: false },
-    panDoc: { url: '', filename: '', uploading: false },
-    drugLicense1Doc: { url: '', filename: '', uploading: false },
-    drugLicense2Doc: { url: '', filename: '', uploading: false },
+  const [docs, setDocs] = useState<Record<DocKey, KycDocState>>({
+    gstinDoc: { ...EMPTY_DOC_STATE },
+    panDoc: { ...EMPTY_DOC_STATE },
+    drugLicense1Doc: { ...EMPTY_DOC_STATE },
+    drugLicense2Doc: { ...EMPTY_DOC_STATE },
   });
+  const [fieldErrors, setFieldErrors] = useState<Partial<Record<Step2ErrorKey, string>>>({});
+  const authScrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const regSectionYRef = useRef<number>(0);
+  const step2AnchorYRef = useRef<Partial<Record<Step2AnchorKey, number>>>({});
+  const step1AnchorYRef = useRef<Partial<Record<RegStep1ErrorKey, number>>>({});
+
+  const clearRegStep1Error = useCallback((key: RegStep1ErrorKey) => {
+    setRegStep1Errors((prev) => {
+      if (!prev[key]) return prev;
+      const next = { ...prev };
+      delete next[key];
+      return next;
+    });
+  }, []);
+
+  const clearFieldError = useCallback((key: Step2ErrorKey) => {
+    setFieldErrors((prev) => {
+      if (!prev[key]) return prev;
+      const next = { ...prev };
+      delete next[key];
+      return next;
+    });
+  }, []);
 
   const [pendingInfo, setPendingInfo] = useState<{
     shopName?: string;
+    ownerName?: string;
     email?: string;
     password?: string;
     provider?: 'password' | 'google';
   }>({});
   const [bioPendingReady, setBioPendingReady] = useState(false);
   const [rejectionReason, setRejectionReason] = useState('');
-  const handledOAuthUrlRef = useRef<string>('');
+
+  const {
+    status: regPinStatus,
+    loading: regPinLoading,
+    resolvedLabel: regPinLabel,
+    triggerLookup: triggerRegPinLookup,
+  } = usePincodeLookup(
+    useCallback((result) => {
+      setRegForm((prev) => ({
+        ...prev,
+        city: result.city || prev.city,
+        state: result.state || prev.state,
+      }));
+    }, [])
+  );
+
+  useEffect(() => {
+    GoogleSignin.configure({
+      webClientId: GOOGLE_WEB_CLIENT_ID,
+      offlineAccess: false,
+    });
+  }, []);
 
   const appVersion = Constants.expoConfig?.version || '1.0.0';
   const appBuildCode = Constants.expoConfig?.android?.versionCode || 1;
@@ -210,8 +280,9 @@ export default function ProfileScreen() {
       checkBiometricAvailability(),
       getBiometricSavedSession(),
     ]);
+    setBioStatus(avail);
     setBioAvailable(avail.available);
-    setBioType(avail.biometryType || 'Fingerprint');
+    setBioType(avail.label || 'Fingerprint');
     setBioEnabled(saved.enabled);
     setBioPendingReady(saved.enabled);
   }, []);
@@ -256,13 +327,12 @@ export default function ProfileScreen() {
     return e?.response?.data?.message || e?.message || fallback;
   };
 
-  // --- Google OAuth ---
-  const verifyGoogleWithBackend = async (idToken?: string, accessToken?: string) => {
+  // --- Google Native Sign-In ---
+  const verifyGoogleWithBackend = async (idToken?: string) => {
     setGoogleLoading(true);
-    setErrorMsg('');
     const sourceTab = googleSourceRef.current;
     try {
-      const res = await apiClient.post('/users/google-auth', { idToken, accessToken });
+      const res = await apiClient.post('/users/google-auth', { idToken });
       if (res.data?.isNewUser && res.data?.googleProfile) {
         const gp = res.data.googleProfile as { name: string; email: string; googleId: string; picture?: string };
         triggerSuccessHaptic();
@@ -275,17 +345,23 @@ export default function ProfileScreen() {
         }));
         setAuthMode('register');
         setRegStep(1);
-        setInfoMsg('Google verified! Complete your Store & KYC details below.');
+        Toast.show({
+          type: 'success',
+          text1: 'Google account verified',
+          text2: 'Complete your Store & KYC details below.',
+          visibilityTime: 2500,
+        });
       } else if (res.data?.token) {
         const existingEmail = String(res.data?.user?.email || res.data?.email || '').trim();
         if (sourceTab === 'register') {
           if (existingEmail) setLoginEmail(existingEmail);
           setAuthMode('login');
-          setInfoMsg('Account already registered with this Google email. Redirecting to Login...');
-          Alert.alert(
-            'Account Already Registered',
-            'Account already registered with this Google email. Redirecting to Login...'
-          );
+          Toast.show({
+            type: 'info',
+            text1: 'Account already registered',
+            text2: 'Redirected to Login with your Google email.',
+            visibilityTime: 2500,
+          });
           return;
         }
         triggerSuccessHaptic();
@@ -303,11 +379,12 @@ export default function ProfileScreen() {
         if (sourceTab === 'register') {
           if (resp.data?.email) setLoginEmail(resp.data.email);
           setAuthMode('login');
-          setInfoMsg('Account already registered with this Google email. Redirecting to Login...');
-          Alert.alert(
-            'Account Already Registered',
-            'Account already registered with this Google email. Redirecting to Login...'
-          );
+          Toast.show({
+            type: 'info',
+            text1: 'Account already registered',
+            text2: 'Redirected to Login with your Google email.',
+            visibilityTime: 2500,
+          });
           return;
         }
         if (resp.data.status === 'pending') {
@@ -317,107 +394,121 @@ export default function ProfileScreen() {
           setAuthMode('rejected');
         }
       } else {
-        setErrorMsg(extractApiError(err, 'Google authentication failed.'));
+        const msg = extractApiError(err, 'Google authentication failed.');
+        const statusCode = resp?.status ? ` (HTTP ${resp.status})` : '';
+        Toast.show({
+          type: 'error',
+          text1: 'Google Sign-In Failed',
+          text2: `${msg}${statusCode}`,
+          visibilityTime: 3000,
+        });
       }
     } finally {
       setGoogleLoading(false);
     }
   };
 
-  const parseOAuthTokensFromUrl = (url: string): { idToken?: string; accessToken?: string; error?: string } => {
-    const queryPart = url.includes('?') ? url.split('?')[1].split('#')[0] : '';
-    const hashPart = url.includes('#') ? url.split('#')[1] : '';
-    const qParams = new URLSearchParams(queryPart);
-    const hParams = new URLSearchParams(hashPart);
-    return {
-      idToken: hParams.get('id_token') || qParams.get('id_token') || undefined,
-      accessToken: hParams.get('access_token') || qParams.get('access_token') || undefined,
-      error: hParams.get('error_description') || hParams.get('error') || qParams.get('error_description') || qParams.get('error') || undefined,
-    };
-  };
-
-  const handleOAuthRedirectUrl = async (url: string) => {
-    if (!url || handledOAuthUrlRef.current === url) return;
-    if (!url.includes('id_token=') && !url.includes('access_token=') && !url.includes('error=')) return;
-    handledOAuthUrlRef.current = url;
-    try {
-      WebBrowser.dismissBrowser();
-    } catch {
-      // ignore
-    }
-    const { idToken, accessToken, error } = parseOAuthTokensFromUrl(url);
-    if (error) {
-      setGoogleLoading(false);
-      setErrorMsg(`Google OAuth Error: ${error}`);
-      Alert.alert('Google Sign-In Error', error);
-      return;
-    }
-    if (idToken || accessToken) {
-      await verifyGoogleWithBackend(idToken, accessToken);
-    } else {
-      setGoogleLoading(false);
-      setErrorMsg('Google did not return an authentication token.');
-    }
-  };
-
-  useEffect(() => {
-    const sub = Linking.addEventListener('url', ({ url }) => {
-      handleOAuthRedirectUrl(url);
-    });
-    return () => sub.remove();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
   const handleGooglePress = async (source: 'login' | 'register' = 'login') => {
     googleSourceRef.current = source;
     triggerLightHaptic();
-    setErrorMsg('');
-    if (!HAS_WEB_CLIENT) {
-      setErrorMsg(
-        `Google Web Client ID is not set in .env. Redirect URI: ${redirectUri}`
-      );
-      return;
-    }
-    handledOAuthUrlRef.current = '';
+
     setGoogleLoading(true);
     try {
-      const returnUrl = Linking.createURL('auth');
-      const nonce = `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
-      const googleAuthUrl =
-        `https://accounts.google.com/o/oauth2/v2/auth` +
-        `?client_id=${encodeURIComponent(GOOGLE_WEB_CLIENT_ID)}` +
-        `&redirect_uri=${encodeURIComponent(redirectUri)}` +
-        `&response_type=${encodeURIComponent('token id_token')}` +
-        `&scope=${encodeURIComponent('openid profile email')}` +
-        `&state=${encodeURIComponent(returnUrl)}` +
-        `&nonce=${encodeURIComponent(nonce)}` +
-        `&prompt=select_account`;
-
-      const res = await WebBrowser.openAuthSessionAsync(googleAuthUrl, returnUrl);
-      if (res.type === 'success' && res.url) {
-        await handleOAuthRedirectUrl(res.url);
+      await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
+      try {
+        if (GoogleSignin.hasPreviousSignIn()) {
+          await GoogleSignin.signOut();
+        }
+      } catch {
+        // Ignore signOut failure before fresh signIn
+      }
+      const response = await GoogleSignin.signIn();
+      if (isCancelledResponse(response)) {
+        setGoogleLoading(false);
+        Toast.show({
+          type: 'info',
+          text1: 'Sign-in cancelled',
+          visibilityTime: 2500,
+        });
+        return;
+      }
+      if (isSuccessResponse(response)) {
+        const idToken = response.data.idToken;
+        if (!idToken) {
+          setGoogleLoading(false);
+          Toast.show({
+            type: 'error',
+            text1: 'Google Sign-In Failed',
+            text2: 'No ID token returned by Google Play Services.',
+            visibilityTime: 3000,
+          });
+          return;
+        }
+        await verifyGoogleWithBackend(idToken);
       } else {
         setGoogleLoading(false);
-        if (!handledOAuthUrlRef.current && res.type !== 'cancel' && res.type !== 'dismiss') {
-          setInfoMsg(`Google Sign-In status: ${res.type}`);
-        }
       }
     } catch (err: unknown) {
       setGoogleLoading(false);
-      const msg = (err as Error)?.message || 'Failed to open Google Sign-In.';
-      setErrorMsg(msg);
-      Alert.alert('Google Auth Error', `${msg}\nRedirect URI: ${redirectUri}`);
+      if (isErrorWithCode(err)) {
+        if (err.code === statusCodes.SIGN_IN_CANCELLED) {
+          Toast.show({
+            type: 'info',
+            text1: 'Sign-in cancelled',
+            visibilityTime: 2500,
+          });
+          return;
+        }
+        if (err.code === statusCodes.IN_PROGRESS) {
+          Toast.show({
+            type: 'info',
+            text1: 'Sign-in already in progress',
+            visibilityTime: 2500,
+          });
+          return;
+        }
+        if (err.code === statusCodes.PLAY_SERVICES_NOT_AVAILABLE) {
+          Toast.show({
+            type: 'error',
+            text1: 'Google Play Services unavailable',
+            text2: `Please update Google Play Services (${err.code}).`,
+            visibilityTime: 3000,
+          });
+          return;
+        }
+        Toast.show({
+          type: 'error',
+          text1: 'Google Sign-In Failed',
+          text2: `${err.message || 'Authentication error'} (${err.code})`,
+          visibilityTime: 3500,
+        });
+        return;
+      }
+      Toast.show({
+        type: 'error',
+        text1: 'Google Sign-In Failed',
+        text2: (err as Error)?.message || 'Unexpected error',
+        visibilityTime: 3000,
+      });
     }
   };
 
   // --- LOGIN ---
   const handleLogin = async () => {
     if (retryCountdown > 0) return;
-    setErrorMsg('');
-    if (!loginEmail.trim() || !loginPassword) {
-      setErrorMsg('Please enter email/mobile and password.');
+    const nextErrors: { email?: string; password?: string } = {};
+    if (!loginEmail.trim()) {
+      nextErrors.email = 'Please enter your email or 10-digit mobile number.';
+    }
+    if (!loginPassword) {
+      nextErrors.password = 'Please enter your password.';
+    }
+    if (nextErrors.email || nextErrors.password) {
+      setLoginErrors(nextErrors);
+      triggerLightHaptic();
       return;
     }
+    setLoginErrors({});
     setLoading(true);
     try {
       const res = await apiClient.post('/users/login', {
@@ -432,7 +523,12 @@ export default function ProfileScreen() {
       const resp = (err as { response?: { status?: number; data?: { status?: string; message?: string; retryAfterSeconds?: number } } })?.response;
       if (resp?.status === 429 && resp.data?.retryAfterSeconds) {
         setRetryCountdown(resp.data.retryAfterSeconds);
-        setErrorMsg(`Too many failed attempts. Please wait ${resp.data.retryAfterSeconds}s before trying again.`);
+        Toast.show({
+          type: 'error',
+          text1: 'Too many failed attempts',
+          text2: `Please wait ${resp.data.retryAfterSeconds}s before trying again.`,
+          visibilityTime: 3000,
+        });
       } else if (resp?.status === 403 && resp.data?.status === 'pending') {
         setPendingInfo({ email: loginEmail.trim() });
         setAuthMode('pending-approval');
@@ -440,7 +536,12 @@ export default function ProfileScreen() {
         setRejectionReason(resp.data?.message || 'Your chemist registration was rejected.');
         setAuthMode('rejected');
       } else {
-        setErrorMsg(extractApiError(err, 'Login failed. Please check credentials.'));
+        Toast.show({
+          type: 'error',
+          text1: 'Login failed',
+          text2: extractApiError(err, 'Please check your credentials and try again.'),
+          visibilityTime: 3000,
+        });
       }
     } finally {
       setLoading(false);
@@ -449,20 +550,36 @@ export default function ProfileScreen() {
 
   // --- FORGOT PASSWORD (3-STEP OTP) ---
   const handleForgotSendOtp = async () => {
-    setErrorMsg('');
-    setInfoMsg('');
-    if (!forgotEmail.trim()) {
-      setErrorMsg('Please enter your registered email address.');
+    const emailTrim = forgotEmail.trim();
+    if (!emailTrim) {
+      setForgotErrors((prev) => ({ ...prev, email: 'Please enter your registered email address.' }));
+      triggerLightHaptic();
       return;
     }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailTrim)) {
+      setForgotErrors((prev) => ({ ...prev, email: 'Please enter a valid email address.' }));
+      triggerLightHaptic();
+      return;
+    }
+    setForgotErrors((prev) => ({ ...prev, email: undefined }));
     setLoading(true);
     try {
-      const res = await apiClient.post('/users/forgot-password', { email: forgotEmail.trim() });
+      const res = await apiClient.post('/users/forgot-password', { email: emailTrim });
       triggerSuccessHaptic();
-      setInfoMsg(res.data?.message || 'OTP sent to your registered email.');
+      Toast.show({
+        type: 'success',
+        text1: 'OTP sent',
+        text2: res.data?.message || 'Check your registered email for the verification code.',
+        visibilityTime: 3000,
+      });
       setForgotStep(2);
     } catch (err) {
-      setErrorMsg(extractApiError(err, 'Could not send reset OTP.'));
+      Toast.show({
+        type: 'error',
+        text1: 'Could not send OTP',
+        text2: extractApiError(err, 'Please check your email and try again.'),
+        visibilityTime: 3000,
+      });
     } finally {
       setLoading(false);
     }
@@ -470,12 +587,12 @@ export default function ProfileScreen() {
 
   const handleForgotVerifyOtp = async () => {
     if (otpRetryCountdown > 0) return;
-    setErrorMsg('');
-    setInfoMsg('');
     if (!forgotOtp.trim()) {
-      setErrorMsg('Please enter the verification code.');
+      setForgotErrors((prev) => ({ ...prev, otp: 'Please enter the verification code.' }));
+      triggerLightHaptic();
       return;
     }
+    setForgotErrors((prev) => ({ ...prev, otp: undefined }));
     setLoading(true);
     try {
       await apiClient.post('/users/verify-reset-code', {
@@ -483,15 +600,32 @@ export default function ProfileScreen() {
         otp: forgotOtp.trim(),
       });
       triggerSuccessHaptic();
-      setInfoMsg('OTP verified. Enter your new password.');
+      Toast.show({
+        type: 'success',
+        text1: 'OTP verified',
+        text2: 'Enter your new password below.',
+        visibilityTime: 2500,
+      });
       setForgotStep(3);
     } catch (err) {
       const resp = (err as { response?: { status?: number; data?: { message?: string; retryAfterSeconds?: number } } })?.response;
       if (resp?.status === 429 && resp.data?.retryAfterSeconds) {
         setOtpRetryCountdown(resp.data.retryAfterSeconds);
-        setErrorMsg(`Too many failed attempts. Please wait ${resp.data.retryAfterSeconds}s before trying again.`);
+        Toast.show({
+          type: 'error',
+          text1: 'Too many failed attempts',
+          text2: `Please wait ${resp.data.retryAfterSeconds}s before trying again.`,
+          visibilityTime: 3000,
+        });
       } else {
-        setErrorMsg(extractApiError(err, 'Invalid or expired OTP code.'));
+        const msg = extractApiError(err, 'Invalid or expired OTP code.');
+        setForgotErrors((prev) => ({ ...prev, otp: msg }));
+        Toast.show({
+          type: 'error',
+          text1: 'Invalid OTP',
+          text2: msg,
+          visibilityTime: 3000,
+        });
       }
     } finally {
       setLoading(false);
@@ -499,11 +633,12 @@ export default function ProfileScreen() {
   };
 
   const handleForgotResetPassword = async () => {
-    setErrorMsg('');
     if (newPassword.length < 6) {
-      setErrorMsg('New password must be at least 6 characters.');
+      setForgotErrors((prev) => ({ ...prev, newPassword: 'New password must be at least 6 characters.' }));
+      triggerLightHaptic();
       return;
     }
+    setForgotErrors((prev) => ({ ...prev, newPassword: undefined }));
     setLoading(true);
     try {
       const res = await apiClient.post('/users/reset-password', {
@@ -516,31 +651,113 @@ export default function ProfileScreen() {
         await signIn(res.data as AuthUser);
       } else {
         setAuthMode('login');
-        setInfoMsg('Password updated. Please sign in.');
+        Toast.show({
+          type: 'success',
+          text1: 'Password updated',
+          text2: 'Please sign in with your new password.',
+          visibilityTime: 3000,
+        });
       }
     } catch (err) {
-      setErrorMsg(extractApiError(err, 'Failed to reset password.'));
+      Toast.show({
+        type: 'error',
+        text1: 'Reset failed',
+        text2: extractApiError(err, 'Failed to reset password.'),
+        visibilityTime: 3000,
+      });
     } finally {
       setLoading(false);
     }
   };
 
-  // --- KYC DOCUMENT UPLOAD ---
+  // --- KYC DOCUMENT UPLOAD (REAL AXIOS PROGRESS) ---
+  const getDocErrorKey = (docKey: DocKey): Step2ErrorKey | null => {
+    if (docKey === 'panDoc') return 'panDoc';
+    if (docKey === 'drugLicense1Doc') return 'dl20Doc';
+    if (docKey === 'drugLicense2Doc') return 'dl21Doc';
+    return null;
+  };
+
+  const handleDeleteDoc = (docKey: DocKey) => {
+    triggerLightHaptic();
+    setDocs((prev) => ({
+      ...prev,
+      [docKey]: { ...EMPTY_DOC_STATE },
+    }));
+  };
+
   const uploadFileToServer = async (
     docKey: DocKey,
     uri: string,
     name: string,
-    mimeType: string
+    mimeType: string,
+    fileSize?: number
   ) => {
-    setDocs((prev) => ({ ...prev, [docKey]: { ...prev[docKey], uploading: true } }));
-    setErrorMsg('');
+    const errKey = getDocErrorKey(docKey);
+    if (errKey) clearFieldError(errKey);
+
+    if (fileSize && fileSize > 5 * 1024 * 1024) {
+      setDocs((prev) => ({
+        ...prev,
+        [docKey]: {
+          ...EMPTY_DOC_STATE,
+          status: 'error',
+          fileName: name,
+          fileSize,
+          uri,
+          mimeType,
+          errorMessage: 'File exceeds the 5 MB limit.',
+        },
+      }));
+      Toast.show({
+        type: 'error',
+        text1: 'File too large',
+        text2: 'Please choose a JPG, PNG, or PDF under 5 MB.',
+        visibilityTime: 2500,
+      });
+      return;
+    }
+
+    setDocs((prev) => ({
+      ...prev,
+      [docKey]: {
+        status: 'uploading',
+        progress: 0,
+        indeterminate: true,
+        fileName: name,
+        fileSize,
+        uri,
+        url: '',
+        mimeType,
+        errorMessage: '',
+      },
+    }));
+
     try {
       const formData = new FormData();
       formData.append('file', { uri, name, type: mimeType || 'image/jpeg' } as unknown as Blob);
 
       const res = await apiClient.post('/users/upload-doc', formData, {
         headers: { 'Content-Type': 'multipart/form-data' },
-        timeout: 30000,
+        timeout: 45000,
+        onUploadProgress: (progressEvent) => {
+          const total = progressEvent.total || 0;
+          const loaded = progressEvent.loaded || 0;
+          if (total > 0) {
+            const pct = Math.min(99, Math.max(1, Math.round((loaded / total) * 100)));
+            setDocs((prev) => {
+              if (prev[docKey].status !== 'uploading') return prev;
+              return {
+                ...prev,
+                [docKey]: {
+                  ...prev[docKey],
+                  indeterminate: false,
+                  progress: pct,
+                },
+              };
+            });
+          }
+        },
       });
 
       const uploadedUrl = res.data?.url || res.data?.dataUrl || '';
@@ -549,123 +766,264 @@ export default function ProfileScreen() {
       triggerSuccessHaptic();
       setDocs((prev) => ({
         ...prev,
-        [docKey]: { url: uploadedUrl, filename: res.data?.filename || name, uploading: false },
+        [docKey]: {
+          status: 'uploaded',
+          progress: 100,
+          indeterminate: false,
+          fileName: res.data?.filename || name,
+          fileSize: fileSize || (typeof res.data?.size === 'number' ? res.data.size : undefined),
+          uri,
+          url: uploadedUrl,
+          mimeType,
+          errorMessage: '',
+        },
       }));
+      if (errKey) clearFieldError(errKey);
     } catch (err) {
-      setDocs((prev) => ({ ...prev, [docKey]: { ...prev[docKey], uploading: false } }));
-      setErrorMsg(extractApiError(err, 'Document upload failed (max 5 MB JPG/PNG/PDF).'));
+      const msg = extractApiError(err, 'Upload failed (max 5 MB JPG/PNG/PDF).');
+      setDocs((prev) => ({
+        ...prev,
+        [docKey]: {
+          status: 'error',
+          progress: 0,
+          indeterminate: false,
+          fileName: name,
+          fileSize,
+          uri,
+          url: '',
+          mimeType,
+          errorMessage: msg,
+        },
+      }));
+      Toast.show({
+        type: 'error',
+        text1: 'Upload failed',
+        text2: msg,
+        visibilityTime: 2500,
+      });
     }
   };
 
   const pickDocSource = (docKey: DocKey) => {
     triggerLightHaptic();
-    Alert.alert('Upload KYC Document', 'Choose how to attach this document (Max 5 MB)', [
-      {
-        text: 'Take Photo (Camera)',
-        onPress: async () => {
-          const perm = await ImagePicker.requestCameraPermissionsAsync();
-          if (!perm.granted) {
-            setErrorMsg('Camera permission is required to capture KYC documents.');
-            return;
-          }
-          const result = await ImagePicker.launchCameraAsync({
-            mediaTypes: ['images'],
-            quality: 0.75,
-          });
-          if (!result.canceled && result.assets[0]) {
-            const asset = result.assets[0];
-            await uploadFileToServer(docKey, asset.uri, asset.fileName || `${docKey}.jpg`, asset.mimeType || 'image/jpeg');
-          }
+    showDialog({
+      variant: 'picker',
+      icon: 'upload',
+      title: 'Upload KYC Document',
+      message: 'Choose how to attach this document (Max 5 MB)',
+      cancelText: 'Cancel',
+      options: [
+        {
+          label: 'Take Photo (Camera)',
+          subtitle: 'Capture directly with camera',
+          icon: 'camera',
+          onPress: async () => {
+            const perm = await ImagePicker.requestCameraPermissionsAsync();
+            if (!perm.granted) {
+              Toast.show({
+                type: 'error',
+                text1: 'Camera permission required',
+                text2: 'Allow camera access to capture KYC documents.',
+                visibilityTime: 2500,
+              });
+              return;
+            }
+            const result = await ImagePicker.launchCameraAsync({
+              mediaTypes: ['images'],
+              quality: 0.75,
+            });
+            if (!result.canceled && result.assets[0]) {
+              const asset = result.assets[0];
+              await uploadFileToServer(
+                docKey,
+                asset.uri,
+                asset.fileName || `${docKey}.jpg`,
+                asset.mimeType || 'image/jpeg',
+                asset.fileSize
+              );
+            }
+          },
         },
-      },
-      {
-        text: 'Photo Gallery',
-        onPress: async () => {
-          const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
-          if (!perm.granted) {
-            setErrorMsg('Gallery permission is required to select images.');
-            return;
-          }
-          const result = await ImagePicker.launchImageLibraryAsync({
-            mediaTypes: ['images'],
-            quality: 0.75,
-          });
-          if (!result.canceled && result.assets[0]) {
-            const asset = result.assets[0];
-            await uploadFileToServer(docKey, asset.uri, asset.fileName || `${docKey}.jpg`, asset.mimeType || 'image/jpeg');
-          }
+        {
+          label: 'Photo Gallery',
+          subtitle: 'Select JPG or PNG from photos',
+          icon: 'gallery',
+          onPress: async () => {
+            const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+            if (!perm.granted) {
+              Toast.show({
+                type: 'error',
+                text1: 'Gallery permission required',
+                text2: 'Allow gallery access to select images.',
+                visibilityTime: 2500,
+              });
+              return;
+            }
+            const result = await ImagePicker.launchImageLibraryAsync({
+              mediaTypes: ['images'],
+              quality: 0.75,
+            });
+            if (!result.canceled && result.assets[0]) {
+              const asset = result.assets[0];
+              await uploadFileToServer(
+                docKey,
+                asset.uri,
+                asset.fileName || `${docKey}.jpg`,
+                asset.mimeType || 'image/jpeg',
+                asset.fileSize
+              );
+            }
+          },
         },
-      },
-      {
-        text: 'Pick PDF / File',
-        onPress: async () => {
-          const result = await DocumentPicker.getDocumentAsync({
-            type: ['application/pdf', 'image/*'],
-            copyToCacheDirectory: true,
-          });
-          if (!result.canceled && result.assets[0]) {
-            const asset = result.assets[0];
-            await uploadFileToServer(docKey, asset.uri, asset.name || `${docKey}.pdf`, asset.mimeType || 'application/pdf');
-          }
+        {
+          label: 'Pick PDF / File',
+          subtitle: 'Browse saved PDF or image files',
+          icon: 'pdf',
+          onPress: async () => {
+            const result = await DocumentPicker.getDocumentAsync({
+              type: ['application/pdf', 'image/*'],
+              copyToCacheDirectory: true,
+            });
+            if (!result.canceled && result.assets[0]) {
+              const asset = result.assets[0];
+              await uploadFileToServer(
+                docKey,
+                asset.uri,
+                asset.name || `${docKey}.pdf`,
+                asset.mimeType || 'application/pdf',
+                asset.size
+              );
+            }
+          },
         },
-      },
-      { text: 'Cancel', style: 'cancel' },
-    ]);
+      ],
+    });
   };
 
   const handleGstinChange = (val: string) => {
     const upper = val.toUpperCase();
+    clearFieldError('gstin');
     setRegForm((prev) => {
       const next = { ...prev, gstin: upper };
       if (upper.length >= 12 && (!prev.pan || prev.pan === prev.gstin.substring(2, 12))) {
         next.pan = upper.substring(2, 12);
+        clearFieldError('pan');
       }
       return next;
     });
   };
 
   const handleNextRegStep = () => {
-    setErrorMsg('');
-    if (!regForm.companyName.trim() || !regForm.name.trim() || !regForm.email.trim()) {
-      setErrorMsg('Store Name, Contact Name, and Email are required.');
-      return;
+    const nextErrors: Partial<Record<RegStep1ErrorKey, string>> = {};
+    if (!regForm.companyName.trim()) {
+      nextErrors.companyName = 'Chemist / Medical Store Name is required.';
+    }
+    if (!regForm.name.trim()) {
+      nextErrors.name = 'Contact Person Name is required.';
     }
     const digits = regForm.phone.replace(/\D/g, '');
     if (digits.length !== 10) {
-      setErrorMsg('Please enter a valid 10-digit mobile number.');
-      return;
+      nextErrors.phone = 'Please enter a valid 10-digit mobile number.';
+    }
+    const emailTrim = regForm.email.trim();
+    if (!emailTrim) {
+      nextErrors.email = 'Email address is required.';
+    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailTrim)) {
+      nextErrors.email = 'Please enter a valid email address.';
     }
     if (!googleId && regForm.password.length < 6) {
-      setErrorMsg('Password must be at least 6 characters.');
+      nextErrors.password = 'Password must be at least 6 characters.';
+    }
+
+    if (Object.keys(nextErrors).length > 0) {
+      setRegStep1Errors(nextErrors);
+      triggerLightHaptic();
+      const order: RegStep1ErrorKey[] = ['companyName', 'name', 'phone', 'email', 'password'];
+      const firstKey = order.find((k) => Boolean(nextErrors[k]));
+      if (firstKey) {
+        const localY = step1AnchorYRef.current[firstKey] ?? 0;
+        const targetY = Math.max(0, regSectionYRef.current + localY - 16);
+        authScrollRef.current?.scrollTo({ y: targetY, animated: true });
+      }
       return;
     }
+
+    setRegStep1Errors({});
     triggerLightHaptic();
     setRegStep(2);
+    setTimeout(() => {
+      authScrollRef.current?.scrollTo({ y: 0, animated: true });
+    }, 60);
   };
 
   const handleRegisterSubmit = async () => {
-    setErrorMsg('');
-    if (!regForm.pan.trim() || regForm.pan.trim().length !== 10) {
-      setErrorMsg('Valid 10-character PAN Number is required.');
-      return;
-    }
-    if (!docs.panDoc.url) {
-      setErrorMsg('Please upload your PAN Card document.');
-      return;
-    }
-    if (!regForm.drugLicense1.trim() || !docs.drugLicense1Doc.url) {
-      setErrorMsg('Drug License 1 (Form 20) number and document are required.');
-      return;
-    }
-    if (!regForm.drugLicense2.trim() || !docs.drugLicense2Doc.url) {
-      setErrorMsg('Drug License 2 (Form 21) number and document are required.');
-      return;
-    }
-    if (!acceptedTerms) {
-      setErrorMsg('Please accept the B2B Terms & Conditions and Privacy Policy.');
+    const anyUploading = Object.values(docs).some((d) => d.status === 'uploading');
+    if (anyUploading) {
+      Toast.show({
+        type: 'info',
+        text1: 'Upload in progress',
+        text2: 'Please wait until your KYC document finishes uploading.',
+        visibilityTime: 2500,
+      });
       return;
     }
 
+    const nextErrors: Partial<Record<Step2ErrorKey, string>> = {};
+    const gstTrim = regForm.gstin.trim().toUpperCase();
+    const panTrim = regForm.pan.trim().toUpperCase();
+
+    if (gstTrim && gstTrim.length !== 15) {
+      nextErrors.gstin = 'GSTIN must be exactly 15 characters (or leave optional).';
+    }
+    if (!panTrim || panTrim.length !== 10) {
+      nextErrors.pan = 'Valid 10-character PAN number is required.';
+    }
+    if (!docs.panDoc.url) {
+      nextErrors.panDoc = 'Please upload your PAN Card photo or PDF.';
+    }
+    if (!regForm.drugLicense1.trim()) {
+      nextErrors.dl20 = 'Drug License 1 (Form 20) number is required.';
+    }
+    if (!docs.drugLicense1Doc.url) {
+      nextErrors.dl20Doc = 'Please upload your Form 20 document.';
+    }
+    if (!regForm.drugLicense2.trim()) {
+      nextErrors.dl21 = 'Drug License 2 (Form 21) number is required.';
+    }
+    if (!docs.drugLicense2Doc.url) {
+      nextErrors.dl21Doc = 'Please upload your Form 21 document.';
+    }
+    if (!acceptedTerms) {
+      nextErrors.terms = 'Please accept the B2B Terms & Conditions and Privacy Policy.';
+    }
+
+    if (Object.keys(nextErrors).length > 0) {
+      setFieldErrors(nextErrors);
+      triggerLightHaptic();
+      Toast.show({
+        type: 'error',
+        text1: 'Please complete required KYC fields',
+        text2: 'Review the highlighted fields below.',
+        visibilityTime: 2500,
+      });
+
+      const scrollOrder: Array<{ anchor: Step2AnchorKey; keys: Step2ErrorKey[] }> = [
+        { anchor: 'gstin', keys: ['gstin'] },
+        { anchor: 'pan', keys: ['pan', 'panDoc'] },
+        { anchor: 'dl20', keys: ['dl20', 'dl20Doc'] },
+        { anchor: 'dl21', keys: ['dl21', 'dl21Doc'] },
+        { anchor: 'terms', keys: ['terms'] },
+      ];
+      const firstInvalid = scrollOrder.find((entry) => entry.keys.some((k) => Boolean(nextErrors[k])));
+      if (firstInvalid) {
+        const localY = step2AnchorYRef.current[firstInvalid.anchor] ?? 0;
+        const targetY = Math.max(0, regSectionYRef.current + localY - 16);
+        authScrollRef.current?.scrollTo({ y: targetY, animated: true });
+      }
+      return;
+    }
+
+    setFieldErrors({});
     setLoading(true);
     try {
       await apiClient.post('/users/register', {
@@ -680,27 +1038,36 @@ export default function ProfileScreen() {
         city: regForm.city.trim(),
         state: regForm.state.trim(),
         pincode: regForm.pincode.trim(),
-        gstin: regForm.gstin.trim().toUpperCase(),
-        pan: regForm.pan.trim().toUpperCase(),
+        gstin: gstTrim,
+        pan: panTrim,
         drugLicense1: regForm.drugLicense1.trim(),
         drugLicense2: regForm.drugLicense2.trim(),
-        gstinDoc: docs.gstinDoc.url,
-        panDoc: docs.panDoc.url,
-        drugLicense1Doc: docs.drugLicense1Doc.url,
-        drugLicense2Doc: docs.drugLicense2Doc.url,
+        gstinDoc: docs.gstinDoc.url || '',
+        panDoc: docs.panDoc.url || '',
+        drugLicense1Doc: docs.drugLicense1Doc.url || '',
+        drugLicense2Doc: docs.drugLicense2Doc.url || '',
       });
       triggerSuccessHaptic();
       setPendingInfo({
         shopName: regForm.companyName.trim(),
+        ownerName: regForm.name.trim(),
         email: regForm.email.trim(),
         password: regForm.password || undefined,
         provider: googleId ? 'google' : 'password',
       });
       setBioPendingReady(false);
-      setApprovalPopupVisible(true);
       setAuthMode('pending-approval');
+      setTimeout(() => {
+        authScrollRef.current?.scrollTo({ y: 0, animated: true });
+      }, 60);
     } catch (err) {
-      setErrorMsg(extractApiError(err, 'Registration failed. Please check all fields.'));
+      const msg = extractApiError(err, 'Registration failed. Please check all fields.');
+      Toast.show({
+        type: 'error',
+        text1: 'Registration failed',
+        text2: msg,
+        visibilityTime: 3000,
+      });
     } finally {
       setLoading(false);
     }
@@ -745,13 +1112,23 @@ export default function ProfileScreen() {
       await signOut();
       await AsyncStorage.clear().catch(() => {});
       triggerSuccessHaptic();
-      Alert.alert('Account Deleted', 'Your account and profile data have been permanently removed.');
+      Toast.show({
+        type: 'success',
+        text1: 'Account Deleted',
+        text2: 'Your account and profile data have been permanently removed.',
+        visibilityTime: 3000,
+      });
     } catch (err: unknown) {
       const msg =
         (err as { response?: { data?: { message?: string } }; message?: string })?.response?.data?.message ||
         (err as Error)?.message ||
         'Unable to delete account right now. Please email info@niyanshpharma.com.';
-      Alert.alert('Delete Failed', msg);
+      Toast.show({
+        type: 'error',
+        text1: 'Delete Failed',
+        text2: msg,
+        visibilityTime: 3500,
+      });
     } finally {
       setDeletingAccount(false);
     }
@@ -759,6 +1136,7 @@ export default function ProfileScreen() {
 
   const openEditProfileModal = () => {
     triggerLightHaptic();
+    setEditProfileErrors({});
     setEditForm({
       name: user?.name || '',
       phone: user?.phone || '',
@@ -770,15 +1148,20 @@ export default function ProfileScreen() {
   };
 
   const handleSaveProfile = async () => {
+    const nextErrors: { name?: string; phone?: string } = {};
     if (!editForm.name.trim()) {
-      Alert.alert('Validation', 'Owner / Contact Name is required.');
-      return;
+      nextErrors.name = 'Owner / Contact Name is required.';
     }
     const cleanPhone = editForm.phone.replace(/\D/g, '').slice(-10);
     if (cleanPhone && cleanPhone.length !== 10) {
-      Alert.alert('Validation', 'Phone number must be exactly 10 digits.');
+      nextErrors.phone = 'Phone number must be exactly 10 digits.';
+    }
+    if (nextErrors.name || nextErrors.phone) {
+      setEditProfileErrors(nextErrors);
+      triggerLightHaptic();
       return;
     }
+    setEditProfileErrors({});
     setSavingProfile(true);
     try {
       await apiClient.put(
@@ -795,24 +1178,39 @@ export default function ProfileScreen() {
       await refreshProfile();
       triggerSuccessHaptic();
       setEditModalVisible(false);
-      Alert.alert('Updated', 'Profile details saved successfully.');
+      Toast.show({
+        type: 'success',
+        text1: 'Profile updated',
+        text2: 'Your profile details were saved successfully.',
+        visibilityTime: 2500,
+      });
     } catch (err: unknown) {
       const msg = (err as { response?: { data?: { message?: string } }; message?: string })?.response?.data?.message || (err as Error)?.message || 'Unable to update profile.';
-      Alert.alert('Error', msg);
+      Toast.show({
+        type: 'error',
+        text1: 'Update failed',
+        text2: msg,
+        visibilityTime: 3000,
+      });
     } finally {
       setSavingProfile(false);
     }
   };
 
   const handleChangePassword = async () => {
+    const nextErrors: { newPwd?: string; confirmPwd?: string } = {};
     if (pwdNew.length < 6) {
-      Alert.alert('Validation', 'New password must be at least 6 characters.');
-      return;
+      nextErrors.newPwd = 'New password must be at least 6 characters.';
     }
     if (pwdNew !== pwdConfirm) {
-      Alert.alert('Validation', 'Passwords do not match.');
+      nextErrors.confirmPwd = 'Passwords do not match.';
+    }
+    if (nextErrors.newPwd || nextErrors.confirmPwd) {
+      setChangePwdErrors(nextErrors);
+      triggerLightHaptic();
       return;
     }
+    setChangePwdErrors({});
     setSavingPassword(true);
     try {
       await apiClient.put(
@@ -826,10 +1224,20 @@ export default function ProfileScreen() {
       setPwdNew('');
       setPwdConfirm('');
       setPasswordModalVisible(false);
-      Alert.alert('Success', 'Password updated successfully.');
+      Toast.show({
+        type: 'success',
+        text1: 'Password updated',
+        text2: 'Your password was changed successfully.',
+        visibilityTime: 2500,
+      });
     } catch (err: unknown) {
       const msg = (err as { response?: { data?: { message?: string } }; message?: string })?.response?.data?.message || (err as Error)?.message || 'Unable to update password.';
-      Alert.alert('Error', msg);
+      Toast.show({
+        type: 'error',
+        text1: 'Password update failed',
+        text2: msg,
+        visibilityTime: 3000,
+      });
     } finally {
       setSavingPassword(false);
     }
@@ -877,41 +1285,6 @@ export default function ProfileScreen() {
     </View>
   ), [showPassword]);
 
-  const renderDocUploader = (docKey: DocKey, label: string, required = true) => {
-    const doc = docs[docKey];
-    return (
-      <View style={[styles.docBox, { backgroundColor: doc.url ? '#E0F2FE' : '#F1F5F9', borderColor: doc.url ? '#0369A1' : '#CBD5E1' }]}>
-        <View style={{ flex: 1 }}>
-          <Text allowFontScaling={false} style={[styles.docLabel, { color: '#0F172A' }]}>
-            {label} {required ? '*' : '(Optional)'}
-          </Text>
-          <Text allowFontScaling={false} style={[styles.docSub, { color: doc.url ? '#059669' : '#64748B' }]} numberOfLines={1}>
-            {doc.uploading ? 'Uploading...' : doc.url ? `Uploaded: ${doc.filename}` : 'Camera, Gallery, or PDF (Max 5 MB)'}
-          </Text>
-        </View>
-        <TouchableOpacity
-          onPress={() => pickDocSource(docKey)}
-          disabled={doc.uploading}
-          style={[styles.uploadBtn, { backgroundColor: doc.url ? '#0369A1' : '#3B82F6' }]}
-        >
-          {doc.uploading ? (
-            <ActivityIndicator size="small" color="#0F766E" />
-          ) : doc.url ? (
-            <CheckCircle2 color="#059669" size={16} />
-          ) : (
-            <FileUp color="#FFFFFF" size={16} />
-          )}
-          <Text
-            allowFontScaling={false}
-            style={[styles.uploadBtnText, { color: doc.url ? '#059669' : '#FFFFFF' }]}
-          >
-            {doc.url ? 'Change' : 'Upload'}
-          </Text>
-        </TouchableOpacity>
-      </View>
-    );
-  };
-
   const handleToggleBiometric = async (nextVal: boolean) => {
     triggerLightHaptic();
     if (!nextVal) {
@@ -920,56 +1293,125 @@ export default function ProfileScreen() {
       return;
     }
     if (!token || !user?.email) {
-      Alert.alert('Biometric Login', 'Please sign in with your account first.');
+      Toast.show({
+        type: 'info',
+        text1: 'Sign in required',
+        text2: 'Please sign in with your account first.',
+        visibilityTime: 2500,
+      });
       return;
     }
     const authRes = await authenticateWithBiometrics(`Enable ${bioType} Login for Niyansh Pharma`);
     if (!authRes.success) {
-      if (authRes.error && !authRes.error.includes('cancel')) {
-        Alert.alert('Biometric Verification Failed', authRes.error);
+      if (authRes.error && !authRes.error.toLowerCase().includes('cancel')) {
+        Toast.show({
+          type: 'error',
+          text1: 'Biometric Verification Failed',
+          text2: authRes.error,
+          visibilityTime: 3000,
+        });
       }
       return;
     }
-    await saveBiometricSession(token, user.email);
-    setBioEnabled(true);
-    triggerSuccessHaptic();
+    try {
+      await saveBiometricSession(token, user.email);
+      setBioEnabled(true);
+      triggerSuccessHaptic();
+    } catch {
+      Toast.show({
+        type: 'error',
+        text1: 'Biometric Setup Failed',
+        text2: 'Could not save biometric credentials securely on this device.',
+        visibilityTime: 3000,
+      });
+    }
   };
 
   const handleSetupBiometricOnPending = async () => {
     triggerLightHaptic();
     if (!bioAvailable) {
-      Alert.alert('Biometric Unavailable', 'Please enroll Fingerprint or Face ID in your device Settings first.');
+      Toast.show({
+        type: 'info',
+        text1: 'Biometric Unavailable',
+        text2: 'Please enroll Fingerprint or Face ID in your device Settings first.',
+        visibilityTime: 3000,
+      });
       return;
     }
     const email = String(pendingInfo.email || regForm.email || '').trim();
     if (!email) {
-      Alert.alert('Setup Unavailable', 'Registered email is missing.');
+      Toast.show({
+        type: 'error',
+        text1: 'Setup Unavailable',
+        text2: 'Registered email is missing.',
+        visibilityTime: 2500,
+      });
       return;
     }
     const authRes = await authenticateWithBiometrics(`Verify ${bioType} for faster Niyansh Pharma login`);
     if (!authRes.success) {
       if (authRes.error && !authRes.error.toLowerCase().includes('cancel')) {
-        Alert.alert('Biometric Verification Failed', authRes.error);
+        Toast.show({
+          type: 'error',
+          text1: 'Biometric Verification Failed',
+          text2: authRes.error,
+          visibilityTime: 3000,
+        });
       }
       return;
     }
     const provider = pendingInfo.provider || (googleId ? 'google' : 'password');
-    await saveBiometricPendingCredentials({
-      email,
-      secret: provider === 'password' ? (pendingInfo.password || regForm.password || undefined) : undefined,
-      provider,
-    });
-    setBioEnabled(true);
-    setBioPendingReady(true);
-    setPendingInfo((prev) => ({ ...prev, password: undefined }));
-    triggerSuccessHaptic();
+    try {
+      await saveBiometricPendingCredentials({
+        email,
+        secret: provider === 'password' ? (pendingInfo.password || regForm.password || undefined) : undefined,
+        provider,
+      });
+      setBioEnabled(true);
+      setBioPendingReady(true);
+      setPendingInfo((prev) => ({ ...prev, password: undefined }));
+      triggerSuccessHaptic();
+    } catch {
+      Toast.show({
+        type: 'error',
+        text1: 'Biometric Setup Failed',
+        text2: 'Could not store encrypted biometric setup on this device.',
+        visibilityTime: 3000,
+      });
+    }
   };
 
   const handleBiometricSignIn = async () => {
     triggerLightHaptic();
-    setErrorMsg('');
     setBioLoading(true);
     try {
+      const liveAvail = await checkBiometricAvailability();
+      setBioStatus(liveAvail);
+      setBioAvailable(liveAvail.available);
+      setBioType(liveAvail.label || 'Fingerprint');
+
+      if (!liveAvail.hasHardware) {
+        Toast.show({
+          type: 'info',
+          text1: 'Biometric Login Unavailable',
+          text2: liveAvail.error
+            ? `Biometric hardware unavailable (${liveAvail.error}). Use Email or Google.`
+            : 'This device does not support Fingerprint or Face ID. Use Email or Google.',
+          visibilityTime: 3500,
+        });
+        return;
+      }
+
+      if (!liveAvail.isEnrolled) {
+        Toast.show({
+          type: 'info',
+          text1: `Set Up ${liveAvail.label} Lock`,
+          text2: 'Enroll Fingerprint or Face Lock in Android Settings, then try again.',
+          visibilityTime: 3500,
+        });
+        return;
+      }
+
       const saved = await getBiometricSavedSession();
       const hasToken = Boolean(saved.token);
       const hasPendingCreds = Boolean(saved.secret && saved.email);
@@ -977,10 +1419,12 @@ export default function ProfileScreen() {
 
       if (!saved.enabled || (!hasToken && !hasPendingCreds && !hasPendingGoogle)) {
         setBioEnabled(false);
-        Alert.alert(
-          `${bioType} Login Not Set Up`,
-          'Log in once with Email or Google, then enable Fingerprint in Profile.'
-        );
+        Toast.show({
+          type: 'info',
+          text1: `${liveAvail.label} login not enabled yet`,
+          text2: 'Log in once with Email or Google, then enable it in Profile.',
+          visibilityTime: 3000,
+        });
         return;
       }
 
@@ -1029,7 +1473,12 @@ export default function ProfileScreen() {
         if (IS_GOOGLE_CONFIGURED) {
           await handleGooglePress('login');
         } else {
-          Alert.alert('Biometric Verified', 'Please sign in with Google to finish activating your account.');
+          Toast.show({
+            type: 'info',
+            text1: 'Biometric Verified',
+            text2: 'Please sign in with Google to finish activating your account.',
+            visibilityTime: 3000,
+          });
         }
       }
     } catch (err: unknown) {
@@ -1052,10 +1501,19 @@ export default function ProfileScreen() {
       } else if (status === 401 || status === 403) {
         await clearBiometricSession();
         setBioEnabled(false);
-        setErrorMsg('Saved biometric session expired. Please sign in with your password.');
-        Alert.alert('Session Expired', 'Please sign in with your password to re-enable Fingerprint Login.');
+        Toast.show({
+          type: 'error',
+          text1: 'Biometric session expired',
+          text2: 'Please sign in with your password to re-enable Fingerprint Login.',
+          visibilityTime: 3000,
+        });
       } else {
-        setErrorMsg(extractApiError(err, 'Biometric sign-in failed. Please use your password.'));
+        Toast.show({
+          type: 'error',
+          text1: 'Biometric sign-in failed',
+          text2: extractApiError(err, 'Please sign in using your password or Google.'),
+          visibilityTime: 3000,
+        });
       }
     } finally {
       setBioLoading(false);
@@ -1066,7 +1524,12 @@ export default function ProfileScreen() {
     triggerLightHaptic();
     const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!perm.granted) {
-      setErrorMsg('Gallery permission is required to choose a profile photo.');
+      Toast.show({
+        type: 'error',
+        text1: 'Gallery permission required',
+        text2: 'Allow gallery access to choose a profile photo.',
+        visibilityTime: 2500,
+      });
       return;
     }
     const result = await ImagePicker.launchImageLibraryAsync({
@@ -1119,11 +1582,7 @@ export default function ProfileScreen() {
 
   // --- MAIN RENDER ---
   if (authLoading) {
-    return (
-      <View style={[styles.centerScreen, { backgroundColor: colors.background }]}>
-        <ActivityIndicator size="large" color={colors.teal} />
-      </View>
-    );
+    return <ProfileSkeleton />;
   }
 
   // --- LOGGED IN PROFILE VIEW ---
@@ -1184,6 +1643,34 @@ export default function ProfileScreen() {
     // --- SMART CREDIT CARD (Unified CreditStatus) ---
     const renderCreditCard = () => {
       if (creditStatus.mode === 'HOLD_OR_OVERDUE') {
+        const hasRealDues = creditStatus.outstanding > 0 || creditStatus.overdueCount > 0;
+        if (!hasRealDues && !creditStatus.isManualHold) {
+          return null;
+        }
+        if (!hasRealDues && creditStatus.isManualHold) {
+          return (
+            <Surface elevation={1} style={[styles.creditCard, { backgroundColor: '#FFFBEB', borderColor: '#FDE68A', borderWidth: 1 }]}>
+              <View style={styles.creditTopRow}>
+                <View style={{ flex: 1 }}>
+                  <Text allowFontScaling={false} style={[styles.creditLabel, { color: '#92400E' }]}>
+                    Account Hold (Manual)
+                  </Text>
+                  <Text allowFontScaling={false} style={[styles.creditVal, { color: '#B45309', fontSize: 15 }]}>
+                    Credit Ordering Paused
+                  </Text>
+                </View>
+                <View style={{ backgroundColor: '#FEF3C7', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, alignSelf: 'flex-start' }}>
+                  <Text allowFontScaling={false} style={{ color: '#92400E', fontFamily: FONT_BOLD, fontSize: 11 }}>
+                    Manual Hold
+                  </Text>
+                </View>
+              </View>
+              <Text allowFontScaling={false} style={[styles.cashPrepaidDesc, { color: '#78350F', marginBottom: 0 }]}>
+                {creditStatus.holdReason || 'Your account has been placed on manual hold by Accounts Desk.'}
+              </Text>
+            </Surface>
+          );
+        }
         return (
           <Surface elevation={1} style={[styles.creditCard, { backgroundColor: '#FEF2F2', borderColor: '#FECACA', borderWidth: 1 }]}>
             <View style={styles.creditTopRow}>
@@ -1352,7 +1839,7 @@ export default function ProfileScreen() {
               triggerLightHaptic();
               const waUrl = 'https://wa.me/919909923130?text=I%27d%20like%20to%20request%20a%20credit%20line';
               Linking.openURL(waUrl).catch(() =>
-                Alert.alert('WhatsApp', 'Could not open WhatsApp.')
+                Toast.show({ type: 'error', text1: 'WhatsApp', text2: 'Could not open WhatsApp.', visibilityTime: 2500 })
               );
             }}
           >
@@ -1462,6 +1949,7 @@ export default function ProfileScreen() {
                   triggerLightHaptic();
                   setPwdNew('');
                   setPwdConfirm('');
+                  setChangePwdErrors({});
                   setPasswordModalVisible(true);
                 }}
                 style={styles.actionRowBtn}
@@ -1477,23 +1965,60 @@ export default function ProfileScreen() {
                 </Text>
               </TouchableOpacity>
 
-              {/* Fingerprint / Biometric Login Toggle */}
-              {bioAvailable && (
-                <View style={styles.actionRowBtn}>
-                  <View style={styles.prefLeft}>
-                    <Fingerprint color="#07223B" size={18} />
-                    <Text allowFontScaling={false} style={[styles.prefText, { color: '#0F172A' }]}>
-                      {bioType} Login
-                    </Text>
-                  </View>
+              {/* Fingerprint / Face ID Login Row (always visible right below Change Password) */}
+              <View style={styles.actionRowBtn}>
+                <View style={styles.prefLeft}>
+                  <Fingerprint color="#07223B" size={18} />
+                  <Text allowFontScaling={false} style={[styles.prefText, { color: '#0F172A' }]}>
+                    {bioStatus.label === 'Face ID' ? 'Face ID Login' : 'Fingerprint / Face ID Login'}
+                  </Text>
+                </View>
+                {bioStatus.hasHardware && bioStatus.isEnrolled ? (
                   <Switch
                     value={bioEnabled}
                     onValueChange={handleToggleBiometric}
                     trackColor={{ false: '#CBD5E1', true: '#07223B' }}
                     thumbColor="#FFFFFF"
                   />
-                </View>
-              )}
+                ) : bioStatus.hasHardware && !bioStatus.isEnrolled ? (
+                  <TouchableOpacity
+                    onPress={() => {
+                      triggerLightHaptic();
+                      Toast.show({
+                        type: 'info',
+                        text1: `Set Up ${bioStatus.label} Lock`,
+                        text2: 'Enroll Fingerprint or Face Lock in Android Settings → Security.',
+                        visibilityTime: 3500,
+                      });
+                    }}
+                    style={{
+                      paddingHorizontal: 9,
+                      paddingVertical: 4,
+                      borderRadius: 999,
+                      backgroundColor: '#FEF3C7',
+                      borderWidth: 1,
+                      borderColor: '#FDE68A',
+                    }}
+                  >
+                    <Text allowFontScaling={false} style={{ fontFamily: FONT_BOLD, fontSize: 10.5, color: '#92400E', includeFontPadding: false }}>
+                      Set up in Phone Settings
+                    </Text>
+                  </TouchableOpacity>
+                ) : (
+                  <TouchableOpacity
+                    disabled={!bioStatus.error}
+                    onPress={() => {
+                      if (bioStatus.error) {
+                        Toast.show({ type: 'info', text1: 'Biometric Status', text2: bioStatus.error, visibilityTime: 3000 });
+                      }
+                    }}
+                  >
+                    <Text allowFontScaling={false} style={{ fontFamily: FONT_SEMIBOLD, fontSize: 11, color: '#94A3B8', includeFontPadding: false }}>
+                      Not available on device
+                    </Text>
+                  </TouchableOpacity>
+                )}
+              </View>
 
               {/* Language */}
               <TouchableOpacity
@@ -1523,7 +2048,7 @@ export default function ProfileScreen() {
                   triggerLightHaptic();
                   const waUrl = 'https://wa.me/919909923130?text=Hi%20team%2C%20I%20need%20support%20with%20my%20chemist%20account';
                   Linking.openURL(waUrl).catch(() =>
-                    Alert.alert('WhatsApp', 'Could not open WhatsApp.')
+                    Toast.show({ type: 'error', text1: 'WhatsApp', text2: 'Could not open WhatsApp.', visibilityTime: 2500 })
                   );
                 }}
                 style={styles.actionRowBtn}
@@ -1562,20 +2087,18 @@ export default function ProfileScreen() {
               <TouchableOpacity
                 onPress={() => {
                   triggerLightHaptic();
-                  Alert.alert(
-                    t('mobile.profile.logoutTitle', 'Log Out?'),
-                    t('mobile.profile.logoutMsg', 'You will need to sign in again to place orders.'),
-                    [
-                      { text: t('mobile.common.cancel', 'Cancel'), style: 'cancel' },
-                      {
-                        text: t('mobile.profile.logout', 'Log Out'),
-                        style: 'destructive',
-                        onPress: () => {
-                          void signOut();
-                        },
-                      },
-                    ]
-                  );
+                  showDialog({
+                    variant: 'logout',
+                    icon: 'logout',
+                    title: t('mobile.profile.logoutTitle', 'Log Out?'),
+                    message: t('mobile.profile.logoutMsg', 'You will need to sign in again to place orders.'),
+                    cancelText: t('mobile.common.cancel', 'Cancel'),
+                    confirmText: t('mobile.profile.logout', 'Log Out'),
+                    confirmDestructive: true,
+                    onConfirm: () => {
+                      void signOut();
+                    },
+                  });
                 }}
                 style={styles.actionRowBtn}
               >
@@ -1697,27 +2220,45 @@ export default function ProfileScreen() {
                 contentContainerStyle={styles.modalCardBody}
                 keyboardShouldPersistTaps="handled"
               >
-                <Text allowFontScaling={false} style={styles.formLabel}>
-                  {t('mobile.profile.contactName', 'Contact Person Name *')}
-                </Text>
-                <TextInput
-                  value={editForm.name}
-                  onChangeText={(v) => setEditForm({ ...editForm, name: v })}
-                  style={styles.formInput}
-                  placeholder={t('mobile.profile.contactName', 'Contact Person Name')}
-                  placeholderTextColor="#64748B"
-                />
-                <Text allowFontScaling={false} style={styles.formLabel}>
-                  {t('mobile.profile.mobile', '10-Digit Mobile Number *')}
-                </Text>
-                <TextInput
-                  value={editForm.phone}
-                  onChangeText={(v) => setEditForm({ ...editForm, phone: v })}
-                  style={styles.formInput}
-                  keyboardType="phone-pad"
-                  placeholder={t('mobile.profile.mobile', '10-Digit Mobile Number')}
-                  placeholderTextColor="#64748B"
-                />
+                <View>
+                  <Text allowFontScaling={false} style={styles.formLabel}>
+                    {t('mobile.profile.contactName', 'Contact Person Name *')}
+                  </Text>
+                  <TextInput
+                    value={editForm.name}
+                    onChangeText={(v) => {
+                      setEditForm({ ...editForm, name: v });
+                      if (editProfileErrors.name) setEditProfileErrors((prev) => ({ ...prev, name: undefined }));
+                    }}
+                    style={[
+                      styles.formInput,
+                      editProfileErrors.name ? { borderColor: '#DC2626' } : null,
+                    ]}
+                    placeholder={t('mobile.profile.contactName', 'Contact Person Name')}
+                    placeholderTextColor="#64748B"
+                  />
+                  <FieldError text={editProfileErrors.name} />
+                </View>
+                <View>
+                  <Text allowFontScaling={false} style={styles.formLabel}>
+                    {t('mobile.profile.mobile', '10-Digit Mobile Number *')}
+                  </Text>
+                  <TextInput
+                    value={editForm.phone}
+                    onChangeText={(v) => {
+                      setEditForm({ ...editForm, phone: v });
+                      if (editProfileErrors.phone) setEditProfileErrors((prev) => ({ ...prev, phone: undefined }));
+                    }}
+                    style={[
+                      styles.formInput,
+                      editProfileErrors.phone ? { borderColor: '#DC2626' } : null,
+                    ]}
+                    keyboardType="phone-pad"
+                    placeholder={t('mobile.profile.mobile', '10-Digit Mobile Number')}
+                    placeholderTextColor="#64748B"
+                  />
+                  <FieldError text={editProfileErrors.phone} />
+                </View>
                 <Text allowFontScaling={false} style={styles.formLabel}>
                   {t('mobile.profile.shopAddress', 'Shop Address')}
                 </Text>
@@ -1809,28 +2350,52 @@ export default function ProfileScreen() {
                 contentContainerStyle={styles.modalCardBody}
                 keyboardShouldPersistTaps="handled"
               >
-                <Text allowFontScaling={false} style={styles.formLabel}>
-                  {t('mobile.profile.newPassword', 'New Password (min 6 chars) *')}
-                </Text>
-                <TextInput
-                  value={pwdNew}
-                  onChangeText={setPwdNew}
-                  style={styles.formInput}
-                  secureTextEntry={!showPassword}
-                  placeholder={t('mobile.profile.newPassword', 'New Password')}
-                  placeholderTextColor="#64748B"
-                />
-                <Text allowFontScaling={false} style={styles.formLabel}>
-                  {t('mobile.profile.confirmPassword', 'Confirm New Password *')}
-                </Text>
-                <TextInput
-                  value={pwdConfirm}
-                  onChangeText={setPwdConfirm}
-                  style={styles.formInput}
-                  secureTextEntry={!showPassword}
-                  placeholder={t('mobile.profile.confirmPassword', 'Confirm New Password')}
-                  placeholderTextColor="#64748B"
-                />
+                <View>
+                  <Text allowFontScaling={false} style={styles.formLabel}>
+                    {t('mobile.profile.newPassword', 'New Password (min 6 chars) *')}
+                  </Text>
+                  <TextInput
+                    value={pwdNew}
+                    onChangeText={(v) => {
+                      setPwdNew(v);
+                      if (changePwdErrors.newPwd || changePwdErrors.confirmPwd) {
+                        setChangePwdErrors((prev) => ({
+                          ...prev,
+                          newPwd: undefined,
+                          confirmPwd: v === pwdConfirm ? undefined : prev.confirmPwd,
+                        }));
+                      }
+                    }}
+                    style={[
+                      styles.formInput,
+                      changePwdErrors.newPwd ? { borderColor: '#DC2626' } : null,
+                    ]}
+                    secureTextEntry={!showPassword}
+                    placeholder={t('mobile.profile.newPassword', 'New Password')}
+                    placeholderTextColor="#64748B"
+                  />
+                  <FieldError text={changePwdErrors.newPwd} />
+                </View>
+                <View>
+                  <Text allowFontScaling={false} style={styles.formLabel}>
+                    {t('mobile.profile.confirmPassword', 'Confirm New Password *')}
+                  </Text>
+                  <TextInput
+                    value={pwdConfirm}
+                    onChangeText={(v) => {
+                      setPwdConfirm(v);
+                      if (changePwdErrors.confirmPwd) setChangePwdErrors((prev) => ({ ...prev, confirmPwd: undefined }));
+                    }}
+                    style={[
+                      styles.formInput,
+                      changePwdErrors.confirmPwd ? { borderColor: '#DC2626' } : null,
+                    ]}
+                    secureTextEntry={!showPassword}
+                    placeholder={t('mobile.profile.confirmPassword', 'Confirm New Password')}
+                    placeholderTextColor="#64748B"
+                  />
+                  <FieldError text={changePwdErrors.confirmPwd} />
+                </View>
               </ScrollView>
               <View style={[styles.rnModalFooter, { paddingBottom: Math.max(insets.bottom, 12) + 12 }]}>
                 <TouchableOpacity
@@ -1963,7 +2528,19 @@ export default function ProfileScreen() {
                     placeholder="Type DELETE"
                     placeholderTextColor="#94A3B8"
                     autoCapitalize="characters"
-                    style={styles.formInput}
+                    style={[
+                      styles.formInput,
+                      deleteConfirmText.length > 0 && deleteConfirmText.trim() !== 'DELETE'
+                        ? { borderColor: '#DC2626' }
+                        : null,
+                    ]}
+                  />
+                  <FieldError
+                    text={
+                      deleteConfirmText.length > 0 && deleteConfirmText.trim() !== 'DELETE'
+                        ? 'Please type DELETE in uppercase exactly.'
+                        : null
+                    }
                   />
                 </View>
 
@@ -1978,7 +2555,21 @@ export default function ProfileScreen() {
                     placeholderTextColor="#94A3B8"
                     keyboardType="phone-pad"
                     maxLength={13}
-                    style={styles.formInput}
+                    style={[
+                      styles.formInput,
+                      deletePhoneInput.length > 0 && !isDeletePhoneValid
+                        ? { borderColor: '#DC2626' }
+                        : null,
+                    ]}
+                  />
+                  <FieldError
+                    text={
+                      deletePhoneInput.length > 0 && !isDeletePhoneValid
+                        ? registeredPhoneDigits.length === 10
+                          ? 'Entered number does not match your registered mobile number.'
+                          : 'Please enter a valid 10-digit mobile number.'
+                        : null
+                    }
                   />
                 </View>
 
@@ -2000,7 +2591,19 @@ export default function ProfileScreen() {
                     placeholderTextColor="#94A3B8"
                     keyboardType="number-pad"
                     maxLength={4}
-                    style={styles.formInput}
+                    style={[
+                      styles.formInput,
+                      deleteHumanInput.length > 0 && deleteHumanInput.trim() !== deleteHumanChallenge
+                        ? { borderColor: '#DC2626' }
+                        : null,
+                    ]}
+                  />
+                  <FieldError
+                    text={
+                      deleteHumanInput.length > 0 && deleteHumanInput.trim() !== deleteHumanChallenge
+                        ? `Code does not match ${deleteHumanChallenge}.`
+                        : null
+                    }
                   />
                 </View>
               </ScrollView>
@@ -2068,109 +2671,380 @@ export default function ProfileScreen() {
         </View>
       </View>
 
-      <ScrollView contentContainerStyle={styles.scrollBody} keyboardShouldPersistTaps="handled">
+      <ScrollView ref={authScrollRef} contentContainerStyle={styles.scrollBody} keyboardShouldPersistTaps="handled">
         {authMode === 'pending-approval' ? (
-          <Surface elevation={1} style={[styles.card, { backgroundColor: '#FFFFFF', borderColor: '#CBD5E1' }]}> 
-            <View style={[styles.avatarCircle, { backgroundColor: '#FEF3C7' }]}>
-              <Clock color="#F59E0B" size={28} />
+          <View
+            style={{
+              marginHorizontal: 16,
+              marginTop: 18,
+              borderRadius: 18,
+              borderWidth: 1,
+              borderColor: isDark ? colors.border : '#E2E8F0',
+              backgroundColor: isDark ? colors.card : '#FFFFFF',
+              paddingHorizontal: 20,
+              paddingVertical: 24,
+              alignItems: 'center',
+              gap: 14,
+              shadowColor: '#0F172A',
+              shadowOffset: { width: 0, height: 4 },
+              shadowOpacity: isDark ? 0.28 : 0.06,
+              shadowRadius: 12,
+              elevation: 2,
+            }}
+          >
+            {/* Centered Icon Badge */}
+            <View
+              style={{
+                width: 64,
+                height: 64,
+                borderRadius: 32,
+                backgroundColor: isDark ? 'rgba(245, 158, 11, 0.18)' : '#FEF3C7',
+                borderWidth: 1,
+                borderColor: isDark ? 'rgba(251, 191, 36, 0.35)' : '#FDE68A',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <Clock color="#D97706" size={30} strokeWidth={2.2} />
             </View>
-            <Text allowFontScaling={false} style={styles.shopTitle}>
-              KYC Under 24-Hour Review
-            </Text>
-            <Text allowFontScaling={false} style={[styles.contactSub, { color: '#64748B', textAlign: 'center', lineHeight: 20 }]}>
-              {pendingInfo.shopName ? `${pendingInfo.shopName}'s ` : 'Your '}Drug Licenses (Form 20 &amp; 21) and KYC documents are under verification. Our Admin team will approve your account within 24 hours and send confirmation to {pendingInfo.email || 'your email'}.
-            </Text>
 
-            {bioAvailable && (
-              <View
+            {/* Status Pill */}
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 6,
+                paddingHorizontal: 12,
+                paddingVertical: 5,
+                borderRadius: 999,
+                backgroundColor: isDark ? 'rgba(245, 158, 11, 0.18)' : '#FFFBEB',
+                borderWidth: 1,
+                borderColor: isDark ? 'rgba(251, 191, 36, 0.4)' : '#FCD34D',
+              }}
+            >
+              <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: '#D97706' }} />
+              <Text
+                allowFontScaling={false}
                 style={{
-                  width: '100%',
-                  backgroundColor: '#07223B',
-                  borderRadius: 16,
-                  padding: 16,
-                  marginTop: 6,
-                  gap: 10,
+                  fontFamily: FONT_BOLD,
+                  fontSize: 11.5,
+                  color: isDark ? '#FCD34D' : '#92400E',
+                  includeFontPadding: false,
                 }}
               >
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                  <View
-                    style={{
-                      width: 38,
-                      height: 38,
-                      borderRadius: 11,
-                      backgroundColor: 'rgba(255,255,255,0.12)',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                    }}
-                  >
-                    <Fingerprint color="#FFFFFF" size={20} />
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <Text allowFontScaling={false} style={{ fontFamily: FONT_BOLD, fontSize: 13.5, color: '#FFFFFF', includeFontPadding: false }}>
-                      Enable Fingerprint / Face ID for Faster Login
-                    </Text>
-                  </View>
-                </View>
-
-                <Text allowFontScaling={false} style={{ fontFamily: FONT_REGULAR, fontSize: 12, color: '#CBD5E1', lineHeight: 17 }}>
-                  Verify once now — encrypted on your device. Works automatically once your KYC is approved.
-                </Text>
-
-                {bioPendingReady ? (
-                  <View
-                    style={{
-                      flexDirection: 'row',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      gap: 8,
-                      backgroundColor: 'rgba(16, 185, 129, 0.22)',
-                      borderWidth: 1,
-                      borderColor: 'rgba(52, 211, 153, 0.5)',
-                      paddingVertical: 11,
-                      borderRadius: 12,
-                    }}
-                  >
-                    <CheckCircle2 color="#34D399" size={17} />
-                    <Text allowFontScaling={false} style={{ fontFamily: FONT_BOLD, fontSize: 13, color: '#D1FAE5', includeFontPadding: false }}>
-                      ✓ Biometric Login Ready
-                    </Text>
-                  </View>
-                ) : (
-                  <TouchableOpacity
-                    onPress={handleSetupBiometricOnPending}
-                    activeOpacity={0.85}
-                    style={{
-                      flexDirection: 'row',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      gap: 8,
-                      backgroundColor: '#FFFFFF',
-                      paddingVertical: 11,
-                      borderRadius: 12,
-                    }}
-                  >
-                    <Fingerprint color="#07223B" size={17} />
-                    <Text allowFontScaling={false} style={{ fontFamily: FONT_BOLD, fontSize: 13, color: '#07223B', includeFontPadding: false }}>
-                      Set Up Fingerprint / Face ID
-                    </Text>
-                  </TouchableOpacity>
-                )}
-              </View>
-            )}
-
-            <TouchableOpacity
-              onPress={() => {
-                setPendingInfo((prev) => ({ ...prev, password: undefined }));
-                setAuthMode('login');
-                setRegStep(1);
-              }}
-              style={[styles.primaryBtn, { backgroundColor: '#07223B', width: '100%' }]}
-            >
-              <Text allowFontScaling={false} style={styles.primaryBtnText}>
-                Back to Login
+                Verification Pending
               </Text>
-            </TouchableOpacity>
-          </Surface>
+            </View>
+
+            {/* Title */}
+            <Text
+              allowFontScaling={false}
+              style={{
+                fontFamily: FONT_BOLD,
+                fontSize: 19,
+                color: isDark ? colors.text : '#0F172A',
+                textAlign: 'center',
+                includeFontPadding: false,
+              }}
+            >
+              KYC Submitted Successfully
+            </Text>
+
+            {/* Personalized High-Contrast Subtitle */}
+            <Text
+              allowFontScaling={false}
+              style={{
+                fontFamily: FONT_REGULAR,
+                fontSize: 13.5,
+                lineHeight: 20,
+                color: isDark ? '#CBD5E1' : '#334155',
+                textAlign: 'center',
+              }}
+            >
+              {"We've received "}
+              <Text style={{ fontFamily: FONT_BOLD, color: isDark ? '#FFFFFF' : '#07223B' }}>
+                {pendingInfo.shopName || pendingInfo.ownerName
+                  ? `${pendingInfo.shopName || pendingInfo.ownerName}'s`
+                  : 'your'}
+              </Text>
+              {' Drug Licenses and KYC documents. Confirmation will be sent to '}
+              <Text style={{ fontFamily: FONT_BOLD, color: isDark ? '#FFFFFF' : '#07223B' }}>
+                {pendingInfo.email || 'your registered email'}
+              </Text>
+              {' once approved.'}
+            </Text>
+
+            {/* Compact 3-Step Status Timeline */}
+            <View
+              style={{
+                width: '100%',
+                borderRadius: 14,
+                borderWidth: 1,
+                borderColor: isDark ? colors.border : '#E2E8F0',
+                backgroundColor: isDark ? colors.surfaceAlt : '#F8FAFC',
+                paddingHorizontal: 14,
+                paddingVertical: 14,
+                marginTop: 2,
+              }}
+            >
+              {[
+                {
+                  key: 'submitted',
+                  state: 'done' as const,
+                  title: 'Documents Submitted',
+                  subtitle: 'Received',
+                },
+                {
+                  key: 'verification',
+                  state: 'active' as const,
+                  title: 'Admin Verification',
+                  subtitle: 'Usually within 24 hours',
+                },
+                {
+                  key: 'activated',
+                  state: 'upcoming' as const,
+                  title: 'Account Activated',
+                  subtitle: 'Access wholesale PTR rates',
+                },
+              ].map((step, idx, arr) => {
+                const isLast = idx === arr.length - 1;
+                const dotColor =
+                  step.state === 'done'
+                    ? '#0F766E'
+                    : step.state === 'active'
+                      ? '#D97706'
+                      : isDark
+                        ? '#475569'
+                        : '#CBD5E1';
+                return (
+                  <View key={step.key} style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 12 }}>
+                    <View style={{ alignItems: 'center', width: 22 }}>
+                      <View
+                        style={{
+                          width: 22,
+                          height: 22,
+                          borderRadius: 11,
+                          backgroundColor:
+                            step.state === 'done'
+                              ? '#0F766E'
+                              : step.state === 'active'
+                                ? isDark
+                                  ? 'rgba(245,158,11,0.2)'
+                                  : '#FEF3C7'
+                                : 'transparent',
+                          borderWidth: step.state === 'done' ? 0 : 2,
+                          borderColor: dotColor,
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                        }}
+                      >
+                        {step.state === 'done' ? (
+                          <CheckCircle2 color="#FFFFFF" size={14} strokeWidth={2.5} />
+                        ) : step.state === 'active' ? (
+                          <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: '#D97706' }} />
+                        ) : null}
+                      </View>
+                      {!isLast ? (
+                        <View
+                          style={{
+                            width: 2,
+                            height: 24,
+                            backgroundColor: step.state === 'done' ? '#0F766E' : isDark ? '#334155' : '#CBD5E1',
+                            marginVertical: 2,
+                          }}
+                        />
+                      ) : null}
+                    </View>
+                    <View style={{ flex: 1, paddingBottom: isLast ? 0 : 12 }}>
+                      <Text
+                        allowFontScaling={false}
+                        style={{
+                          fontFamily: FONT_BOLD,
+                          fontSize: 13,
+                          color:
+                            step.state === 'upcoming'
+                              ? isDark
+                                ? '#94A3B8'
+                                : '#64748B'
+                              : isDark
+                                ? colors.text
+                                : '#0F172A',
+                          includeFontPadding: false,
+                        }}
+                      >
+                        {step.title}
+                      </Text>
+                      <Text
+                        allowFontScaling={false}
+                        style={{
+                          fontFamily: FONT_REGULAR,
+                          fontSize: 11.5,
+                          color: isDark ? '#94A3B8' : '#64748B',
+                          marginTop: 2,
+                          includeFontPadding: false,
+                        }}
+                      >
+                        {step.subtitle}
+                      </Text>
+                    </View>
+                  </View>
+                );
+              })}
+            </View>
+
+            {/* Optional Compact Biometric Setup Prompt */}
+            {bioAvailable ? (
+              bioPendingReady ? (
+                <View
+                  style={{
+                    width: '100%',
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: 8,
+                    backgroundColor: isDark ? 'rgba(16, 185, 129, 0.16)' : '#F0FDF4',
+                    borderWidth: 1,
+                    borderColor: isDark ? 'rgba(52, 211, 153, 0.45)' : '#86EFAC',
+                    paddingVertical: 10,
+                    paddingHorizontal: 14,
+                    borderRadius: 12,
+                  }}
+                >
+                  <CheckCircle2 color={isDark ? '#34D399' : '#15803D'} size={16} />
+                  <Text
+                    allowFontScaling={false}
+                    style={{
+                      fontFamily: FONT_BOLD,
+                      fontSize: 12.5,
+                      color: isDark ? '#A7F3D0' : '#166534',
+                      includeFontPadding: false,
+                    }}
+                  >
+                    Biometric Login Ready ({bioType})
+                  </Text>
+                </View>
+              ) : (
+                <TouchableOpacity
+                  onPress={handleSetupBiometricOnPending}
+                  activeOpacity={0.82}
+                  style={{
+                    width: '100%',
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 10,
+                    backgroundColor: isDark ? colors.surfaceAlt : '#F0F6FC',
+                    borderWidth: 1,
+                    borderColor: isDark ? colors.border : '#BFDBFE',
+                    paddingVertical: 11,
+                    paddingHorizontal: 12,
+                    borderRadius: 12,
+                  }}
+                >
+                  <View
+                    style={{
+                      width: 34,
+                      height: 34,
+                      borderRadius: 10,
+                      backgroundColor: '#07223B',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      flexShrink: 0,
+                    }}
+                  >
+                    <Fingerprint color="#FFFFFF" size={18} />
+                  </View>
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <Text
+                      allowFontScaling={false}
+                      style={{
+                        fontFamily: FONT_BOLD,
+                        fontSize: 12.5,
+                        color: isDark ? colors.text : '#07223B',
+                        includeFontPadding: false,
+                      }}
+                    >
+                      Enable {bioType} for Faster Login
+                    </Text>
+                    <Text
+                      allowFontScaling={false}
+                      style={{
+                        fontFamily: FONT_REGULAR,
+                        fontSize: 11,
+                        color: isDark ? '#94A3B8' : '#475569',
+                        marginTop: 2,
+                        includeFontPadding: false,
+                      }}
+                    >
+                      Tap to verify once — works after approval
+                    </Text>
+                  </View>
+                </TouchableOpacity>
+              )
+            ) : null}
+
+            {/* Bottom Actions with Generous Spacing */}
+            <View style={{ width: '100%', gap: 10, marginTop: 6 }}>
+              <TouchableOpacity
+                activeOpacity={0.85}
+                onPress={() => {
+                  triggerLightHaptic();
+                  setPendingInfo((prev) => ({ ...prev, password: undefined }));
+                  setAuthMode('login');
+                  setRegStep(1);
+                }}
+                style={{
+                  width: '100%',
+                  height: 48,
+                  borderRadius: 12,
+                  backgroundColor: '#07223B',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <Text allowFontScaling={false} style={{ fontFamily: FONT_BOLD, fontSize: 14, color: '#FFFFFF', includeFontPadding: false }}>
+                  Back to Login
+                </Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                activeOpacity={0.82}
+                onPress={() => {
+                  triggerLightHaptic();
+                  const storeLabel = pendingInfo.shopName || pendingInfo.ownerName || 'my pharmacy';
+                  const msg = `Hi Niyansh Pharma, I submitted KYC for ${storeLabel} (${pendingInfo.email || ''}). Could you help with verification status?`;
+                  const waUrl = `https://wa.me/919909923130?text=${encodeURIComponent(msg)}`;
+                  Linking.openURL(waUrl).catch(() =>
+                    Toast.show({ type: 'info', text1: 'Support Desk', text2: 'Call or WhatsApp Niyansh Pharma: +91 99099 23130', visibilityTime: 3500 })
+                  );
+                }}
+                style={{
+                  width: '100%',
+                  height: 44,
+                  borderRadius: 12,
+                  borderWidth: 1,
+                  borderColor: isDark ? colors.border : '#CBD5E1',
+                  backgroundColor: 'transparent',
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 8,
+                }}
+              >
+                <MessageSquare color="#0F766E" size={16} />
+                <Text
+                  allowFontScaling={false}
+                  style={{
+                    fontFamily: FONT_SEMIBOLD,
+                    fontSize: 13,
+                    color: '#0F766E',
+                    includeFontPadding: false,
+                  }}
+                >
+                  Need help? WhatsApp Support
+                </Text>
+              </TouchableOpacity>
+            </View>
+          </View>
         ) : authMode === 'rejected' ? (
           <Surface elevation={1} style={[styles.card, { backgroundColor: '#FFFFFF', borderColor: '#CBD5E1' }]}> 
             <View style={[styles.avatarCircle, { backgroundColor: '#FEE2E2' }]}>
@@ -2186,7 +3060,7 @@ export default function ProfileScreen() {
               onPress={() => {
                 setAuthMode('register');
                 setRegStep(1);
-                setErrorMsg('');
+                setRegStep1Errors({});
               }}
               style={[styles.primaryBtn, { backgroundColor: '#07223B', width: '100%' }]}
             >
@@ -2209,7 +3083,9 @@ export default function ProfileScreen() {
                     onPress={() => {
                       triggerSelectionHaptic();
                       setAuthMode('login');
-                      setErrorMsg('');
+                      setLoginErrors({});
+                      setRegStep1Errors({});
+                      setForgotErrors({});
                     }}
                     style={[styles.modeTab, authMode === 'login' && { backgroundColor: '#07223B' }]}
                   >
@@ -2221,7 +3097,9 @@ export default function ProfileScreen() {
                     onPress={() => {
                       triggerSelectionHaptic();
                       setAuthMode('register');
-                      setErrorMsg('');
+                      setLoginErrors({});
+                      setRegStep1Errors({});
+                      setForgotErrors({});
                     }}
                     style={[styles.modeTab, authMode === 'register' && { backgroundColor: '#07223B' }]}
                   >
@@ -2235,7 +3113,8 @@ export default function ProfileScreen() {
                   onPress={() => {
                     setAuthMode('login');
                     setForgotStep(1);
-                    setErrorMsg('');
+                    setForgotErrors({});
+                    setLoginErrors({});
                   }}
                   style={styles.backLink}
                 >
@@ -2247,58 +3126,73 @@ export default function ProfileScreen() {
               )}
             </View>
 
-            {errorMsg ? (
-              <View style={styles.errorBanner}>
-                <Text style={styles.errorBannerText}>{errorMsg}</Text>
-              </View>
-            ) : null}
-
-            {infoMsg ? (
-              <View style={[styles.infoBanner, { backgroundColor: '#07223B' }]}>
-                <Text style={[styles.infoBannerText, { color: '#FFFFFF' }]}>{infoMsg}</Text>
-              </View>
-            ) : null}
-
             {/* LOGIN FORM */}
             {authMode === 'login' && (
               <View style={[styles.formGap, { paddingHorizontal: 16 }]}>
-                <Text allowFontScaling={false} style={styles.formLabel}>
-                  {t('mobile.profile.emailMobile', 'Email or 10-digit Mobile')}
-                </Text>
-                <TextInput
-                  value={loginEmail}
-                  onChangeText={setLoginEmail}
-                  placeholder={t('mobile.profile.emailPlaceholder', 'Enter email or mobile')}
-                  keyboardType="email-address"
-                  autoCapitalize="none"
-                  placeholderTextColor="#64748B"
-                  style={[styles.formInput, { backgroundColor: '#F1F5F9', borderColor: '#CBD5E1', color: '#0F172A' }]}
-                />
-                <Text allowFontScaling={false} style={styles.formLabel}>
-                  {t('mobile.profile.password', 'Password')}
-                </Text>
-                <View style={styles.passwordInputRow}>
+                <View>
+                  <Text allowFontScaling={false} style={styles.formLabel}>
+                    {t('mobile.profile.emailMobile', 'Email or 10-digit Mobile')}
+                  </Text>
                   <TextInput
-                    value={loginPassword}
-                    onChangeText={setLoginPassword}
-                    placeholder="••••••••••"
-                    secureTextEntry={!showPassword}
+                    value={loginEmail}
+                    onChangeText={(v) => {
+                      setLoginEmail(v);
+                      if (loginErrors.email) setLoginErrors((prev) => ({ ...prev, email: undefined }));
+                    }}
+                    placeholder={t('mobile.profile.emailPlaceholder', 'Enter email or mobile')}
+                    keyboardType="email-address"
                     autoCapitalize="none"
                     placeholderTextColor="#64748B"
-                    style={[styles.formInput, { flex: 1, backgroundColor: '#F1F5F9', borderColor: '#CBD5E1', color: '#0F172A' }]}
+                    style={[
+                      styles.formInput,
+                      {
+                        backgroundColor: '#F1F5F9',
+                        borderColor: loginErrors.email ? '#DC2626' : '#CBD5E1',
+                        color: '#0F172A',
+                      },
+                    ]}
                   />
-                  <TouchableOpacity
-                    onPress={() => setShowPassword((s) => !s)}
-                    style={styles.togglePassword}
-                  >
-                    {showPassword ? <EyeOff color="#64748B" size={18} /> : <Eye color="#64748B" size={18} />}
-                  </TouchableOpacity>
+                  <FieldError text={loginErrors.email} />
+                </View>
+                <View>
+                  <Text allowFontScaling={false} style={styles.formLabel}>
+                    {t('mobile.profile.password', 'Password')}
+                  </Text>
+                  <View style={styles.passwordInputRow}>
+                    <TextInput
+                      value={loginPassword}
+                      onChangeText={(v) => {
+                        setLoginPassword(v);
+                        if (loginErrors.password) setLoginErrors((prev) => ({ ...prev, password: undefined }));
+                      }}
+                      placeholder="••••••••••"
+                      secureTextEntry={!showPassword}
+                      autoCapitalize="none"
+                      placeholderTextColor="#64748B"
+                      style={[
+                        styles.formInput,
+                        {
+                          flex: 1,
+                          backgroundColor: '#F1F5F9',
+                          borderColor: loginErrors.password ? '#DC2626' : '#CBD5E1',
+                          color: '#0F172A',
+                        },
+                      ]}
+                    />
+                    <TouchableOpacity
+                      onPress={() => setShowPassword((s) => !s)}
+                      style={styles.togglePassword}
+                    >
+                      {showPassword ? <EyeOff color="#64748B" size={18} /> : <Eye color="#64748B" size={18} />}
+                    </TouchableOpacity>
+                  </View>
+                  <FieldError text={loginErrors.password} />
                 </View>
 
                 <TouchableOpacity
                   onPress={() => {
-                    setErrorMsg('');
-                    setInfoMsg('');
+                    setLoginErrors({});
+                    setForgotErrors({});
                     setAuthMode('forgot');
                     setForgotStep(1);
                   }}
@@ -2328,38 +3222,110 @@ export default function ProfileScreen() {
                 </TouchableOpacity>
 
                 <View style={styles.dividerRow}>
-                  <View style={[styles.dividerLine, { backgroundColor: '#CBD5E1' }]} />
-                  <Text allowFontScaling={false} style={[styles.dividerText, { color: '#64748B' }]}>
-                    OR
+                  <View style={[styles.dividerLine, { backgroundColor: isDark ? '#334155' : '#CBD5E1' }]} />
+                  <Text
+                    allowFontScaling={false}
+                    style={[
+                      styles.dividerText,
+                      {
+                        color: isDark ? '#94A3B8' : '#64748B',
+                        fontSize: 10.5,
+                        letterSpacing: 0.6,
+                      },
+                    ]}
+                  >
+                    OR CONTINUE WITH
                   </Text>
-                  <View style={[styles.dividerLine, { backgroundColor: '#CBD5E1' }]} />
+                  <View style={[styles.dividerLine, { backgroundColor: isDark ? '#334155' : '#CBD5E1' }]} />
                 </View>
 
-                {IS_GOOGLE_CONFIGURED ? (
-                  renderGoogleButton()
-                ) : (
-                  <Text allowFontScaling={false} style={[styles.googleDisabled, { color: '#94A3B8' }]}>
-                    Google Sign-In not configured
-                  </Text>
-                )}
+                <View style={{ flexDirection: 'row', gap: 12 }}>
+                  <TouchableOpacity
+                    disabled={googleLoading || !IS_GOOGLE_CONFIGURED}
+                    onPress={() => handleGooglePress('login')}
+                    activeOpacity={0.85}
+                    style={{
+                      flex: 1,
+                      height: 48,
+                      borderRadius: 12,
+                      borderWidth: 1,
+                      borderColor: isDark ? '#334155' : '#CBD5E1',
+                      backgroundColor: isDark ? '#1E293B' : '#FFFFFF',
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: 8,
+                      paddingHorizontal: 10,
+                      opacity: IS_GOOGLE_CONFIGURED ? (googleLoading ? 0.7 : 1) : 0.5,
+                    }}
+                  >
+                    {googleLoading ? (
+                      <ActivityIndicator size="small" color={isDark ? '#2DD4BF' : '#0F766E'} />
+                    ) : (
+                      <Text
+                        allowFontScaling={false}
+                        style={{
+                          fontFamily: FONT_BOLD,
+                          fontSize: 16,
+                          color: isDark ? '#2DD4BF' : '#0F766E',
+                          includeFontPadding: false,
+                        }}
+                      >
+                        G
+                      </Text>
+                    )}
+                    <Text
+                      allowFontScaling={false}
+                      numberOfLines={1}
+                      style={{
+                        fontFamily: FONT_BOLD,
+                        fontSize: 13.5,
+                        color: isDark ? '#F8FAFC' : '#0F172A',
+                        includeFontPadding: false,
+                      }}
+                    >
+                      Google
+                    </Text>
+                  </TouchableOpacity>
 
-                {bioAvailable && (
                   <TouchableOpacity
                     disabled={bioLoading}
                     onPress={handleBiometricSignIn}
                     activeOpacity={0.85}
-                    style={styles.bioLoginBtn}
+                    style={{
+                      flex: 1,
+                      height: 48,
+                      borderRadius: 12,
+                      borderWidth: 1,
+                      borderColor: isDark ? '#334155' : '#CBD5E1',
+                      backgroundColor: isDark ? '#1E293B' : '#FFFFFF',
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: 8,
+                      paddingHorizontal: 10,
+                      opacity: bioLoading ? 0.7 : 1,
+                    }}
                   >
                     {bioLoading ? (
-                      <ActivityIndicator size="small" color="#07223B" />
+                      <ActivityIndicator size="small" color={isDark ? '#E2E8F0' : '#07223B'} />
                     ) : (
-                      <Fingerprint color="#07223B" size={18} />
+                      <Fingerprint color={isDark ? '#E2E8F0' : '#07223B'} size={18} />
                     )}
-                    <Text allowFontScaling={false} style={styles.bioLoginBtnText}>
-                      {bioType === 'Face ID' ? 'Login with Face ID' : 'Login with Fingerprint'}
+                    <Text
+                      allowFontScaling={false}
+                      numberOfLines={1}
+                      style={{
+                        fontFamily: FONT_BOLD,
+                        fontSize: 13.5,
+                        color: isDark ? '#F8FAFC' : '#07223B',
+                        includeFontPadding: false,
+                      }}
+                    >
+                      {bioStatus.label}
                     </Text>
                   </TouchableOpacity>
-                )}
+                </View>
               </View>
             )}
 
@@ -2371,18 +3337,31 @@ export default function ProfileScreen() {
                 </Text>
                 {forgotStep === 1 && (
                   <>
-                    <Text allowFontScaling={false} style={styles.formLabel}>
-                      {t('mobile.profile.registerEmail', 'Registered Email Address')}
-                    </Text>
-                    <TextInput
-                      value={forgotEmail}
-                      onChangeText={setForgotEmail}
-                      placeholder={t('mobile.profile.emailPlaceholder', 'Enter email')}
-                      keyboardType="email-address"
-                      autoCapitalize="none"
-                      placeholderTextColor="#64748B"
-                      style={[styles.formInput, { backgroundColor: '#F1F5F9', borderColor: '#CBD5E1', color: '#0F172A' }]}
-                    />
+                    <View>
+                      <Text allowFontScaling={false} style={styles.formLabel}>
+                        {t('mobile.profile.registerEmail', 'Registered Email Address')}
+                      </Text>
+                      <TextInput
+                        value={forgotEmail}
+                        onChangeText={(v) => {
+                          setForgotEmail(v);
+                          if (forgotErrors.email) setForgotErrors((prev) => ({ ...prev, email: undefined }));
+                        }}
+                        placeholder={t('mobile.profile.emailPlaceholder', 'Enter email')}
+                        keyboardType="email-address"
+                        autoCapitalize="none"
+                        placeholderTextColor="#64748B"
+                        style={[
+                          styles.formInput,
+                          {
+                            backgroundColor: '#F1F5F9',
+                            borderColor: forgotErrors.email ? '#DC2626' : '#CBD5E1',
+                            color: '#0F172A',
+                          },
+                        ]}
+                      />
+                      <FieldError text={forgotErrors.email} />
+                    </View>
                     <TouchableOpacity
                       disabled={loading}
                       onPress={handleForgotSendOtp}
@@ -2394,17 +3373,30 @@ export default function ProfileScreen() {
                 )}
                 {forgotStep === 2 && (
                   <>
-                    <Text allowFontScaling={false} style={styles.formLabel}>
-                      {t('mobile.profile.enterOtp', 'Enter 6-digit OTP')}
-                    </Text>
-                    <TextInput
-                      value={forgotOtp}
-                      onChangeText={setForgotOtp}
-                      placeholder="••••••"
-                      keyboardType="number-pad"
-                      placeholderTextColor="#64748B"
-                      style={[styles.formInput, { backgroundColor: '#F1F5F9', borderColor: '#CBD5E1', color: '#0F172A' }]}
-                    />
+                    <View>
+                      <Text allowFontScaling={false} style={styles.formLabel}>
+                        {t('mobile.profile.enterOtp', 'Enter 6-digit OTP')}
+                      </Text>
+                      <TextInput
+                        value={forgotOtp}
+                        onChangeText={(v) => {
+                          setForgotOtp(v);
+                          if (forgotErrors.otp) setForgotErrors((prev) => ({ ...prev, otp: undefined }));
+                        }}
+                        placeholder="••••••"
+                        keyboardType="number-pad"
+                        placeholderTextColor="#64748B"
+                        style={[
+                          styles.formInput,
+                          {
+                            backgroundColor: '#F1F5F9',
+                            borderColor: forgotErrors.otp ? '#DC2626' : '#CBD5E1',
+                            color: '#0F172A',
+                          },
+                        ]}
+                      />
+                      <FieldError text={forgotErrors.otp} />
+                    </View>
                     <TouchableOpacity
                       disabled={loading || otpRetryCountdown > 0}
                       onPress={handleForgotVerifyOtp}
@@ -2422,17 +3414,30 @@ export default function ProfileScreen() {
                 )}
                 {forgotStep === 3 && (
                   <>
-                    <Text allowFontScaling={false} style={styles.formLabel}>
-                      {t('mobile.profile.newPassword', 'New Password (min 6 chars)')}
-                    </Text>
-                    <TextInput
-                      value={newPassword}
-                      onChangeText={setNewPassword}
-                      placeholder="••••••••••"
-                      secureTextEntry={true}
-                      placeholderTextColor="#64748B"
-                      style={[styles.formInput, { backgroundColor: '#F1F5F9', borderColor: '#CBD5E1', color: '#0F172A' }]}
-                    />
+                    <View>
+                      <Text allowFontScaling={false} style={styles.formLabel}>
+                        {t('mobile.profile.newPassword', 'New Password (min 6 chars)')}
+                      </Text>
+                      <TextInput
+                        value={newPassword}
+                        onChangeText={(v) => {
+                          setNewPassword(v);
+                          if (forgotErrors.newPassword) setForgotErrors((prev) => ({ ...prev, newPassword: undefined }));
+                        }}
+                        placeholder="••••••••••"
+                        secureTextEntry={true}
+                        placeholderTextColor="#64748B"
+                        style={[
+                          styles.formInput,
+                          {
+                            backgroundColor: '#F1F5F9',
+                            borderColor: forgotErrors.newPassword ? '#DC2626' : '#CBD5E1',
+                            color: '#0F172A',
+                          },
+                        ]}
+                      />
+                      <FieldError text={forgotErrors.newPassword} />
+                    </View>
                     <TouchableOpacity
                       disabled={loading}
                       onPress={handleForgotResetPassword}
@@ -2447,16 +3452,121 @@ export default function ProfileScreen() {
 
             {/* 2-STEP KYC REGISTRATION */}
             {authMode === 'register' && (
-              <View style={[styles.formGap, { paddingHorizontal: 16 }]}>
-                <Text allowFontScaling={false} style={[styles.stepHeading, { color: '#0F172A' }]}>
-                  Step {regStep} of 2: {regStep === 1 ? 'Store & Contact Info' : 'Licenses & KYC Documents'}
-                </Text>
+              <View
+                onLayout={(e) => {
+                  regSectionYRef.current = e.nativeEvent.layout.y;
+                }}
+                style={[styles.formGap, { paddingHorizontal: 14 }]}
+              >
+                {/* Polished 2-Step Progress Indicator */}
+                <View
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 8,
+                    paddingVertical: 10,
+                    paddingHorizontal: 12,
+                    borderRadius: 12,
+                    backgroundColor: isDark ? colors.surfaceAlt : '#F8FAFC',
+                    borderWidth: 1,
+                    borderColor: isDark ? colors.border : '#E2E8F0',
+                  }}
+                >
+                  <TouchableOpacity
+                    activeOpacity={regStep === 2 ? 0.75 : 1}
+                    onPress={() => {
+                      if (regStep === 2) {
+                        triggerLightHaptic();
+                        setRegStep(1);
+                      }
+                    }}
+                    style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 }}
+                  >
+                    <View
+                      style={{
+                        width: 22,
+                        height: 22,
+                        borderRadius: 11,
+                        backgroundColor: regStep === 2 ? '#0F766E' : '#07223B',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                      }}
+                    >
+                      {regStep === 2 ? (
+                        <CheckCircle2 color="#FFFFFF" size={13} />
+                      ) : (
+                        <Text allowFontScaling={false} style={{ fontFamily: FONT_BOLD, fontSize: 11, color: '#FFFFFF', includeFontPadding: false }}>
+                          1
+                        </Text>
+                      )}
+                    </View>
+                    <Text
+                      allowFontScaling={false}
+                      numberOfLines={1}
+                      style={{
+                        fontFamily: FONT_BOLD,
+                        fontSize: 11.5,
+                        color: regStep === 2 ? '#0F766E' : isDark ? colors.text : '#07223B',
+                        includeFontPadding: false,
+                      }}
+                    >
+                      1. Store Details
+                    </Text>
+                  </TouchableOpacity>
+
+                  <View
+                    style={{
+                      flex: 1,
+                      height: 2,
+                      borderRadius: 2,
+                      backgroundColor: regStep === 2 ? '#07223B' : isDark ? '#334155' : '#CBD5E1',
+                    }}
+                  />
+
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 }}>
+                    <View
+                      style={{
+                        width: 22,
+                        height: 22,
+                        borderRadius: 11,
+                        backgroundColor: regStep === 2 ? '#07223B' : isDark ? '#334155' : '#E2E8F0',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                      }}
+                    >
+                      <Text
+                        allowFontScaling={false}
+                        style={{
+                          fontFamily: FONT_BOLD,
+                          fontSize: 11,
+                          color: regStep === 2 ? '#FFFFFF' : '#64748B',
+                          includeFontPadding: false,
+                        }}
+                      >
+                        2
+                      </Text>
+                    </View>
+                    <Text
+                      allowFontScaling={false}
+                      numberOfLines={1}
+                      style={{
+                        fontFamily: FONT_BOLD,
+                        fontSize: 11.5,
+                        color: regStep === 2 ? (isDark ? colors.text : '#07223B') : '#64748B',
+                        includeFontPadding: false,
+                      }}
+                    >
+                      2. Licenses &amp; KYC
+                    </Text>
+                  </View>
+                </View>
 
                 {regStep === 1 ? (
                   <>
                     {!googleId ? (
                       <>
                         <TouchableOpacity
+                          disabled={googleLoading}
                           onPress={() => handleGooglePress('register')}
                           activeOpacity={0.85}
                           style={[styles.googleBtnReg, { backgroundColor: '#F1F5F9', borderColor: '#CBD5E1' }]}
@@ -2469,7 +3579,7 @@ export default function ProfileScreen() {
                             </Text>
                           )}
                           <Text allowFontScaling={false} style={[styles.googleBtnTextReg, { color: '#0F172A' }]}>
-                            Continue with Google
+                            Register with Google
                           </Text>
                         </TouchableOpacity>
                         <View style={styles.dividerRowReg}>
@@ -2517,66 +3627,129 @@ export default function ProfileScreen() {
                       </View>
                     )}
 
-                    <Text allowFontScaling={false} style={styles.formLabel}>
-                      {t('mobile.profile.storeName', 'Chemist / Medical Store Name *')}
-                    </Text>
-                    <TextInput
-                      value={regForm.companyName}
-                      onChangeText={(v) => setRegForm({ ...regForm, companyName: v })}
-                      placeholder="e.g. Aariv Medical Store"
-                      placeholderTextColor="#64748B"
-                      autoCapitalize="words"
-                      style={styles.formInput}
-                    />
-                    <Text allowFontScaling={false} style={styles.formLabel}>
-                      {t('mobile.profile.contactName', 'Contact Person Name *')}
-                    </Text>
-                    <TextInput
-                      value={regForm.name}
-                      onChangeText={(v) => setRegForm({ ...regForm, name: v })}
-                      placeholder="e.g. Rajesh Patel"
-                      placeholderTextColor="#64748B"
-                      autoCapitalize="words"
-                      style={styles.formInput}
-                    />
-                    <Text allowFontScaling={false} style={styles.formLabel}>
-                      {t('mobile.profile.mobile', '10-Digit Mobile Number *')}
-                    </Text>
-                    <TextInput
-                      value={regForm.phone}
-                      onChangeText={(v) => setRegForm({ ...regForm, phone: v })}
-                      placeholder="••••••••••"
-                      keyboardType="phone-pad"
-                      placeholderTextColor="#64748B"
-                      autoCapitalize="none"
-                      style={styles.formInput}
-                    />
-                    <Text allowFontScaling={false} style={styles.formLabel}>
-                      {t('mobile.profile.email', 'Email Address *')}
-                    </Text>
-                    <TextInput
-                      value={regForm.email}
-                      onChangeText={(v) => setRegForm({ ...regForm, email: v })}
-                      placeholder="example@store.com"
-                      placeholderTextColor="#64748B"
-                      autoCapitalize="none"
-                      style={styles.formInput}
-                    />
+                    <View
+                      onLayout={(e) => {
+                        step1AnchorYRef.current.companyName = e.nativeEvent.layout.y;
+                      }}
+                    >
+                      <Text allowFontScaling={false} style={styles.formLabel}>
+                        {t('mobile.profile.storeName', 'Chemist / Medical Store Name *')}
+                      </Text>
+                      <TextInput
+                        value={regForm.companyName}
+                        onChangeText={(v) => {
+                          setRegForm({ ...regForm, companyName: v });
+                          clearRegStep1Error('companyName');
+                        }}
+                        placeholder="e.g. Aariv Medical Store"
+                        placeholderTextColor="#64748B"
+                        autoCapitalize="words"
+                        style={[
+                          styles.formInput,
+                          regStep1Errors.companyName ? { borderColor: '#DC2626' } : null,
+                        ]}
+                      />
+                      <FieldError text={regStep1Errors.companyName} />
+                    </View>
+                    <View
+                      onLayout={(e) => {
+                        step1AnchorYRef.current.name = e.nativeEvent.layout.y;
+                      }}
+                    >
+                      <Text allowFontScaling={false} style={styles.formLabel}>
+                        {t('mobile.profile.contactName', 'Contact Person Name *')}
+                      </Text>
+                      <TextInput
+                        value={regForm.name}
+                        onChangeText={(v) => {
+                          setRegForm({ ...regForm, name: v });
+                          clearRegStep1Error('name');
+                        }}
+                        placeholder="e.g. Rajesh Patel"
+                        placeholderTextColor="#64748B"
+                        autoCapitalize="words"
+                        style={[
+                          styles.formInput,
+                          regStep1Errors.name ? { borderColor: '#DC2626' } : null,
+                        ]}
+                      />
+                      <FieldError text={regStep1Errors.name} />
+                    </View>
+                    <View
+                      onLayout={(e) => {
+                        step1AnchorYRef.current.phone = e.nativeEvent.layout.y;
+                      }}
+                    >
+                      <Text allowFontScaling={false} style={styles.formLabel}>
+                        {t('mobile.profile.mobile', '10-Digit Mobile Number *')}
+                      </Text>
+                      <TextInput
+                        value={regForm.phone}
+                        onChangeText={(v) => {
+                          setRegForm({ ...regForm, phone: v });
+                          clearRegStep1Error('phone');
+                        }}
+                        placeholder="••••••••••"
+                        keyboardType="phone-pad"
+                        placeholderTextColor="#64748B"
+                        autoCapitalize="none"
+                        style={[
+                          styles.formInput,
+                          regStep1Errors.phone ? { borderColor: '#DC2626' } : null,
+                        ]}
+                      />
+                      <FieldError text={regStep1Errors.phone} />
+                    </View>
+                    <View
+                      onLayout={(e) => {
+                        step1AnchorYRef.current.email = e.nativeEvent.layout.y;
+                      }}
+                    >
+                      <Text allowFontScaling={false} style={styles.formLabel}>
+                        {t('mobile.profile.email', 'Email Address *')}
+                      </Text>
+                      <TextInput
+                        value={regForm.email}
+                        onChangeText={(v) => {
+                          setRegForm({ ...regForm, email: v });
+                          clearRegStep1Error('email');
+                        }}
+                        placeholder="example@store.com"
+                        placeholderTextColor="#64748B"
+                        autoCapitalize="none"
+                        style={[
+                          styles.formInput,
+                          regStep1Errors.email ? { borderColor: '#DC2626' } : null,
+                        ]}
+                      />
+                      <FieldError text={regStep1Errors.email} />
+                    </View>
                     {!googleId && (
-                      <>
+                      <View
+                        onLayout={(e) => {
+                          step1AnchorYRef.current.password = e.nativeEvent.layout.y;
+                        }}
+                      >
                         <Text allowFontScaling={false} style={styles.formLabel}>
                           {t('mobile.profile.password', 'Password (min 6 chars) *')}
                         </Text>
                         <TextInput
                           value={regForm.password}
-                          onChangeText={(v) => setRegForm({ ...regForm, password: v })}
+                          onChangeText={(v) => {
+                            setRegForm({ ...regForm, password: v });
+                            clearRegStep1Error('password');
+                          }}
                           placeholder="••••••"
                           secureTextEntry={true}
                           placeholderTextColor="#64748B"
                           autoCapitalize="none"
-                      style={styles.formInput}
+                          style={[
+                            styles.formInput,
+                            regStep1Errors.password ? { borderColor: '#DC2626' } : null,
+                          ]}
                         />
-                      </>
+                        <FieldError text={regStep1Errors.password} />
+                      </View>
                     )}
                     <Text allowFontScaling={false} style={styles.formLabel}>
                       {t('mobile.profile.shopAddress', 'Shop Address')}
@@ -2589,32 +3762,94 @@ export default function ProfileScreen() {
                       autoCapitalize="words"
                       style={styles.formInput}
                     />
+                    <Text allowFontScaling={false} style={styles.formLabel}>
+                      {t('mobile.profile.pincode', 'Pincode')}
+                    </Text>
+                    <View style={{ position: 'relative', justifyContent: 'center' }}>
+                      <TextInput
+                        value={regForm.pincode}
+                        onChangeText={(v) => {
+                          const clean = sanitizePincode(v);
+                          setRegForm((prev) => ({ ...prev, pincode: clean }));
+                          void triggerRegPinLookup(clean);
+                        }}
+                        placeholder="e.g. 360001"
+                        keyboardType="number-pad"
+                        maxLength={6}
+                        placeholderTextColor="#64748B"
+                        autoCapitalize="none"
+                        style={[styles.formInput, { paddingRight: regPinLoading ? 38 : 12 }]}
+                      />
+                      {regPinLoading ? (
+                        <ActivityIndicator
+                          size="small"
+                          color="#0F766E"
+                          style={{ position: 'absolute', right: 12 }}
+                        />
+                      ) : null}
+                    </View>
+                    {regPinStatus === 'success' && regPinLabel ? (
+                      <Text
+                        allowFontScaling={false}
+                        style={{
+                          fontFamily: FONT_SEMIBOLD,
+                          fontSize: 11.5,
+                          color: '#0F766E',
+                          marginTop: -4,
+                        }}
+                      >
+                        ✓ {regPinLabel}
+                      </Text>
+                    ) : regPinStatus === 'not_found' ? (
+                      <Text
+                        allowFontScaling={false}
+                        style={{
+                          fontFamily: FONT_REGULAR,
+                          fontSize: 11.5,
+                          color: '#64748B',
+                          marginTop: -4,
+                        }}
+                      >
+                        Pincode not found — please enter City &amp; State manually.
+                      </Text>
+                    ) : regPinStatus === 'error' ? (
+                      <Text
+                        allowFontScaling={false}
+                        style={{
+                          fontFamily: FONT_REGULAR,
+                          fontSize: 11.5,
+                          color: '#64748B',
+                          marginTop: -4,
+                        }}
+                      >
+                        Could not look up pincode — please enter City &amp; State manually.
+                      </Text>
+                    ) : null}
                     <View style={styles.row2}>
                       <View style={{ flex: 1 }}>
                         <Text allowFontScaling={false} style={styles.formLabel}>
-                          {t('mobile.profile.city', 'City')}
+                          {t('mobile.profile.city', 'City / District')}
                         </Text>
                         <TextInput
                           value={regForm.city}
-                          onChangeText={(v) => setRegForm({ ...regForm, city: v })}
-                          placeholder="City"
+                          onChangeText={(v) => setRegForm((prev) => ({ ...prev, city: v }))}
+                          placeholder="City / District"
                           placeholderTextColor="#64748B"
                           autoCapitalize="words"
-                      style={styles.formInput}
+                          style={styles.formInput}
                         />
                       </View>
                       <View style={{ flex: 1 }}>
                         <Text allowFontScaling={false} style={styles.formLabel}>
-                          {t('mobile.profile.pincode', 'Pincode')}
+                          {t('mobile.profile.state', 'State')}
                         </Text>
                         <TextInput
-                          value={regForm.pincode}
-                          onChangeText={(v) => setRegForm({ ...regForm, pincode: v })}
-                          placeholder="e.g. 360001"
-                          keyboardType="numeric"
+                          value={regForm.state}
+                          onChangeText={(v) => setRegForm((prev) => ({ ...prev, state: v }))}
+                          placeholder="State"
                           placeholderTextColor="#64748B"
-                          autoCapitalize="none"
-                      style={styles.formInput}
+                          autoCapitalize="words"
+                          style={styles.formInput}
                         />
                       </View>
                     </View>
@@ -2629,147 +3864,205 @@ export default function ProfileScreen() {
                     </TouchableOpacity>
                   </>
                 ) : (
-                  <>
-                    <Text allowFontScaling={false} style={styles.formLabel}>
-                      {t('mobile.profile.gstin', 'GSTIN (15 chars, Optional — auto-fills PAN)')}
-                    </Text>
-                    <TextInput
+                  <View style={{ gap: 12 }}>
+                    <KycDocUploadCard
+                      title="GSTIN"
+                      required={false}
+                      inputLabel="GSTIN Number (15 characters)"
                       value={regForm.gstin}
                       onChangeText={handleGstinChange}
-                      placeholder="Optional"
-                      placeholderTextColor="#64748B"
-                      autoCapitalize="characters"
-                      style={styles.formInput}
+                      placeholder="24ABCDE1234F1Z5"
+                      maxLength={15}
+                      helperText="Optional — auto-fills PAN after 12 characters."
+                      inputError={fieldErrors.gstin}
+                      docState={docs.gstinDoc}
+                      uploadLabel="Tap to upload GST certificate (optional)"
+                      onPick={() => pickDocSource('gstinDoc')}
+                      onDelete={() => handleDeleteDoc('gstinDoc')}
+                      onLayout={(e) => {
+                        step2AnchorYRef.current.gstin = e.nativeEvent.layout.y;
+                      }}
                     />
-                    {docs.gstinDoc.url ? (
-                      <Text allowFontScaling={false} style={[styles.formSub, { color: '#059669' }]}>
-                        Uploaded
-                      </Text>
-                    ) : (
-                      <TouchableOpacity onPress={() => pickDocSource('gstinDoc')}>
-                        <Text allowFontScaling={false} style={[styles.formSub, { color: '#3B82F6' }]}>
-                          Upload GST Certificate
-                        </Text>
-                      </TouchableOpacity>
-                    )}
 
-                    <Text allowFontScaling={false} style={styles.formLabel}>
-                      {t('mobile.profile.pan', 'PAN Number (10 chars) *')}
-                    </Text>
-                    <TextInput
+                    <KycDocUploadCard
+                      title="PAN Card"
+                      required
+                      inputLabel="PAN Number (10 characters)"
                       value={regForm.pan}
-                      onChangeText={(v) => setRegForm({ ...regForm, pan: v.toUpperCase() })}
-                      placeholder="ABCPP1234C"
-                      placeholderTextColor="#64748B"
-                      autoCapitalize="characters"
-                      style={styles.formInput}
+                      onChangeText={(v) => {
+                        setRegForm((prev) => ({ ...prev, pan: v.toUpperCase() }));
+                        clearFieldError('pan');
+                      }}
+                      placeholder="ABCDE1234F"
+                      maxLength={10}
+                      inputError={fieldErrors.pan}
+                      docState={docs.panDoc}
+                      docError={fieldErrors.panDoc}
+                      uploadLabel="Tap to upload PAN Card photo or PDF"
+                      onPick={() => pickDocSource('panDoc')}
+                      onDelete={() => handleDeleteDoc('panDoc')}
+                      onLayout={(e) => {
+                        step2AnchorYRef.current.pan = e.nativeEvent.layout.y;
+                      }}
                     />
-                    {docs.panDoc.url ? (
-                      <Text allowFontScaling={false} style={[styles.formSub, { color: '#059669' }]}>
-                        Uploaded
-                      </Text>
-                    ) : (
-                      <TouchableOpacity onPress={() => pickDocSource('panDoc')}>
-                        <Text allowFontScaling={false} style={[styles.formSub, { color: '#3B82F6' }]}>
-                          Upload PAN Card
-                        </Text>
-                      </TouchableOpacity>
-                    )}
 
-                    <Text allowFontScaling={false} style={styles.formLabel}>
-                      {t('mobile.profile.dl20', 'Drug License 1 (Form 20) *')}
-                    </Text>
-                    <TextInput
+                    <KycDocUploadCard
+                      title="DL Form 20"
+                      required
+                      inputLabel="Drug License 1 (Form 20) Number"
                       value={regForm.drugLicense1}
-                      onChangeText={(v) => setRegForm({ ...regForm, drugLicense1: v })}
-                      placeholder="DL Form 20 number"
-                      placeholderTextColor="#64748B"
-                      autoCapitalize="characters"
-                      style={styles.formInput}
+                      onChangeText={(v) => {
+                        setRegForm((prev) => ({ ...prev, drugLicense1: v.toUpperCase() }));
+                        clearFieldError('dl20');
+                      }}
+                      placeholder="e.g. GJ-RAJ-123456"
+                      inputError={fieldErrors.dl20}
+                      docState={docs.drugLicense1Doc}
+                      docError={fieldErrors.dl20Doc}
+                      uploadLabel="Tap to upload Form 20 photo or PDF"
+                      onPick={() => pickDocSource('drugLicense1Doc')}
+                      onDelete={() => handleDeleteDoc('drugLicense1Doc')}
+                      onLayout={(e) => {
+                        step2AnchorYRef.current.dl20 = e.nativeEvent.layout.y;
+                      }}
                     />
-                    {docs.drugLicense1Doc.url ? (
-                      <Text allowFontScaling={false} style={[styles.formSub, { color: '#059669' }]}>
-                        Uploaded
-                      </Text>
-                    ) : (
-                      <TouchableOpacity onPress={() => pickDocSource('drugLicense1Doc')}>
-                        <Text allowFontScaling={false} style={[styles.formSub, { color: '#3B82F6' }]}>
-                          Upload Form 20
-                        </Text>
-                      </TouchableOpacity>
-                    )}
 
-                    <Text allowFontScaling={false} style={styles.formLabel}>
-                      {t('mobile.profile.dl21', 'Drug License 2 (Form 21) *')}
-                    </Text>
-                    <TextInput
+                    <KycDocUploadCard
+                      title="DL Form 21"
+                      required
+                      inputLabel="Drug License 2 (Form 21) Number"
                       value={regForm.drugLicense2}
-                      onChangeText={(v) => setRegForm({ ...regForm, drugLicense2: v })}
-                      placeholder="DL Form 21 number"
-                      placeholderTextColor="#64748B"
-                      autoCapitalize="characters"
-                      style={styles.formInput}
+                      onChangeText={(v) => {
+                        setRegForm((prev) => ({ ...prev, drugLicense2: v.toUpperCase() }));
+                        clearFieldError('dl21');
+                      }}
+                      placeholder="e.g. GJ-RAJ-123457"
+                      inputError={fieldErrors.dl21}
+                      docState={docs.drugLicense2Doc}
+                      docError={fieldErrors.dl21Doc}
+                      uploadLabel="Tap to upload Form 21 photo or PDF"
+                      onPick={() => pickDocSource('drugLicense2Doc')}
+                      onDelete={() => handleDeleteDoc('drugLicense2Doc')}
+                      onLayout={(e) => {
+                        step2AnchorYRef.current.dl21 = e.nativeEvent.layout.y;
+                      }}
                     />
-                    {docs.drugLicense2Doc.url ? (
-                      <Text allowFontScaling={false} style={[styles.formSub, { color: '#059669' }]}>
-                        Uploaded
-                      </Text>
-                    ) : (
-                      <TouchableOpacity onPress={() => pickDocSource('drugLicense2Doc')}>
-                        <Text allowFontScaling={false} style={[styles.formSub, { color: '#3B82F6' }]}>
-                          Upload Form 21
-                        </Text>
-                      </TouchableOpacity>
-                    )}
 
-                    {/* Terms & Conditions */}
-                    <View style={styles.termsRow}>
+                    {/* Terms & Privacy Card */}
+                    <View
+                      onLayout={(e) => {
+                        step2AnchorYRef.current.terms = e.nativeEvent.layout.y;
+                      }}
+                    >
                       <TouchableOpacity
+                        activeOpacity={0.85}
                         onPress={() => {
                           triggerSelectionHaptic();
-                          setAcceptedTerms((v) => !v);
+                          setAcceptedTerms((v) => {
+                            const next = !v;
+                            if (next) clearFieldError('terms');
+                            return next;
+                          });
                         }}
-                        style={styles.termsCheckBtn}
+                        style={{
+                          flexDirection: 'row',
+                          alignItems: 'flex-start',
+                          gap: 10,
+                          padding: 12,
+                          borderRadius: 12,
+                          borderWidth: 1,
+                          backgroundColor: fieldErrors.terms
+                            ? isDark
+                              ? 'rgba(239,68,68,0.1)'
+                              : '#FEF2F2'
+                            : isDark
+                              ? colors.surfaceAlt
+                              : '#F8FAFC',
+                          borderColor: fieldErrors.terms ? '#DC2626' : isDark ? colors.border : '#E2E8F0',
+                        }}
                       >
-                        {acceptedTerms ? (
-                          <CheckSquare color="#0F766E" size={20} />
-                        ) : (
-                          <Square color="#64748B" size={20} />
-                        )}
-                      </TouchableOpacity>
-                      <Text style={[styles.termsText, { color: '#64748B' }]}>
-                        I agree to{' '}
+                        <View style={{ paddingTop: 1 }}>
+                          {acceptedTerms ? (
+                            <CheckSquare color="#0F766E" size={20} />
+                          ) : (
+                            <Square color={fieldErrors.terms ? '#DC2626' : '#64748B'} size={20} />
+                          )}
+                        </View>
                         <Text
-                          onPress={() => setTermsModalVisible(true)}
-                          style={{ color: '#0F766E', fontFamily: FONT_BOLD, textDecorationLine: 'underline' }}
+                          style={[
+                            styles.termsText,
+                            { color: isDark ? colors.textMuted : '#475569', flex: 1 },
+                          ]}
                         >
-                          Niyansh Pharma B2B Terms & Conditions and Privacy Policy
+                          I agree to{' '}
+                          <Text
+                            onPress={() => setTermsModalVisible(true)}
+                            style={{ color: '#0F766E', fontFamily: FONT_BOLD, textDecorationLine: 'underline' }}
+                          >
+                            Niyansh Pharma B2B Terms &amp; Conditions and Privacy Policy
+                          </Text>
                         </Text>
-                      </Text>
+                      </TouchableOpacity>
+                      {fieldErrors.terms ? (
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 5, paddingHorizontal: 2 }}>
+                          <AlertTriangle color="#DC2626" size={13} />
+                          <Text allowFontScaling={false} style={{ fontFamily: FONT_SEMIBOLD, fontSize: 11.5, color: '#DC2626', flex: 1 }}>
+                            {fieldErrors.terms}
+                          </Text>
+                        </View>
+                      ) : null}
                     </View>
 
-                    <View style={styles.row2}>
+                    {/* Clean Back + Submit KYC Row */}
+                    <View style={[styles.row2, { marginTop: 4 }]}>
                       <TouchableOpacity
-                        onPress={() => setRegStep(1)}
-                        style={[styles.secondaryBtn, { borderColor: '#CBD5E1' }]}
+                        disabled={loading}
+                        onPress={() => {
+                          triggerLightHaptic();
+                          setRegStep(1);
+                        }}
+                        style={[
+                          styles.secondaryBtn,
+                          {
+                            borderColor: isDark ? colors.border : '#CBD5E1',
+                            backgroundColor: isDark ? colors.card : '#FFFFFF',
+                            paddingHorizontal: 20,
+                            borderRadius: 12,
+                          },
+                        ]}
                       >
-                        <Text allowFontScaling={false} style={[styles.secondaryBtnText, { color: '#64748B' }]}>
+                        <Text
+                          allowFontScaling={false}
+                          style={[styles.secondaryBtnText, { color: isDark ? colors.text : '#07223B' }]}
+                        >
                           Back
                         </Text>
                       </TouchableOpacity>
                       <TouchableOpacity
-                        disabled={loading || !acceptedTerms}
+                        disabled={loading}
                         onPress={handleRegisterSubmit}
+                        activeOpacity={0.85}
                         style={[
                           styles.primaryBtn,
                           {
-                            backgroundColor: acceptedTerms ? '#07223B' : '#CBD5E1',
+                            backgroundColor: '#07223B',
                             flex: 1,
+                            borderRadius: 12,
+                            flexDirection: 'row',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            gap: 8,
+                            opacity: loading ? 0.85 : 1,
                           },
                         ]}
                       >
                         {loading ? (
-                          <ActivityIndicator color="#FFFFFF" />
+                          <>
+                            <ActivityIndicator size="small" color="#FFFFFF" />
+                            <Text allowFontScaling={false} style={styles.primaryBtnText}>
+                              Submitting...
+                            </Text>
+                          </>
                         ) : (
                           <Text allowFontScaling={false} style={styles.primaryBtnText}>
                             Submit KYC
@@ -2777,7 +4070,7 @@ export default function ProfileScreen() {
                         )}
                       </TouchableOpacity>
                     </View>
-                  </>
+                  </View>
                 )}
               </View>
             )}
@@ -2844,33 +4137,6 @@ For the full policy, visit niyanshpharma.com/privacy-policy`)}
                 <Text allowFontScaling={false} style={styles.primaryBtnText}>{t('mobile.common.close', 'Close')}</Text>
               </TouchableOpacity>
             </View>
-          </View>
-        </Modal>
-
-        <Modal
-          visible={approvalPopupVisible}
-          onDismiss={() => setApprovalPopupVisible(false)}
-          contentContainerStyle={styles.previewModalCard}
-        >
-          <View style={{ alignItems: 'center', gap: 10 }}>
-            <View style={[styles.avatarCircle, { backgroundColor: '#FEF3C7' }]}>
-              <Clock color="#F59E0B" size={28} />
-            </View>
-            <Text allowFontScaling={false} style={styles.shopTitle}>KYC Submitted Successfully</Text>
-            <Text allowFontScaling={false} style={styles.contactSub}>
-              Your Drug Licenses (Form 20 &amp; 21) and KYC documents are under verification.
-              Our Admin team will approve your account within 24 hours and send confirmation to your email.
-            </Text>
-            <TouchableOpacity
-              onPress={() => {
-                setApprovalPopupVisible(false);
-                setAuthMode('login');
-                setRegStep(1);
-              }}
-              style={[styles.primaryBtn, { backgroundColor: '#07223B', width: '100%', marginTop: 6 }]}
-            >
-              <Text allowFontScaling={false} style={styles.primaryBtnText}>Back to Login</Text>
-            </TouchableOpacity>
           </View>
         </Modal>
       </Portal>
@@ -2969,10 +4235,6 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   togglePassword: { padding: 6 },
-  errorBanner: { backgroundColor: 'rgba(220,38,38,0.12)', borderRadius: 10, padding: 10 },
-  errorBannerText: { color: '#DC2626', fontFamily: FONT_SEMIBOLD, fontSize: 12 },
-  infoBanner: { borderRadius: 10, padding: 10 },
-  infoBannerText: { fontFamily: FONT_SEMIBOLD, fontSize: 12, color: '#FFFFFF' },
 
   /* ===== DIVIDER ===== */
   dividerRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginVertical: 2 },

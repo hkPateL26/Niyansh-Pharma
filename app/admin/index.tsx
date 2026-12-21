@@ -9,10 +9,10 @@ import {
   ActivityIndicator,
   RefreshControl,
   Linking,
-  Alert,
   KeyboardAvoidingView,
   Platform,
 } from 'react-native';
+import Toast from 'react-native-toast-message';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import * as SecureStore from 'expo-secure-store';
@@ -47,6 +47,8 @@ import { apiClient } from '../../src/api/client';
 import { useTheme } from '../../src/context/ThemeContext';
 import { formatCurrency, formatDate } from '../../src/shared/formatters';
 import { AnimatedButton } from '../../src/components/AnimatedPrimitives';
+import { LedgerSkeleton } from '../../src/components/Skeleton';
+import { FieldError } from '../../src/components/FieldError';
 import { triggerLightHaptic, triggerSelectionHaptic, triggerSuccessHaptic } from '../../src/utils/haptics';
 import { triggerLocalAlert } from '../../src/utils/notifications';
 
@@ -142,7 +144,7 @@ export default function AdminConsoleScreen() {
   const [loginEmail, setLoginEmail] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
   const [loginLoading, setLoginLoading] = useState(false);
-  const [loginError, setLoginError] = useState('');
+  const [loginErrors, setLoginErrors] = useState<{ email?: string; password?: string }>({});
 
   // Console State
   const [activeTab, setActiveTab] = useState<AdminTab>('kyc');
@@ -172,6 +174,15 @@ export default function AdminConsoleScreen() {
   const [biltyNo, setBiltyNo] = useState('');
   const [personName, setPersonName] = useState('');
   const [contact, setContact] = useState('');
+  const [dispatchErrors, setDispatchErrors] = useState<{
+    dispatchDate?: string;
+    courierName?: string;
+    courierTrackingId?: string;
+    transportName?: string;
+    biltyNo?: string;
+    personName?: string;
+    contact?: string;
+  }>({});
 
   const isSuperAdmin = adminUser?.role === 'superadmin';
   const hasPerm = (key: string) => isSuperAdmin || Boolean(adminUser?.permissions?.[key]);
@@ -220,7 +231,12 @@ export default function AdminConsoleScreen() {
       } catch (err: unknown) {
         const e = err as { response?: { status?: number; data?: { message?: string } } };
         if (e?.response?.status === 401 || e?.response?.status === 403) {
-          Alert.alert('Access / Session', e?.response?.data?.message || 'Admin session expired or lacks permission.');
+          Toast.show({
+            type: 'error',
+            text1: 'Access / Session',
+            text2: e?.response?.data?.message || 'Admin session expired or lacks permission.',
+            visibilityTime: 3500,
+          });
         }
       } finally {
         setLoadingData(false);
@@ -236,11 +252,19 @@ export default function AdminConsoleScreen() {
   }, [adminToken, activeTab, fetchTabData]);
 
   const handleAdminLogin = async () => {
-    setLoginError('');
-    if (!loginEmail.trim() || !loginPassword) {
-      setLoginError('Admin email and password are required.');
+    const nextErrors: { email?: string; password?: string } = {};
+    if (!loginEmail.trim()) {
+      nextErrors.email = 'Admin email or username is required.';
+    }
+    if (!loginPassword) {
+      nextErrors.password = 'Admin password is required.';
+    }
+    if (nextErrors.email || nextErrors.password) {
+      setLoginErrors(nextErrors);
+      triggerLightHaptic();
       return;
     }
+    setLoginErrors({});
     setLoginLoading(true);
     try {
       const res = await apiClient.post('/users/login', {
@@ -250,7 +274,12 @@ export default function AdminConsoleScreen() {
       });
       const data = res.data as AdminUser & { token?: string };
       if (!data?.token || (data.role !== 'admin' && data.role !== 'superadmin')) {
-        setLoginError('This account does not have Admin Console privileges.');
+        Toast.show({
+          type: 'error',
+          text1: 'Access denied',
+          text2: 'This account does not have Admin Console privileges.',
+          visibilityTime: 3000,
+        });
         return;
       }
       triggerSuccessHaptic();
@@ -263,7 +292,12 @@ export default function AdminConsoleScreen() {
       setLoginPassword('');
     } catch (err: unknown) {
       const e = err as { response?: { data?: { message?: string } }; message?: string };
-      setLoginError(e?.response?.data?.message || e?.message || 'Admin login failed.');
+      Toast.show({
+        type: 'error',
+        text1: 'Admin login failed',
+        text2: e?.response?.data?.message || e?.message || 'Please check credentials and try again.',
+        visibilityTime: 3000,
+      });
     } finally {
       setLoginLoading(false);
     }
@@ -291,11 +325,21 @@ export default function AdminConsoleScreen() {
       );
       triggerSuccessHaptic();
       triggerLocalAlert('Chemist Approved', `${chem.companyName || chem.name} is now active.`);
-      Alert.alert('Approved', res.data?.message || 'Chemist approved and activation email sent.');
+      Toast.show({
+        type: 'success',
+        text1: 'Approved',
+        text2: res.data?.message || 'Chemist approved and activation email sent.',
+        visibilityTime: 3000,
+      });
       fetchTabData('kyc');
     } catch (err: unknown) {
       const e = err as { response?: { data?: { message?: string } } };
-      Alert.alert('Error', e?.response?.data?.message || 'Failed to approve chemist.');
+      Toast.show({
+        type: 'error',
+        text1: 'Approval failed',
+        text2: e?.response?.data?.message || 'Failed to approve chemist.',
+        visibilityTime: 3000,
+      });
     } finally {
       setActionBusyId('');
     }
@@ -311,10 +355,20 @@ export default function AdminConsoleScreen() {
         { headers: authHeaders() }
       );
       triggerSuccessHaptic();
-      Alert.alert('Sent', res.data?.message || 'Credentials email resent.');
+      Toast.show({
+        type: 'success',
+        text1: 'Credentials sent',
+        text2: res.data?.message || 'Credentials email resent.',
+        visibilityTime: 3000,
+      });
     } catch (err: unknown) {
       const e = err as { response?: { data?: { message?: string } } };
-      Alert.alert('Error', e?.response?.data?.message || 'Failed to resend credentials.');
+      Toast.show({
+        type: 'error',
+        text1: 'Resend failed',
+        text2: e?.response?.data?.message || 'Failed to resend credentials.',
+        visibilityTime: 3000,
+      });
     } finally {
       setActionBusyId('');
     }
@@ -322,7 +376,12 @@ export default function AdminConsoleScreen() {
 
   const handleOpenDoc = async (title: string, url?: string) => {
     if (!url) {
-      Alert.alert('No Document', `${title} was not uploaded.`);
+      Toast.show({
+        type: 'info',
+        text1: 'No Document',
+        text2: `${title} was not uploaded.`,
+        visibilityTime: 2500,
+      });
       return;
     }
     triggerLightHaptic();
@@ -347,7 +406,12 @@ export default function AdminConsoleScreen() {
       fetchTabData('orders');
     } catch (err: unknown) {
       const e = err as { response?: { data?: { message?: string } } };
-      Alert.alert('Error', e?.response?.data?.message || 'Could not confirm order.');
+      Toast.show({
+        type: 'error',
+        text1: 'Confirm failed',
+        text2: e?.response?.data?.message || 'Could not confirm order.',
+        visibilityTime: 3000,
+      });
     } finally {
       setActionBusyId('');
     }
@@ -365,6 +429,7 @@ export default function AdminConsoleScreen() {
     setBiltyNo(dd.biltyNo || '');
     setPersonName(dd.personName || '');
     setContact(dd.contact || '');
+    setDispatchErrors({});
     dispatchSheetRef.current?.present();
   };
 
@@ -380,14 +445,45 @@ export default function AdminConsoleScreen() {
       if (res.data?.trackingId) {
         triggerSuccessHaptic();
         setCourierTrackingId(res.data.trackingId);
+        setDispatchErrors((prev) => ({ ...prev, courierTrackingId: undefined }));
       }
     } catch {
-      Alert.alert('Error', 'Could not generate tracking ID.');
+      Toast.show({
+        type: 'error',
+        text1: 'Tracking error',
+        text2: 'Could not generate tracking ID.',
+        visibilityTime: 2500,
+      });
     }
   };
 
   const handleSaveDispatch = async () => {
     if (!dispatchOrder) return;
+    const nextErrors: typeof dispatchErrors = {};
+    if (!dispatchDate.trim()) {
+      nextErrors.dispatchDate = 'Dispatch date is required (YYYY-MM-DD).';
+    } else if (!/^\d{4}-\d{2}-\d{2}$/.test(dispatchDate.trim())) {
+      nextErrors.dispatchDate = 'Use YYYY-MM-DD format (e.g. 2026-12-20).';
+    }
+    if (dispatchMode === 'courier') {
+      if (!courierName.trim()) nextErrors.courierName = 'Courier name is required.';
+      if (!courierTrackingId.trim()) nextErrors.courierTrackingId = 'Tracking ID is required.';
+    } else if (dispatchMode === 'transport') {
+      if (!transportName.trim()) nextErrors.transportName = 'Transport / travels name is required.';
+      if (!biltyNo.trim()) nextErrors.biltyNo = 'LR / Bilty number is required.';
+    } else if (dispatchMode === 'in_person') {
+      if (!personName.trim()) nextErrors.personName = 'Receiver / delivery person name is required.';
+      const contactDigits = contact.replace(/\D/g, '');
+      if (contactDigits.length < 10) nextErrors.contact = 'Enter a valid 10-digit contact number.';
+    }
+
+    if (Object.keys(nextErrors).length > 0) {
+      setDispatchErrors(nextErrors);
+      triggerLightHaptic();
+      return;
+    }
+
+    setDispatchErrors({});
     setActionBusyId(dispatchOrder._id);
     try {
       await apiClient.put(
@@ -396,10 +492,10 @@ export default function AdminConsoleScreen() {
           orderStatus: 'Dispatched',
           dispatchDetails: {
             mode: dispatchMode,
-            dispatchDate,
-            ...(dispatchMode === 'courier' ? { courierName, courierTrackingId } : {}),
-            ...(dispatchMode === 'transport' ? { transportName, biltyNo } : {}),
-            ...(dispatchMode === 'in_person' ? { personName, contact } : {}),
+            dispatchDate: dispatchDate.trim(),
+            ...(dispatchMode === 'courier' ? { courierName: courierName.trim(), courierTrackingId: courierTrackingId.trim() } : {}),
+            ...(dispatchMode === 'transport' ? { transportName: transportName.trim(), biltyNo: biltyNo.trim() } : {}),
+            ...(dispatchMode === 'in_person' ? { personName: personName.trim(), contact: contact.trim() } : {}),
           },
         },
         { headers: authHeaders() }
@@ -409,7 +505,12 @@ export default function AdminConsoleScreen() {
       fetchTabData('orders');
     } catch (err: unknown) {
       const e = err as { response?: { data?: { message?: string } } };
-      Alert.alert('Dispatch Error', e?.response?.data?.message || 'Failed to mark Dispatched.');
+      Toast.show({
+        type: 'error',
+        text1: 'Dispatch Error',
+        text2: e?.response?.data?.message || 'Failed to mark Dispatched.',
+        visibilityTime: 3000,
+      });
     } finally {
       setActionBusyId('');
     }
@@ -427,11 +528,16 @@ export default function AdminConsoleScreen() {
       if (res.data?.whatsappUrl) {
         await Linking.openURL(res.data.whatsappUrl);
       } else {
-        Alert.alert('WhatsApp Sent', 'WhatsApp update dispatched.');
+        Toast.show({ type: 'success', text1: 'WhatsApp Sent', text2: 'WhatsApp update dispatched.', visibilityTime: 2500 });
       }
     } catch (err: unknown) {
       const e = err as { response?: { data?: { message?: string } } };
-      Alert.alert('WhatsApp Error', e?.response?.data?.message || 'Could not send WhatsApp update.');
+      Toast.show({
+        type: 'error',
+        text1: 'WhatsApp Error',
+        text2: e?.response?.data?.message || 'Could not send WhatsApp update.',
+        visibilityTime: 3000,
+      });
     } finally {
       setActionBusyId('');
     }
@@ -458,7 +564,12 @@ export default function AdminConsoleScreen() {
       fetchTabData('payments');
     } catch (err: unknown) {
       const e = err as { response?: { data?: { message?: string } } };
-      Alert.alert('Verification Error', e?.response?.data?.message || 'Action failed.');
+      Toast.show({
+        type: 'error',
+        text1: 'Verification Error',
+        text2: e?.response?.data?.message || 'Action failed.',
+        visibilityTime: 3000,
+      });
     } finally {
       setActionBusyId('');
     }
@@ -474,11 +585,21 @@ export default function AdminConsoleScreen() {
         { headers: authHeaders() }
       );
       triggerSuccessHaptic();
-      Alert.alert('Billing Hold Updated', nextHold ? 'Account placed on Billing Hold.' : 'Billing Hold released.');
+      Toast.show({
+        type: 'success',
+        text1: 'Billing Hold Updated',
+        text2: nextHold ? 'Account placed on Billing Hold.' : 'Billing Hold released.',
+        visibilityTime: 2500,
+      });
       fetchTabData('payments');
     } catch (err: unknown) {
       const e = err as { response?: { data?: { message?: string } } };
-      Alert.alert('Error', e?.response?.data?.message || 'Could not update billing hold.');
+      Toast.show({
+        type: 'error',
+        text1: 'Update failed',
+        text2: e?.response?.data?.message || 'Could not update billing hold.',
+        visibilityTime: 3000,
+      });
     }
   };
 
@@ -498,7 +619,12 @@ export default function AdminConsoleScreen() {
         fetchTabData('kyc');
       } catch (err: unknown) {
         const e = err as { response?: { data?: { message?: string } } };
-        Alert.alert('Error', e?.response?.data?.message || 'Reject failed.');
+        Toast.show({
+          type: 'error',
+          text1: 'Reject failed',
+          text2: e?.response?.data?.message || 'Could not complete rejection.',
+          visibilityTime: 3000,
+        });
       } finally {
         setActionBusyId('');
       }
@@ -518,8 +644,13 @@ export default function AdminConsoleScreen() {
 
   if (booting) {
     return (
-      <View style={[styles.centerScreen, { backgroundColor: colors.background }]}>
-        <ActivityIndicator size="large" color={colors.teal} />
+      <View style={[styles.screen, { backgroundColor: colors.background }]}>
+        <View style={[styles.topBar, { backgroundColor: colors.primaryNavy, paddingTop: insets.top + 10 }]}>
+          <Text allowFontScaling={false} style={styles.topTitle}>
+            Admin Console
+          </Text>
+        </View>
+        <LedgerSkeleton variant="orders" rowCount={5} />
       </View>
     );
   }
@@ -555,35 +686,57 @@ export default function AdminConsoleScreen() {
               </Text>
             </View>
 
-            {loginError ? (
-              <View style={[styles.errorBanner, { backgroundColor: colors.dangerBg }]}>
-                <Text style={{ color: colors.danger, fontFamily: FONT_SEMIBOLD, fontSize: 12 }}>{loginError}</Text>
+            <View>
+              <View
+                style={[
+                  styles.inputWrap,
+                  {
+                    backgroundColor: colors.surfaceAlt,
+                    borderColor: loginErrors.email ? '#DC2626' : colors.border,
+                  },
+                ]}
+              >
+                <Mail color={colors.textMuted} size={17} />
+                <TextInput
+                  value={loginEmail}
+                  onChangeText={(v) => {
+                    setLoginEmail(v);
+                    if (loginErrors.email) setLoginErrors((prev) => ({ ...prev, email: undefined }));
+                  }}
+                  placeholder="Admin Email or Username"
+                  placeholderTextColor={colors.textMuted}
+                  autoCapitalize="none"
+                  keyboardType="email-address"
+                  style={[styles.input, { color: colors.text }]}
+                />
               </View>
-            ) : null}
-
-            <View style={[styles.inputWrap, { backgroundColor: colors.surfaceAlt, borderColor: colors.border }]}>
-              <Mail color={colors.textMuted} size={17} />
-              <TextInput
-                value={loginEmail}
-                onChangeText={setLoginEmail}
-                placeholder="Admin Email or Username"
-                placeholderTextColor={colors.textMuted}
-                autoCapitalize="none"
-                keyboardType="email-address"
-                style={[styles.input, { color: colors.text }]}
-              />
+              <FieldError text={loginErrors.email} />
             </View>
 
-            <View style={[styles.inputWrap, { backgroundColor: colors.surfaceAlt, borderColor: colors.border }]}>
-              <Lock color={colors.textMuted} size={17} />
-              <TextInput
-                value={loginPassword}
-                onChangeText={setLoginPassword}
-                placeholder="Admin Password"
-                placeholderTextColor={colors.textMuted}
-                secureTextEntry
-                style={[styles.input, { color: colors.text }]}
-              />
+            <View>
+              <View
+                style={[
+                  styles.inputWrap,
+                  {
+                    backgroundColor: colors.surfaceAlt,
+                    borderColor: loginErrors.password ? '#DC2626' : colors.border,
+                  },
+                ]}
+              >
+                <Lock color={colors.textMuted} size={17} />
+                <TextInput
+                  value={loginPassword}
+                  onChangeText={(v) => {
+                    setLoginPassword(v);
+                    if (loginErrors.password) setLoginErrors((prev) => ({ ...prev, password: undefined }));
+                  }}
+                  placeholder="Admin Password"
+                  placeholderTextColor={colors.textMuted}
+                  secureTextEntry
+                  style={[styles.input, { color: colors.text }]}
+                />
+              </View>
+              <FieldError text={loginErrors.password} />
             </View>
 
             <AnimatedButton
@@ -978,7 +1131,10 @@ export default function AdminConsoleScreen() {
               return (
                 <TouchableOpacity
                   key={m}
-                  onPress={() => setDispatchMode(m)}
+                  onPress={() => {
+                    setDispatchMode(m);
+                    setDispatchErrors({});
+                  }}
                   style={[styles.modeChip, { backgroundColor: active ? colors.badgeTealBg : colors.surfaceAlt, borderColor: active ? colors.teal : colors.border }]}
                 >
                   <Text allowFontScaling={false} style={[styles.modeChipText, { color: active ? colors.teal : colors.text }]}>
@@ -989,74 +1145,166 @@ export default function AdminConsoleScreen() {
             })}
           </View>
 
-          <TextInput
-            value={dispatchDate}
-            onChangeText={setDispatchDate}
-            placeholder="Dispatch Date (YYYY-MM-DD)"
-            placeholderTextColor={colors.textMuted}
-            style={[styles.sheetInput, { backgroundColor: colors.surfaceAlt, borderColor: colors.border, color: colors.text }]}
-          />
+          <View>
+            <TextInput
+              value={dispatchDate}
+              onChangeText={(v) => {
+                setDispatchDate(v);
+                if (dispatchErrors.dispatchDate) setDispatchErrors((prev) => ({ ...prev, dispatchDate: undefined }));
+              }}
+              placeholder="Dispatch Date (YYYY-MM-DD)"
+              placeholderTextColor={colors.textMuted}
+              style={[
+                styles.sheetInput,
+                {
+                  backgroundColor: colors.surfaceAlt,
+                  borderColor: dispatchErrors.dispatchDate ? '#DC2626' : colors.border,
+                  color: colors.text,
+                },
+              ]}
+            />
+            <FieldError text={dispatchErrors.dispatchDate} />
+          </View>
 
           {dispatchMode === 'courier' ? (
             <>
-              <TextInput
-                value={courierName}
-                onChangeText={setCourierName}
-                placeholder="Courier Name (e.g. Shree Maruti / BlueDart) *"
-                placeholderTextColor={colors.textMuted}
-                style={[styles.sheetInput, { backgroundColor: colors.surfaceAlt, borderColor: colors.border, color: colors.text }]}
-              />
-              <View style={styles.rowGap}>
+              <View>
                 <TextInput
-                  value={courierTrackingId}
-                  onChangeText={setCourierTrackingId}
-                  placeholder="Tracking ID *"
+                  value={courierName}
+                  onChangeText={(v) => {
+                    setCourierName(v);
+                    if (dispatchErrors.courierName) setDispatchErrors((prev) => ({ ...prev, courierName: undefined }));
+                  }}
+                  placeholder="Courier Name (e.g. Shree Maruti / BlueDart) *"
                   placeholderTextColor={colors.textMuted}
-                  style={[styles.sheetInput, { flex: 1, backgroundColor: colors.surfaceAlt, borderColor: colors.border, color: colors.text }]}
+                  style={[
+                    styles.sheetInput,
+                    {
+                      backgroundColor: colors.surfaceAlt,
+                      borderColor: dispatchErrors.courierName ? '#DC2626' : colors.border,
+                      color: colors.text,
+                    },
+                  ]}
                 />
-                <TouchableOpacity onPress={handleGenerateTracking} style={[styles.genBtn, { backgroundColor: colors.primaryNavy }]}>
-                  <Text allowFontScaling={false} style={styles.genBtnText}>Generate</Text>
-                </TouchableOpacity>
+                <FieldError text={dispatchErrors.courierName} />
+              </View>
+              <View>
+                <View style={styles.rowGap}>
+                  <TextInput
+                    value={courierTrackingId}
+                    onChangeText={(v) => {
+                      setCourierTrackingId(v);
+                      if (dispatchErrors.courierTrackingId) setDispatchErrors((prev) => ({ ...prev, courierTrackingId: undefined }));
+                    }}
+                    placeholder="Tracking ID *"
+                    placeholderTextColor={colors.textMuted}
+                    style={[
+                      styles.sheetInput,
+                      {
+                        flex: 1,
+                        backgroundColor: colors.surfaceAlt,
+                        borderColor: dispatchErrors.courierTrackingId ? '#DC2626' : colors.border,
+                        color: colors.text,
+                      },
+                    ]}
+                  />
+                  <TouchableOpacity onPress={handleGenerateTracking} style={[styles.genBtn, { backgroundColor: colors.primaryNavy }]}>
+                    <Text allowFontScaling={false} style={styles.genBtnText}>Generate</Text>
+                  </TouchableOpacity>
+                </View>
+                <FieldError text={dispatchErrors.courierTrackingId} />
               </View>
             </>
           ) : null}
 
           {dispatchMode === 'transport' ? (
             <>
-              <TextInput
-                value={transportName}
-                onChangeText={setTransportName}
-                placeholder="Transport / Travels Name *"
-                placeholderTextColor={colors.textMuted}
-                style={[styles.sheetInput, { backgroundColor: colors.surfaceAlt, borderColor: colors.border, color: colors.text }]}
-              />
-              <TextInput
-                value={biltyNo}
-                onChangeText={setBiltyNo}
-                placeholder="LR / Bilty Number *"
-                placeholderTextColor={colors.textMuted}
-                style={[styles.sheetInput, { backgroundColor: colors.surfaceAlt, borderColor: colors.border, color: colors.text }]}
-              />
+              <View>
+                <TextInput
+                  value={transportName}
+                  onChangeText={(v) => {
+                    setTransportName(v);
+                    if (dispatchErrors.transportName) setDispatchErrors((prev) => ({ ...prev, transportName: undefined }));
+                  }}
+                  placeholder="Transport / Travels Name *"
+                  placeholderTextColor={colors.textMuted}
+                  style={[
+                    styles.sheetInput,
+                    {
+                      backgroundColor: colors.surfaceAlt,
+                      borderColor: dispatchErrors.transportName ? '#DC2626' : colors.border,
+                      color: colors.text,
+                    },
+                  ]}
+                />
+                <FieldError text={dispatchErrors.transportName} />
+              </View>
+              <View>
+                <TextInput
+                  value={biltyNo}
+                  onChangeText={(v) => {
+                    setBiltyNo(v);
+                    if (dispatchErrors.biltyNo) setDispatchErrors((prev) => ({ ...prev, biltyNo: undefined }));
+                  }}
+                  placeholder="LR / Bilty Number *"
+                  placeholderTextColor={colors.textMuted}
+                  style={[
+                    styles.sheetInput,
+                    {
+                      backgroundColor: colors.surfaceAlt,
+                      borderColor: dispatchErrors.biltyNo ? '#DC2626' : colors.border,
+                      color: colors.text,
+                    },
+                  ]}
+                />
+                <FieldError text={dispatchErrors.biltyNo} />
+              </View>
             </>
           ) : null}
 
           {dispatchMode === 'in_person' ? (
             <>
-              <TextInput
-                value={personName}
-                onChangeText={setPersonName}
-                placeholder="Receiver / Delivery Person Name *"
-                placeholderTextColor={colors.textMuted}
-                style={[styles.sheetInput, { backgroundColor: colors.surfaceAlt, borderColor: colors.border, color: colors.text }]}
-              />
-              <TextInput
-                value={contact}
-                onChangeText={setContact}
-                placeholder="Contact Number *"
-                keyboardType="phone-pad"
-                placeholderTextColor={colors.textMuted}
-                style={[styles.sheetInput, { backgroundColor: colors.surfaceAlt, borderColor: colors.border, color: colors.text }]}
-              />
+              <View>
+                <TextInput
+                  value={personName}
+                  onChangeText={(v) => {
+                    setPersonName(v);
+                    if (dispatchErrors.personName) setDispatchErrors((prev) => ({ ...prev, personName: undefined }));
+                  }}
+                  placeholder="Receiver / Delivery Person Name *"
+                  placeholderTextColor={colors.textMuted}
+                  style={[
+                    styles.sheetInput,
+                    {
+                      backgroundColor: colors.surfaceAlt,
+                      borderColor: dispatchErrors.personName ? '#DC2626' : colors.border,
+                      color: colors.text,
+                    },
+                  ]}
+                />
+                <FieldError text={dispatchErrors.personName} />
+              </View>
+              <View>
+                <TextInput
+                  value={contact}
+                  onChangeText={(v) => {
+                    setContact(v);
+                    if (dispatchErrors.contact) setDispatchErrors((prev) => ({ ...prev, contact: undefined }));
+                  }}
+                  placeholder="Contact Number *"
+                  keyboardType="phone-pad"
+                  placeholderTextColor={colors.textMuted}
+                  style={[
+                    styles.sheetInput,
+                    {
+                      backgroundColor: colors.surfaceAlt,
+                      borderColor: dispatchErrors.contact ? '#DC2626' : colors.border,
+                      color: colors.text,
+                    },
+                  ]}
+                />
+                <FieldError text={dispatchErrors.contact} />
+              </View>
             </>
           ) : null}
 
@@ -1133,7 +1381,6 @@ const styles = StyleSheet.create({
   loginTitle: { fontFamily: FONT_BOLD, fontSize: 18 },
   loginSub: { fontFamily: FONT_REGULAR, fontSize: 12, textAlign: 'center' },
   card: { borderRadius: 14, borderWidth: 1, padding: 14, gap: 10 },
-  errorBanner: { padding: 10, borderRadius: 10 },
   inputWrap: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, paddingVertical: 10, borderRadius: 12, borderWidth: 1 },
   input: { flex: 1, fontFamily: FONT_REGULAR, fontSize: 13 },
   primaryBtn: { paddingVertical: 13, paddingHorizontal: 16, borderRadius: 12, alignItems: 'center' },

@@ -81,22 +81,37 @@ export function getEffectiveMrp(product?: ProductLike | null): number {
   if (!product || typeof product !== 'object') return 0;
   const mrp = Number(product.mrp);
   if (Number.isFinite(mrp) && mrp > 0) return roundCurrency(mrp);
-  const ptr = Number(product.price ?? product.ptr);
-  if (Number.isFinite(ptr) && ptr > 0) return roundCurrency(ptr);
+  const rawPrice = Number(product.price);
+  if (Number.isFinite(rawPrice) && rawPrice > 0) return roundCurrency(rawPrice);
+  const rawPtr = Number(product.ptr);
+  if (Number.isFinite(rawPtr) && rawPtr > 0) return roundCurrency(rawPtr);
   return 0;
 }
 
 /**
- * Resolve effective Wholesale PTR price.
- * When DB PTR is 0/missing and MRP > 0, derives wholesale PTR at standard 30% trade margin (70% of MRP).
+ * Resolve effective Wholesale PTR price strictly from authoritative price/ptr fields.
+ * Returns 0 when DB PTR is missing/0 (matches backend c4d8c6bc; never invents mrp * 0.7).
  */
 export function getEffectivePtr(product?: ProductLike | null): number {
   if (!product || typeof product !== 'object') return 0;
-  const rawPtr = Number(product.price ?? product.ptr);
+  const rawPrice = Number(product.price);
+  if (Number.isFinite(rawPrice) && rawPrice > 0) return roundCurrency(rawPrice);
+  const rawPtr = Number(product.ptr);
   if (Number.isFinite(rawPtr) && rawPtr > 0) return roundCurrency(rawPtr);
-  const mrp = Number(product.mrp);
-  if (Number.isFinite(mrp) && mrp > 0) return roundCurrency(mrp * 0.7);
   return 0;
+}
+
+/**
+ * Helper to read authoritative finite box stock count, or null if backend omitted it.
+ */
+export function getStockBoxCount(product?: ProductLike | null): number | null {
+  if (!product || typeof product !== 'object') return null;
+  const raw: unknown = product.stockQuantity;
+  if (raw === undefined || raw === null || (typeof raw === 'string' && raw.trim() === '')) {
+    return null;
+  }
+  const n = Number(raw);
+  return Number.isFinite(n) ? Math.max(0, Math.floor(n)) : null;
 }
 
 /**

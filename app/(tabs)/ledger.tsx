@@ -9,8 +9,8 @@ import {
   ActivityIndicator,
   RefreshControl,
   Switch,
-  Alert,
 } from 'react-native';
+import Toast from 'react-native-toast-message';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect, useRouter } from 'expo-router';
@@ -50,7 +50,10 @@ import { useAuth } from '../../src/context/AuthContext';
 import { useCartStore } from '../../src/store/useCartStore';
 import { formatCurrency, formatDate, formatDateTime } from '../../src/shared/formatters';
 import { AnimatedButton, AnimatedPressCard } from '../../src/components/AnimatedPrimitives';
+import { LedgerSkeleton } from '../../src/components/Skeleton';
 import { CreditLimitBar } from '../../src/components/CreditLimitBar';
+import { FieldError } from '../../src/components/FieldError';
+import { reorderItems } from '../../src/utils/reorder';
 import { computeCreditStatus } from '../../src/utils/creditStatus';
 import {
   CheckoutPaymentReceipt,
@@ -82,6 +85,7 @@ interface OrderItemSummary {
   scheme?: string;
   boxes?: number;
   unitsPerBox?: number;
+  totalUnits?: number;
   unitPrice?: number;
   gstRate?: number;
   itemTotal?: number;
@@ -164,7 +168,8 @@ function getOrderGrandTotal(order: OrderSummary): number {
   const freight = Number(order.deliveryCharge || 0);
   if (sub + gst + freight > 0) return Math.round((sub + gst + freight) * 100) / 100;
   const itemsTotal = (order.items || []).reduce((acc, it) => {
-    const base = Number(it.itemTotal ?? Number(it.unitPrice || 0) * Number(it.boxes || 1));
+    const unitsCount = Number(it.totalUnits || (Number(it.boxes) || 1) * (Number(it.unitsPerBox) || 1));
+    const base = Number(it.itemTotal ?? Number(it.unitPrice || 0) * unitsCount);
     const rate = Number(it.gstRate ?? 12);
     return acc + base + (base * rate) / 100;
   }, 0);
@@ -182,7 +187,6 @@ export default function LedgerScreen() {
 
   const [segment, setSegment] = useState<SegmentTab>('orders');
   const [orderFilter, setOrderFilter] = useState<string>('All');
-  const [toastMsg, setToastMsg] = useState('');
 
   // UPI / NEFT Settlement Gateway Modal (Fintech Wallet)
   const [walletGatewayOpen, setWalletGatewayOpen] = useState(false);
@@ -204,12 +208,18 @@ export default function LedgerScreen() {
   const [proofName, setProofName] = useState('');
   const [uploadingProof, setUploadingProof] = useState(false);
   const [submittingPay, setSubmittingPay] = useState(false);
-  const [payError, setPayError] = useState('');
+  const [payFieldErrors, setPayFieldErrors] = useState<{
+    amount?: string;
+    txRef?: string;
+    proof?: string;
+  }>({});
 
   const mobileDigits = useMemo(
     () => (user?.phone || '').replace(/\D/g, '').slice(-10),
     [user?.phone]
   );
+
+  const [isScreenFocused, setIsScreenFocused] = useState(true);
 
   const {
     data: orders = [],
@@ -223,6 +233,7 @@ export default function LedgerScreen() {
       return (res.data?.orders || res.data?.data || (Array.isArray(res.data) ? res.data : [])) as OrderSummary[];
     },
     enabled: isAuthenticated,
+    refetchInterval: isScreenFocused && isAuthenticated ? 15000 : false,
   });
 
   const {
@@ -243,6 +254,7 @@ export default function LedgerScreen() {
       return res.data?.ledger as LedgerRecord;
     },
     enabled: isAuthenticated && mobileDigits.length === 10,
+    refetchInterval: isScreenFocused && isAuthenticated && mobileDigits.length === 10 ? 15000 : false,
   });
 
   const filteredOrders = useMemo(() => {
@@ -261,9 +273,12 @@ export default function LedgerScreen() {
     });
   }, [ledger]);
 
-  const showToast = (msg: string) => {
-    setToastMsg(msg);
-    setTimeout(() => setToastMsg(''), 2500);
+  const showToast = (msg: string, type: 'success' | 'error' | 'info' = 'success') => {
+    Toast.show({
+      type,
+      text1: msg,
+      visibilityTime: 2600,
+    });
   };
 
   const getStatusStyle = (status?: string) => {
@@ -301,28 +316,7 @@ export default function LedgerScreen() {
   };
 
   const handleQuickReorder = (ord: OrderSummary) => {
-    if (!ord.items?.length) return;
-    triggerSuccessHaptic();
-    ord.items.forEach((it) => {
-      addToCart(
-        {
-          _id: it.product || `reorder-${it.productName}`,
-          name: it.productName,
-          company: it.company || 'Niyansh Pharma',
-          form: it.form || 'Tablet',
-          packing: it.packing || 'Standard Pack',
-          hsnCode: it.hsnCode || '3004',
-          scheme: it.scheme || '',
-          price: it.unitPrice || 0,
-          gstRate: it.gstRate ?? 12,
-          unitsPerBox: it.unitsPerBox || 10,
-          inStock: true,
-        },
-        Math.max(1, Number(it.boxes) || 1),
-        true
-      );
-    });
-    showToast(`Added ${ord.items.length} item(s) to Wholesale Cart`);
+    reorderItems(ord, addToCart);
   };
 
   const handleOpenInvoice = (ord: OrderSummary) => {
@@ -366,7 +360,12 @@ export default function LedgerScreen() {
       refetchLedger();
     } catch (err: unknown) {
       const e = err as { response?: { data?: { message?: string } }; message?: string };
-      Alert.alert('Payment Submit Failed', e?.response?.data?.message || e?.message || 'Could not submit payment.');
+      Toast.show({
+        type: 'error',
+        text1: 'Payment Submit Failed',
+        text2: e?.response?.data?.message || e?.message || 'Could not submit payment.',
+        visibilityTime: 3000,
+      });
     }
   };
 
@@ -381,7 +380,12 @@ export default function LedgerScreen() {
     triggerLightHaptic();
     const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!perm.granted) {
-      Alert.alert('Permission Required', 'Gallery permission is needed to attach payment proof.');
+      Toast.show({
+        type: 'error',
+        text1: 'Permission Required',
+        text2: 'Gallery permission is needed to attach payment proof.',
+        visibilityTime: 3000,
+      });
       return;
     }
     const picked = await ImagePicker.launchImageLibraryAsync({
@@ -391,7 +395,7 @@ export default function LedgerScreen() {
     if (picked.canceled || !picked.assets[0]) return;
 
     setUploadingProof(true);
-    setPayError('');
+    setPayFieldErrors((prev) => ({ ...prev, proof: undefined }));
     try {
       const manipulated = await ImageManipulator.manipulateAsync(
         picked.assets[0].uri,
@@ -412,38 +416,51 @@ export default function LedgerScreen() {
         triggerSuccessHaptic();
         setProofUrl(res.data.url);
         setProofName(picked.assets[0].fileName || 'payment-proof.jpg');
+        setPayFieldErrors((prev) => ({ ...prev, proof: undefined }));
       } else {
-        setPayError('Could not upload payment proof.');
+        const msg = 'Could not upload payment proof.';
+        setPayFieldErrors((prev) => ({ ...prev, proof: msg }));
+        showToast(msg, 'error');
       }
     } catch {
-      setPayError('Upload failed. Please ensure image is under 500 KB.');
+      const msg = 'Upload failed. Please ensure image is under 500 KB.';
+      setPayFieldErrors((prev) => ({ ...prev, proof: msg }));
+      showToast(msg, 'error');
     } finally {
       setUploadingProof(false);
     }
   };
 
   const handleSubmitPayment = async () => {
-    setPayError('');
+    const nextErrors: { amount?: string; txRef?: string; proof?: string } = {};
     const amt = Number(payAmount);
     const ref = txRef.trim();
     if (!amt || amt <= 0) {
-      setPayError('Enter a valid payment amount greater than ₹0.');
-      return;
+      nextErrors.amount = 'Enter a valid payment amount greater than ₹0.';
     }
     const minRefLen = payMethod === 'Cheque' ? 5 : 6;
     if (ref.length < minRefLen) {
-      setPayError(
+      nextErrors.txRef =
         payMethod === 'Cheque'
           ? 'Enter a valid Cheque Number (min 5 digits).'
-          : 'Enter a valid UTR / Transaction Reference (min 6 chars).'
-      );
+          : 'Enter a valid UTR / Transaction Reference (min 6 chars).';
+    }
+    if (nextErrors.amount || nextErrors.txRef) {
+      setPayFieldErrors((prev) => ({ ...prev, ...nextErrors }));
+      triggerLightHaptic();
       return;
     }
     if (mobileDigits.length !== 10) {
-      setPayError('Valid 10-digit chemist mobile number required.');
+      Toast.show({
+        type: 'error',
+        text1: 'Mobile number missing',
+        text2: 'Valid 10-digit chemist mobile number is required in your Profile.',
+        visibilityTime: 3000,
+      });
       return;
     }
 
+    setPayFieldErrors({});
     setSubmittingPay(true);
     try {
       await apiClient.post('/ledger/payment', {
@@ -474,11 +491,30 @@ export default function LedgerScreen() {
       showToast('Payment proof submitted for verification!');
     } catch (err: unknown) {
       const e = err as { response?: { data?: { message?: string } }; message?: string };
-      setPayError(e?.response?.data?.message || e?.message || 'Unable to submit payment.');
+      Toast.show({
+        type: 'error',
+        text1: 'Payment submit failed',
+        text2: e?.response?.data?.message || e?.message || 'Unable to submit payment.',
+        visibilityTime: 3000,
+      });
     } finally {
       setSubmittingPay(false);
     }
   };
+
+  useFocusEffect(
+    useCallback(() => {
+      setIsScreenFocused(true);
+      if (isAuthenticated) {
+        void refreshUserProfile();
+        void refetchLedger();
+        void refetchOrders();
+      }
+      return () => {
+        setIsScreenFocused(false);
+      };
+    }, [isAuthenticated, refreshUserProfile, refetchLedger, refetchOrders])
+  );
 
   if (!isAuthenticated) {
     return (
@@ -521,15 +557,6 @@ export default function LedgerScreen() {
   const outstanding = ledgerCredit.outstanding;
   const creditLimit = ledgerCredit.creditLimit;
   const availableCredit = ledgerCredit.availableCredit;
-
-  useFocusEffect(
-    useCallback(() => {
-      if (isAuthenticated) {
-        void refreshUserProfile();
-        void refetchLedger();
-      }
-    }, [isAuthenticated, refreshUserProfile, refetchLedger])
-  );
 
   // Orders segment stats
   const totalOrders = orders.length;
@@ -588,15 +615,6 @@ export default function LedgerScreen() {
           })}
         </View>
       </View>
-
-      {toastMsg ? (
-        <View style={[styles.toastBanner, { backgroundColor: colors.teal }]}>
-          <CheckCircle2 color="#FFFFFF" size={15} />
-          <Text allowFontScaling={false} style={styles.toastBannerText}>
-            {toastMsg}
-          </Text>
-        </View>
-      ) : null}
 
       {/* SEGMENT 1: ENTERPRISE ORDERS */}
       {segment === 'orders' ? (
@@ -668,10 +686,8 @@ export default function LedgerScreen() {
             })}
           </ScrollView>
 
-          {ordersLoading ? (
-            <View style={styles.centerBox}>
-              <ActivityIndicator size="large" color={colors.teal} />
-            </View>
+          {ordersLoading && orders.length === 0 ? (
+            <LedgerSkeleton variant="orders" rowCount={5} />
           ) : filteredOrders.length === 0 ? (
             <View style={styles.centerBox}>
               <Package color={colors.textMuted} size={36} />
@@ -824,10 +840,8 @@ export default function LedgerScreen() {
 
       {/* SEGMENT 2: FINTECH WALLET LEDGER */}
       {segment === 'ledger' ? (
-        ledgerLoading ? (
-          <View style={styles.centerBox}>
-            <ActivityIndicator size="large" color={colors.teal} />
-          </View>
+        ledgerLoading && !ledger ? (
+          <LedgerSkeleton variant="ledger" rowCount={4} />
         ) : (
           <ScrollView
             contentContainerStyle={styles.listBody}
@@ -1084,17 +1098,26 @@ export default function LedgerScreen() {
             Submit Payment Proof
           </Text>
 
-          <Text allowFontScaling={false} style={[styles.fieldLabel, { color: colors.textMuted }]}>
-            Amount (₹) *
-          </Text>
-          <TextInput
-            value={payAmount}
-            onChangeText={setPayAmount}
-            placeholder="e.g. 12500"
-            keyboardType="numeric"
-            placeholderTextColor={colors.textMuted}
-            style={[styles.input, { borderColor: colors.border, color: colors.text }]}
-          />
+          <View>
+            <Text allowFontScaling={false} style={[styles.fieldLabel, { color: colors.textMuted }]}>
+              Amount (₹) *
+            </Text>
+            <TextInput
+              value={payAmount}
+              onChangeText={(v) => {
+                setPayAmount(v);
+                if (payFieldErrors.amount) setPayFieldErrors((prev) => ({ ...prev, amount: undefined }));
+              }}
+              placeholder="e.g. 12500"
+              keyboardType="numeric"
+              placeholderTextColor={colors.textMuted}
+              style={[
+                styles.input,
+                { borderColor: payFieldErrors.amount ? '#DC2626' : colors.border, color: colors.text },
+              ]}
+            />
+            <FieldError text={payFieldErrors.amount} />
+          </View>
 
           <Text allowFontScaling={false} style={[styles.fieldLabel, { color: colors.textMuted }]}>
             Payment Method *
@@ -1108,6 +1131,7 @@ export default function LedgerScreen() {
                   onPress={() => {
                     triggerSelectionHaptic();
                     setPayMethod(m);
+                    if (payFieldErrors.txRef) setPayFieldErrors((prev) => ({ ...prev, txRef: undefined }));
                   }}
                   style={[
                     styles.methodChip,
@@ -1124,17 +1148,26 @@ export default function LedgerScreen() {
             })}
           </ScrollView>
 
-          <Text allowFontScaling={false} style={[styles.fieldLabel, { color: colors.textMuted }]}>
-            {payMethod === 'Cheque' ? 'Cheque Number (min 5 digits) *' : 'UTR / Transaction Ref (min 6 chars) *'}
-          </Text>
-          <TextInput
-            value={txRef}
-            onChangeText={setTxRef}
-            placeholder={payMethod === 'Cheque' ? 'e.g. 482910' : 'e.g. 432198765432'}
-            autoCapitalize="characters"
-            placeholderTextColor={colors.textMuted}
-            style={[styles.input, { borderColor: colors.border, color: colors.text }]}
-          />
+          <View>
+            <Text allowFontScaling={false} style={[styles.fieldLabel, { color: colors.textMuted }]}>
+              {payMethod === 'Cheque' ? 'Cheque Number (min 5 digits) *' : 'UTR / Transaction Ref (min 6 chars) *'}
+            </Text>
+            <TextInput
+              value={txRef}
+              onChangeText={(v) => {
+                setTxRef(v);
+                if (payFieldErrors.txRef) setPayFieldErrors((prev) => ({ ...prev, txRef: undefined }));
+              }}
+              placeholder={payMethod === 'Cheque' ? 'e.g. 482910' : 'e.g. 432198765432'}
+              autoCapitalize="characters"
+              placeholderTextColor={colors.textMuted}
+              style={[
+                styles.input,
+                { borderColor: payFieldErrors.txRef ? '#DC2626' : colors.border, color: colors.text },
+              ]}
+            />
+            <FieldError text={payFieldErrors.txRef} />
+          </View>
 
           <View style={{ flexDirection: 'row', gap: 10 }}>
             <TextInput
@@ -1181,33 +1214,38 @@ export default function LedgerScreen() {
             </>
           ) : null}
 
-          <TouchableOpacity
-            onPress={handleUploadProof}
-            disabled={uploadingProof}
-            style={[styles.uploadBox, { borderColor: colors.teal, backgroundColor: colors.badgeTealBg }]}
-          >
-            {uploadingProof ? (
-              <ActivityIndicator color={colors.teal} />
-            ) : proofUrl ? (
-              <>
-                <CheckCircle2 color={colors.success} size={18} />
-                <Text allowFontScaling={false} style={{ color: colors.success, fontFamily: FONT_BOLD, fontSize: 12.5 }}>
-                  Uploaded: {proofName}
-                </Text>
-              </>
-            ) : (
-              <>
-                <Upload color={colors.teal} size={18} />
-                <Text allowFontScaling={false} style={{ color: colors.teal, fontFamily: FONT_BOLD, fontSize: 12.5 }}>
-                  Attach Proof Screenshot (Auto-Compressed &lt;= 500 KB)
-                </Text>
-              </>
-            )}
-          </TouchableOpacity>
-
-          {payError ? (
-            <Text style={{ color: colors.danger, fontFamily: FONT_SEMIBOLD, fontSize: 12 }}>{payError}</Text>
-          ) : null}
+          <View>
+            <TouchableOpacity
+              onPress={handleUploadProof}
+              disabled={uploadingProof}
+              style={[
+                styles.uploadBox,
+                {
+                  borderColor: payFieldErrors.proof ? '#DC2626' : colors.teal,
+                  backgroundColor: colors.badgeTealBg,
+                },
+              ]}
+            >
+              {uploadingProof ? (
+                <ActivityIndicator color={colors.teal} />
+              ) : proofUrl ? (
+                <>
+                  <CheckCircle2 color={colors.success} size={18} />
+                  <Text allowFontScaling={false} style={{ color: colors.success, fontFamily: FONT_BOLD, fontSize: 12.5 }}>
+                    Uploaded: {proofName}
+                  </Text>
+                </>
+              ) : (
+                <>
+                  <Upload color={colors.teal} size={18} />
+                  <Text allowFontScaling={false} style={{ color: colors.teal, fontFamily: FONT_BOLD, fontSize: 12.5 }}>
+                    Attach Proof Screenshot (Auto-Compressed &lt;= 500 KB)
+                  </Text>
+                </>
+              )}
+            </TouchableOpacity>
+            <FieldError text={payFieldErrors.proof} />
+          </View>
 
           <AnimatedButton
             onPress={handleSubmitPayment}
@@ -1251,14 +1289,6 @@ const styles = StyleSheet.create({
   },
   segmentBtn: { flex: 1, paddingVertical: 8, borderRadius: 8, alignItems: 'center' },
   segmentText: { fontFamily: FONT_BOLD, fontSize: 12.5, includeFontPadding: false },
-  toastBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingHorizontal: 14,
-    paddingVertical: 9,
-  },
-  toastBannerText: { color: '#FFFFFF', fontFamily: FONT_BOLD, fontSize: 12 },
   lockedWrap: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 26, gap: 12 },
   lockedIcon: { width: 64, height: 64, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
   lockedTitle: { fontFamily: FONT_BOLD, fontSize: 18, textAlign: 'center' },

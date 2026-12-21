@@ -13,7 +13,7 @@ import {
   Image,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { LinearGradient } from 'expo-linear-gradient';
 import LottieView from 'lottie-react-native';
@@ -51,6 +51,7 @@ import {
   Package,
   Sparkles,
   LayoutGrid,
+  RotateCcw,
 } from 'lucide-react-native';
 import { apiClient } from '../../src/api/client';
 import { useAuth } from '../../src/context/AuthContext';
@@ -58,11 +59,14 @@ import { useTheme } from '../../src/context/ThemeContext';
 import { SUPPORTED_LANGUAGES, useLanguage } from '../../src/context/LanguageContext';
 import { useCartStore } from '../../src/store/useCartStore';
 import { ProductLike } from '../../src/shared/pricing';
-import { AnimatedButton, AnimatedPressCard, ShimmerSkeleton } from '../../src/components/AnimatedPrimitives';
+import { AnimatedButton, AnimatedPressCard } from '../../src/components/AnimatedPrimitives';
+import { HomeSkeleton, ProductCardSkeleton } from '../../src/components/Skeleton';
 import { ProProductCard } from '../../src/components/ProProductCard';
 import { HeroLaunchCarousel, HeroSlideBanner } from '../../src/components/HeroLaunchCarousel';
 import { FloatingCartBar } from '../../src/components/FloatingCartBar';
 import { triggerLightHaptic, triggerSelectionHaptic } from '../../src/utils/haptics';
+import { formatCurrency } from '../../src/shared/formatters';
+import { reorderItems, type ReorderableOrder } from '../../src/utils/reorder';
 import { resolveMediaUrl } from '../../src/shared/utils';
 
 const FONT_REGULAR = 'PlusJakartaSans_400Regular';
@@ -244,10 +248,12 @@ export default function HomeScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { width: windowWidth } = useWindowDimensions();
+  const isCompact = windowWidth < 380;
   const { colors, isDark, toggleTheme } = useTheme();
   const { language, setLanguage, t } = useLanguage();
   const { user, isAuthenticated } = useAuth();
   const cartCount = useCartStore((s) => s.items.reduce((acc, it) => acc + (it.quantity || 0), 0));
+  const addToCart = useCartStore((s) => s.addToCart);
 
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -307,6 +313,27 @@ export default function HomeScreen() {
     },
     staleTime: 5 * 60 * 1000,
   });
+
+  const { data: lastOrder = null, refetch: refetchLastOrder } = useQuery<(ReorderableOrder & { grandTotal?: number; finalTotal?: number; totalAmount?: number }) | null>({
+    queryKey: ['home-last-order', user?._id || user?.phone || 'guest'],
+    queryFn: async () => {
+      const res = await apiClient.get('/orders');
+      const list = res.data?.orders || res.data?.data || (Array.isArray(res.data) ? res.data : []);
+      if (!Array.isArray(list) || list.length === 0) return null;
+      const valid = list.find((o) => String(o?.orderStatus || '') !== 'Cancelled' && Array.isArray(o?.items) && o.items.length > 0);
+      return valid || null;
+    },
+    enabled: isAuthenticated,
+    staleTime: 60 * 1000,
+  });
+
+  useFocusEffect(
+    useCallback(() => {
+      if (isAuthenticated) {
+        void refetchLastOrder();
+      }
+    }, [isAuthenticated, refetchLastOrder])
+  );
 
   // Build company logo map from API response
   const companyLogoMap = useMemo(() => {
@@ -438,12 +465,13 @@ export default function HomeScreen() {
           {
             backgroundColor: colors.primaryNavy,
             paddingTop: insets.top + 8,
+            paddingHorizontal: isCompact ? 12 : 16,
           },
         ]}
       >
         <Animated.View style={[styles.headerTopRow, collapsibleRowStyle]}>
-          <View style={styles.brandBlock}>
-            <View style={styles.brandLogoBox}>
+          <View style={[styles.brandBlock, isCompact && { gap: 8 }]}>
+            <View style={[styles.brandLogoBox, isCompact && { width: 34, height: 34, borderRadius: 9 }]}>
               <Image
                 source={require('../../assets/np-mark.png')}
                 style={styles.headerBrandLogoImg}
@@ -451,10 +479,10 @@ export default function HomeScreen() {
               />
             </View>
             <View style={{ flex: 1, minWidth: 0 }}>
-              <Text allowFontScaling={false} style={styles.brandTitle} numberOfLines={1}>
+              <Text allowFontScaling={false} style={[styles.brandTitle, isCompact && { fontSize: 14.5 }]} numberOfLines={1}>
                 {t('mobile.home.title', 'Niyansh Pharma')}
               </Text>
-              <Text allowFontScaling={false} style={styles.brandSubtitle} numberOfLines={1}>
+              <Text allowFontScaling={false} style={[styles.brandSubtitle, isCompact && { fontSize: 10 }]} numberOfLines={1}>
                 {isAuthenticated && user?.companyName
                   ? user.companyName
                   : t('mobile.home.subtitle', 'Rajkot Hub • B2B Wholesale')}
@@ -462,19 +490,19 @@ export default function HomeScreen() {
             </View>
           </View>
 
-          <View style={styles.headerActions}>
+          <View style={[styles.headerActions, isCompact && { gap: 5 }]}>
             <TouchableOpacity
               onPress={() => {
                 triggerLightHaptic();
                 toggleTheme();
               }}
               activeOpacity={0.8}
-              style={styles.cartIconBtn}
+              style={[styles.cartIconBtn, isCompact && { width: 34, height: 34 }]}
             >
               {isDark ? (
-                <Sun color="#FBBF24" size={18} strokeWidth={2} />
+                <Sun color="#FBBF24" size={isCompact ? 16 : 18} strokeWidth={2} />
               ) : (
-                <Moon color="#FFFFFF" size={18} strokeWidth={2} />
+                <Moon color="#FFFFFF" size={isCompact ? 16 : 18} strokeWidth={2} />
               )}
             </TouchableOpacity>
 
@@ -484,9 +512,9 @@ export default function HomeScreen() {
                 router.push('/(tabs)/cart');
               }}
               activeOpacity={0.8}
-              style={styles.cartIconBtn}
+              style={[styles.cartIconBtn, isCompact && { width: 34, height: 34 }]}
             >
-              <ShoppingCart color="#FFFFFF" size={18} strokeWidth={2} />
+              <ShoppingCart color="#FFFFFF" size={isCompact ? 16 : 18} strokeWidth={2} />
               {cartCount > 0 ? (
                 <View style={styles.cartBadge}>
                   <Text allowFontScaling={false} style={styles.cartBadgeText}>
@@ -499,13 +527,13 @@ export default function HomeScreen() {
             <TouchableOpacity
               onPress={openLanguageSheet}
               activeOpacity={0.8}
-              style={styles.langTriggerBtn}
+              style={[styles.langTriggerBtn, isCompact && { paddingHorizontal: 8, height: 34, gap: 3 }]}
             >
-              <Globe color="#2dd4bf" size={13} />
+              <Globe color="#2dd4bf" size={12} />
               <Text allowFontScaling={false} style={styles.langTriggerText}>
                 {activeLangCode}
               </Text>
-              <ChevronDown color="#CBD5E1" size={12} />
+              <ChevronDown color="#CBD5E1" size={11} />
             </TouchableOpacity>
           </View>
         </Animated.View>
@@ -520,15 +548,20 @@ export default function HomeScreen() {
                 backgroundColor: isDark ? '#0e1a2b' : '#FFFFFF',
                 borderColor: isDark ? '#1e3148' : '#DCE3EC',
               },
+              isCompact && { paddingLeft: 10, gap: 6, paddingVertical: 4 },
             ]}
           >
-            <Search color={colors.textMuted} size={17} />
+            <Search color={colors.textMuted} size={isCompact ? 16 : 17} />
             <TextInput
               value={searchQuery}
               onChangeText={setSearchQuery}
-              placeholder={t('mobile.home.searchPlaceholder', 'Search medicine, salt, company...')}
+              placeholder={
+                isCompact
+                  ? t('mobile.home.searchPlaceholderShort', 'Search medicines...')
+                  : t('mobile.home.searchPlaceholder', 'Search medicine, salt, company...')
+              }
               placeholderTextColor={colors.textMuted}
-              style={[styles.searchInput, { color: colors.text }]}
+              style={[styles.searchInput, { color: colors.text }, isCompact && { fontSize: 12.5 }]}
               returnKeyType="search"
               onSubmitEditing={() => {
                 triggerLightHaptic();
@@ -540,7 +573,7 @@ export default function HomeScreen() {
                 triggerLightHaptic();
                 router.push({ pathname: '/(tabs)/catalog', params: { q: searchQuery.trim() } });
               }}
-              style={[styles.filterIconBtn, { backgroundColor: colors.badgeTealBg }]}
+              style={[styles.filterIconBtn, { backgroundColor: colors.badgeTealBg }, isCompact && { width: 32, height: 32 }]}
             >
               <SlidersHorizontal color={colors.teal} size={15} />
             </TouchableOpacity>
@@ -552,14 +585,14 @@ export default function HomeScreen() {
               triggerLightHaptic();
               router.push('/ai-assistant');
             }}
-            style={styles.askNiyanshHeaderPill}
+            style={[styles.askNiyanshHeaderPill, isCompact && { height: 40, paddingHorizontal: 9, gap: 4 }]}
           >
             <View style={styles.askNiyanshIconWrap}>
               <Sparkles color="#38bdf8" size={14} />
               <View style={styles.askNiyanshDot} />
             </View>
-            <Text allowFontScaling={false} style={styles.askNiyanshPillText}>
-              Ask Niyansh
+            <Text allowFontScaling={false} style={[styles.askNiyanshPillText, isCompact && { fontSize: 11 }]}>
+              {isCompact ? 'Ask AI' : 'Ask Niyansh'}
             </Text>
           </TouchableOpacity>
         </View>
@@ -584,6 +617,12 @@ export default function HomeScreen() {
           />
         }
       >
+        {isLoading && products.length === 0 ? (
+          <View style={{ marginHorizontal: -16, marginTop: -16 }}>
+            <HomeSkeleton />
+          </View>
+        ) : (
+        <>
         {/* 4-Tile Quick Action Strip */}
         <View style={styles.quickActionRow}>
           {quickActions.map((act) => {
@@ -615,6 +654,39 @@ export default function HomeScreen() {
 
         {/* Amazon / Flipkart-Style Animated Hero Slider */}
         <HeroLaunchCarousel banners={heroBanners} />
+
+        {/* Slim 1-Tap Reorder Strip (logged-in chemists with past order only) */}
+        {isAuthenticated && lastOrder ? (
+          <View
+            style={[
+              styles.reorderStrip,
+              {
+                backgroundColor: colors.card,
+                borderColor: colors.border,
+              },
+            ]}
+          >
+            <View style={[styles.reorderIconWrap, { backgroundColor: colors.badgeTealBg }]}>
+              <RotateCcw color={colors.teal} size={15} strokeWidth={2.3} />
+            </View>
+            <Text
+              allowFontScaling={false}
+              numberOfLines={1}
+              style={[styles.reorderText, { color: colors.text }]}
+            >
+              Last Order #{lastOrder.orderNumber} • {lastOrder.items?.length || 0} item{(lastOrder.items?.length || 0) === 1 ? '' : 's'} • {formatCurrency(Number(lastOrder.grandTotal ?? lastOrder.finalTotal ?? lastOrder.totalAmount) || 0, language)}
+            </Text>
+            <TouchableOpacity
+              activeOpacity={0.85}
+              onPress={() => reorderItems(lastOrder, addToCart, products)}
+              style={styles.reorderPill}
+            >
+              <Text allowFontScaling={false} style={styles.reorderPillText}>
+                Reorder
+              </Text>
+            </TouchableOpacity>
+          </View>
+        ) : null}
 
         {/* Shop By Category Rail */}
         <View style={styles.sectionHeader}>
@@ -672,13 +744,7 @@ export default function HomeScreen() {
         {isLoading ? (
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
             {[1, 2, 3].map((idx) => (
-              <ShimmerSkeleton
-                key={idx}
-                cardBg={colors.card}
-                borderColor={colors.border}
-                shimmerBg={colors.surfaceAlt}
-                variant="horizontal"
-              />
+              <ProductCardSkeleton key={idx} variant="horizontal" />
             ))}
           </ScrollView>
         ) : (
@@ -772,6 +838,8 @@ export default function HomeScreen() {
             </View>
           </>
         ) : null}
+        </>
+        )}
       </Animated.ScrollView>
 
       {/* Slide-Up Floating Cart Bar */}
@@ -927,6 +995,47 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontFamily: FONT_BOLD,
     fontSize: 12,
+    includeFontPadding: false,
+  },
+  reorderStrip: {
+    marginTop: 10,
+    minHeight: 50,
+    borderRadius: 12,
+    borderWidth: 1,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  reorderIconWrap: {
+    width: 30,
+    height: 30,
+    borderRadius: 9,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
+  reorderText: {
+    flex: 1,
+    minWidth: 0,
+    fontFamily: FONT_SEMIBOLD,
+    fontSize: 12,
+    includeFontPadding: false,
+  },
+  reorderPill: {
+    backgroundColor: '#07223B',
+    paddingHorizontal: 12,
+    height: 32,
+    borderRadius: 999,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
+  reorderPillText: {
+    color: '#FFFFFF',
+    fontFamily: FONT_BOLD,
+    fontSize: 11.5,
     includeFontPadding: false,
   },
   searchHeaderRow: {

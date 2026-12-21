@@ -79,9 +79,18 @@ apiClient.interceptors.response.use(
     const status = error?.response?.status;
     const hadAuthHeader = Boolean(error?.config?.headers?.Authorization);
 
+    const errCode = String(error?.code || '');
+    const isCanceledOrTimeout =
+      errCode === 'ECONNABORTED' ||
+      errCode === 'ERR_CANCELED' ||
+      axios.isCancel(error) ||
+      /timeout/i.test(String(error?.message || ''));
+
     if (!error?.response) {
-      // Network offline or timeout
-      setNetworkOffline(true);
+      // Only trigger global offline banner on genuine network loss (never single-request timeouts or cancels)
+      if (!isCanceledOrTimeout && (errCode === 'ERR_NETWORK' || errCode === '')) {
+        setNetworkOffline(true);
+      }
     } else if (status === 401 && hadAuthHeader) {
       try {
         await SecureStore.deleteItemAsync('niyansh_token');

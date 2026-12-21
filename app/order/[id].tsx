@@ -7,7 +7,6 @@ import {
   RefreshControl,
   TouchableOpacity,
   ActivityIndicator,
-  Alert,
   Platform,
   Linking,
   Modal,
@@ -25,6 +24,7 @@ import Animated, {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import Toast from 'react-native-toast-message';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import * as Clipboard from 'expo-clipboard';
@@ -57,9 +57,11 @@ import {
 import { apiClient } from '../../src/api/client';
 import { useTheme } from '../../src/context/ThemeContext';
 import { useLanguage } from '../../src/context/LanguageContext';
+import { useDialog } from '../../src/context/DialogContext';
 import { useCartStore } from '../../src/store/useCartStore';
 import { formatCurrency, formatDateTime } from '../../src/shared/formatters';
 import { AnimatedButton, AnimatedPressCard } from '../../src/components/AnimatedPrimitives';
+import { OrderDetailSkeleton } from '../../src/components/Skeleton';
 import { triggerLightHaptic, triggerSuccessHaptic } from '../../src/utils/haptics';
 import { buildWholesaleInvoiceHtml, generateWholesaleInvoiceCsv } from '../../src/utils/invoiceTemplate';
 
@@ -147,7 +149,8 @@ function getOrderGrandTotal(order: OrderRecord): number {
   const freight = Number(order.deliveryCharge || 0);
   if (sub + gst + freight > 0) return Math.round((sub + gst + freight) * 100) / 100;
   const itemsTotal = (order.items || []).reduce((acc, it) => {
-    const base = Number(it.itemTotal ?? Number(it.unitPrice || 0) * Number(it.boxes || 1));
+    const unitsCount = Number(it.totalUnits || (Number(it.boxes) || 1) * (Number(it.unitsPerBox) || 1));
+    const base = Number(it.itemTotal ?? Number(it.unitPrice || 0) * unitsCount);
     const rate = Number(it.gstRate ?? 12);
     return acc + base + (base * rate) / 100;
   }, 0);
@@ -288,6 +291,7 @@ export default function OrderDetailScreen() {
   const queryClient = useQueryClient();
   const { colors } = useTheme();
   const { language, t } = useLanguage();
+  const { showDialog } = useDialog();
   const addToCart = useCartStore((s) => s.addToCart);
 
   const [cancelling, setCancelling] = useState(false);
@@ -298,6 +302,7 @@ export default function OrderDetailScreen() {
   const [invoiceModalVisible, setInvoiceModalVisible] = useState(false);
   const [invoiceHtml, setInvoiceHtml] = useState('');
   const [invoiceCsv, setInvoiceCsv] = useState('');
+  const [isScreenFocused, setIsScreenFocused] = useState(true);
 
   const { data: order, isLoading, isError, isRefetching, refetch } = useQuery({
     queryKey: ['order-detail', id],
@@ -306,13 +311,18 @@ export default function OrderDetailScreen() {
       return (res.data?.order || res.data) as OrderRecord;
     },
     enabled: Boolean(id),
+    refetchInterval: isScreenFocused && Boolean(id) ? 15000 : false,
   });
 
   useFocusEffect(
     useCallback(() => {
+      setIsScreenFocused(true);
       if (id) {
         void refetch();
       }
+      return () => {
+        setIsScreenFocused(false);
+      };
     }, [id, refetch])
   );
 
@@ -341,7 +351,12 @@ export default function OrderDetailScreen() {
     const cleaned = phone.replace(/\D/g, '');
     if (!cleaned) return;
     Linking.openURL(`tel:${cleaned}`).catch(() =>
-      Alert.alert('Call Failed', 'Could not open phone dialer.')
+      Toast.show({
+        type: 'error',
+        text1: 'Call Failed',
+        text2: 'Could not open phone dialer.',
+        visibilityTime: 2500,
+      })
     );
   };
 
@@ -446,7 +461,12 @@ export default function OrderDetailScreen() {
       }
       setSnackMsg(saved ? 'PDF saved to Downloads' : 'PDF ready to share');
     } catch {
-      Alert.alert('PDF Error', 'Could not generate GST invoice PDF.');
+      Toast.show({
+        type: 'error',
+        text1: 'PDF Error',
+        text2: 'Could not generate GST invoice PDF.',
+        visibilityTime: 3000,
+      });
     } finally {
       setPdfLoading(false);
     }
@@ -465,7 +485,12 @@ export default function OrderDetailScreen() {
       }
       setSnackMsg(saved ? 'CSV saved to Downloads' : 'CSV ready to share');
     } catch {
-      Alert.alert('CSV Error', 'Could not generate CSV file.');
+      Toast.show({
+        type: 'error',
+        text1: 'CSV Error',
+        text2: 'Could not generate CSV file.',
+        visibilityTime: 3000,
+      });
     }
   };
 
@@ -475,7 +500,12 @@ export default function OrderDetailScreen() {
     try {
       await Print.printAsync({ html: invoiceHtml });
     } catch {
-      Alert.alert('Print Error', 'Could not open print dialog.');
+      Toast.show({
+        type: 'error',
+        text1: 'Print Error',
+        text2: 'Could not open print dialog.',
+        visibilityTime: 3000,
+      });
     }
   };
 
@@ -501,16 +531,34 @@ export default function OrderDetailScreen() {
       const waUrl = `https://wa.me/?text=${encodeURIComponent(waLines.join('\n'))}`;
 
       const action = await new Promise<string>((resolve) => {
-        Alert.alert(
-          'Share Invoice',
-          'Choose format to share',
-          [
-            { text: 'PDF', onPress: () => resolve('pdf') },
-            { text: 'CSV (Excel)', onPress: () => resolve('csv') },
-            { text: 'WhatsApp Summary', onPress: () => resolve('whatsapp') },
-            { text: 'Cancel', style: 'cancel', onPress: () => resolve('cancel') },
-          ]
-        );
+        showDialog({
+          variant: 'picker',
+          icon: 'share',
+          title: 'Share Invoice',
+          message: 'Choose a format to share this wholesale GST invoice',
+          cancelText: 'Cancel',
+          onCancel: () => resolve('cancel'),
+          options: [
+            {
+              label: 'PDF Invoice',
+              subtitle: 'Formatted A4 GST tax invoice',
+              icon: 'pdf',
+              onPress: () => resolve('pdf'),
+            },
+            {
+              label: 'CSV (Excel)',
+              subtitle: 'Spreadsheet itemized breakdown',
+              icon: 'csv',
+              onPress: () => resolve('csv'),
+            },
+            {
+              label: 'WhatsApp Summary',
+              subtitle: 'Send concise order summary text',
+              icon: 'whatsapp',
+              onPress: () => resolve('whatsapp'),
+            },
+          ],
+        });
       });
 
       if (action === 'pdf') {
@@ -519,45 +567,58 @@ export default function OrderDetailScreen() {
         await Sharing.shareAsync(csvUri, { mimeType: 'text/csv', dialogTitle: `Invoice CSV ${order.orderNumber}` });
       } else if (action === 'whatsapp') {
         await Linking.openURL(waUrl).catch(() =>
-          Alert.alert('WhatsApp', 'Could not open WhatsApp.')
+          Toast.show({
+            type: 'error',
+            text1: 'WhatsApp',
+            text2: 'Could not open WhatsApp.',
+            visibilityTime: 2500,
+          })
         );
       }
     } catch {
-      Alert.alert('Share Error', 'Could not share invoice.');
+      Toast.show({
+        type: 'error',
+        text1: 'Share Error',
+        text2: 'Could not share invoice.',
+        visibilityTime: 3000,
+      });
     }
   };
 
   const handleCancelOrder = () => {
     if (!order) return;
     triggerLightHaptic();
-    Alert.alert(
-      'Cancel Wholesale Order?',
-      `Are you sure you want to cancel order #${order.orderNumber}? Unpaid ledger balance will be reversed.`,
-      [
-        { text: 'Keep Order', style: 'cancel' },
-        {
-          text: 'Yes, Cancel Order',
-          style: 'destructive',
-          onPress: async () => {
-            setCancelling(true);
-            try {
-              await apiClient.put(`/orders/${encodeURIComponent(order._id || order.orderNumber)}/cancel`);
-              triggerSuccessHaptic();
-              setSnackMsg('Order cancelled successfully.');
-              queryClient.invalidateQueries({ queryKey: ['order-detail', id] });
-              queryClient.invalidateQueries({ queryKey: ['chemist-orders'] });
-              queryClient.invalidateQueries({ queryKey: ['chemist-ledger'] });
-              refetch();
-            } catch (err: unknown) {
-              const e = err as { response?: { data?: { message?: string } }; message?: string };
-              Alert.alert('Cannot Cancel', e?.response?.data?.message || e?.message || 'Cancel failed.');
-            } finally {
-              setCancelling(false);
-            }
-          },
-        },
-      ]
-    );
+    showDialog({
+      variant: 'danger',
+      icon: 'warning',
+      title: 'Cancel Wholesale Order?',
+      message: `Are you sure you want to cancel order #${order.orderNumber}? Unpaid ledger balance will be reversed.`,
+      cancelText: 'Keep Order',
+      confirmText: 'Yes, Cancel',
+      confirmDestructive: true,
+      onConfirm: async () => {
+        setCancelling(true);
+        try {
+          await apiClient.put(`/orders/${encodeURIComponent(order._id || order.orderNumber)}/cancel`);
+          triggerSuccessHaptic();
+          setSnackMsg('Order cancelled successfully.');
+          queryClient.invalidateQueries({ queryKey: ['order-detail', id] });
+          queryClient.invalidateQueries({ queryKey: ['chemist-orders'] });
+          queryClient.invalidateQueries({ queryKey: ['chemist-ledger'] });
+          refetch();
+        } catch (err: unknown) {
+          const e = err as { response?: { data?: { message?: string } }; message?: string };
+          Toast.show({
+            type: 'error',
+            text1: 'Cannot Cancel',
+            text2: e?.response?.data?.message || e?.message || 'Cancel failed.',
+            visibilityTime: 3000,
+          });
+        } finally {
+          setCancelling(false);
+        }
+      },
+    });
   };
 
   const handleReorder = () => {
@@ -587,11 +648,7 @@ export default function OrderDetailScreen() {
   };
 
   if (isLoading) {
-    return (
-      <View style={[styles.center, { backgroundColor: colors.background }]}>
-        <ActivityIndicator size="large" color={colors.teal} />
-      </View>
-    );
+    return <OrderDetailSkeleton />;
   }
 
   if (isError || !order) {
@@ -811,7 +868,8 @@ export default function OrderDetailScreen() {
           </View>
 
           {(order.items || []).map((it, idx) => {
-            const lineSub = Number(it.itemTotal ?? Number(it.unitPrice || 0) * Number(it.boxes || 1));
+            const unitsCount = Number(it.totalUnits || (Number(it.boxes) || 1) * (Number(it.unitsPerBox) || 1));
+            const lineSub = Number(it.itemTotal ?? Number(it.unitPrice || 0) * unitsCount);
             return (
               <View key={idx} style={[styles.itemRow, { borderBottomColor: colors.border }]}>
                 <View style={{ flex: 1 }}>

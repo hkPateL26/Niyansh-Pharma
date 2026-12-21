@@ -26,6 +26,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { Image } from 'expo-image';
+import Toast from 'react-native-toast-message';
 import { Surface } from 'react-native-paper';
 import {
   ArrowLeft,
@@ -47,21 +48,27 @@ import {
   Sparkles,
   Layers,
   RotateCcw,
+  Star,
+  Gift,
 } from 'lucide-react-native';
 import { apiClient, resolveMediaUrl } from '../../src/api/client';
 import { useAuth } from '../../src/context/AuthContext';
 import { useTheme } from '../../src/context/ThemeContext';
 import { useLanguage } from '../../src/context/LanguageContext';
 import { useCartStore } from '../../src/store/useCartStore';
+import { useFavoritesStore } from '../../src/store/useFavoritesStore';
+import { parseSchemeBonus } from '../../src/shared/cartPricing';
 import { formatCurrency } from '../../src/shared/formatters';
 import {
   cleanPharmaText,
   getEffectiveMrp,
   getEffectivePtr,
   getMarginPercent,
+  getStockBoxCount,
   ProductLike,
 } from '../../src/shared/pricing';
 import { ProProductCard } from '../../src/components/ProProductCard';
+import { ProductDetailSkeleton } from '../../src/components/Skeleton';
 import {
   triggerLightHaptic,
   triggerSelectionHaptic,
@@ -74,7 +81,7 @@ const FONT_BOLD = 'PlusJakartaSans_700Bold';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const GALLERY_WIDTH = SCREEN_WIDTH - 28;
-const BULK_CHIPS = [5, 10, 25, 50, 100];
+const BULK_CHIPS = [10, 25, 50, 100];
 
 interface CustomFieldDef {
   key: string;
@@ -90,6 +97,8 @@ export default function ProductDetailScreen() {
   const { language, t } = useLanguage();
   const { isAuthenticated } = useAuth();
   const addToCart = useCartStore((s) => s.addToCart);
+  const toggleFavorite = useFavoritesStore((s) => s.toggleFavorite);
+  const favoriteProductIds = useFavoritesStore((s) => s.favoriteProductIds);
 
   const [qty, setQty] = useState(1);
   const [activeImageIdx, setActiveImageIdx] = useState(0);
@@ -196,21 +205,70 @@ export default function ProductDetailScreen() {
 
   const handleAdd = () => {
     if (!product) return;
+    const stockCapNow = getStockBoxCount(product);
+    if (product.inStock === false || (stockCapNow !== null && stockCapNow <= 0)) {
+      Toast.show({
+        type: 'info',
+        text1: 'Out of stock',
+        text2: `${product.name || 'This item'} is currently out of stock.`,
+        visibilityTime: 2400,
+      });
+      return;
+    }
+    const isMrpBilling = product.ptrVisible === false;
+    const validPrice = isMrpBilling ? getEffectiveMrp(product) > 0 : getEffectivePtr(product) > 0;
+    if (!validPrice) {
+      Toast.show({
+        type: 'info',
+        text1: 'Quote / Price Unavailable',
+        text2: 'Wholesale rate is not set for this medicine yet.',
+        visibilityTime: 2600,
+      });
+      return;
+    }
+    const safeQty = stockCapNow !== null ? Math.min(qty, stockCapNow) : qty;
+    if (safeQty !== qty) {
+      setQty(safeQty);
+      Toast.show({
+        type: 'info',
+        text1: 'Stock limit reached',
+        text2: `Only ${stockCapNow} box${stockCapNow === 1 ? '' : 'es'} in stock — max available added.`,
+        visibilityTime: 2400,
+      });
+    }
     triggerSuccessHaptic();
     addScale.value = withSequence(
       withTiming(0.92, { duration: 75 }),
       withSpring(1.04, { damping: 12, stiffness: 260 }),
       withSpring(1, { damping: 14, stiffness: 220 })
     );
-    addToCart(product, qty, true);
-    setLastAddedQty(qty);
+    addToCart(product, safeQty, true);
+    setLastAddedQty(safeQty);
     setJustAdded(true);
     setToastVisible(true);
   };
 
   const handleResetQty = () => {
     triggerSelectionHaptic();
-    setQty(1);
+    const minMoq = Math.max(1, Number(product?.minReorderQty) || 1);
+    setQty(minMoq);
+  };
+
+  const resolvedFavId = String(product?._id || id || '');
+  const isStarred = Boolean(resolvedFavId && favoriteProductIds.includes(resolvedFavId));
+
+  const handleToggleFavorite = () => {
+    if (!resolvedFavId) return;
+    triggerSelectionHaptic();
+    const added = toggleFavorite(resolvedFavId);
+    Toast.show({
+      type: added ? 'success' : 'info',
+      text1: added ? 'Added to Regulars' : 'Removed from Regulars',
+      text2: added
+        ? 'Filter by ★ Regulars in Catalog for fast reordering.'
+        : `${product?.name || 'Medicine'} removed from your Regulars list.`,
+      visibilityTime: 2200,
+    });
   };
 
   const handleWhatsApp = () => {
@@ -240,11 +298,7 @@ export default function ProductDetailScreen() {
   };
 
   if (isLoading) {
-    return (
-      <View style={[styles.centerScreen, { backgroundColor: colors.background }]}>
-        <ActivityIndicator size="large" color={colors.teal} />
-      </View>
-    );
+    return <ProductDetailSkeleton />;
   }
 
   if (isError || !product) {
@@ -286,7 +340,11 @@ export default function ProductDetailScreen() {
     product.therapeuticCategory || product.subCategory,
     ''
   );
-  const inStock = product.inStock !== false;
+  const stockCap = getStockBoxCount(product);
+  const inStock = product.inStock !== false && (stockCap === null || stockCap > 0);
+  const isMrpMode = product.ptrVisible === false;
+  const hasOrderPrice = isMrpMode ? mrp > 0 : ptr > 0;
+  const canAddToCart = inStock && hasOrderPrice;
   const isPendingReview = product.verificationStatus === 'pending_review';
 
   const labelMap = new Map<string, string>();
@@ -329,8 +387,9 @@ export default function ProductDetailScreen() {
     })),
   ];
 
-  const totalPtr = ptr * qty;
-  const estProfit = Math.max(0, (mrp - ptr) * qty);
+  const unitsPerBox = Math.max(1, Number(product.unitsPerBox) || 10);
+  const totalPtr = (isMrpMode ? mrp : ptr) * qty * unitsPerBox;
+  const estProfit = isMrpMode || ptr <= 0 ? 0 : Math.max(0, (mrp - ptr) * qty * unitsPerBox);
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
@@ -353,9 +412,18 @@ export default function ProductDetailScreen() {
         <Text allowFontScaling={false} style={styles.topTitle} numberOfLines={1}>
           {product.name || t('mobile.product.detailsTitle', 'Product Details')}
         </Text>
-        <TouchableOpacity onPress={handleShare} style={styles.backBtn}>
-          <Share2 color="#FFFFFF" size={18} />
-        </TouchableOpacity>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+          <TouchableOpacity onPress={handleToggleFavorite} style={styles.backBtn}>
+            <Star
+              color={isStarred ? '#FDE047' : '#FFFFFF'}
+              fill={isStarred ? '#FDE047' : 'transparent'}
+              size={18}
+            />
+          </TouchableOpacity>
+          <TouchableOpacity onPress={handleShare} style={styles.backBtn}>
+            <Share2 color="#FFFFFF" size={18} />
+          </TouchableOpacity>
+        </View>
       </View>
 
       <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.scrollBody} showsVerticalScrollIndicator={false}>
@@ -567,8 +635,10 @@ export default function ProductDetailScreen() {
                   <Text allowFontScaling={false} style={[styles.cellLabel, { color: colors.textMuted }]}>
                     {t('mobile.product.ptrLabel', 'Wholesale PTR')}
                   </Text>
-                  <Text allowFontScaling={false} style={[styles.cellValuePrimary, { color: colors.teal }]}>
-                    {formatCurrency(ptr, language)}
+                  <Text allowFontScaling={false} style={[styles.cellValuePrimary, { color: (isMrpMode ? mrp : ptr) > 0 ? colors.teal : colors.textMuted }]}>
+                    {isMrpMode
+                      ? (mrp > 0 ? formatCurrency(mrp, language) : 'Quote / N/A')
+                      : (ptr > 0 ? formatCurrency(ptr, language) : 'Quote / Price Unavailable')}
                   </Text>
                 </View>
                 <View style={styles.pricingCell}>
@@ -610,20 +680,37 @@ export default function ProductDetailScreen() {
               </View>
 
               <View style={styles.bulkRow}>
-                {BULK_CHIPS.map((add) => (
-                  <TouchableOpacity
-                    key={add}
-                    onPress={() => {
-                      triggerSelectionHaptic();
-                      setQty((q) => q + add);
-                    }}
-                    style={[styles.bulkChip, { backgroundColor: colors.surfaceAlt, borderColor: colors.border }]}
-                  >
-                    <Text allowFontScaling={false} style={[styles.bulkChipText, { color: colors.text }]}>
-                      +{add}
-                    </Text>
-                  </TouchableOpacity>
-                ))}
+                {BULK_CHIPS.map((add) => {
+                  const hasStockCap = stockCap !== null && stockCap > 0;
+                  return (
+                    <TouchableOpacity
+                      key={add}
+                      disabled={!inStock}
+                      onPress={() => {
+                        triggerSelectionHaptic();
+                        setQty((q) => {
+                          const base = Math.max(1, Number(q) || 1);
+                          const next = base + add;
+                          if (hasStockCap && stockCap !== null && next > stockCap) {
+                            Toast.show({
+                              type: 'info',
+                              text1: 'Stock limit reached',
+                              text2: `Only ${stockCap} box${stockCap === 1 ? '' : 'es'} in stock — max available added.`,
+                              visibilityTime: 2200,
+                            });
+                            return Math.max(base, stockCap);
+                          }
+                          return next;
+                        });
+                      }}
+                      style={[styles.bulkChip, { backgroundColor: colors.surfaceAlt, borderColor: colors.border, opacity: inStock ? 1 : 0.45 }]}
+                    >
+                      <Text allowFontScaling={false} style={[styles.bulkChipText, { color: colors.text }]}>
+                        +{add}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
                 {qty > 1 ? (
                   <TouchableOpacity
                     onPress={handleResetQty}
@@ -640,6 +727,45 @@ export default function ProductDetailScreen() {
                   </TouchableOpacity>
                 ) : null}
               </View>
+
+              {(() => {
+                const schemeParsed = parseSchemeBonus(qty, scheme);
+                if (!schemeParsed.buyReq || !schemeParsed.freeAward) return null;
+                const unlocked = schemeParsed.bonusQty > 0;
+                const needed = Math.max(0, schemeParsed.buyReq - qty);
+                return (
+                  <View
+                    style={{
+                      marginTop: 8,
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      gap: 7,
+                      paddingHorizontal: 10,
+                      paddingVertical: 7,
+                      borderRadius: 999,
+                      borderWidth: 1,
+                      backgroundColor: isDark ? 'rgba(16, 185, 129, 0.16)' : '#ECFDF5',
+                      borderColor: isDark ? 'rgba(52, 211, 153, 0.35)' : '#A7F3D0',
+                    }}
+                  >
+                    <Gift color={isDark ? '#34D399' : '#059669'} size={14} />
+                    <Text
+                      allowFontScaling={false}
+                      style={{
+                        flex: 1,
+                        fontFamily: FONT_BOLD,
+                        fontSize: 11.5,
+                        color: isDark ? '#6EE7B7' : '#047857',
+                        includeFontPadding: false,
+                      }}
+                    >
+                      {unlocked
+                        ? `✓ Scheme unlocked: ${schemeParsed.bonusQty} free bonus!`
+                        : `Add ${needed} more to unlock ${schemeParsed.buyReq}+${schemeParsed.freeAward} FREE!`}
+                    </Text>
+                  </View>
+                );
+              })()}
             </>
           ) : (
             <View style={{ gap: 12 }}>
@@ -957,11 +1083,24 @@ export default function ProductDetailScreen() {
                 {qty}
               </Text>
               <TouchableOpacity
+                disabled={!inStock}
                 onPress={() => {
                   triggerLightHaptic();
-                  setQty((q) => q + 1);
+                  setQty((q) => {
+                    const next = q + 1;
+                    if (stockCap !== null && next > stockCap) {
+                      Toast.show({
+                        type: 'info',
+                        text1: 'Stock limit reached',
+                        text2: `Only ${stockCap} box${stockCap === 1 ? '' : 'es'} in stock — max available added.`,
+                        visibilityTime: 2200,
+                      });
+                      return Math.max(1, stockCap);
+                    }
+                    return next;
+                  });
                 }}
-                style={styles.stepBtn}
+                style={[styles.stepBtn, { opacity: inStock ? 1 : 0.4 }]}
               >
                 <Plus color={colors.text} size={16} />
               </TouchableOpacity>
@@ -980,8 +1119,19 @@ export default function ProductDetailScreen() {
             <Animated.View style={[{ flex: 1 }, addAnimStyle]}>
               <TouchableOpacity
                 activeOpacity={0.85}
+                disabled={!canAddToCart}
                 onPress={handleAdd}
-                style={[styles.addBtn, { backgroundColor: justAdded ? '#059669' : colors.teal }]}
+                style={[
+                  styles.addBtn,
+                  {
+                    backgroundColor: !canAddToCart
+                      ? colors.border
+                      : justAdded
+                      ? '#059669'
+                      : colors.teal,
+                    opacity: canAddToCart ? 1 : 0.72,
+                  },
+                ]}
               >
                 {justAdded ? (
                   <CheckCircle2 color="#FFFFFF" size={17} />
@@ -989,7 +1139,11 @@ export default function ProductDetailScreen() {
                   <ShoppingBag color="#FFFFFF" size={17} />
                 )}
                 <Text allowFontScaling={false} style={styles.addBtnText} numberOfLines={1}>
-                  {justAdded
+                  {!inStock
+                    ? t('mobile.product.outOfStock', 'Out of Stock')
+                    : !hasOrderPrice
+                    ? 'Price Unavailable'
+                    : justAdded
                     ? `${t('mobile.product.added', 'Added')} ✓`
                     : `${t('mobile.product.addToCart', 'Add')} • ${formatCurrency(totalPtr, language)}`}
                 </Text>

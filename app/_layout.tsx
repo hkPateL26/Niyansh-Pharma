@@ -1,17 +1,19 @@
 import 'react-native-gesture-handler';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { View, ActivityIndicator, Text, TouchableOpacity, StyleSheet } from 'react-native';
+import { View, ActivityIndicator, Text, TouchableOpacity, StyleSheet, AppState, Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as ImagePicker from 'expo-image-picker';
 import * as Location from 'expo-location';
+import * as Notifications from 'expo-notifications';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { WifiOff, RefreshCw } from 'lucide-react-native';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClient, QueryClientProvider, focusManager } from '@tanstack/react-query';
 import { MD3DarkTheme, MD3LightTheme, PaperProvider } from 'react-native-paper';
 import { BottomSheetModalProvider } from '@gorhom/bottom-sheet';
+import Toast from 'react-native-toast-message';
 import {
   useFonts,
   PlusJakartaSans_400Regular,
@@ -21,8 +23,24 @@ import {
 import { ThemeProvider, useTheme } from '../src/context/ThemeContext';
 import { LanguageProvider } from '../src/context/LanguageContext';
 import { AuthProvider } from '../src/context/AuthContext';
+import { DialogProvider } from '../src/context/DialogContext';
 import { AnimatedSplash } from '../src/components/AnimatedSplash';
+import { createToastConfig } from '../src/components/ToastConfig';
 import { setNetworkOffline, subscribeNetworkState } from '../src/api/client';
+import { ensureNotificationChannels, handleNotificationResponse } from '../src/utils/pushNotifications';
+
+function SafeAreaToast() {
+  const insets = useSafeAreaInsets();
+  const { isDark } = useTheme();
+  const toastConfig = useMemo(() => createToastConfig(isDark), [isDark]);
+  return (
+    <Toast
+      config={toastConfig}
+      topOffset={Math.max(insets.top, 20) + 8}
+      visibilityTime={2600}
+    />
+  );
+}
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -155,6 +173,41 @@ export default function RootLayout() {
     PlusJakartaSans_700Bold,
   });
 
+  useEffect(() => {
+    if (Platform.OS === 'web') return;
+    const subscription = AppState.addEventListener('change', (status) => {
+      focusManager.setFocused(status === 'active');
+    });
+    return () => {
+      subscription.remove();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (Platform.OS === 'web') return;
+    void ensureNotificationChannels();
+    const responseSub = Notifications.addNotificationResponseReceivedListener((response) => {
+      handleNotificationResponse(response);
+    });
+    return () => {
+      responseSub.remove();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (Platform.OS === 'web' || !fontsLoaded) return;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    Notifications.getLastNotificationResponseAsync()
+      .then((lastResp) => {
+        if (!lastResp) return;
+        timer = setTimeout(() => handleNotificationResponse(lastResp), 400);
+      })
+      .catch(() => {});
+    return () => {
+      if (timer) clearTimeout(timer);
+    };
+  }, [fontsLoaded]);
+
   const handleSplashFinish = useCallback(async () => {
     setSplashDone(true);
     try {
@@ -185,12 +238,15 @@ export default function RootLayout() {
           <ThemeProvider>
             <LanguageProvider>
               <AuthProvider>
-                <GlobalErrorBoundary>
-                  <View style={{ flex: 1 }}>
-                    <RootNavigator />
-                    {!splashDone && <AnimatedSplash onFinish={handleSplashFinish} />}
-                  </View>
-                </GlobalErrorBoundary>
+                <DialogProvider>
+                  <GlobalErrorBoundary>
+                    <View style={{ flex: 1 }}>
+                      <RootNavigator />
+                      {!splashDone && <AnimatedSplash onFinish={handleSplashFinish} />}
+                      <SafeAreaToast />
+                    </View>
+                  </GlobalErrorBoundary>
+                </DialogProvider>
               </AuthProvider>
             </LanguageProvider>
           </ThemeProvider>

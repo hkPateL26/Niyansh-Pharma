@@ -17,6 +17,8 @@ export interface CreditUserInput {
   creditDays?: number;
   billingHold?: boolean;
   isBillingHold?: boolean;
+  isManualHold?: boolean;
+  holdReason?: string;
   outstanding?: number;
   availableCredit?: number;
   overdueAmount?: number;
@@ -28,6 +30,7 @@ export interface CreditLedgerInput {
   creditDays?: number;
   isBillingHold?: boolean;
   billingHold?: boolean;
+  isManualHold?: boolean;
   holdReason?: string;
   outstanding?: number;
   outstandingBalance?: number;
@@ -47,6 +50,7 @@ export interface CreditStatus {
   overdueAmount: number;
   overdueCount: number;
   isBillingHold: boolean;
+  isManualHold: boolean;
   holdReason: string;
   canUseCredit: boolean;
 }
@@ -104,13 +108,20 @@ export function computeCreditStatus(
     overdueAmount = round2(overdueInvs.reduce((s, inv) => s + Number(inv.balance || 0), 0));
   }
 
-  const isBillingHold = Boolean(
+  const isManualHold = Boolean(ledger?.isManualHold ?? user?.isManualHold);
+  const hasDuesOrOverdue = outstanding > 0 || overdueCount > 0;
+  const rawHold = Boolean(
     ledger?.isBillingHold ||
       ledger?.billingHold ||
       user?.isBillingHold ||
-      user?.billingHold
+      user?.billingHold ||
+      isManualHold
   );
-  const holdReason = String(ledger?.holdReason || '').trim();
+  // Defensive guard: never show a stale overdue hold when outstanding and overdue are both 0 and no manual hold is set
+  const isBillingHold = !hasDuesOrOverdue && !isManualHold ? false : rawHold;
+  const holdReason = !isBillingHold
+    ? ''
+    : String(ledger?.holdReason || user?.holdReason || '').trim();
 
   let mode: CreditMode;
   if (creditLimit <= 0) {
@@ -133,6 +144,7 @@ export function computeCreditStatus(
     overdueAmount,
     overdueCount,
     isBillingHold,
+    isManualHold,
     holdReason,
     canUseCredit: mode === 'ACTIVE',
   };

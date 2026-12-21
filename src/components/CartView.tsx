@@ -40,9 +40,12 @@ import { useTheme } from '../context/ThemeContext';
 import { useLanguage } from '../context/LanguageContext';
 import { useAuth } from '../context/AuthContext';
 import { useCartStore } from '../store/useCartStore';
-import { computeCartSummary, CartSummary } from '../shared/cartPricing';
+import { computeCartSummary, CartSummary, parseSchemeBonus } from '../shared/cartPricing';
+import { getStockBoxCount } from '../shared/pricing';
+import Toast from 'react-native-toast-message';
 import { formatCurrency } from '../shared/formatters';
 import { AnimatedButton } from './AnimatedPrimitives';
+import { CartSkeleton } from './Skeleton';
 import { triggerLightHaptic, triggerSelectionHaptic } from '../utils/haptics';
 
 const FONT_REGULAR = 'PlusJakartaSans_400Regular';
@@ -152,7 +155,7 @@ function AnimatedCartLineItem({
   onUpdateQty: (id: string, nextQty: number) => void;
   onRemove: (id: string) => void;
 }) {
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
   const stepperScale = useSharedValue(1);
   const priceScale = useSharedValue(1);
 
@@ -194,17 +197,50 @@ function AnimatedCartLineItem({
             <Text style={[styles.lineName, { color: colors.text }]} numberOfLines={2}>
               {line.productName}
             </Text>
-            <Text allowFontScaling={false} style={[styles.lineMeta, { color: colors.textMuted }]}>
-              {line.boxes} Box ({line.totalUnits} units) × {formatCurrency(line.unitPrice, language)} • GST {line.gstRate}%
+            <Text allowFontScaling={false} style={[styles.lineMeta, { color: line.unitPrice > 0 ? colors.textMuted : colors.danger }]}>
+              {line.unitPrice > 0
+                ? `${line.boxes} Box (${line.totalUnits} units) × ${formatCurrency(line.unitPrice, language)} • GST ${line.gstRate}%`
+                : 'Quote / Price Unavailable — remove item'}
             </Text>
-            {line.bonusUnits > 0 ? (
-              <View style={[styles.bonusBadge, { backgroundColor: colors.amberBg }]}>
-                <Gift color={colors.amber} size={11} />
-                <Text allowFontScaling={false} style={[styles.bonusText, { color: colors.amber }]}>
-                  +{line.bonusUnits} Free Units ({line.scheme})
-                </Text>
-              </View>
-            ) : null}
+            {(() => {
+              const parsed = parseSchemeBonus(line.boxes, line.scheme);
+              if (!parsed.buyReq || !parsed.freeAward) {
+                return line.bonusUnits > 0 ? (
+                  <View style={[styles.bonusBadge, { backgroundColor: colors.amberBg }]}>
+                    <Gift color={colors.amber} size={11} />
+                    <Text allowFontScaling={false} style={[styles.bonusText, { color: colors.amber }]}>
+                      +{line.bonusUnits} Free Units ({line.scheme})
+                    </Text>
+                  </View>
+                ) : null;
+              }
+              const unlocked = parsed.bonusQty > 0;
+              const needed = Math.max(0, parsed.buyReq - line.boxes);
+              return (
+                <View
+                  style={[
+                    styles.schemeNudgePill,
+                    {
+                      backgroundColor: isDark ? 'rgba(16, 185, 129, 0.16)' : '#ECFDF5',
+                      borderColor: isDark ? 'rgba(52, 211, 153, 0.35)' : '#A7F3D0',
+                    },
+                  ]}
+                >
+                  <Gift color={isDark ? '#34D399' : '#059669'} size={11} />
+                  <Text
+                    allowFontScaling={false}
+                    style={[
+                      styles.schemeNudgeText,
+                      { color: isDark ? '#6EE7B7' : '#047857' },
+                    ]}
+                  >
+                    {unlocked
+                      ? `✓ Scheme unlocked: ${parsed.bonusQty} free bonus!`
+                      : `Add ${needed} more to unlock ${parsed.buyReq}+${parsed.freeAward} FREE!`}
+                  </Text>
+                </View>
+              );
+            })()}
           </View>
 
           <TouchableOpacity
@@ -243,7 +279,18 @@ function AnimatedCartLineItem({
               onPress={() => {
                 triggerSelectionHaptic();
                 triggerStepPop();
-                if (line.product) onUpdateQty(line.product, line.boxes + 1);
+                if (!line.product) return;
+                const cap = getStockBoxCount(line.productObj);
+                if (cap !== null && line.boxes + 1 > cap) {
+                  Toast.show({
+                    type: 'info',
+                    text1: 'Stock limit reached',
+                    text2: `Only ${cap} box${cap === 1 ? '' : 'es'} in stock — max available added.`,
+                    visibilityTime: 2200,
+                  });
+                  return;
+                }
+                onUpdateQty(line.product, line.boxes + 1);
               }}
               style={styles.stepBtn}
             >
@@ -258,6 +305,45 @@ function AnimatedCartLineItem({
             {formatCurrency(line.lineSubtotal, language)}
           </Animated.Text>
         </View>
+
+        <View style={styles.quickQtyRow}>
+          {[10, 25, 50, 100].map((add) => {
+            const stockCap = getStockBoxCount(line.productObj);
+            const hasStockCap = stockCap !== null && stockCap > 0;
+            return (
+              <TouchableOpacity
+                key={add}
+                activeOpacity={0.78}
+                onPress={() => {
+                  if (!line.product) return;
+                  triggerSelectionHaptic();
+                  triggerStepPop();
+                  const base = Math.max(1, Number(line.boxes) || 1);
+                  const next = base + add;
+                  if (hasStockCap && stockCap !== null && next > stockCap) {
+                    Toast.show({
+                      type: 'info',
+                      text1: 'Stock limit reached',
+                      text2: `Only ${stockCap} box${stockCap === 1 ? '' : 'es'} in stock — max available added.`,
+                      visibilityTime: 2200,
+                    });
+                    onUpdateQty(line.product, Math.max(base, stockCap));
+                    return;
+                  }
+                  onUpdateQty(line.product, next);
+                }}
+                style={[
+                  styles.quickQtyChip,
+                  { backgroundColor: colors.surfaceAlt, borderColor: colors.border },
+                ]}
+              >
+                <Text allowFontScaling={false} style={[styles.quickQtyText, { color: colors.text }]}>
+                  +{add}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
       </Surface>
     </Animated.View>
   );
@@ -271,6 +357,7 @@ export function CartView({ isTab = false }: { isTab?: boolean }) {
   const { user, isAuthenticated } = useAuth();
 
   const items = useCartStore((s) => s.items);
+  const hasHydrated = useCartStore((s) => s._hasHydrated);
   const updateQuantity = useCartStore((s) => s.updateQuantity);
   const removeFromCart = useCartStore((s) => s.removeFromCart);
   const clearCart = useCartStore((s) => s.clearCart);
@@ -325,6 +412,44 @@ export function CartView({ isTab = false }: { isTab?: boolean }) {
       if (w.productId) updateQuantity(w.productId, w.required);
     });
   };
+
+  if (!hasHydrated) {
+    return (
+      <View style={[styles.screen, { backgroundColor: colors.background }]}>
+        <View
+          style={[
+            styles.topBar,
+            { backgroundColor: colors.primaryNavy, paddingTop: insets.top + 10 },
+          ]}
+        >
+          {!isTab ? (
+            <TouchableOpacity
+              onPress={() => {
+                triggerLightHaptic();
+                router.back();
+              }}
+              style={styles.iconBtn}
+            >
+              <ArrowLeft color="#FFFFFF" size={20} />
+            </TouchableOpacity>
+          ) : (
+            <View style={styles.tabBadgeIcon}>
+              <ShoppingBag color="#2DD4BF" size={18} />
+            </View>
+          )}
+          <View style={{ flex: 1 }}>
+            <Text allowFontScaling={false} style={styles.topTitle}>
+              {t('mobile.cart.headerTitle', 'Wholesale Cart')}
+            </Text>
+            <Text allowFontScaling={false} style={styles.topSub}>
+              {t('mobile.common.loading', 'Loading cart...')}
+            </Text>
+          </View>
+        </View>
+        <CartSkeleton itemCount={3} />
+      </View>
+    );
+  }
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
@@ -636,6 +761,41 @@ const styles = StyleSheet.create({
     marginTop: 5,
   },
   bonusText: { fontFamily: FONT_BOLD, fontSize: 10.5, includeFontPadding: false },
+  schemeNudgePill: {
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 999,
+    borderWidth: 1,
+    marginTop: 6,
+    maxWidth: '100%',
+  },
+  schemeNudgeText: {
+    fontFamily: FONT_BOLD,
+    fontSize: 10.5,
+    flexShrink: 1,
+    includeFontPadding: false,
+  },
+  quickQtyRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+    paddingTop: 2,
+  },
+  quickQtyChip: {
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
+  quickQtyText: {
+    fontFamily: FONT_BOLD,
+    fontSize: 11,
+    includeFontPadding: false,
+  },
   removeBtn: { padding: 6 },
   lineBottom: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   stepper: { flexDirection: 'row', alignItems: 'center', borderRadius: 8, borderWidth: 1 },

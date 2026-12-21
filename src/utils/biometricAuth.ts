@@ -33,11 +33,15 @@ async function getSecureItem(key: string): Promise<string | null> {
   }
 }
 
+export type BiometricLabel = 'Fingerprint' | 'Face ID' | 'Biometric';
+
 export interface BiometricAvailability {
   available: boolean;
   hasHardware: boolean;
   isEnrolled: boolean;
+  label: BiometricLabel;
   biometryType: string;
+  error?: string;
 }
 
 export interface BiometricSavedSession {
@@ -49,32 +53,55 @@ export interface BiometricSavedSession {
 }
 
 export async function checkBiometricAvailability(): Promise<BiometricAvailability> {
+  const errors: string[] = [];
+  let hasHardware = false;
+  let isEnrolled = false;
+  let label: BiometricLabel = 'Fingerprint';
+
   try {
-    const hasHardware = await LocalAuthentication.hasHardwareAsync();
-    const isEnrolled = hasHardware ? await LocalAuthentication.isEnrolledAsync() : false;
-    let biometryType = 'Fingerprint';
-    if (hasHardware) {
-      const types = await LocalAuthentication.supportedAuthenticationTypesAsync();
-      if (types.includes(LocalAuthentication.AuthenticationType.FACIAL_RECOGNITION)) {
-        biometryType = types.includes(LocalAuthentication.AuthenticationType.FINGERPRINT)
-          ? 'Fingerprint / Face'
-          : 'Face ID';
-      }
-    }
-    return {
-      available: hasHardware && isEnrolled,
-      hasHardware,
-      isEnrolled,
-      biometryType,
-    };
-  } catch {
-    return {
-      available: false,
-      hasHardware: false,
-      isEnrolled: false,
-      biometryType: 'Fingerprint',
-    };
+    hasHardware = await LocalAuthentication.hasHardwareAsync();
+  } catch (err: unknown) {
+    errors.push(`hasHardware: ${(err as Error)?.message || 'failed'}`);
   }
+
+  if (hasHardware) {
+    try {
+      isEnrolled = await LocalAuthentication.isEnrolledAsync();
+    } catch (err: unknown) {
+      errors.push(`isEnrolled: ${(err as Error)?.message || 'failed'}`);
+    }
+
+    try {
+      const types = await LocalAuthentication.supportedAuthenticationTypesAsync();
+      const hasFingerprint = types.includes(LocalAuthentication.AuthenticationType.FINGERPRINT);
+      const hasFace = types.includes(LocalAuthentication.AuthenticationType.FACIAL_RECOGNITION);
+      const hasIris = types.includes(LocalAuthentication.AuthenticationType.IRIS);
+      if (hasFingerprint) {
+        label = 'Fingerprint';
+      } else if (hasFace) {
+        label = 'Face ID';
+      } else if (hasIris || types.length > 0) {
+        label = 'Biometric';
+      } else {
+        label = 'Fingerprint';
+      }
+    } catch (err: unknown) {
+      // Do not hide biometric availability if only type detection fails on a vendor ROM
+      label = 'Biometric';
+      errors.push(`types: ${(err as Error)?.message || 'failed'}`);
+    }
+  } else if (errors.length > 0) {
+    label = 'Biometric';
+  }
+
+  return {
+    available: hasHardware && isEnrolled,
+    hasHardware,
+    isEnrolled,
+    label,
+    biometryType: label,
+    error: errors.length > 0 ? errors.join('; ') : undefined,
+  };
 }
 
 export async function isBiometricLoginEnabled(): Promise<boolean> {

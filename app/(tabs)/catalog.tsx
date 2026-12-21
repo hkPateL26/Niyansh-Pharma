@@ -31,8 +31,10 @@ import {
   Lock,
   LayoutGrid,
   List,
+  Star,
 } from 'lucide-react-native';
 import { useCartStore } from '../../src/store/useCartStore';
+import { useFavoritesStore } from '../../src/store/useFavoritesStore';
 import { apiClient, resolveMediaUrl } from '../../src/api/client';
 import { useAuth } from '../../src/context/AuthContext';
 import { useTheme } from '../../src/context/ThemeContext';
@@ -45,7 +47,7 @@ import {
   getMarginPercent,
   ProductLike,
 } from '../../src/shared/pricing';
-import { ShimmerSkeleton } from '../../src/components/AnimatedPrimitives';
+import { CatalogSkeleton } from '../../src/components/Skeleton';
 import { ProProductCard } from '../../src/components/ProProductCard';
 import { FloatingCartBar } from '../../src/components/FloatingCartBar';
 import { triggerLightHaptic, triggerSelectionHaptic } from '../../src/utils/haptics';
@@ -64,6 +66,7 @@ export default function CatalogScreen() {
   const { language, t } = useLanguage();
   const { isAuthenticated } = useAuth();
   const cartCount = useCartStore((s) => s.items.length);
+  const favoriteProductIds = useFavoritesStore((s) => s.favoriteProductIds);
 
   const [searchInput, setSearchInput] = useState(params.q ? String(params.q) : '');
   const [debouncedSearch, setDebouncedSearch] = useState(params.q ? String(params.q) : '');
@@ -72,6 +75,7 @@ export default function CatalogScreen() {
   const [selectedCategory, setSelectedCategory] = useState<string>('');
   const [inStockOnly, setInStockOnly] = useState<boolean>(false);
   const [schemesOnly, setSchemesOnly] = useState<boolean>(false);
+  const [favoritesOnly, setFavoritesOnly] = useState<boolean>(false);
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
 
   const filterSheetRef = useRef<BottomSheetModal>(null);
@@ -126,9 +130,9 @@ export default function CatalogScreen() {
     isRefetching,
     refetch,
   } = useQuery({
-    queryKey: ['catalog-products', debouncedSearch, selectedForm, selectedCompany, selectedCategory, inStockOnly, schemesOnly],
+    queryKey: ['catalog-products', debouncedSearch, selectedForm, selectedCompany, selectedCategory, inStockOnly, schemesOnly, favoritesOnly],
     queryFn: async () => {
-      const queryParams: Record<string, string | number | boolean> = { limit: schemesOnly ? 140 : 60 };
+      const queryParams: Record<string, string | number | boolean> = { limit: schemesOnly || favoritesOnly ? 200 : 60 };
       if (debouncedSearch) queryParams.search = debouncedSearch;
       if (selectedForm && selectedForm !== 'All') queryParams.form = selectedForm;
       if (selectedCompany) queryParams.company = selectedCompany;
@@ -147,15 +151,23 @@ export default function CatalogScreen() {
 
   const rawProducts = productsData?.products || [];
   const products = useMemo(() => {
-    if (!schemesOnly) return rawProducts;
-    return rawProducts.filter((p) => cleanPharmaText(p.scheme, '') !== '');
-  }, [rawProducts, schemesOnly]);
+    let list = rawProducts;
+    if (schemesOnly) {
+      list = list.filter((p) => cleanPharmaText(p.scheme, '') !== '');
+    }
+    if (favoritesOnly) {
+      const favSet = new Set(favoriteProductIds);
+      list = list.filter((p) => p._id && favSet.has(String(p._id)));
+    }
+    return list;
+  }, [rawProducts, schemesOnly, favoritesOnly, favoriteProductIds]);
   const activeFilterCount =
     (selectedCompany ? 1 : 0) +
     (selectedCategory ? 1 : 0) +
     (selectedForm !== 'All' ? 1 : 0) +
     (inStockOnly ? 1 : 0) +
-    (schemesOnly ? 1 : 0);
+    (schemesOnly ? 1 : 0) +
+    (favoritesOnly ? 1 : 0);
 
   const openFilterSheet = useCallback(() => {
     triggerLightHaptic();
@@ -169,6 +181,7 @@ export default function CatalogScreen() {
     setSelectedCategory('');
     setInStockOnly(false);
     setSchemesOnly(false);
+    setFavoritesOnly(false);
   }, []);
 
   const renderBackdrop = useCallback(
@@ -281,6 +294,33 @@ export default function CatalogScreen() {
             activeOpacity={0.8}
             onPress={() => {
               triggerSelectionHaptic();
+              setFavoritesOnly((v) => !v);
+            }}
+            style={[
+              styles.chip,
+              { flexDirection: 'row', alignItems: 'center', gap: 5 },
+              favoritesOnly
+                ? { backgroundColor: '#0D9488', borderColor: '#5EEAD4' }
+                : {
+                    backgroundColor: 'rgba(255,255,255,0.09)',
+                    borderColor: 'rgba(255,255,255,0.18)',
+                  },
+            ]}
+          >
+            <Star
+              color={favoritesOnly ? '#FFFFFF' : '#FDE047'}
+              fill={favoritesOnly ? '#FFFFFF' : favoriteProductIds.length > 0 ? '#FDE047' : 'transparent'}
+              size={12}
+            />
+            <Text allowFontScaling={false} style={styles.chipText}>
+              Regulars{favoriteProductIds.length > 0 ? ` (${favoriteProductIds.length})` : ''}
+            </Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            activeOpacity={0.8}
+            onPress={() => {
+              triggerSelectionHaptic();
               setSchemesOnly((v) => !v);
             }}
             style={[
@@ -330,31 +370,40 @@ export default function CatalogScreen() {
       </View>
 
       {/* Catalog Grid */}
-      {isLoading ? (
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', padding: 10 }}>
-          {[1, 2, 3, 4, 5, 6].map((idx) => (
-            <View key={idx} style={{ width: '50%' }}>
-              <ShimmerSkeleton
-                cardBg={colors.card}
-                borderColor={colors.border}
-                shimmerBg={colors.surfaceAlt}
-                variant="grid"
-              />
-            </View>
-          ))}
-        </View>
+      {isLoading && products.length === 0 ? (
+        <CatalogSkeleton showFilterChips={false} cardCount={6} />
       ) : products.length === 0 ? (
         <View style={styles.centerBox}>
-          <Package color={colors.textMuted} size={40} />
+          {favoritesOnly ? (
+            <Star color={colors.teal} size={40} />
+          ) : (
+            <Package color={colors.textMuted} size={40} />
+          )}
           <Text allowFontScaling={false} style={[styles.emptyTitle, { color: colors.text }]}>
-            No medicines match your filter
+            {favoritesOnly && favoriteProductIds.length === 0
+              ? 'No Regulars starred yet'
+              : 'No medicines match your filter'}
           </Text>
+          {favoritesOnly && favoriteProductIds.length === 0 ? (
+            <Text
+              allowFontScaling={false}
+              style={{
+                fontFamily: FONT_REGULAR,
+                fontSize: 12.5,
+                color: colors.textMuted,
+                textAlign: 'center',
+                paddingHorizontal: 28,
+              }}
+            >
+              Tap the ★ icon on any medicine to save it to your quick reorder list.
+            </Text>
+          ) : null}
           <TouchableOpacity
             onPress={resetFilters}
             style={[styles.resetBtn, { backgroundColor: colors.teal }]}
           >
             <Text allowFontScaling={false} style={styles.resetBtnText}>
-              Reset Filters
+              {favoritesOnly ? 'Browse All Medicines' : 'Reset Filters'}
             </Text>
           </TouchableOpacity>
         </View>

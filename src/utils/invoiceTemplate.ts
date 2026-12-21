@@ -96,16 +96,30 @@ function numberToIndianWords(num: number): string {
     return twoDigits(val);
   };
 
+  const convertCrores = (val: number): string => {
+    if (val >= 100) {
+      return `${convertBelowCrore(Math.floor(val / 100))} Hundred${val % 100 ? ' ' + convertBelowCrore(val % 100) : ''}`;
+    }
+    return twoDigits(val);
+  };
+
+  const convertBelowCrore = (val: number): string => {
+    const l = Math.floor(val / 100000);
+    const th = Math.floor((val % 100000) / 1000);
+    const r = val % 1000;
+    let out = '';
+    if (l) out += twoDigits(l) + ' Lakh ';
+    if (th) out += twoDigits(th) + ' Thousand ';
+    if (r) out += threeDigits(r);
+    return out.trim();
+  };
+
   let result = '';
   const crore = Math.floor(n / 10000000);
-  const lakh = Math.floor((n % 10000000) / 100000);
-  const thousand = Math.floor((n % 100000) / 1000);
-  const rest = n % 1000;
+  const rem = n % 10000000;
 
-  if (crore) result += twoDigits(crore) + ' Crore ';
-  if (lakh) result += twoDigits(lakh) + ' Lakh ';
-  if (thousand) result += twoDigits(thousand) + ' Thousand ';
-  if (rest) result += threeDigits(rest);
+  if (crore) result += (crore >= 100 ? convertCrores(crore) : twoDigits(crore)) + ' Crore ';
+  if (rem) result += convertBelowCrore(rem);
 
   return result.trim() + ' & Zero Only';
 }
@@ -261,11 +275,11 @@ export function buildWholesaleInvoiceHtml(payload: InvoicePayload): string {
           </td>
           <td>${escapeHtml(packText)}</td>
           <td>${escapeHtml(mfgShort || '-')}</td>
-          <td class="num">${qty}</td>
-          <td class="num">${fq > 0 ? fq : '-'}</td>
-          <td class="num">${mrp > 0 ? formatINR(mrp) : '-'}</td>
-          <td class="num">${formatINR(rate)}</td>
-          <td class="num strong">${formatINR(lineTotal)}</td>
+          <td class="num nowrap">${qty}</td>
+          <td class="num nowrap">${fq > 0 ? fq : '-'}</td>
+          <td class="num nowrap">${mrp > 0 ? formatINR(mrp) : '-'}</td>
+          <td class="num nowrap">${formatINR(rate)}</td>
+          <td class="num strong nowrap">${formatINR(lineTotal)}</td>
         </tr>
       `;
     })
@@ -315,13 +329,10 @@ export function buildWholesaleInvoiceHtml(payload: InvoicePayload): string {
     `Bill #: ${safeOrderNo}`,
     `Date: ${shortDate}`,
     `To: ${shopName}`,
-    `Items: ${items.length} | Qty: ${sumQty.toFixed(1)}${sumFq > 0 ? ` (+${sumFq.toFixed(1)} Free)` : ''}`,
+    `Items: ${items.length} | Qty: ${Math.round(sumQty)}${sumFq > 0 ? ` (+${Math.round(sumFq)} Free)` : ''}`,
     `Taxable: Rs.${computedTaxable.toFixed(2)}`,
     `SGST: Rs.${sgst.toFixed(2)} | CGST: Rs.${cgst.toFixed(2)}`,
     `*Grand Total: Rs.${roundedGrand.toFixed(2)}*`,
-    ``,
-    `UPI ID: 9909923130@kotak`,
-    `KOTAK BANK | A/C: 99099 23130 | IFSC: KKBK0002805`,
   ];
   const waUrl = waPhone
     ? `https://wa.me/${waPhone}?text=${encodeURIComponent(waLines.join('\n'))}`
@@ -512,6 +523,7 @@ export function buildWholesaleInvoiceHtml(payload: InvoicePayload): string {
       margin-top: 1px;
     }
     .num { text-align: right !important; font-variant-numeric: tabular-nums; }
+    .nowrap { white-space: nowrap !important; word-break: normal !important; }
     .center { text-align: center !important; }
     .strong { font-weight: 800; color: #07223B; }
     .table-subtotal-bar {
@@ -675,10 +687,10 @@ export function buildWholesaleInvoiceHtml(payload: InvoicePayload): string {
         <colgroup>
           <col style="width: 4%;" />
           <col style="width: 9%;" />
-          <col style="width: 24%;" />
+          <col style="width: 22%;" />
           <col style="width: 8%;" />
-          <col style="width: 9%;" />
-          <col style="width: 5%;" />
+          <col style="width: 8%;" />
+          <col style="width: 8%;" />
           <col style="width: 5%;" />
           <col style="width: 11%;" />
           <col style="width: 11%;" />
@@ -691,11 +703,11 @@ export function buildWholesaleInvoiceHtml(payload: InvoicePayload): string {
             <th>Product</th>
             <th>Pack</th>
             <th>Mfg</th>
-            <th class="num">Qty</th>
-            <th class="num">FQ</th>
-            <th class="num">MRP</th>
-            <th class="num">PTR</th>
-            <th class="num">Amount</th>
+            <th class="num nowrap">Qty</th>
+            <th class="num nowrap">FQ</th>
+            <th class="num nowrap">MRP</th>
+            <th class="num nowrap">PTR</th>
+            <th class="num nowrap">Amount</th>
           </tr>
         </thead>
         <tbody>

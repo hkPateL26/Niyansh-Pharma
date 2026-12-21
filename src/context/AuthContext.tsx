@@ -1,10 +1,16 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { Alert } from 'react-native';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { AppState, Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SecureStore from 'expo-secure-store';
 import { apiClient, registerAuthExpiredHandler } from '../api/client';
 import { computeCreditStatus, CreditLedgerInput, CreditStatus } from '../utils/creditStatus';
 import { clearBiometricSession } from '../utils/biometricAuth';
+import {
+  registerForPushNotificationsAsync,
+  retryPushRegistrationIfNeeded,
+  unregisterPushTokenAsync,
+} from '../utils/pushNotifications';
+import { showGlobalDialog } from './DialogContext';
 
 const USER_STORAGE_KEY = 'niyansh_user';
 const TOKEN_SECURE_KEY = 'niyansh_token';
@@ -44,6 +50,8 @@ export interface AuthUser {
   creditDays?: number;
   billingHold?: boolean;
   isBillingHold?: boolean;
+  isManualHold?: boolean;
+  holdReason?: string;
   outstanding?: number;
   availableCredit?: number;
   overdueAmount?: number;
@@ -81,16 +89,41 @@ const AuthContext = createContext<AuthContextValue>({
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
+  const userRef = useRef<AuthUser | null>(null);
   const [ledgerSnapshot, setLedgerSnapshot] = useState<CreditLedgerInput | null>(null);
   const [token, setToken] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    userRef.current = user;
+  }, [user]);
+
+  useEffect(() => {
+    if (Platform.OS === 'web') return;
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active' && token) {
+        void retryPushRegistrationIfNeeded(token);
+      }
+    });
+    return () => {
+      sub.remove();
+    };
+  }, [token]);
 
   const creditStatus = useMemo(
     () => computeCreditStatus(user, ledgerSnapshot),
     [user, ledgerSnapshot]
   );
 
-  const signOut = useCallback(async () => {
+  const signOut = useCallback(async (options?: { skipPushUnregister?: boolean }) => {
+    const activeToken =
+      token || (await SecureStore.getItemAsync(TOKEN_SECURE_KEY).catch(() => null)) || undefined;
+    if (!options?.skipPushUnregister) {
+      await unregisterPushTokenAsync(activeToken);
+    } else {
+      await unregisterPushTokenAsync(undefined, { skipServer: true });
+    }
+    userRef.current = null;
     setUser(null);
     setLedgerSnapshot(null);
     setToken(null);
@@ -98,23 +131,31 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       SecureStore.deleteItemAsync(TOKEN_SECURE_KEY),
       AsyncStorage.removeItem(USER_STORAGE_KEY),
     ]);
-  }, []);
+  }, [token]);
 
   useEffect(() => {
     registerAuthExpiredHandler((msg) => {
       clearBiometricSession().catch(() => {});
-      signOut();
-      Alert.alert('Session Expired', msg);
+      void signOut({ skipPushUnregister: true });
+      showGlobalDialog({
+        variant: 'warning',
+        title: 'Session Expired',
+        message: msg || 'Please sign in again to continue.',
+        confirmText: 'Sign In',
+        hideCancel: true,
+      });
     });
   }, [signOut]);
 
   const signIn = useCallback(async (userData: AuthUser & { token?: string }) => {
     const nextToken = userData.token || '';
     const cleanUser: AuthUser = { ...userData };
+    userRef.current = cleanUser;
     setUser(cleanUser);
     if (nextToken) {
       setToken(nextToken);
       await SecureStore.setItemAsync(TOKEN_SECURE_KEY, nextToken).catch(() => {});
+      void registerForPushNotificationsAsync(nextToken);
     }
     await AsyncStorage.setItem(USER_STORAGE_KEY, JSON.stringify(cleanUser)).catch(() => {});
     if (nextToken) {
@@ -124,6 +165,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         });
         if (profRes.data && profRes.data._id) {
           const mergedUser: AuthUser = { ...cleanUser, ...profRes.data, token: nextToken };
+          userRef.current = mergedUser;
           setUser(mergedUser);
           await AsyncStorage.setItem(USER_STORAGE_KEY, JSON.stringify(mergedUser)).catch(() => {});
         }
@@ -163,28 +205,25 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         }
 
         const computed = computeCreditStatus(profileData, nextLedger);
-        let mergedToSave: AuthUser | null = null;
-        setUser((prev) => {
-          mergedToSave = {
-            ...(prev || {}),
-            ...profileData,
-            creditLimit: computed.creditLimit,
-            creditDays: computed.creditDays,
-            billingHold: computed.isBillingHold,
-            isBillingHold: computed.isBillingHold,
-            outstanding: computed.outstanding,
-            availableCredit: computed.availableCredit,
-            overdueAmount: computed.overdueAmount,
-            overdueCount: computed.overdueCount,
-            token: storedToken,
-          } as AuthUser;
-          return mergedToSave;
-        });
-
-        if (mergedToSave) {
-          await AsyncStorage.setItem(USER_STORAGE_KEY, JSON.stringify(mergedToSave)).catch(() => {});
-        }
-        return mergedToSave;
+        const mergedUser: AuthUser = {
+          ...(userRef.current || {}),
+          ...profileData,
+          creditLimit: computed.creditLimit,
+          creditDays: computed.creditDays,
+          billingHold: computed.isBillingHold,
+          isBillingHold: computed.isBillingHold,
+          isManualHold: computed.isManualHold,
+          holdReason: computed.holdReason,
+          outstanding: computed.outstanding,
+          availableCredit: computed.availableCredit,
+          overdueAmount: computed.overdueAmount,
+          overdueCount: computed.overdueCount,
+          token: storedToken,
+        };
+        userRef.current = mergedUser;
+        setUser(mergedUser);
+        await AsyncStorage.setItem(USER_STORAGE_KEY, JSON.stringify(mergedUser)).catch(() => {});
+        return mergedUser;
       }
       return null;
     } catch (err: unknown) {
@@ -193,7 +232,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         if (status === 401) {
           await clearBiometricSession().catch(() => {});
         }
-        await signOut();
+        await signOut({ skipPushUnregister: true });
       }
       return null;
     }
@@ -215,7 +254,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         if (savedToken && savedUserRaw) {
           setToken(savedToken);
           try {
-            setUser(JSON.parse(savedUserRaw) as AuthUser);
+            const parsedUser = JSON.parse(savedUserRaw) as AuthUser;
+            userRef.current = parsedUser;
+            setUser(parsedUser);
           } catch {
             // ignore corrupt cache
           }
@@ -226,6 +267,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             });
             if (mounted && valRes.data?.success) {
               await refreshUserProfile();
+              void registerForPushNotificationsAsync(savedToken);
             }
           } catch (err: unknown) {
             const status = (err as { response?: { status?: number } })?.response?.status;

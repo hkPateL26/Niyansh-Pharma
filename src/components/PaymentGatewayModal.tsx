@@ -9,11 +9,11 @@ import {
   ScrollView,
   ActivityIndicator,
   Linking,
-  Alert,
   KeyboardAvoidingView,
   Platform,
   Keyboard,
 } from 'react-native';
+import Toast from 'react-native-toast-message';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Clipboard from 'expo-clipboard';
 import * as ImagePicker from 'expo-image-picker';
@@ -33,9 +33,9 @@ import {
   Image as ImageIcon,
   Trash2,
   Clock,
-  AlertCircle,
   CheckCircle2,
 } from 'lucide-react-native';
+import { FieldError } from './FieldError';
 import { apiClient, resolveMediaUrl } from '../api/client';
 import { useTheme } from '../context/ThemeContext';
 import { useLanguage } from '../context/LanguageContext';
@@ -124,7 +124,9 @@ export function PaymentGatewayModal({
   const [proofUrl, setProofUrl] = useState('');
   const [proofName, setProofName] = useState('');
   const [uploadingProof, setUploadingProof] = useState(false);
-  const [errorMsg, setErrorMsg] = useState('');
+  const [upiUtrError, setUpiUtrError] = useState('');
+  const [neftUtrError, setNeftUtrError] = useState('');
+  const [proofError, setProofError] = useState('');
   const [kbHeight, setKbHeight] = useState(0);
 
   useEffect(() => {
@@ -158,7 +160,9 @@ export function PaymentGatewayModal({
       setNeftBankName('');
       setProofUrl('');
       setProofName('');
-      setErrorMsg('');
+      setUpiUtrError('');
+      setNeftUtrError('');
+      setProofError('');
       setQrSecondsLeft(600);
     }
   }, [visible, dueAmount]);
@@ -206,13 +210,18 @@ export function PaymentGatewayModal({
         await Linking.openURL(upiDeepLink);
       }
     } catch {
-      Alert.alert('UPI App', `Could not launch UPI app directly. Please pay to ${merchantUpiId}.`);
+      Toast.show({
+        type: 'info',
+        text1: 'UPI App unavailable',
+        text2: `Could not launch UPI app directly. Please pay to ${merchantUpiId}.`,
+        visibilityTime: 3500,
+      });
     }
   };
 
   const pickAndUploadProof = async (source: 'camera' | 'gallery') => {
     triggerLightHaptic();
-    setErrorMsg('');
+    setProofError('');
     try {
       const perm =
         source === 'camera'
@@ -220,7 +229,12 @@ export function PaymentGatewayModal({
           : await ImagePicker.requestMediaLibraryPermissionsAsync();
 
       if (!perm.granted) {
-        Alert.alert('Permission Required', 'Please allow Camera/Photo access to attach payment proof.');
+        Toast.show({
+          type: 'error',
+          text1: 'Permission Required',
+          text2: 'Please allow Camera/Photo access to attach payment proof.',
+          visibilityTime: 3000,
+        });
         return;
       }
 
@@ -284,11 +298,16 @@ export function PaymentGatewayModal({
         triggerSuccessHaptic();
         setProofUrl(uploadRes.data.url);
         setProofName(asset.fileName || `payment-proof-${Date.now()}.jpg`);
+        setProofError('');
       } else {
-        setErrorMsg(uploadRes.data?.message || 'Could not upload payment proof photo.');
+        const msg = uploadRes.data?.message || 'Could not upload payment proof photo.';
+        setProofError(msg);
+        Toast.show({ type: 'error', text1: 'Upload failed', text2: msg, visibilityTime: 3000 });
       }
     } catch {
-      setErrorMsg('Network error while uploading payment proof.');
+      const msg = 'Network error while uploading payment proof.';
+      setProofError(msg);
+      Toast.show({ type: 'error', text1: 'Upload failed', text2: msg, visibilityTime: 3000 });
     } finally {
       setUploadingProof(false);
     }
@@ -296,11 +315,18 @@ export function PaymentGatewayModal({
 
   const handleSubmit = () => {
     if (uploadingProof) {
-      setErrorMsg('Please wait for proof image upload to complete.');
+      const msg = 'Please wait for proof image upload to complete.';
+      setProofError(msg);
+      Toast.show({ type: 'info', text1: 'Upload in progress', text2: msg, visibilityTime: 2500 });
       return;
     }
     if (amount <= 0) {
-      setErrorMsg('Payable amount must be greater than ₹0.');
+      Toast.show({
+        type: 'error',
+        text1: 'Invalid amount',
+        text2: 'Payable amount must be greater than ₹0.',
+        visibilityTime: 3000,
+      });
       return;
     }
 
@@ -308,21 +334,25 @@ export function PaymentGatewayModal({
     if (activeTab === 'upi') {
       cleanRef = upiUtrNumber.trim().toUpperCase();
       if (cleanRef.length < 8) {
-        setErrorMsg(
+        setUpiUtrError(
           'Please enter the 12-digit UPI Transaction ID / UTR from GPay, PhonePe, or Paytm (min 8 chars).'
         );
+        triggerLightHaptic();
         return;
       }
+      setUpiUtrError('');
     } else {
       cleanRef = neftUtrNumber.trim().toUpperCase();
       if (cleanRef.length < 6) {
-        setErrorMsg('Please enter a valid NEFT / RTGS / IMPS UTR Reference Number (min 6 chars).');
+        setNeftUtrError('Please enter a valid NEFT / RTGS / IMPS UTR Reference Number (min 6 chars).');
+        triggerLightHaptic();
         return;
       }
+      setNeftUtrError('');
     }
 
     triggerSuccessHaptic();
-    setErrorMsg('');
+    setProofError('');
 
     const paymentId = `PMT-${Date.now().toString().slice(-6)}-${Math.floor(100 + Math.random() * 900)}`;
     const cleanMob = (retailerInfo.retailerMobile || '').replace(/\D/g, '').slice(-10) || '9825012345';
@@ -388,7 +418,8 @@ export function PaymentGatewayModal({
               onPress={() => {
                 triggerSelectionHaptic();
                 setActiveTab('upi');
-                setErrorMsg('');
+                setNeftUtrError('');
+                setProofError('');
               }}
               style={[
                 styles.tabBtn,
@@ -408,7 +439,8 @@ export function PaymentGatewayModal({
               onPress={() => {
                 triggerSelectionHaptic();
                 setActiveTab('neft');
-                setErrorMsg('');
+                setUpiUtrError('');
+                setProofError('');
               }}
               style={[
                 styles.tabBtn,
@@ -493,7 +525,10 @@ export function PaymentGatewayModal({
                   </Text>
                   <TextInput
                     value={upiUtrNumber}
-                    onChangeText={setUpiUtrNumber}
+                    onChangeText={(v) => {
+                      setUpiUtrNumber(v);
+                      if (upiUtrError) setUpiUtrError('');
+                    }}
                     placeholder="e.g. 432198765432"
                     placeholderTextColor={colors.textMuted}
                     autoCapitalize="characters"
@@ -501,11 +536,12 @@ export function PaymentGatewayModal({
                       styles.input,
                       {
                         backgroundColor: isDark ? '#0e1a2b' : '#F8FAFC',
-                        borderColor: colors.border,
+                        borderColor: upiUtrError ? '#DC2626' : colors.border,
                         color: colors.text,
                       },
                     ]}
                   />
+                  <FieldError text={upiUtrError} />
                 </View>
               </>
             ) : (
@@ -588,7 +624,10 @@ export function PaymentGatewayModal({
                   </Text>
                   <TextInput
                     value={neftUtrNumber}
-                    onChangeText={setNeftUtrNumber}
+                    onChangeText={(v) => {
+                      setNeftUtrNumber(v);
+                      if (neftUtrError) setNeftUtrError('');
+                    }}
                     placeholder="Enter UTR / Reference (min 6 chars)"
                     placeholderTextColor={colors.textMuted}
                     autoCapitalize="characters"
@@ -596,11 +635,12 @@ export function PaymentGatewayModal({
                       styles.input,
                       {
                         backgroundColor: isDark ? '#0e1a2b' : '#F8FAFC',
-                        borderColor: colors.border,
+                        borderColor: neftUtrError ? '#DC2626' : colors.border,
                         color: colors.text,
                       },
                     ]}
                   />
+                  <FieldError text={neftUtrError} />
 
                   <Text allowFontScaling={false} style={[styles.inputLabel, { color: colors.text, marginTop: 6 }]}>
                     Transfer Date (YYYY-MM-DD)
@@ -642,7 +682,15 @@ export function PaymentGatewayModal({
             )}
 
             {/* Proof Screenshot Upload (Both Tabs) */}
-            <View style={[styles.inputCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+            <View
+              style={[
+                styles.inputCard,
+                {
+                  backgroundColor: colors.card,
+                  borderColor: proofError ? '#DC2626' : colors.border,
+                },
+              ]}
+            >
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                 <ImageIcon color={colors.teal} size={15} />
                 <Text allowFontScaling={false} style={[styles.inputLabel, { color: colors.text }]}>
@@ -696,6 +744,7 @@ export function PaymentGatewayModal({
                     onPress={() => {
                       setProofUrl('');
                       setProofName('');
+                      setProofError('');
                     }}
                     style={styles.removeProofBtn}
                   >
@@ -703,14 +752,8 @@ export function PaymentGatewayModal({
                   </TouchableOpacity>
                 </View>
               )}
+              <FieldError text={proofError} />
             </View>
-
-            {errorMsg ? (
-              <View style={[styles.errorBox, { backgroundColor: colors.dangerBg, borderColor: colors.danger }]}>
-                <AlertCircle color={colors.danger} size={16} />
-                <Text style={[styles.errorText, { color: colors.danger }]}>{errorMsg}</Text>
-              </View>
-            ) : null}
 
             <TouchableOpacity
               activeOpacity={0.85}
@@ -979,20 +1022,6 @@ const styles = StyleSheet.create({
   },
   removeProofBtn: {
     padding: 6,
-  },
-  errorBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    padding: 11,
-    borderRadius: 10,
-    borderWidth: 1,
-  },
-  errorText: {
-    flex: 1,
-    fontFamily: FONT_SEMIBOLD,
-    fontSize: 12,
-    lineHeight: 17,
   },
   submitBtn: {
     flexDirection: 'row',

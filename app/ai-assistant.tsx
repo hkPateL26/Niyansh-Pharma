@@ -11,10 +11,10 @@ import {
   Keyboard,
   LayoutChangeEvent,
   Platform,
-  Alert,
   Linking,
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import Toast from 'react-native-toast-message';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Image } from 'expo-image';
@@ -57,6 +57,7 @@ import { apiClient, getApiBaseUrl } from '../src/api/client';
 import { useTheme } from '../src/context/ThemeContext';
 import { useLanguage } from '../src/context/LanguageContext';
 import { useAuth } from '../src/context/AuthContext';
+import { useDialog } from '../src/context/DialogContext';
 import { useCartStore } from '../src/store/useCartStore';
 import { formatCurrency } from '../src/shared/formatters';
 import { getEffectiveMrp, getEffectivePtr, ProductLike } from '../src/shared/pricing';
@@ -476,6 +477,7 @@ export default function AiAssistantScreen() {
   const { colors, isDark } = useTheme();
   const { language, t } = useLanguage();
   const { user, token, isAuthenticated } = useAuth();
+  const { showDialog } = useDialog();
   const addItem = useCartStore((s) => s.addToCart);
 
   const isApprovedChemist = Boolean(
@@ -692,12 +694,33 @@ export default function AiAssistantScreen() {
 
   const handlePickAttachment = () => {
     triggerLightHaptic();
-    Alert.alert('Attach Slip / Document', 'Choose what you want to scan or attach', [
-      { text: 'Camera Photo', onPress: () => pickAndCompress('camera') },
-      { text: 'Gallery Image', onPress: () => pickAndCompress('gallery') },
-      { text: 'Document / PDF', onPress: () => pickPdfDocument() },
-      { text: 'Cancel', style: 'cancel' },
-    ]);
+    showDialog({
+      variant: 'picker',
+      icon: 'upload',
+      title: 'Attach Slip / Document',
+      message: 'Choose what you want to scan or attach',
+      cancelText: 'Cancel',
+      options: [
+        {
+          label: 'Camera Photo',
+          subtitle: 'Scan handwritten slip with camera',
+          icon: 'camera',
+          onPress: () => pickAndCompress('camera'),
+        },
+        {
+          label: 'Gallery Image',
+          subtitle: 'Choose slip photo from gallery',
+          icon: 'gallery',
+          onPress: () => pickAndCompress('gallery'),
+        },
+        {
+          label: 'Document / PDF',
+          subtitle: 'Attach PDF invoice or order sheet',
+          icon: 'pdf',
+          onPress: () => pickPdfDocument(),
+        },
+      ],
+    });
   };
 
   const pickPdfDocument = async () => {
@@ -735,7 +758,12 @@ export default function AiAssistantScreen() {
       setAttachedImage(null);
       triggerSuccessHaptic();
     } catch {
-      Alert.alert('Upload Error', 'Could not attach document. Please try again.');
+      Toast.show({
+        type: 'error',
+        text1: 'Upload Error',
+        text2: 'Could not attach document. Please try again.',
+        visibilityTime: 3000,
+      });
     } finally {
       setUploadingAttach(false);
     }
@@ -755,7 +783,12 @@ export default function AiAssistantScreen() {
     try {
       const perm = await ExpoSpeechRecognitionModule.requestPermissionsAsync();
       if (!perm.granted) {
-        Alert.alert('Microphone Permission', 'Please allow Microphone & Speech permission to use voice typing.');
+        Toast.show({
+          type: 'error',
+          text1: 'Microphone Permission',
+          text2: 'Please allow Microphone & Speech permission to use voice typing.',
+          visibilityTime: 3000,
+        });
         return;
       }
       setIsRecording(true);
@@ -766,7 +799,12 @@ export default function AiAssistantScreen() {
       });
     } catch {
       setIsRecording(false);
-      Alert.alert('Voice Typing', 'Speech recognition is not available on this device.');
+      Toast.show({
+        type: 'info',
+        text1: 'Voice Typing',
+        text2: 'Speech recognition is not available on this device.',
+        visibilityTime: 3000,
+      });
     }
   };
 
@@ -782,7 +820,12 @@ export default function AiAssistantScreen() {
           ? await ImagePicker.requestCameraPermissionsAsync()
           : await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (!perm.granted) {
-        Alert.alert('Permission Required', 'Please allow camera/gallery access to scan slips.');
+        Toast.show({
+          type: 'error',
+          text1: 'Permission Required',
+          text2: 'Please allow camera/gallery access to scan slips.',
+          visibilityTime: 3000,
+        });
         return;
       }
       const res =
@@ -799,7 +842,12 @@ export default function AiAssistantScreen() {
 
       if (!manipulated.base64) return;
       if (manipulated.base64.length > 5.4 * 1024 * 1024) {
-        Alert.alert('Too Large', 'Please choose a smaller image (under 4 MB).');
+        Toast.show({
+          type: 'error',
+          text1: 'Image too large',
+          text2: 'Please choose a smaller image (under 4 MB).',
+          visibilityTime: 3000,
+        });
         return;
       }
       setAttachedImage({
@@ -808,7 +856,12 @@ export default function AiAssistantScreen() {
         mime: 'image/jpeg',
       });
     } catch {
-      Alert.alert('Error', 'Unable to process image.');
+      Toast.show({
+        type: 'error',
+        text1: 'Error',
+        text2: 'Unable to process image.',
+        visibilityTime: 2500,
+      });
     }
   };
 

@@ -18,6 +18,7 @@ export interface CartLineItem {
   form: string;
   composition: string;
   packing: string;
+  sku: string;
   hsnCode: string;
   imageUrl: string;
   isBoxMode: boolean;
@@ -98,16 +99,32 @@ export function computeCartSummary(cartItems: CartItemInput[] = [], user: unknow
     const totalUnits = qty * unitsPerBox;
     const effectivePtr = getEffectivePtr(p);
     const mrp = getEffectiveMrp(p);
-    const unitPrice = user ? effectivePtr : mrp;
+    const isMrpMode = !user || p.ptrVisible === false;
     const gstRate = p.gstRate !== undefined && !Number.isNaN(Number(p.gstRate)) ? Number(p.gstRate) : 12;
-    const lineSub = round2(unitPrice * totalUnits);
-    const lineGst = round2((lineSub * gstRate) / 100);
-    const lineTot = round2(lineSub + lineGst);
+
+    let unitPrice = 0;
+    let lineSub = 0;
+    let lineGst = 0;
+    let lineTot = 0;
+
+    if (isMrpMode) {
+      // Mirror backend ptrVisibility.js: MRP is GST-inclusive (Taxable + GST = MRP * totalUnits)
+      const grossTotal = round2(mrp * totalUnits);
+      lineSub = round2(grossTotal / (1 + gstRate / 100));
+      lineGst = round2(grossTotal - lineSub);
+      lineTot = grossTotal;
+      unitPrice = totalUnits > 0 ? round2(lineSub / totalUnits) : round2(mrp / (1 + gstRate / 100));
+    } else {
+      unitPrice = effectivePtr;
+      lineSub = round2(unitPrice * totalUnits);
+      lineGst = round2((lineSub * gstRate) / 100);
+      lineTot = round2(lineSub + lineGst);
+    }
 
     const scheme = cleanPharmaText(p.scheme, '');
     const { bonusQty } = parseSchemeBonus(qty, scheme);
     const bonusUnits = bonusQty * unitsPerBox;
-    const bonusValue = round2(bonusUnits * effectivePtr);
+    const bonusValue = round2(bonusUnits * (isMrpMode ? unitPrice : effectivePtr));
 
     const minMoq = Math.max(1, Number(p.minReorderQty) || 1);
     if (qty < minMoq) {
@@ -134,6 +151,7 @@ export function computeCartSummary(cartItems: CartItemInput[] = [], user: unknow
       form: cleanPharmaText(p.form, 'Tablet'),
       composition: cleanPharmaText(p.composition, ''),
       packing: cleanPharmaText(p.packing, 'Standard Pack'),
+      sku: cleanPharmaText(p.sku, ''),
       hsnCode: cleanPharmaText(p.hsnCode, '3004'),
       imageUrl: p.imageUrl || '',
       isBoxMode: Boolean(item?.isBoxMode),

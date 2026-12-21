@@ -21,6 +21,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Toast from 'react-native-toast-message';
 import { useFocusEffect, useRouter } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Surface } from 'react-native-paper';
@@ -54,9 +55,12 @@ import { useLanguage } from '../src/context/LanguageContext';
 import { useAuth } from '../src/context/AuthContext';
 import { useCartStore } from '../src/store/useCartStore';
 import { computeCartSummary } from '../src/shared/cartPricing';
+import { getStockBoxCount } from '../src/shared/pricing';
 import { formatCurrency } from '../src/shared/formatters';
 import { computeCreditStatus } from '../src/utils/creditStatus';
 import { AnimatedButton } from '../src/components/AnimatedPrimitives';
+import { SkeletonBox } from '../src/components/Skeleton';
+import { FieldError } from '../src/components/FieldError';
 import {
   CheckoutPaymentReceipt,
   PaymentGatewayModal,
@@ -117,7 +121,14 @@ const DISPATCH_OPTIONS = [
 ];
 
 type PaymentOptionType = 'credit' | 'online' | 'cod';
-type ErrorSection = 'address' | 'terms' | 'payment' | null;
+type CheckoutFieldErrorKey =
+  | 'shopName'
+  | 'retailerMobile'
+  | 'deliveryAddress'
+  | 'city'
+  | 'pincode'
+  | 'terms'
+  | 'credit';
 
 export default function CheckoutScreen() {
   const insets = useSafeAreaInsets();
@@ -170,17 +181,30 @@ export default function CheckoutScreen() {
 
   // Auto-Scroll + Shake Error Tracking
   const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
-  const sectionY = useRef<{ address: number; terms: number; payment: number }>({
+  const sectionY = useRef<{ chemist: number; address: number; terms: number; payment: number }>({
+    chemist: 0,
     address: 0,
     terms: 0,
     payment: 0,
   });
-  const [errorSection, setErrorSection] = useState<ErrorSection>(null);
-  const [sectionErrorText, setSectionErrorText] = useState('');
+  const [fieldErrors, setFieldErrors] = useState<Partial<Record<CheckoutFieldErrorKey, string>>>({});
+  const clearFieldError = useCallback((key: CheckoutFieldErrorKey) => {
+    setFieldErrors((prev) => {
+      if (!prev[key]) return prev;
+      const next = { ...prev };
+      delete next[key];
+      return next;
+    });
+  }, []);
 
+  const chemistShake = useSharedValue(0);
   const addressShake = useSharedValue(0);
   const termsShake = useSharedValue(0);
   const paymentShake = useSharedValue(0);
+
+  const chemistShakeStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: chemistShake.value }],
+  }));
 
   const addressShakeStyle = useAnimatedStyle(() => ({
     transform: [{ translateX: addressShake.value }],
@@ -346,17 +370,25 @@ export default function CheckoutScreen() {
     if (res.formattedAddress) setDeliveryAddress(res.formattedAddress);
     if (res.city) setCity(res.city);
     if (res.pincode) setPincode(res.pincode);
-    if (errorSection === 'address') {
-      setErrorSection(null);
-      setSectionErrorText('');
-    }
+    setFieldErrors((prev) => ({
+      ...prev,
+      deliveryAddress: res.formattedAddress ? undefined : prev.deliveryAddress,
+      city: res.city ? undefined : prev.city,
+      pincode: res.pincode ? undefined : prev.pincode,
+    }));
   };
 
   const handleSaveAddress = async () => {
     triggerLightHaptic();
-    if (!deliveryAddress.trim() || !city.trim()) {
-      setErrorSection('address');
-      setSectionErrorText('Please enter delivery address and city before saving.');
+    const addrErrs: Partial<Record<CheckoutFieldErrorKey, string>> = {};
+    if (!deliveryAddress.trim()) {
+      addrErrs.deliveryAddress = 'Please enter your delivery address before saving.';
+    }
+    if (!city.trim()) {
+      addrErrs.city = 'City is required.';
+    }
+    if (addrErrs.deliveryAddress || addrErrs.city) {
+      setFieldErrors((prev) => ({ ...prev, ...addrErrs }));
       triggerShake(addressShake);
       scrollRef.current?.scrollTo({ y: Math.max(0, sectionY.current.address - 12), animated: true });
       return;
@@ -400,10 +432,13 @@ export default function CheckoutScreen() {
     setPincode(addr.pincode);
     setGpsPin(addr.locationPin || null);
     setEditingAddressId(null);
-    if (errorSection === 'address') {
-      setErrorSection(null);
-      setSectionErrorText('');
-    }
+    setFieldErrors((prev) => ({
+      ...prev,
+      shopName: addr.shopName ? undefined : prev.shopName,
+      deliveryAddress: undefined,
+      city: undefined,
+      pincode: undefined,
+    }));
   };
 
   const handleDeleteSavedAddress = async (id: string) => {
@@ -417,52 +452,115 @@ export default function CheckoutScreen() {
     } catch {}
   };
 
-  const focusSectionError = (section: Exclude<ErrorSection, null>, msg: string) => {
-    setErrorSection(section);
-    setSectionErrorText(msg);
-    const y = sectionY.current[section] || 0;
-    scrollRef.current?.scrollTo({ y: Math.max(0, y - 14), animated: true });
-    if (section === 'address') triggerShake(addressShake);
-    if (section === 'terms') triggerShake(termsShake);
-    if (section === 'payment') triggerShake(paymentShake);
-  };
-
   const validateForm = () => {
-    setErrorSection(null);
-    setSectionErrorText('');
+    const nextErrors: Partial<Record<CheckoutFieldErrorKey, string>> = {};
     const cleanMob = retailerMobile.replace(/\D/g, '').slice(-10);
 
-    if (!shopName.trim() || cleanMob.length !== 10) {
-      setChemistExpanded(true);
-      focusSectionError('address', 'Valid Shop Name and 10-digit Mobile Number are required.');
-      return false;
+    if (!shopName.trim()) {
+      nextErrors.shopName = 'Medical Store / Shop Name is required.';
+    }
+    if (cleanMob.length !== 10) {
+      nextErrors.retailerMobile = 'Enter a valid 10-digit mobile number.';
     }
     if (deliveryMethod !== 'Rajkot Hub Self-Pickup' && !deliveryAddress.trim()) {
-      focusSectionError('address', 'Please enter or pin your shop delivery address.');
-      return false;
+      nextErrors.deliveryAddress = 'Please enter or pin your shop delivery address.';
     }
     if (deliveryMethod !== 'Rajkot Hub Self-Pickup' && pincode.replace(/\D/g, '').length !== 6) {
-      focusSectionError('address', 'Please enter a valid 6-digit delivery pincode.');
-      return false;
+      nextErrors.pincode = 'Please enter a valid 6-digit delivery pincode.';
     }
     if (!dispatchTermsAccepted) {
-      focusSectionError(
-        'terms',
-        'Please accept the Dispatch Terms & Conditions before placing your order.'
-      );
-      return false;
+      nextErrors.terms = 'Please accept the Dispatch Terms & Conditions before placing your order.';
     }
     if (paymentOption === 'credit' && !canSelectCredit) {
-      focusSectionError(
-        'payment',
-        creditDisabledReason || 'Credit line is not available. Please pay via UPI / NEFT.'
-      );
-      return false;
+      nextErrors.credit =
+        creditDisabledReason || 'Credit line is not available. Please pay via UPI / NEFT.';
     }
+
     if (items.length === 0) {
-      focusSectionError('payment', 'Your cart is empty.');
+      Toast.show({
+        type: 'error',
+        text1: 'Cart is empty',
+        text2: 'Add wholesale medicines before placing an order.',
+        visibilityTime: 2500,
+      });
       return false;
     }
+
+    const outOfStockLines = summary.lineItems.filter((it) => {
+      const cap = getStockBoxCount(it.productObj);
+      return it.productObj?.inStock === false || (cap !== null && cap <= 0);
+    });
+    if (outOfStockLines.length > 0) {
+      Toast.show({
+        type: 'error',
+        text1: 'Out of stock item in cart',
+        text2: `Remove ${outOfStockLines.map((it) => it.productName).slice(0, 2).join(', ')} before placing your order.`,
+        visibilityTime: 3500,
+      });
+      return false;
+    }
+
+    const overStockLine = summary.lineItems.find((it) => {
+      const cap = getStockBoxCount(it.productObj);
+      return cap !== null && it.boxes > cap;
+    });
+    if (overStockLine) {
+      const cap = getStockBoxCount(overStockLine.productObj) ?? 0;
+      Toast.show({
+        type: 'error',
+        text1: 'Stock limit exceeded',
+        text2: `Only ${cap} box${cap === 1 ? '' : 'es'} in stock for ${overStockLine.productName}.`,
+        visibilityTime: 3500,
+      });
+      return false;
+    }
+
+    if (summary.moqWarnings.length > 0) {
+      const first = summary.moqWarnings[0];
+      Toast.show({
+        type: 'error',
+        text1: 'Below minimum order qty',
+        text2: `Minimum order quantity for ${first.name || 'item'} is ${first.required} box${first.required === 1 ? '' : 'es'}.`,
+        visibilityTime: 3500,
+      });
+      return false;
+    }
+
+    const unpricedLines = summary.lineItems.filter((it) => !(Number(it.unitPrice) > 0));
+    if (unpricedLines.length > 0 || !(Number(summary.grandTotal) > 0)) {
+      const names = unpricedLines.map((it) => it.productName).slice(0, 3).join(', ');
+      Toast.show({
+        type: 'error',
+        text1: 'Price unavailable in cart',
+        text2: names
+          ? `Remove or refresh ${names} before placing your order.`
+          : 'Order total must be greater than ₹0.00.',
+        visibilityTime: 3500,
+      });
+      return false;
+    }
+
+    if (Object.keys(nextErrors).length > 0) {
+      setFieldErrors(nextErrors);
+      triggerLightHaptic();
+      if (nextErrors.shopName || nextErrors.retailerMobile) {
+        setChemistExpanded(true);
+        scrollRef.current?.scrollTo({ y: Math.max(0, sectionY.current.chemist - 14), animated: true });
+        triggerShake(chemistShake);
+      } else if (nextErrors.deliveryAddress || nextErrors.pincode) {
+        scrollRef.current?.scrollTo({ y: Math.max(0, sectionY.current.address - 14), animated: true });
+        triggerShake(addressShake);
+      } else if (nextErrors.terms) {
+        scrollRef.current?.scrollTo({ y: Math.max(0, sectionY.current.terms - 14), animated: true });
+        triggerShake(termsShake);
+      } else if (nextErrors.credit) {
+        scrollRef.current?.scrollTo({ y: Math.max(0, sectionY.current.payment - 14), animated: true });
+        triggerShake(paymentShake);
+      }
+      return false;
+    }
+
+    setFieldErrors({});
     return true;
   };
 
@@ -485,6 +583,57 @@ export default function CheckoutScreen() {
       submittedAmount: number;
     };
   }) => {
+    const outOfStockLines = summary.lineItems.filter((it) => {
+      const cap = getStockBoxCount(it.productObj);
+      return it.productObj?.inStock === false || (cap !== null && cap <= 0);
+    });
+    if (outOfStockLines.length > 0) {
+      Toast.show({
+        type: 'error',
+        text1: 'Out of stock item in cart',
+        text2: `Remove ${outOfStockLines.map((it) => it.productName).slice(0, 2).join(', ')} before placing your order.`,
+        visibilityTime: 3500,
+      });
+      return;
+    }
+
+    const overStockLine = summary.lineItems.find((it) => {
+      const cap = getStockBoxCount(it.productObj);
+      return cap !== null && it.boxes > cap;
+    });
+    if (overStockLine) {
+      const cap = getStockBoxCount(overStockLine.productObj) ?? 0;
+      Toast.show({
+        type: 'error',
+        text1: 'Stock limit exceeded',
+        text2: `Only ${cap} box${cap === 1 ? '' : 'es'} in stock for ${overStockLine.productName}.`,
+        visibilityTime: 3500,
+      });
+      return;
+    }
+
+    if (summary.moqWarnings.length > 0) {
+      const first = summary.moqWarnings[0];
+      Toast.show({
+        type: 'error',
+        text1: 'Below minimum order qty',
+        text2: `Minimum order quantity for ${first.name || 'item'} is ${first.required} box${first.required === 1 ? '' : 'es'}.`,
+        visibilityTime: 3500,
+      });
+      return;
+    }
+
+    const unpricedLines = summary.lineItems.filter((it) => !(Number(it.unitPrice) > 0));
+    if (unpricedLines.length > 0 || !(Number(summary.grandTotal) > 0)) {
+      Toast.show({
+        type: 'error',
+        text1: 'Cannot submit ₹0 order',
+        text2: 'One or more items have missing wholesale pricing. Please refresh your cart.',
+        visibilityTime: 3500,
+      });
+      return;
+    }
+
     const cleanMob = retailerMobile.replace(/\D/g, '').slice(-10);
     const pinNote = gpsPin?.mapUrl ? ` | Map Pin: ${gpsPin.mapUrl}` : '';
 
@@ -509,6 +658,7 @@ export default function CheckoutScreen() {
       discountAmount: 0,
       items: summary.lineItems.map((it) => ({
         product: it.product,
+        sku: it.sku || undefined,
         productName: it.productName,
         company: it.company,
         form: it.form,
@@ -539,10 +689,12 @@ export default function CheckoutScreen() {
       router.replace(`/order-confirmation/${encodeURIComponent(orderNum)}`);
     } catch (err: unknown) {
       const e = err as { response?: { data?: { message?: string } }; message?: string };
-      focusSectionError(
-        'payment',
-        e?.response?.data?.message || e?.message || 'Unable to place wholesale order.'
-      );
+      Toast.show({
+        type: 'error',
+        text1: 'Order could not be placed',
+        text2: e?.response?.data?.message || e?.message || 'Unable to place wholesale order.',
+        visibilityTime: 3500,
+      });
     } finally {
       setSubmitting(false);
     }
@@ -642,7 +794,13 @@ export default function CheckoutScreen() {
         showsVerticalScrollIndicator={false}
       >
         {/* Compact Verified Chemist Details Card */}
-        <Animated.View layout={LinearTransition.springify()}>
+        <Animated.View
+          onLayout={(e) => {
+            sectionY.current.chemist = e.nativeEvent.layout.y;
+          }}
+          layout={LinearTransition.springify()}
+          style={chemistShakeStyle}
+        >
           <Surface elevation={1} style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
             <TouchableOpacity
               activeOpacity={0.8}
@@ -691,13 +849,22 @@ export default function CheckoutScreen() {
 
             {chemistExpanded ? (
               <Animated.View entering={FadeIn.duration(200)} style={{ gap: 9, marginTop: 4 }}>
-                <TextInput
-                  value={shopName}
-                  onChangeText={setShopName}
-                  placeholder="Medical Store / Shop Name *"
-                  placeholderTextColor={colors.textMuted}
-                  style={[styles.input, { borderColor: colors.border, color: colors.text }]}
-                />
+                <View>
+                  <TextInput
+                    value={shopName}
+                    onChangeText={(val) => {
+                      setShopName(val);
+                      clearFieldError('shopName');
+                    }}
+                    placeholder="Medical Store / Shop Name *"
+                    placeholderTextColor={colors.textMuted}
+                    style={[
+                      styles.input,
+                      { borderColor: fieldErrors.shopName ? '#DC2626' : colors.border, color: colors.text },
+                    ]}
+                  />
+                  <FieldError text={fieldErrors.shopName} />
+                </View>
                 <View style={styles.row2}>
                   <TextInput
                     value={contactName}
@@ -706,15 +873,24 @@ export default function CheckoutScreen() {
                     placeholderTextColor={colors.textMuted}
                     style={[styles.input, styles.halfInput, { borderColor: colors.border, color: colors.text }]}
                   />
-                  <TextInput
-                    value={retailerMobile}
-                    onChangeText={setRetailerMobile}
-                    placeholder="10-Digit Mobile *"
-                    keyboardType="phone-pad"
-                    maxLength={10}
-                    placeholderTextColor={colors.textMuted}
-                    style={[styles.input, styles.halfInput, { borderColor: colors.border, color: colors.text }]}
-                  />
+                  <View style={styles.halfInput}>
+                    <TextInput
+                      value={retailerMobile}
+                      onChangeText={(val) => {
+                        setRetailerMobile(val);
+                        clearFieldError('retailerMobile');
+                      }}
+                      placeholder="10-Digit Mobile *"
+                      keyboardType="phone-pad"
+                      maxLength={10}
+                      placeholderTextColor={colors.textMuted}
+                      style={[
+                        styles.input,
+                        { borderColor: fieldErrors.retailerMobile ? '#DC2626' : colors.border, color: colors.text },
+                      ]}
+                    />
+                    <FieldError text={fieldErrors.retailerMobile} />
+                  </View>
                 </View>
                 <TextInput
                   value={retailerEmail}
@@ -769,14 +945,14 @@ export default function CheckoutScreen() {
               styles.card,
               {
                 backgroundColor: colors.card,
-                borderColor: errorSection === 'address' ? '#DC2626' : colors.border,
-                borderWidth: errorSection === 'address' ? 2 : 1,
+                borderColor: colors.border,
+                borderWidth: 1,
               },
             ]}
           >
             <View style={styles.addrSectionTop}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                <MapPin color={errorSection === 'address' ? '#DC2626' : colors.teal} size={17} />
+                <MapPin color={colors.teal} size={17} />
                 <Text allowFontScaling={false} style={[styles.cardTitle, { color: colors.text }]}>
                   {t('mobile.checkout.deliveryAddressTitle', '1. Delivery Address')}
                 </Text>
@@ -850,43 +1026,62 @@ export default function CheckoutScreen() {
               </ScrollView>
             ) : null}
 
-            <TextInput
-              value={deliveryAddress}
-              onChangeText={(val) => {
-                setDeliveryAddress(val);
-                if (errorSection === 'address') {
-                  setErrorSection(null);
-                  setSectionErrorText('');
-                }
-              }}
-              placeholder="Shop No, Building, Street Address *"
-              multiline
-              placeholderTextColor={colors.textMuted}
-              style={[styles.input, { borderColor: colors.border, color: colors.text, minHeight: 56 }]}
-            />
-            <View style={styles.row2}>
+            <View>
               <TextInput
-                value={city}
-                onChangeText={setCity}
-                placeholder="City *"
-                placeholderTextColor={colors.textMuted}
-                style={[styles.input, styles.halfInput, { borderColor: colors.border, color: colors.text }]}
-              />
-              <TextInput
-                value={pincode}
+                value={deliveryAddress}
                 onChangeText={(val) => {
-                  setPincode(val);
-                  if (errorSection === 'address') {
-                    setErrorSection(null);
-                    setSectionErrorText('');
-                  }
+                  setDeliveryAddress(val);
+                  clearFieldError('deliveryAddress');
                 }}
-                placeholder="6-Digit Pincode *"
-                keyboardType="number-pad"
-                maxLength={6}
+                placeholder="Shop No, Building, Street Address *"
+                multiline
                 placeholderTextColor={colors.textMuted}
-                style={[styles.input, styles.halfInput, { borderColor: colors.border, color: colors.text }]}
+                style={[
+                  styles.input,
+                  {
+                    borderColor: fieldErrors.deliveryAddress ? '#DC2626' : colors.border,
+                    color: colors.text,
+                    minHeight: 56,
+                  },
+                ]}
               />
+              <FieldError text={fieldErrors.deliveryAddress} />
+            </View>
+            <View style={styles.row2}>
+              <View style={styles.halfInput}>
+                <TextInput
+                  value={city}
+                  onChangeText={(val) => {
+                    setCity(val);
+                    clearFieldError('city');
+                  }}
+                  placeholder="City *"
+                  placeholderTextColor={colors.textMuted}
+                  style={[
+                    styles.input,
+                    { borderColor: fieldErrors.city ? '#DC2626' : colors.border, color: colors.text },
+                  ]}
+                />
+                <FieldError text={fieldErrors.city} />
+              </View>
+              <View style={styles.halfInput}>
+                <TextInput
+                  value={pincode}
+                  onChangeText={(val) => {
+                    setPincode(val);
+                    clearFieldError('pincode');
+                  }}
+                  placeholder="6-Digit Pincode *"
+                  keyboardType="number-pad"
+                  maxLength={6}
+                  placeholderTextColor={colors.textMuted}
+                  style={[
+                    styles.input,
+                    { borderColor: fieldErrors.pincode ? '#DC2626' : colors.border, color: colors.text },
+                  ]}
+                />
+                <FieldError text={fieldErrors.pincode} />
+              </View>
             </View>
 
             <View style={styles.gpsActionRow}>
@@ -918,13 +1113,6 @@ export default function CheckoutScreen() {
                 ✓ {addressSavedToast}
               </Text>
             ) : null}
-
-            {errorSection === 'address' && sectionErrorText ? (
-              <View style={[styles.inlineErrBar, { backgroundColor: colors.dangerBg }]}>
-                <AlertCircle color="#DC2626" size={14} />
-                <Text style={styles.inlineErrText}>{sectionErrorText}</Text>
-              </View>
-            ) : null}
           </Surface>
         </Animated.View>
 
@@ -941,8 +1129,8 @@ export default function CheckoutScreen() {
               styles.card,
               {
                 backgroundColor: colors.card,
-                borderColor: errorSection === 'terms' ? '#DC2626' : colors.border,
-                borderWidth: errorSection === 'terms' ? 2 : 1,
+                borderColor: colors.border,
+                borderWidth: 1,
               },
             ]}
           >
@@ -1006,22 +1194,19 @@ export default function CheckoutScreen() {
                 triggerSelectionHaptic();
                 const next = !dispatchTermsAccepted;
                 setDispatchTermsAccepted(next);
-                if (next && errorSection === 'terms') {
-                  setErrorSection(null);
-                  setSectionErrorText('');
-                }
+                if (next) clearFieldError('terms');
               }}
               style={[
                 styles.termsBox,
                 {
                   backgroundColor: colors.amberBg,
-                  borderColor: errorSection === 'terms' ? '#DC2626' : colors.amber,
+                  borderColor: fieldErrors.terms ? '#DC2626' : colors.amber,
                 },
               ]}
             >
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 4 }}>
-                <AlertTriangle color={errorSection === 'terms' ? '#DC2626' : colors.amber} size={14} />
-                <Text allowFontScaling={false} style={[styles.termsHeading, { color: errorSection === 'terms' ? '#DC2626' : colors.amber }]}>
+                <AlertTriangle color={fieldErrors.terms ? '#DC2626' : colors.amber} size={14} />
+                <Text allowFontScaling={false} style={[styles.termsHeading, { color: fieldErrors.terms ? '#DC2626' : colors.amber }]}>
                   Dispatch Terms & Conditions *
                 </Text>
               </View>
@@ -1031,7 +1216,7 @@ export default function CheckoutScreen() {
                     styles.checkbox,
                     {
                       backgroundColor: dispatchTermsAccepted ? '#0c3d6c' : 'transparent',
-                      borderColor: dispatchTermsAccepted ? '#0c3d6c' : errorSection === 'terms' ? '#DC2626' : colors.amber,
+                      borderColor: dispatchTermsAccepted ? '#0c3d6c' : fieldErrors.terms ? '#DC2626' : colors.amber,
                     },
                   ]}
                 >
@@ -1043,12 +1228,7 @@ export default function CheckoutScreen() {
               </View>
             </TouchableOpacity>
 
-            {errorSection === 'terms' && sectionErrorText ? (
-              <View style={[styles.inlineErrBar, { backgroundColor: colors.dangerBg }]}>
-                <AlertCircle color="#DC2626" size={14} />
-                <Text style={styles.inlineErrText}>{sectionErrorText}</Text>
-              </View>
-            ) : null}
+            <FieldError text={fieldErrors.terms} />
           </Surface>
         </Animated.View>
 
@@ -1065,8 +1245,8 @@ export default function CheckoutScreen() {
               styles.card,
               {
                 backgroundColor: colors.card,
-                borderColor: errorSection === 'payment' ? '#DC2626' : colors.border,
-                borderWidth: errorSection === 'payment' ? 2 : 1,
+                borderColor: colors.border,
+                borderWidth: 1,
               },
             ]}
           >
@@ -1079,7 +1259,7 @@ export default function CheckoutScreen() {
               </View>
 
               {loadingLedger ? (
-                <ActivityIndicator size="small" color={colors.teal} />
+                <SkeletonBox width={96} height={24} borderRadius={999} />
               ) : (
                 <View
                   style={[
@@ -1115,10 +1295,7 @@ export default function CheckoutScreen() {
                 if (!canSelectCredit) return;
                 triggerSelectionHaptic();
                 setPaymentOption('credit');
-                if (errorSection === 'payment') {
-                  setErrorSection(null);
-                  setSectionErrorText('');
-                }
+                clearFieldError('credit');
               }}
               style={[
                 styles.payCard,
@@ -1151,6 +1328,7 @@ export default function CheckoutScreen() {
                 </View>
               ) : null}
             </TouchableOpacity>
+            <FieldError text={fieldErrors.credit} />
 
             {/* Option 2: Pay via UPI QR / NEFT / RTGS */}
             <TouchableOpacity
@@ -1158,10 +1336,7 @@ export default function CheckoutScreen() {
               onPress={() => {
                 triggerSelectionHaptic();
                 setPaymentOption('online');
-                if (errorSection === 'payment') {
-                  setErrorSection(null);
-                  setSectionErrorText('');
-                }
+                clearFieldError('credit');
               }}
               style={[
                 styles.payCard,
@@ -1193,10 +1368,7 @@ export default function CheckoutScreen() {
               onPress={() => {
                 triggerSelectionHaptic();
                 setPaymentOption('cod');
-                if (errorSection === 'payment') {
-                  setErrorSection(null);
-                  setSectionErrorText('');
-                }
+                clearFieldError('credit');
               }}
               style={[
                 styles.payCard,
@@ -1222,13 +1394,6 @@ export default function CheckoutScreen() {
               placeholderTextColor={colors.textMuted}
               style={[styles.input, { borderColor: colors.border, color: colors.text, marginTop: 4 }]}
             />
-
-            {errorSection === 'payment' && sectionErrorText ? (
-              <View style={[styles.inlineErrBar, { backgroundColor: colors.dangerBg }]}>
-                <AlertCircle color="#DC2626" size={14} />
-                <Text style={styles.inlineErrText}>{sectionErrorText}</Text>
-              </View>
-            ) : null}
           </Surface>
         </Animated.View>
 
@@ -1561,21 +1726,6 @@ const styles = StyleSheet.create({
     marginTop: 8,
   },
   holdAlertText: { flex: 1, fontFamily: FONT_BOLD, fontSize: 11, lineHeight: 15 },
-  inlineErrBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 10,
-    paddingVertical: 8,
-    borderRadius: 8,
-  },
-  inlineErrText: {
-    flex: 1,
-    color: '#DC2626',
-    fontFamily: FONT_BOLD,
-    fontSize: 11.5,
-    lineHeight: 16,
-  },
   reviewHeaderBtn: {
     flexDirection: 'row',
     alignItems: 'center',

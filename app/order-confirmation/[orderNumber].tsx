@@ -24,6 +24,7 @@ import { useTheme } from '../../src/context/ThemeContext';
 import { useLanguage } from '../../src/context/LanguageContext';
 import { formatCurrency } from '../../src/shared/formatters';
 import { AnimatedButton } from '../../src/components/AnimatedPrimitives';
+import { OrderDetailSkeleton } from '../../src/components/Skeleton';
 import { triggerLightHaptic } from '../../src/utils/haptics';
 
 const FONT_REGULAR = 'PlusJakartaSans_400Regular';
@@ -47,11 +48,7 @@ export default function OrderConfirmationScreen() {
   });
 
   if (isLoading) {
-    return (
-      <View style={[styles.centerScreen, { backgroundColor: colors.background }]}>
-        <ActivityIndicator size="large" color={colors.teal} />
-      </View>
-    );
+    return <OrderDetailSkeleton />;
   }
 
   return (
