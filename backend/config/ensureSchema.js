@@ -107,6 +107,7 @@ const TABLE_DDLS = [
     \`creditLimit\` DOUBLE NULL,
     \`billingHold\` TINYINT(1) NULL,
     \`billingHoldReason\` TEXT NULL,
+    \`fcmTokens\` LONGTEXT NULL,
     \`permissions\` LONGTEXT NULL,
     \`resetOtp\` VARCHAR(32) NULL,
     \`resetOtpExpires\` VARCHAR(64) NULL,
@@ -347,6 +348,15 @@ async function ensureSchema() {
         }
       } catch (migErr) {
         console.warn('Products slug migration notice:', migErr.message);
+      }
+      // Safe idempotent column migration for FCM push tokens on existing users table
+      try {
+        const [fcmCols] = await pool.query("SHOW COLUMNS FROM `users` LIKE 'fcmTokens'");
+        if (!fcmCols || fcmCols.length === 0) {
+          await pool.query('ALTER TABLE `users` ADD COLUMN `fcmTokens` LONGTEXT NULL AFTER `billingHoldReason`');
+        }
+      } catch (fcmMigErr) {
+        console.warn('Users fcmTokens migration notice:', fcmMigErr.message);
       }
       schemaReady = true;
     } catch (err) {

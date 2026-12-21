@@ -9,6 +9,13 @@ const Product = require('../models/Product');
 const { protect, optionalProtect, adminOnly, checkPermission } = require('../middleware/authMiddleware');
 const { computeOrderLinePricing } = require('../utils/ptrVisibility');
 const { logAuditEvent } = require('../utils/auditLogger');
+const {
+  round2,
+  cleanMobile10,
+  hasOverdueInvoices,
+  syncUserBillingHoldByMobile,
+} = require('../utils/billingSync');
+const { sendPushToUser } = require('../utils/pushService');
 const { dispatchEmail, dispatchUserAndAdminEmails } = require('../utils/emailService');
 const { buildOrderCreatedEmails, buildOrderDispatchTrackingEmail, buildOrderCancelledEmails } = require('../utils/emailTemplates');
 
@@ -1009,15 +1016,80 @@ router.put('/:id/status', protect, adminOnly, checkPermission('canManageOrders')
 
     if (paymentStatus) {
       const validPaymentStatuses = ['Pending', 'Pending Verification', 'In Clearing', 'Partially Paid', 'Paid', 'Bounced', 'Rejected'];
-      if (!validPaymentStatuses.includes(paymentStatus)) {
+      const normalizedPaymentStatus = validPaymentStatuses.find(
+        (s) => s.toLowerCase() === String(paymentStatus).trim().toLowerCase()
+      );
+      if (!normalizedPaymentStatus) {
         return res.status(400).json({
           message: `Invalid payment status. Allowed values: ${validPaymentStatuses.join(', ')}`,
         });
       }
-      order.paymentStatus = paymentStatus;
+      order.paymentStatus = normalizedPaymentStatus;
+      if (normalizedPaymentStatus === 'Paid') {
+        const orderGrandTotal = round2(order.grandTotal || 0);
+        if ((Number(order.paidAmount) || 0) < orderGrandTotal) {
+          order.paidAmount = orderGrandTotal;
+        }
+      }
     }
 
     let updatedOrder = await order.save();
+
+    // Sync matching ledger invoice, balances, and users.billingHold when marked Paid
+    if (paymentStatus && String(updatedOrder.paymentStatus || '').toLowerCase() === 'paid') {
+      try {
+        const cleanMob = cleanMobile10(updatedOrder.retailerMobile);
+        const ledger = cleanMob
+          ? await Ledger.findOne({
+              $or: [{ retailerMobile: updatedOrder.retailerMobile }, { retailerMobile: cleanMob }],
+            })
+          : null;
+        if (ledger) {
+          let ledgerDirty = false;
+          const invoices = Array.isArray(ledger.invoices) ? ledger.invoices : [];
+          const inv = invoices.find((i) => i.invoiceNumber === updatedOrder.orderNumber);
+          if (inv) {
+            const invAmount = round2(Number(inv.amount) || Number(updatedOrder.grandTotal) || 0);
+            const prevInvPaid = round2(Number(inv.paidAmount) || 0);
+            if (inv.status !== 'Paid' || Number(inv.balance || 0) > 0 || prevInvPaid < invAmount) {
+              const sumClearedForInv = (Array.isArray(ledger.payments) ? ledger.payments : [])
+                .filter((p) => (p.status || 'Cleared') === 'Cleared' && p.invoiceNumber === inv.invoiceNumber)
+                .reduce((sum, p) => sum + Math.max(0, Number(p.amount) || 0), 0);
+              const alreadyCountedPaid = Math.max(prevInvPaid, round2(sumClearedForInv));
+              const paidDelta = Math.max(0, round2(invAmount - alreadyCountedPaid));
+
+              inv.paidAmount = invAmount;
+              inv.balance = 0;
+              inv.status = 'Paid';
+              ledger.invoices = invoices;
+              ledger.totalPaid = round2((Number(ledger.totalPaid) || 0) + paidDelta);
+              ledger.outstandingBalance = Math.max(
+                0,
+                round2(invoices.reduce((sum, i) => sum + Math.max(0, Number(i.balance) || 0), 0))
+              );
+              ledgerDirty = true;
+            }
+          }
+
+          const hasOverdueOrUnpaid =
+            (Number(ledger.outstandingBalance) || 0) > 0 ||
+            hasOverdueInvoices(invoices, ledger.creditDays);
+          if (!hasOverdueOrUnpaid && (ledger.isBillingHold || ledger.holdReason)) {
+            ledger.isBillingHold = false;
+            ledger.holdReason = '';
+            ledgerDirty = true;
+          }
+          if (ledgerDirty) {
+            await ledger.save();
+          }
+          if (!hasOverdueOrUnpaid) {
+            await syncUserBillingHoldByMobile(updatedOrder.retailerMobile, false, '');
+          }
+        }
+      } catch (paySyncErr) {
+        console.warn('Notice: Admin Paid status ledger/hold sync skipped:', paySyncErr.message);
+      }
+    }
 
     // Send cancellation email when Admin transitions order to Cancelled
     if (orderStatus === 'Cancelled' && currentStatus !== 'Cancelled') {
@@ -1105,6 +1177,56 @@ router.put('/:id/status', protect, adminOnly, checkPermission('canManageOrders')
       targetName: updatedOrder.orderNumber,
       details: `Updated order status for ${updatedOrder.orderNumber} (${updatedOrder.shopName}) to ${updatedOrder.orderStatus}${dispatchSummary}${paymentStatus ? `, Payment: ${updatedOrder.paymentStatus}` : ''}`,
     });
+
+    // Non-blocking FCM push notification for order / dispatch status updates
+    if (orderStatus || dispatchDetails || paymentStatus) {
+      const dd = updatedOrder.dispatchDetails || {};
+      const orderNum = updatedOrder.orderNumber || '';
+      const statusNow = updatedOrder.orderStatus || '';
+      let pushTitle = `Order #${orderNum} • ${statusNow}`;
+      let pushBody = `Your wholesale order #${orderNum} is now ${statusNow}.`;
+
+      if (statusNow === 'Dispatched' || Boolean(dispatchDetails)) {
+        pushTitle = `Order Dispatched • #${orderNum}`;
+        if (dd.mode === 'transport') {
+          const lr = dd.biltyNo || dd.lrNumber || '';
+          pushBody = `Via ${dd.transportName || 'Transport'}${lr ? ` • LR/Bilty: ${lr}` : ''}. Tap to track.`;
+        } else if (dd.mode === 'courier') {
+          const trk = dd.trackingId || updatedOrder.trackingId || '';
+          pushBody = `Via ${dd.courierName || 'Courier'}${trk ? ` • Tracking: ${trk}` : ''}. Tap to track.`;
+        } else if (dd.mode === 'in_person') {
+          pushBody = `Handed over to ${dd.personName || 'delivery staff'}. Tap for details.`;
+        } else if (updatedOrder.trackingId) {
+          pushBody = `Tracking ID: ${updatedOrder.trackingId}. Tap to view dispatch details.`;
+        }
+      } else if (statusNow === 'Delivered') {
+        pushTitle = `Order Delivered • #${orderNum}`;
+        pushBody = `Your order #${orderNum} has been marked Delivered. Tap to view tax invoice.`;
+      } else if (statusNow === 'Confirmed') {
+        pushTitle = `Order Confirmed • #${orderNum}`;
+        pushBody = `Order #${orderNum} is confirmed at Rajkot Hub and preparing for dispatch.`;
+      } else if (statusNow === 'Cancelled') {
+        pushTitle = `Order Cancelled • #${orderNum}`;
+        pushBody = updatedOrder.cancellationReason
+          ? `Order cancelled: ${updatedOrder.cancellationReason}`
+          : `Order #${orderNum} has been cancelled.`;
+      } else if (paymentStatus && !orderStatus && !dispatchDetails) {
+        pushTitle = `Payment ${updatedOrder.paymentStatus} • #${orderNum}`;
+        pushBody = `Payment status for order #${orderNum} updated to ${updatedOrder.paymentStatus}.`;
+      }
+
+      const pushTarget = updatedOrder.user || updatedOrder.retailerMobile;
+      void sendPushToUser(pushTarget, {
+        title: pushTitle,
+        body: pushBody,
+        channelId: 'orders',
+        data: {
+          screen: 'order',
+          orderId: String(updatedOrder._id),
+          orderNumber: String(orderNum),
+        },
+      }).catch((pushErr) => console.warn('[Push Order Status]', pushErr.message));
+    }
 
     res.json({
       success: true,

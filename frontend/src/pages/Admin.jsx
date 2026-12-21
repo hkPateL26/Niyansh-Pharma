@@ -3170,7 +3170,7 @@ function Admin() {
         }
         // Refresh orders and pending verification queue so order badges stay in sync
         fetchPendingPayments(pendingScope);
-        fetch('/api/orders?limit=50', { headers: getAuthHeaders() })
+        fetch('/api/orders?limit=100', { headers: getAuthHeaders() })
           .then(r => r.ok ? r.json() : null)
           .then(oData => { if (oData?.orders) setOrders(oData.orders); })
           .catch(() => {});

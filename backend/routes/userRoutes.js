@@ -14,6 +14,7 @@ const { turnstileMiddleware } = require('../utils/turnstile');
 const { getJwtSecret } = require('../utils/jwtSecret');
 const { logAuditEvent, getDeviceSummary } = require('../utils/auditLogger');
 const { normalizeHiddenPtrCompanies, isHidePtrEnabled } = require('../utils/ptrVisibility');
+const { normalizeTokens, sendPushToUser } = require('../utils/pushService');
 const {
   sendChemistRegistrationPendingEmail,
   sendSuperAdminNewChemistAlertEmail,
@@ -1789,6 +1790,54 @@ router.get('/inspect/:identifier', async (req, res) => {
 
 const selfDeleteAttempts = new Map();
 
+// @desc    Register an Android FCM push token for the logged-in user (max 5 unique tokens)
+// @route   POST /api/users/push-token
+// @access  Private
+router.post('/push-token', protect, async (req, res) => {
+  try {
+    const token = String(req.body?.token || '').trim();
+    if (!token || token.length < 20 || token.length > 4096) {
+      return res.status(400).json({ success: false, message: 'Valid FCM push token is required.' });
+    }
+    const userDoc = await User.findById(req.user._id);
+    if (!userDoc) {
+      return res.status(404).json({ success: false, message: 'User not found.' });
+    }
+    const existing = normalizeTokens(userDoc.fcmTokens);
+    const nextTokens = [...existing.filter((t) => t !== token), token].slice(-5);
+    await User.findByIdAndUpdate(req.user._id, { fcmTokens: nextTokens });
+    return res.json({ success: true, count: nextTokens.length });
+  } catch (err) {
+    console.error('[Push Token] Register error:', err.message);
+    return res.status(500).json({ success: false, message: 'Failed to save push token.' });
+  }
+});
+
+// @desc    Remove an Android FCM push token on logout
+// @route   DELETE /api/users/push-token
+// @access  Private
+router.delete('/push-token', protect, async (req, res) => {
+  try {
+    const token = String(req.body?.token || req.query?.token || '').trim();
+    const userDoc = await User.findById(req.user._id);
+    if (!userDoc) {
+      return res.status(404).json({ success: false, message: 'User not found.' });
+    }
+    const existing = normalizeTokens(userDoc.fcmTokens);
+    if (!token) {
+      return res.json({ success: true, count: existing.length });
+    }
+    const remaining = existing.filter((t) => t !== token);
+    if (remaining.length !== existing.length) {
+      await User.findByIdAndUpdate(req.user._id, { fcmTokens: remaining });
+    }
+    return res.json({ success: true, count: remaining.length });
+  } catch (err) {
+    console.error('[Push Token] Remove error:', err.message);
+    return res.status(500).json({ success: false, message: 'Failed to remove push token.' });
+  }
+});
+
 // @desc    Delete currently authenticated chemist/user account
 // @route   DELETE /api/users/me
 // @access  Private (Authenticated User)
@@ -1998,6 +2047,14 @@ router.post('/chemists/:id/approve', protect, adminOnly, async (req, res) => {
       details: `Approved chemist ${chemist.companyName} (${chemist.email}). Login activated. Email sent: ${Boolean(mailResult?.success)}`
     });
 
+    // Non-blocking FCM push notification
+    void sendPushToUser(chemist, {
+      title: 'KYC Approved! Welcome to Niyansh Pharma',
+      body: `Your account for ${chemist.companyName || chemist.name} is active. Tap to access wholesale PTR rates.`,
+      channelId: 'kyc',
+      data: { screen: 'profile' },
+    }).catch((pushErr) => console.warn('[Push KYC Approve]', pushErr.message));
+
     return res.json({
       success: true,
       emailSent: Boolean(mailResult?.success),
@@ -2111,6 +2168,16 @@ router.post('/chemists/:id/reject', protect, adminOnly, async (req, res) => {
       targetName: chemist.companyName,
       details: `Rejected chemist ${chemist.companyName} (${chemist.email}). Reason: ${chemist.rejectionReason}. Email sent: ${Boolean(mailResult?.success)}`
     });
+
+    // Non-blocking FCM push notification
+    void sendPushToUser(chemist, {
+      title: 'KYC Verification Update',
+      body: chemist.rejectionReason
+        ? `Application not approved: ${chemist.rejectionReason}`
+        : 'Your KYC application needs attention. Tap to view details.',
+      channelId: 'kyc',
+      data: { screen: 'profile' },
+    }).catch((pushErr) => console.warn('[Push KYC Reject]', pushErr.message));
 
     return res.json({
       success: true,

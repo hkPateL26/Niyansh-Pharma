@@ -7,6 +7,11 @@ const Order = require('../models/Order');
 const User = require('../models/User');
 const { protect, optionalProtect, adminOnly, checkPermission } = require('../middleware/authMiddleware');
 const { logAuditEvent } = require('../utils/auditLogger');
+const {
+  hasOverdueInvoices,
+  syncUserBillingHoldByMobile,
+} = require('../utils/billingSync');
+const { sendPushToUser } = require('../utils/pushService');
 const { dispatchEmail, dispatchUserAndAdminEmails } = require('../utils/emailService');
 const {
   buildPaymentSubmittedEmails,
@@ -707,7 +712,8 @@ router.put('/:mobile/payments/:paymentId/verify', protect, adminOnly, checkPermi
       paidDelta = payment.amount;
 
       // Auto-release hold if account was only held for dues and now cleared
-      if (ledger.outstandingBalance <= 0 && ledger.isBillingHold) {
+      const stillHasOverdue = hasOverdueInvoices(ledger.invoices, ledger.creditDays);
+      if (ledger.outstandingBalance <= 0 && !stillHasOverdue) {
         ledger.isBillingHold = false;
         ledger.holdReason = '';
       }
@@ -753,6 +759,21 @@ router.put('/:mobile/payments/:paymentId/verify', protect, adminOnly, checkPermi
     }
 
     const updatedLedger = await ledger.save();
+
+    let holdAutoReleased = false;
+    try {
+      if (action === 'clear') {
+        const stillHasOverdue = hasOverdueInvoices(updatedLedger.invoices, updatedLedger.creditDays);
+        if ((Number(updatedLedger.outstandingBalance) || 0) <= 0 && !stillHasOverdue) {
+          await syncUserBillingHoldByMobile(updatedLedger.retailerMobile, false, '');
+          holdAutoReleased = true;
+        }
+      } else if (action === 'bounce' && billingHold) {
+        await syncUserBillingHoldByMobile(updatedLedger.retailerMobile, true, updatedLedger.holdReason);
+      }
+    } catch (userHoldSyncErr) {
+      console.warn('Notice: User billingHold sync skipped:', userHoldSyncErr.message);
+    }
 
     await syncLinkedOrderPaymentStatus({
       invoiceNumber: payment.invoiceNumber,
@@ -809,6 +830,28 @@ router.put('/:mobile/payments/:paymentId/verify', protect, adminOnly, checkPermi
       console.warn('[Ledger Verify] Email notice:', mailErr.message);
     }
 
+    // Non-blocking FCM push notification for payment verification
+    const payPushTarget = updatedLedger.userId || updatedLedger.retailerMobile;
+    const payAmtFormatted = formatINR(payment.amount);
+    const payPushTitle =
+      action === 'clear'
+        ? 'Payment Verified & Cleared'
+        : action === 'bounce'
+        ? 'Cheque Bounced — Action Required'
+        : 'Payment Verification Rejected';
+    const payPushBody =
+      action === 'clear'
+        ? `₹${payAmtFormatted} cleared in your ledger.${holdAutoReleased ? ' Billing hold released!' : ''}`
+        : action === 'bounce'
+        ? `Cheque ${payment.paymentId} (₹${payAmtFormatted}) bounced.${billingHold ? ' Account placed on billing hold.' : ''}`
+        : `Payment ${payment.paymentId} (₹${payAmtFormatted}) rejected: ${payment.rejectionReason || 'Reference mismatch'}.`;
+    void sendPushToUser(payPushTarget, {
+      title: payPushTitle,
+      body: payPushBody,
+      channelId: 'payments',
+      data: { screen: 'ledger' },
+    }).catch((pushErr) => console.warn('[Push Payment Verify]', pushErr.message));
+
     res.json({
       success: true,
       emailStatus,
@@ -841,6 +884,11 @@ router.put('/:mobile/hold', protect, adminOnly, checkPermission('canManageLedger
     ledger.isBillingHold = Boolean(isBillingHold);
     ledger.holdReason = Boolean(isBillingHold) ? (holdReason || 'Placed on hold by Accounts Desk') : '';
     const updated = await ledger.save();
+    try {
+      await syncUserBillingHoldByMobile(updated.retailerMobile, updated.isBillingHold, updated.holdReason);
+    } catch (userHoldSyncErr) {
+      console.warn('Notice: User billingHold sync skipped:', userHoldSyncErr.message);
+    }
 
     logAuditEvent({
       req,
@@ -850,6 +898,16 @@ router.put('/:mobile/hold', protect, adminOnly, checkPermission('canManageLedger
       targetName: updated.shopName,
       details: ledger.isBillingHold ? `Hold enabled: ${ledger.holdReason}` : 'Billing hold released',
     });
+
+    // Non-blocking FCM push notification for billing hold placed / released
+    void sendPushToUser(updated.userId || updated.retailerMobile, {
+      title: updated.isBillingHold ? 'Account Billing Hold Placed' : 'Billing Hold Released!',
+      body: updated.isBillingHold
+        ? `Billing hold enabled: ${updated.holdReason || 'Contact Accounts Desk.'}`
+        : 'Your Niyansh Pharma account is active again. You can now place orders.',
+      channelId: 'payments',
+      data: { screen: 'ledger' },
+    }).catch((pushErr) => console.warn('[Push Hold Toggle]', pushErr.message));
 
     res.json({ success: true, ledger: serializeLedger(updated) });
   } catch (error) {
