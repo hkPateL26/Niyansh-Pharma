@@ -12,6 +12,8 @@ try {
 
 let initAttempted = false;
 let initSucceeded = false;
+let lastInitError = null;
+let lastProjectId = null;
 
 const INVALID_TOKEN_CODES = new Set([
   'messaging/registration-token-not-registered',
@@ -66,9 +68,15 @@ function loadServiceAccountFromEnv() {
 }
 
 function getFirebaseMessaging() {
-  if (!admin) return null;
+  if (!admin) {
+    lastInitError = 'firebase-admin module is not installed';
+    return null;
+  }
   if (admin.apps && admin.apps.length > 0) {
     initSucceeded = true;
+    if (!lastProjectId) {
+      lastProjectId = admin.app()?.options?.projectId || null;
+    }
     return admin.messaging();
   }
   if (initAttempted && !initSucceeded) return null;
@@ -77,11 +85,12 @@ function getFirebaseMessaging() {
   try {
     const serviceAccount = loadServiceAccountFromEnv();
     if (!serviceAccount) {
-      console.warn(
-        '[PushService] Firebase credentials not configured (set FIREBASE_SERVICE_ACCOUNT_BASE64, FIREBASE_SERVICE_ACCOUNT_JSON, or FIREBASE_SERVICE_ACCOUNT_PATH). Push notifications disabled.'
-      );
+      lastInitError = 'No Firebase credentials configured (FIREBASE_SERVICE_ACCOUNT_BASE64 / JSON / PATH unset)';
+      console.warn(`[PushService] ${lastInitError}. Push notifications disabled.`);
       return null;
     }
+
+    lastProjectId = typeof serviceAccount.project_id === 'string' ? serviceAccount.project_id : null;
 
     if (typeof serviceAccount.private_key === 'string') {
       serviceAccount.private_key = serviceAccount.private_key.replace(/\\n/g, '\n');
@@ -89,26 +98,41 @@ function getFirebaseMessaging() {
 
     admin.initializeApp({
       credential: admin.credential.cert(serviceAccount),
+      projectId: lastProjectId || undefined,
     });
     initSucceeded = true;
-    console.log('[PushService] Firebase Admin initialized.');
+    lastInitError = null;
+    console.log(`[PushService] Firebase Admin initialized (projectId=${lastProjectId || 'unknown'}).`);
     return admin.messaging();
   } catch (err) {
     initSucceeded = false;
-    console.warn('[PushService] Failed to initialize Firebase Admin (server continuing):', err.message);
+    lastInitError = err?.message || 'Firebase Admin initialization failed';
+    console.warn('[PushService] Failed to initialize Firebase Admin (server continuing):', lastInitError);
     return null;
   }
 }
 
-async function resolveTargetUsers(userOrIdOrMobile) {
-  if (!userOrIdOrMobile) return [];
+/**
+ * Returns safe Firebase initialization status without exposing any keys or secrets.
+ */
+function getPushStatus() {
+  const messaging = getFirebaseMessaging();
+  return {
+    configured: Boolean(messaging),
+    initError: messaging ? null : lastInitError,
+    projectId: lastProjectId,
+  };
+}
 
-  if (typeof userOrIdOrMobile === 'object' && userOrIdOrMobile._id) {
-    const fresh = await User.findById(String(userOrIdOrMobile._id));
-    return fresh ? [fresh] : [userOrIdOrMobile];
+async function resolveSingleTarget(target) {
+  if (!target) return [];
+
+  if (typeof target === 'object' && target._id) {
+    const fresh = await User.findById(String(target._id));
+    return fresh ? [fresh] : [target];
   }
 
-  const raw = String(userOrIdOrMobile).trim();
+  const raw = String(target).trim();
   if (!raw) return [];
 
   if (/^[a-fA-F0-9]{24}$/.test(raw)) {
@@ -137,6 +161,24 @@ async function resolveTargetUsers(userOrIdOrMobile) {
   });
 }
 
+async function resolveTargetUsers(targetOrList) {
+  const list = Array.isArray(targetOrList) ? targetOrList : [targetOrList];
+  const seenIds = new Set();
+  const resolved = [];
+
+  for (const entry of list) {
+    if (!entry) continue;
+    const matches = await resolveSingleTarget(entry);
+    for (const u of matches) {
+      const id = String(u?._id || '');
+      if (!id || seenIds.has(id)) continue;
+      seenIds.add(id);
+      resolved.push(u);
+    }
+  }
+  return resolved;
+}
+
 function stringifyDataPayload(data = {}) {
   const out = {};
   if (!data || typeof data !== 'object') return out;
@@ -147,24 +189,66 @@ function stringifyDataPayload(data = {}) {
   return out;
 }
 
+function logPushSummary({ sent = 0, failed = 0, skipped = false, error = null }) {
+  console.log(
+    `[PushService] sent=${sent} failed=${failed} skipped=${skipped ? 1 : 0} error=${error || 'none'}`
+  );
+}
+
 /**
- * Send a high-priority Android FCM notification to a user (by User doc, _id, or 10-digit mobile).
- * Never throws; automatically prunes unregistered/invalid tokens.
+ * Send a high-priority Android FCM notification to a single target OR an array of targets
+ * (e.g. [order.user, order.retailerMobile]). Deduplicates users and tokens across targets,
+ * never throws, logs a concise summary, and prunes unregistered/invalid tokens.
  */
-async function sendPushToUser(userOrIdOrMobile, { title, body, channelId = 'orders', data = {} } = {}) {
+async function sendPushToUser(targets, { title, body, channelId = 'orders', data = {} } = {}) {
   try {
     if (!title || !body) {
-      return { sent: 0, failed: 0, pruned: 0, skipped: 'missing-content' };
+      const res = { sent: 0, failed: 0, pruned: 0, skipped: true, reason: 'missing-content' };
+      logPushSummary({ sent: 0, failed: 0, skipped: true, error: res.reason });
+      return res;
     }
 
     const messaging = getFirebaseMessaging();
     if (!messaging) {
-      return { sent: 0, failed: 0, pruned: 0, skipped: 'firebase-not-configured' };
+      const res = {
+        sent: 0,
+        failed: 0,
+        pruned: 0,
+        skipped: true,
+        reason: lastInitError || 'firebase-not-configured',
+      };
+      logPushSummary({ sent: 0, failed: 0, skipped: true, error: res.reason });
+      return res;
     }
 
-    const users = await resolveTargetUsers(userOrIdOrMobile);
+    const users = await resolveTargetUsers(targets);
     if (!users.length) {
-      return { sent: 0, failed: 0, pruned: 0, skipped: 'user-not-found' };
+      const res = { sent: 0, failed: 0, pruned: 0, skipped: true, reason: 'user-not-found' };
+      logPushSummary({ sent: 0, failed: 0, skipped: true, error: res.reason });
+      return res;
+    }
+
+    // Deduplicate tokens across all matched users while tracking owners for stale-token cleanup
+    const uniqueTokens = [];
+    const seenTokens = new Set();
+    const tokenOwners = new Map();
+
+    for (const userDoc of users) {
+      const userTokens = normalizeTokens(userDoc?.fcmTokens);
+      for (const tok of userTokens) {
+        if (!tokenOwners.has(tok)) tokenOwners.set(tok, []);
+        tokenOwners.get(tok).push(userDoc);
+        if (!seenTokens.has(tok)) {
+          seenTokens.add(tok);
+          uniqueTokens.push(tok);
+        }
+      }
+    }
+
+    if (!uniqueTokens.length) {
+      const res = { sent: 0, failed: 0, pruned: 0, skipped: true, reason: 'no-tokens-registered' };
+      logPushSummary({ sent: 0, failed: 0, skipped: true, error: res.reason });
+      return res;
     }
 
     const stringData = stringifyDataPayload({
@@ -172,61 +256,79 @@ async function sendPushToUser(userOrIdOrMobile, { title, body, channelId = 'orde
       channelId: String(channelId || 'orders'),
     });
 
-    let totalSent = 0;
-    let totalFailed = 0;
-    let totalPruned = 0;
-
-    for (const userDoc of users) {
-      const tokens = normalizeTokens(userDoc?.fcmTokens);
-      if (!tokens.length) continue;
-
-      const response = await messaging.sendEachForMulticast({
-        tokens,
+    const response = await messaging.sendEachForMulticast({
+      tokens: uniqueTokens,
+      notification: {
+        title: String(title),
+        body: String(body),
+      },
+      data: stringData,
+      android: {
+        priority: 'high',
         notification: {
-          title: String(title),
-          body: String(body),
-        },
-        data: stringData,
-        android: {
+          channelId: String(channelId || 'orders'),
+          sound: 'default',
           priority: 'high',
-          notification: {
-            channelId: String(channelId || 'orders'),
-            sound: 'default',
-            priority: 'high',
-          },
         },
-      });
+      },
+    });
 
-      totalSent += Number(response.successCount || 0);
-      totalFailed += Number(response.failureCount || 0);
+    const totalSent = Number(response.successCount || 0);
+    const totalFailed = Number(response.failureCount || 0);
 
-      const staleTokens = new Set();
-      (response.responses || []).forEach((resp, idx) => {
-        if (!resp.success) {
-          const code = resp.error?.code || '';
-          if (INVALID_TOKEN_CODES.has(code)) {
-            staleTokens.add(tokens[idx]);
+    const staleTokens = new Set();
+    const errorCodes = new Set();
+    (response.responses || []).forEach((resp, idx) => {
+      if (!resp.success) {
+        const code = resp.error?.code || 'unknown-error';
+        errorCodes.add(code);
+        if (INVALID_TOKEN_CODES.has(code)) {
+          staleTokens.add(uniqueTokens[idx]);
+        }
+      }
+    });
+
+    let totalPruned = 0;
+    if (staleTokens.size > 0) {
+      const touchedUserIds = new Set();
+      for (const stale of staleTokens) {
+        for (const owner of tokenOwners.get(stale) || []) {
+          const ownerId = String(owner?._id || '');
+          if (!ownerId || touchedUserIds.has(ownerId)) continue;
+          touchedUserIds.add(ownerId);
+          const ownerTokens = normalizeTokens(owner?.fcmTokens);
+          const remaining = ownerTokens.filter((tok) => !staleTokens.has(tok));
+          const removed = ownerTokens.length - remaining.length;
+          if (removed > 0) {
+            totalPruned += removed;
+            await User.findByIdAndUpdate(owner._id, { fcmTokens: remaining }).catch((err) => {
+              console.warn('[PushService] Failed pruning stale FCM tokens:', err.message);
+            });
           }
         }
-      });
-
-      if (staleTokens.size > 0 && userDoc._id) {
-        const remaining = tokens.filter((tok) => !staleTokens.has(tok));
-        totalPruned += staleTokens.size;
-        await User.findByIdAndUpdate(userDoc._id, { fcmTokens: remaining }).catch((err) => {
-          console.warn('[PushService] Failed pruning stale FCM tokens:', err.message);
-        });
       }
     }
 
-    return { sent: totalSent, failed: totalFailed, pruned: totalPruned };
+    const errSummary = errorCodes.size > 0 ? Array.from(errorCodes).join(',') : null;
+    logPushSummary({ sent: totalSent, failed: totalFailed, skipped: false, error: errSummary });
+
+    return {
+      sent: totalSent,
+      failed: totalFailed,
+      pruned: totalPruned,
+      skipped: false,
+      reason: errSummary,
+    };
   } catch (err) {
-    console.warn('[PushService] sendPushToUser error (non-fatal):', err.message);
-    return { sent: 0, failed: 0, pruned: 0, error: err.message };
+    const msg = err?.message || 'send-error';
+    logPushSummary({ sent: 0, failed: 0, skipped: false, error: msg });
+    return { sent: 0, failed: 0, pruned: 0, skipped: false, reason: msg };
   }
 }
 
 module.exports = {
   normalizeTokens,
+  resolveTargetUsers,
+  getPushStatus,
   sendPushToUser,
 };

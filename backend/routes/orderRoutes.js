@@ -1178,7 +1178,8 @@ router.put('/:id/status', protect, adminOnly, checkPermission('canManageOrders')
       details: `Updated order status for ${updatedOrder.orderNumber} (${updatedOrder.shopName}) to ${updatedOrder.orderStatus}${dispatchSummary}${paymentStatus ? `, Payment: ${updatedOrder.paymentStatus}` : ''}`,
     });
 
-    // Non-blocking FCM push notification for order / dispatch status updates
+    // FCM push notification for order / dispatch status updates (both user ID and retailerMobile)
+    let pushResult = { sent: 0, failed: 0, skipped: true, reason: 'no-status-change' };
     if (orderStatus || dispatchDetails || paymentStatus) {
       const dd = updatedOrder.dispatchDetails || {};
       const orderNum = updatedOrder.orderNumber || '';
@@ -1215,23 +1216,39 @@ router.put('/:id/status', protect, adminOnly, checkPermission('canManageOrders')
         pushBody = `Payment status for order #${orderNum} updated to ${updatedOrder.paymentStatus}.`;
       }
 
-      const pushTarget = updatedOrder.user || updatedOrder.retailerMobile;
-      void sendPushToUser(pushTarget, {
-        title: pushTitle,
-        body: pushBody,
-        channelId: 'orders',
-        data: {
-          screen: 'order',
-          orderId: String(updatedOrder._id),
-          orderNumber: String(orderNum),
-        },
-      }).catch((pushErr) => console.warn('[Push Order Status]', pushErr.message));
+      const pushTargets = [updatedOrder.user, updatedOrder.retailerMobile].filter(Boolean);
+      try {
+        const rawPush = await Promise.race([
+          sendPushToUser(pushTargets, {
+            title: pushTitle,
+            body: pushBody,
+            channelId: 'orders',
+            data: {
+              screen: 'order',
+              orderId: String(updatedOrder._id),
+              orderNumber: String(orderNum),
+            },
+          }),
+          new Promise((resolve) =>
+            setTimeout(() => resolve({ sent: 0, failed: 0, skipped: true, reason: 'push-timeout' }), 4000)
+          ),
+        ]);
+        pushResult = {
+          sent: Number(rawPush?.sent || 0),
+          failed: Number(rawPush?.failed || 0),
+          skipped: Boolean(rawPush?.skipped),
+          reason: rawPush?.reason || null,
+        };
+      } catch (pushErr) {
+        pushResult = { sent: 0, failed: 0, skipped: false, reason: pushErr?.message || 'push-error' };
+      }
     }
 
     res.json({
       success: true,
       message: 'Order status updated successfully',
       trackingEmailStatus,
+      pushResult,
       order: updatedOrder,
     });
   } catch (error) {

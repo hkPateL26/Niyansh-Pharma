@@ -8,13 +8,19 @@ const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');
 const User = require('../models/User');
+const { getPool } = require('../config/db');
 const cloudinary = require('../config/cloudinary');
 const { protect, adminOnly, superAdminOnly } = require('../middleware/authMiddleware');
 const { turnstileMiddleware } = require('../utils/turnstile');
 const { getJwtSecret } = require('../utils/jwtSecret');
 const { logAuditEvent, getDeviceSummary } = require('../utils/auditLogger');
 const { normalizeHiddenPtrCompanies, isHidePtrEnabled } = require('../utils/ptrVisibility');
-const { normalizeTokens, sendPushToUser } = require('../utils/pushService');
+const {
+  normalizeTokens,
+  resolveTargetUsers,
+  getPushStatus,
+  sendPushToUser,
+} = require('../utils/pushService');
 const {
   sendChemistRegistrationPendingEmail,
   sendSuperAdminNewChemistAlertEmail,
@@ -1835,6 +1841,67 @@ router.delete('/push-token', protect, async (req, res) => {
   } catch (err) {
     console.error('[Push Token] Remove error:', err.message);
     return res.status(500).json({ success: false, message: 'Failed to remove push token.' });
+  }
+});
+
+// @desc    Admin diagnostic check for Firebase status, fcmTokens schema, and matched users' token counts
+// @route   GET /api/users/push-diagnostics?mobile=<10-digit>
+// @access  Private / Admin
+router.get('/push-diagnostics', protect, adminOnly, async (req, res) => {
+  try {
+    const firebase = getPushStatus();
+    let hasFcmTokensColumn = false;
+    try {
+      const pool = getPool();
+      const [cols] = await pool.query("SHOW COLUMNS FROM `users` LIKE 'fcmTokens'");
+      hasFcmTokensColumn = Boolean(cols && cols.length > 0);
+    } catch {
+      hasFcmTokensColumn = false;
+    }
+
+    const mobileParam = String(req.query?.mobile || '').trim();
+    const matched = mobileParam ? await resolveTargetUsers(mobileParam) : [];
+    const matchedUsers = matched.map((u) => ({
+      id: String(u._id),
+      name: u.companyName || u.name || '',
+      mobile: u.phone || '',
+      role: u.role || 'user',
+      tokenCount: normalizeTokens(u.fcmTokens).length,
+    }));
+
+    return res.json({
+      firebase,
+      hasFcmTokensColumn,
+      matchedUsers,
+    });
+  } catch (err) {
+    console.error('[Push Diagnostics] Error:', err.message);
+    return res.status(500).json({ success: false, message: 'Failed to run push diagnostics.' });
+  }
+});
+
+// @desc    Send a high-priority test FCM push notification to a user by mobile or ID
+// @route   POST /api/users/test-push
+// @access  Private / Admin
+router.post('/test-push', protect, adminOnly, async (req, res) => {
+  try {
+    const mobile = String(req.body?.mobile || '').trim();
+    if (!mobile) {
+      return res.status(400).json({ success: false, message: 'mobile is required.' });
+    }
+    const result = await sendPushToUser(mobile, {
+      title: 'Niyansh Pharma Test',
+      body: 'Push notifications are working!',
+      channelId: 'orders',
+      data: { screen: 'ledger', test: 'true' },
+    });
+    return res.json({
+      success: result.sent > 0,
+      ...result,
+    });
+  } catch (err) {
+    console.error('[Push Test] Error:', err.message);
+    return res.status(500).json({ success: false, message: 'Failed to send test push.' });
   }
 });
 
