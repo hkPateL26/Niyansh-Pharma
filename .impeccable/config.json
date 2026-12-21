@@ -1,0 +1,14 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "overused-font",
+        "value": "plus jakarta sans",
+        "createdAt": "2026-12-17T12:52:20.073Z",
+        "reason": "Repo design system: Plus Jakarta Sans is the established brand font in frontend/package.json"
+      }
+    ]
+  }
+}

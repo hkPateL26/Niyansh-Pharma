@@ -522,6 +522,7 @@ export function AnimatedOrderTracker({ order, compact = false }) {
  * Full-Viewport Portaled Live Order Tracking Dialog for Chemist & Admin portals.
  */
 export function OrderTrackingModal({ order, isOpen, onClose, fullDetailsUrl }) {
+  const { t } = useLanguage();
   useBodyScrollLock(Boolean(isOpen && order));
 
   useEffect(() => {

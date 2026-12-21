@@ -1,1 +1,1 @@
-Update ProductCard and Admin components  
+security: comprehensive hardening suite (bcrypt cost 12, exponential backoff, token bucket, SQL injection protection, Google aud verification, crypto OTP, anti-enumeration, master password removal, upload hardening)
