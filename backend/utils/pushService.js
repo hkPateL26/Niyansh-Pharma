@@ -322,6 +322,8 @@ async function sendViaFcmHttpV1(tokens, { title, body, channelId, stringData }) 
                 notification: {
                   channel_id: String(channelId || 'orders'),
                   sound: 'default',
+                  default_sound: true,
+                  color: '#07223B',
                   notification_priority: 'PRIORITY_HIGH',
                 },
               },

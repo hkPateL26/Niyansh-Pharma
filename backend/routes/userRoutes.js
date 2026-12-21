@@ -1880,31 +1880,6 @@ router.get('/push-diagnostics', protect, adminOnly, async (req, res) => {
   }
 });
 
-// @desc    Send a high-priority test FCM push notification to a user by mobile or ID
-// @route   POST /api/users/test-push
-// @access  Private / Admin
-router.post('/test-push', protect, adminOnly, async (req, res) => {
-  try {
-    const mobile = String(req.body?.mobile || '').trim();
-    if (!mobile) {
-      return res.status(400).json({ success: false, message: 'mobile is required.' });
-    }
-    const result = await sendPushToUser(mobile, {
-      title: 'Niyansh Pharma Test',
-      body: 'Push notifications are working!',
-      channelId: 'orders',
-      data: { screen: 'ledger', test: 'true' },
-    });
-    return res.json({
-      success: result.sent > 0,
-      ...result,
-    });
-  } catch (err) {
-    console.error('[Push Test] Error:', err.message);
-    return res.status(500).json({ success: false, message: 'Failed to send test push.' });
-  }
-});
-
 // @desc    Delete currently authenticated chemist/user account
 // @route   DELETE /api/users/me
 // @access  Private (Authenticated User)
