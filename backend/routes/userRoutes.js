@@ -1267,7 +1267,28 @@ const buildProfileWithCredit = async (user) => {
   const overdueAmount = Math.round(
     overdueInvoices.reduce((sum, inv) => sum + Number(inv.balance || 0), 0) * 100
   ) / 100;
-  const billingHold = Boolean(user.billingHold || ledger?.isBillingHold);
+  const isManualHold = Boolean(ledger?.isManualHold);
+  const hasDuesOrOverdue = outstanding > 0 || overdueCount > 0;
+  let billingHold = Boolean(user.billingHold || ledger?.isBillingHold || isManualHold);
+  let holdReason = String(ledger?.holdReason || user.billingHoldReason || '').trim();
+
+  if (!hasDuesOrOverdue && !isManualHold) {
+    // Auto-clear stale billingHold in MySQL when ledger has zero unpaid/overdue balance and no manual hold
+    if (user.billingHold || user.billingHoldReason) {
+      await User.findByIdAndUpdate(user._id, { billingHold: 0, billingHoldReason: '' }).catch(() => {});
+    }
+    if (ledger && (ledger.isBillingHold || ledger.holdReason)) {
+      ledger.isBillingHold = false;
+      ledger.holdReason = '';
+      await ledger.save().catch(() => {});
+    }
+    billingHold = false;
+    holdReason = '';
+  } else if (!hasDuesOrOverdue && isManualHold) {
+    billingHold = true;
+    holdReason = holdReason || 'Account placed on manual hold by Accounts Desk';
+  }
+
   const availableCredit = creditLimit > 0 ? Math.round(Math.max(0, creditLimit - outstanding) * 100) / 100 : 0;
 
   return {
@@ -1297,6 +1318,8 @@ const buildProfileWithCredit = async (user) => {
     creditDays,
     billingHold,
     isBillingHold: billingHold,
+    isManualHold,
+    holdReason,
     outstanding,
     availableCredit,
     overdueAmount,

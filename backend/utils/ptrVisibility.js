@@ -103,9 +103,12 @@ function computeOrderLinePricing(rawProduct, user, boxes, unitsPerBox, totalUnit
     ? (Number(sanitized.mrp) > 0 ? Number(sanitized.mrp) : 0)
     : (Number(fallbackItem.mrp) > 0 ? Number(fallbackItem.mrp) : 0);
 
+  const rawSanitizedPrice = sanitized ? Number(sanitized.price) : 0;
+  const rawSanitizedPtr = sanitized ? Number(sanitized.ptr) : 0;
+  const rawFallbackPrice = Number(fallbackItem.unitPrice ?? fallbackItem.ptr ?? fallbackItem.price);
   const effectivePtr = sanitized
-    ? (Number(sanitized.price) > 0 ? Number(sanitized.price) : 0)
-    : (Number(fallbackItem.unitPrice) > 0 ? Number(fallbackItem.unitPrice) : 0);
+    ? (rawSanitizedPrice > 0 ? rawSanitizedPrice : (rawSanitizedPtr > 0 ? rawSanitizedPtr : 0))
+    : (rawFallbackPrice > 0 ? rawFallbackPrice : 0);
 
   if (ptrVisible) {
     const unitPrice = roundCurrency(effectivePtr);

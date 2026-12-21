@@ -282,7 +282,7 @@ router.post('/', optionalProtect, async (req, res) => {
       return res.status(400).json({ message: 'Order must contain at least one item' });
     }
 
-    // Batch-fetch products so server enforces PTR vs MRP billing rules
+    // Batch-fetch products so server enforces authoritative PTR vs MRP billing rules
     const productIds = items
       .map((it) => it.product)
       .filter((id) => isValidObjectId(id));
@@ -291,24 +291,57 @@ router.post('/', optionalProtect, async (req, res) => {
       : [];
     const productMap = new Map(dbProducts.map((p) => [String(p._id), p]));
 
-    // Process and calculate items
+    // Fallback lookup by SKU or exact name for items missing valid product IDs
+    const missingItems = items.filter((it) => !(isValidObjectId(it.product) && productMap.has(String(it.product))));
+    const fallbackByName = new Map();
+    const fallbackBySku = new Map();
+    if (missingItems.length > 0) {
+      const orClauses = [];
+      for (const m of missingItems) {
+        const skuClean = String(m.sku || '').trim();
+        const nameClean = String(m.productName || m.name || '').trim();
+        if (skuClean) orClauses.push({ sku: skuClean });
+        if (nameClean) orClauses.push({ name: { $regex: `^${escapeRegex(nameClean)}$` } });
+      }
+      if (orClauses.length > 0) {
+        const extraProducts = await Product.find({ $or: orClauses }).lean();
+        for (const ep of extraProducts || []) {
+          if (ep.sku) fallbackBySku.set(String(ep.sku).trim().toLowerCase(), ep);
+          if (ep.name) fallbackByName.set(String(ep.name).trim().toLowerCase(), ep);
+        }
+      }
+    }
+
+    // Process and calculate items (reject unpriced / ₹0 items outright)
     let calculatedSubTotal = 0;
     let calculatedGstAmount = 0;
+    const unpricedItems = [];
 
     const processedItems = items.map((item) => {
       const boxes = Math.max(1, parseInt(item.boxes, 10) || 1);
       const unitsPerBox = Math.max(1, parseInt(item.unitsPerBox, 10) || 10);
       const totalUnits = item.totalUnits ? parseInt(item.totalUnits, 10) : boxes * unitsPerBox;
-      const dbProduct = isValidObjectId(item.product) ? productMap.get(String(item.product)) : null;
+      const skuKey = String(item.sku || '').trim().toLowerCase();
+      const nameKey = String(item.productName || item.name || '').trim().toLowerCase();
+      const dbProduct =
+        (isValidObjectId(item.product) ? productMap.get(String(item.product)) : null) ||
+        (skuKey ? fallbackBySku.get(skuKey) : null) ||
+        (nameKey ? fallbackByName.get(nameKey) : null) ||
+        null;
 
       const pricing = computeOrderLinePricing(dbProduct, req.user, boxes, unitsPerBox, totalUnits, item);
+      const resolvedName = item.productName || item.name || dbProduct?.name || 'Pharma Product';
+
+      if (!(Number(pricing.unitPrice) > 0) || !(Number(pricing.itemTotal) > 0)) {
+        unpricedItems.push(resolvedName);
+      }
 
       calculatedSubTotal += pricing.itemTotal;
       calculatedGstAmount += pricing.itemGst;
 
       return {
-        product: isValidObjectId(item.product) ? item.product : null,
-        productName: item.productName || dbProduct?.name || 'Pharma Product',
+        product: dbProduct?._id ? String(dbProduct._id) : (isValidObjectId(item.product) ? item.product : null),
+        productName: resolvedName,
         company: item.company || dbProduct?.company || 'DAXIA',
         form: item.form || dbProduct?.form || 'Tablet',
         packing: item.packing || dbProduct?.packing || '',
@@ -327,6 +360,12 @@ router.post('/', optionalProtect, async (req, res) => {
       };
     });
 
+    if (unpricedItems.length > 0) {
+      return res.status(400).json({
+        message: `Cannot place order: pricing is unavailable or ₹0 for ${[...new Set(unpricedItems)].join(', ')}. Please refresh catalog or contact Wholesale Desk.`,
+      });
+    }
+
     const finalDiscount = parseFloat(discountAmount) || 0;
     const isSelfPickup = /self-pickup|self pickup|in_person/i.test(String(deliveryMethod || ''));
     const finalDeliveryCharge = isSelfPickup ? 0 : Math.max(0, Math.round((parseFloat(deliveryCharge) || 0) * 100) / 100);
@@ -336,6 +375,12 @@ router.post('/', optionalProtect, async (req, res) => {
       0,
       Math.round((finalSubTotal + finalGstAmount + finalDeliveryCharge - finalDiscount) * 100) / 100
     );
+
+    if (!(finalGrandTotal > 0)) {
+      return res.status(400).json({
+        message: 'Order total must be greater than ₹0.00.',
+      });
+    }
 
     const validPayStatuses = ['Pending', 'Pending Verification', 'In Clearing', 'Partially Paid', 'Paid', 'Bounced', 'Rejected'];
     let safePaymentStatus = validPayStatuses.includes(paymentStatus) ? paymentStatus : 'Pending';
@@ -1074,7 +1119,7 @@ router.put('/:id/status', protect, adminOnly, checkPermission('canManageOrders')
           const hasOverdueOrUnpaid =
             (Number(ledger.outstandingBalance) || 0) > 0 ||
             hasOverdueInvoices(invoices, ledger.creditDays);
-          if (!hasOverdueOrUnpaid && (ledger.isBillingHold || ledger.holdReason)) {
+          if (!hasOverdueOrUnpaid && !ledger.isManualHold && (ledger.isBillingHold || ledger.holdReason)) {
             ledger.isBillingHold = false;
             ledger.holdReason = '';
             ledgerDirty = true;
@@ -1082,7 +1127,7 @@ router.put('/:id/status', protect, adminOnly, checkPermission('canManageOrders')
           if (ledgerDirty) {
             await ledger.save();
           }
-          if (!hasOverdueOrUnpaid) {
+          if (!hasOverdueOrUnpaid && !ledger.isManualHold) {
             await syncUserBillingHoldByMobile(updatedOrder.retailerMobile, false, '');
           }
         }

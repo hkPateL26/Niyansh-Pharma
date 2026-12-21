@@ -298,7 +298,14 @@ const serializeLedger = (ledger, userDoc = null) => {
   });
   const overdueCount = overdueInvoices.length;
   const overdueAmount = round2(overdueInvoices.reduce((sum, inv) => sum + Number(inv.balance || 0), 0));
-  const isBillingHold = Boolean(obj.isBillingHold || userDoc?.billingHold);
+  const isManualHold = Boolean(obj.isManualHold);
+  const hasDuesOrOverdue = outstanding > 0 || overdueCount > 0;
+  const isBillingHold = !hasDuesOrOverdue && !isManualHold
+    ? false
+    : Boolean(obj.isBillingHold || userDoc?.billingHold || isManualHold);
+  const holdReason = !isBillingHold
+    ? ''
+    : String(obj.holdReason || userDoc?.billingHoldReason || '').trim();
   const availableCredit = creditLimit > 0 ? round2(Math.max(0, creditLimit - outstanding)) : 0;
 
   return {
@@ -307,6 +314,8 @@ const serializeLedger = (ledger, userDoc = null) => {
     creditDays,
     isBillingHold,
     billingHold: isBillingHold,
+    isManualHold,
+    holdReason,
     outstanding,
     availableCredit,
     overdueAmount,
@@ -713,7 +722,7 @@ router.put('/:mobile/payments/:paymentId/verify', protect, adminOnly, checkPermi
 
       // Auto-release hold if account was only held for dues and now cleared
       const stillHasOverdue = hasOverdueInvoices(ledger.invoices, ledger.creditDays);
-      if (ledger.outstandingBalance <= 0 && !stillHasOverdue) {
+      if (ledger.outstandingBalance <= 0 && !stillHasOverdue && !ledger.isManualHold) {
         ledger.isBillingHold = false;
         ledger.holdReason = '';
       }
@@ -754,6 +763,7 @@ router.put('/:mobile/payments/:paymentId/verify', protect, adminOnly, checkPermi
 
       if (action === 'bounce' && billingHold) {
         ledger.isBillingHold = true;
+        ledger.isManualHold = false;
         ledger.holdReason = `Cheque ${payment.transactionRef || payment.paymentId} bounced (${payment.rejectionReason})`;
       }
     }
@@ -764,7 +774,7 @@ router.put('/:mobile/payments/:paymentId/verify', protect, adminOnly, checkPermi
     try {
       if (action === 'clear') {
         const stillHasOverdue = hasOverdueInvoices(updatedLedger.invoices, updatedLedger.creditDays);
-        if ((Number(updatedLedger.outstandingBalance) || 0) <= 0 && !stillHasOverdue) {
+        if ((Number(updatedLedger.outstandingBalance) || 0) <= 0 && !stillHasOverdue && !updatedLedger.isManualHold) {
           await syncUserBillingHoldByMobile(updatedLedger.retailerMobile, false, '');
           holdAutoReleased = true;
         }
@@ -881,8 +891,10 @@ router.put('/:mobile/hold', protect, adminOnly, checkPermission('canManageLedger
     if (!ledger) {
       return res.status(404).json({ message: 'Ledger not found' });
     }
-    ledger.isBillingHold = Boolean(isBillingHold);
-    ledger.holdReason = Boolean(isBillingHold) ? (holdReason || 'Placed on hold by Accounts Desk') : '';
+    const holdEnabled = Boolean(isBillingHold);
+    ledger.isBillingHold = holdEnabled;
+    ledger.isManualHold = holdEnabled;
+    ledger.holdReason = holdEnabled ? (holdReason || 'Placed on hold by Accounts Desk') : '';
     const updated = await ledger.save();
     try {
       await syncUserBillingHoldByMobile(updated.retailerMobile, updated.isBillingHold, updated.holdReason);
@@ -1047,6 +1059,23 @@ router.get('/:mobile', optionalProtect, async (req, res) => {
       });
 
       await ledger.save();
+    }
+
+    // Dynamic stale-hold auto-clear on read when zero dues/overdue and not an explicit manual Admin hold
+    const serialized = serializeLedger(ledger, userDoc);
+    if (serialized.outstanding <= 0 && serialized.overdueCount === 0 && !serialized.isManualHold) {
+      if (ledger.isBillingHold || ledger.holdReason) {
+        ledger.isBillingHold = false;
+        ledger.holdReason = '';
+        await ledger.save().catch(() => {});
+      }
+      if (userDoc?.billingHold || userDoc?.billingHoldReason) {
+        await syncUserBillingHoldByMobile(cleanMobile, false, '').catch(() => {});
+        if (userDoc) {
+          userDoc.billingHold = false;
+          userDoc.billingHoldReason = '';
+        }
+      }
     }
 
     res.json({

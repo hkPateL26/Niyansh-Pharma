@@ -10,10 +10,10 @@ const cleanMobile10 = (num) => {
 /**
  * Matches ledgerRoutes.js serializeLedger overdue definition.
  */
-const hasOverdueInvoices = (invoices = [], creditDays = 21) => {
+const getOverdueSummary = (invoices = [], creditDays = 21) => {
   const days = Number(creditDays) || 21;
   const now = Date.now();
-  return (Array.isArray(invoices) ? invoices : []).some((inv) => {
+  const overdueInvoices = (Array.isArray(invoices) ? invoices : []).filter((inv) => {
     const bal = Number(inv?.balance || 0);
     if (bal <= 0) return false;
     if (inv?.status === 'Overdue') return true;
@@ -24,7 +24,14 @@ const hasOverdueInvoices = (invoices = [], creditDays = 21) => {
     }
     return false;
   });
+  return {
+    overdueCount: overdueInvoices.length,
+    overdueAmount: round2(overdueInvoices.reduce((sum, inv) => sum + Number(inv?.balance || 0), 0)),
+  };
 };
+
+const hasOverdueInvoices = (invoices = [], creditDays = 21) =>
+  getOverdueSummary(invoices, creditDays).overdueCount > 0;
 
 /**
  * Mirrors ledger billing hold state onto matching non-admin rows in the MySQL users table,
@@ -67,6 +74,7 @@ const syncUserBillingHoldByMobile = async (mobile, nextHold, reason = '') => {
 module.exports = {
   round2,
   cleanMobile10,
+  getOverdueSummary,
   hasOverdueInvoices,
   syncUserBillingHoldByMobile,
 };
