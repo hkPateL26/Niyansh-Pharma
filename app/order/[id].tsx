@@ -58,6 +58,7 @@ import { apiClient } from '../../src/api/client';
 import { useTheme } from '../../src/context/ThemeContext';
 import { useLanguage } from '../../src/context/LanguageContext';
 import { useDialog } from '../../src/context/DialogContext';
+import { useLoading } from '../../src/context/LoadingContext';
 import { useCartStore } from '../../src/store/useCartStore';
 import { formatCurrency, formatDateTime } from '../../src/shared/formatters';
 import { AnimatedButton, AnimatedPressCard } from '../../src/components/AnimatedPrimitives';
@@ -292,6 +293,7 @@ export default function OrderDetailScreen() {
   const { colors } = useTheme();
   const { language, t } = useLanguage();
   const { showDialog } = useDialog();
+  const { showLoader, hideLoader } = useLoading();
   const addToCart = useCartStore((s) => s.addToCart);
 
   const [cancelling, setCancelling] = useState(false);
@@ -598,6 +600,7 @@ export default function OrderDetailScreen() {
       confirmDestructive: true,
       onConfirm: async () => {
         setCancelling(true);
+        showLoader('Cancelling order', 'Restoring stock & updating ledger');
         try {
           await apiClient.put(`/orders/${encodeURIComponent(order._id || order.orderNumber)}/cancel`);
           triggerSuccessHaptic();
@@ -615,6 +618,7 @@ export default function OrderDetailScreen() {
             visibilityTime: 3000,
           });
         } finally {
+          hideLoader();
           setCancelling(false);
         }
       },

@@ -1,16 +1,21 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Modal, StyleSheet, Text, View } from 'react-native';
 import { Image } from 'expo-image';
+import { StatusBar } from 'expo-status-bar';
 import Svg, { Circle } from 'react-native-svg';
 import Animated, {
   Easing,
   cancelAnimation,
+  runOnJS,
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
+  withDelay,
   withRepeat,
+  withSequence,
   withTiming,
 } from 'react-native-reanimated';
+import { useTheme } from '../context/ThemeContext';
 
 interface BrandedAuthLoaderProps {
   visible: boolean;
@@ -21,161 +26,243 @@ interface BrandedAuthLoaderProps {
 const FONT_REGULAR = 'PlusJakartaSans_400Regular';
 const FONT_BOLD = 'PlusJakartaSans_700Bold';
 
+function PulsingDot({ delay, color, active, reduced }: { delay: number; color: string; active: boolean; reduced: boolean }) {
+  const opacity = useSharedValue(0.35);
+
+  useEffect(() => {
+    if (!active || reduced) {
+      cancelAnimation(opacity);
+      opacity.value = 0.7;
+      return;
+    }
+    opacity.value = withDelay(
+      delay,
+      withRepeat(
+        withSequence(
+          withTiming(1, { duration: 420, easing: Easing.inOut(Easing.ease) }),
+          withTiming(0.28, { duration: 420, easing: Easing.inOut(Easing.ease) })
+        ),
+        -1,
+        false
+      )
+    );
+    return () => {
+      cancelAnimation(opacity);
+    };
+  }, [active, delay, opacity, reduced]);
+
+  const dotStyle = useAnimatedStyle(() => ({
+    opacity: opacity.value,
+  }));
+
+  return <Animated.View style={[styles.dot, { backgroundColor: color }, dotStyle]} />;
+}
+
 /**
- * Custom branded login/auth loader featuring a rotating Teal/Navy SVG arc orbiting the NP mark.
+ * Skyward-inspired full-screen animated loader.
+ * Covers the screen cleanly (zero half-visible inputs or buttons behind it) with smooth 220ms fade.
  */
 export function BrandedAuthLoader({
   visible,
   title = 'Logging you in',
   subtitle = 'Getting your wholesale desk ready',
 }: BrandedAuthLoaderProps) {
+  const { isDark } = useTheme();
   const reducedMotion = useReducedMotion();
-  const rotation = useSharedValue(0);
-  const pulse = useSharedValue(1);
-  const cardOpacity = useSharedValue(0);
-  const cardScale = useSharedValue(0.95);
+  const [mounted, setMounted] = useState(visible);
+
+  const overlayOpacity = useSharedValue(0);
+  const outerRotate = useSharedValue(0);
+  const innerRotate = useSharedValue(0);
+  const markScale = useSharedValue(1);
 
   useEffect(() => {
-    if (!visible) {
-      cancelAnimation(rotation);
-      cancelAnimation(pulse);
-      cardOpacity.value = 0;
-      cardScale.value = 0.95;
-      rotation.value = 0;
-      pulse.value = 1;
-      return;
-    }
+    if (visible) {
+      setMounted(true);
+      overlayOpacity.value = withTiming(1, { duration: 220, easing: Easing.out(Easing.cubic) });
 
-    cardOpacity.value = withTiming(1, { duration: 180, easing: Easing.out(Easing.cubic) });
-    cardScale.value = withTiming(1, { duration: 200, easing: Easing.out(Easing.cubic) });
+      if (reducedMotion) {
+        cancelAnimation(outerRotate);
+        cancelAnimation(innerRotate);
+        cancelAnimation(markScale);
+        outerRotate.value = 0;
+        innerRotate.value = 0;
+        markScale.value = 1;
+        return;
+      }
 
-    if (reducedMotion) {
-      pulse.value = withRepeat(
-        withTiming(0.75, { duration: 700, easing: Easing.inOut(Easing.ease) }),
+      outerRotate.value = withRepeat(
+        withTiming(360, { duration: 1400, easing: Easing.linear }),
         -1,
-        true
+        false
       );
-      return () => {
-        cancelAnimation(pulse);
-      };
+      innerRotate.value = withRepeat(
+        withTiming(-360, { duration: 1800, easing: Easing.linear }),
+        -1,
+        false
+      );
+      markScale.value = withRepeat(
+        withSequence(
+          withTiming(1.04, { duration: 900, easing: Easing.inOut(Easing.sin) }),
+          withTiming(0.94, { duration: 900, easing: Easing.inOut(Easing.sin) })
+        ),
+        -1,
+        false
+      );
+    } else if (mounted) {
+      cancelAnimation(outerRotate);
+      cancelAnimation(innerRotate);
+      cancelAnimation(markScale);
+      overlayOpacity.value = withTiming(
+        0,
+        { duration: 200, easing: Easing.in(Easing.cubic) },
+        (finished) => {
+          if (finished) {
+            runOnJS(setMounted)(false);
+          }
+        }
+      );
     }
 
-    rotation.value = withRepeat(
-      withTiming(360, { duration: 1050, easing: Easing.linear }),
-      -1,
-      false
-    );
     return () => {
-      cancelAnimation(rotation);
+      cancelAnimation(outerRotate);
+      cancelAnimation(innerRotate);
+      cancelAnimation(markScale);
     };
-  }, [cardOpacity, cardScale, pulse, reducedMotion, rotation, visible]);
+  }, [innerRotate, markScale, mounted, outerRotate, overlayOpacity, reducedMotion, visible]);
 
-  const cardStyle = useAnimatedStyle(() => ({
-    opacity: cardOpacity.value,
-    transform: [{ scale: cardScale.value }],
+  const overlayStyle = useAnimatedStyle(() => ({
+    opacity: overlayOpacity.value,
   }));
 
-  const orbitStyle = useAnimatedStyle(() => ({
-    opacity: pulse.value,
-    transform: [{ rotate: `${rotation.value}deg` }],
+  const outerRingStyle = useAnimatedStyle(() => ({
+    transform: [{ rotate: `${outerRotate.value}deg` }],
   }));
 
-  if (!visible) return null;
+  const innerRingStyle = useAnimatedStyle(() => ({
+    transform: [{ rotate: `${innerRotate.value}deg` }],
+  }));
+
+  const markAnimStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: markScale.value }],
+  }));
+
+  if (!mounted) return null;
+
+  const bgColor = isDark ? '#071525' : '#FFFFFF';
+  const trackColor = isDark ? 'rgba(56, 189, 248, 0.14)' : 'rgba(7, 34, 59, 0.08)';
+  const innerArcColor = isDark ? '#38BDF8' : '#07223B';
+  const titleColor = isDark ? '#F8FAFC' : '#07223B';
+  const subtitleColor = isDark ? '#94A3B8' : '#64748B';
+  const tileBg = isDark ? '#0F2238' : '#F4F7FB';
 
   return (
-    <Modal visible transparent animationType="none" statusBarTranslucent>
-      <View style={styles.backdrop}>
-        <Animated.View style={[styles.card, cardStyle]}>
-          <View style={styles.ringWrap}>
-            <Animated.View style={[StyleSheet.absoluteFill, orbitStyle]}>
-              <Svg width={92} height={92} viewBox="0 0 92 92">
-                <Circle
-                  cx={46}
-                  cy={46}
-                  r={40}
-                  stroke="rgba(7, 34, 59, 0.12)"
-                  strokeWidth={4.5}
-                  fill="none"
-                />
-                <Circle
-                  cx={46}
-                  cy={46}
-                  r={40}
-                  stroke="#0D9488"
-                  strokeWidth={4.5}
-                  strokeLinecap="round"
-                  strokeDasharray="78 180"
-                  fill="none"
-                />
-                <Circle
-                  cx={46}
-                  cy={46}
-                  r={40}
-                  stroke="#07223B"
-                  strokeWidth={4.5}
-                  strokeLinecap="round"
-                  strokeDasharray="30 228"
-                  strokeDashoffset={-112}
-                  fill="none"
-                />
-              </Svg>
-            </Animated.View>
+    <Modal visible={mounted} transparent animationType="none" statusBarTranslucent>
+      <Animated.View style={[styles.fullscreen, { backgroundColor: bgColor }, overlayStyle]}>
+        <StatusBar style={isDark ? 'light' : 'dark'} />
 
-            <View style={styles.markInner}>
-              <Image
-                source={require('../../assets/np-mark.png')}
-                style={styles.markImg}
-                contentFit="contain"
+        <View style={styles.ringStage}>
+          {/* Outer slow rotating Teal arc ring */}
+          <Animated.View style={[styles.ringOuter, outerRingStyle]}>
+            <Svg width={118} height={118} viewBox="0 0 118 118">
+              <Circle
+                cx={59}
+                cy={59}
+                r={52}
+                stroke={trackColor}
+                strokeWidth={4}
+                fill="none"
               />
-            </View>
-          </View>
+              <Circle
+                cx={59}
+                cy={59}
+                r={52}
+                stroke="#0D9488"
+                strokeWidth={4}
+                strokeLinecap="round"
+                strokeDasharray="96 232"
+                fill="none"
+              />
+            </Svg>
+          </Animated.View>
 
-          <Text allowFontScaling={false} style={styles.title}>
-            {title}
-          </Text>
-          <Text allowFontScaling={false} style={styles.subtitle}>
+          {/* Counter-rotating inner Navy / Sky thin arc ring */}
+          <Animated.View style={[styles.ringInner, innerRingStyle]}>
+            <Svg width={94} height={94} viewBox="0 0 94 94">
+              <Circle
+                cx={47}
+                cy={47}
+                r={42}
+                stroke={innerArcColor}
+                strokeWidth={2.5}
+                strokeLinecap="round"
+                strokeDasharray="52 212"
+                fill="none"
+              />
+            </Svg>
+          </Animated.View>
+
+          {/* Gently breathing NP emblem */}
+          <Animated.View style={[styles.markTile, { backgroundColor: tileBg }, markAnimStyle]}>
+            <Image
+              source={require('../../assets/np-mark.png')}
+              style={styles.markImg}
+              contentFit="contain"
+            />
+          </Animated.View>
+        </View>
+
+        <Text allowFontScaling={false} style={[styles.title, { color: titleColor }]}>
+          {title}
+        </Text>
+        {subtitle ? (
+          <Text allowFontScaling={false} style={[styles.subtitle, { color: subtitleColor }]}>
             {subtitle}
           </Text>
-        </Animated.View>
-      </View>
+        ) : null}
+
+        <View style={styles.dotsRow}>
+          <PulsingDot delay={0} color="#0D9488" active={visible} reduced={reducedMotion} />
+          <PulsingDot delay={160} color="#14B8A6" active={visible} reduced={reducedMotion} />
+          <PulsingDot delay={320} color={innerArcColor} active={visible} reduced={reducedMotion} />
+        </View>
+      </Animated.View>
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
-  backdrop: {
+  fullscreen: {
     flex: 1,
-    backgroundColor: 'rgba(7, 34, 59, 0.56)',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 28,
+    paddingHorizontal: 32,
   },
-  card: {
-    width: '100%',
-    maxWidth: 280,
-    backgroundColor: '#FFFFFF',
-    borderRadius: 28,
-    paddingVertical: 28,
-    paddingHorizontal: 22,
-    alignItems: 'center',
-    shadowColor: '#07223B',
-    shadowOffset: { width: 0, height: 14 },
-    shadowOpacity: 0.25,
-    shadowRadius: 28,
-    elevation: 16,
-  },
-  ringWrap: {
-    width: 92,
-    height: 92,
+  ringStage: {
+    width: 118,
+    height: 118,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 18,
+    marginBottom: 24,
   },
-  markInner: {
-    width: 56,
-    height: 56,
-    borderRadius: 18,
-    backgroundColor: '#F4F7FA',
+  ringOuter: {
+    position: 'absolute',
+    width: 118,
+    height: 118,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  ringInner: {
+    position: 'absolute',
+    width: 94,
+    height: 94,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  markTile: {
+    width: 58,
+    height: 58,
+    borderRadius: 17,
     padding: 8,
     alignItems: 'center',
     justifyContent: 'center',
@@ -185,18 +272,30 @@ const styles = StyleSheet.create({
     height: '100%',
   },
   title: {
-    color: '#07223B',
     fontFamily: FONT_BOLD,
-    fontSize: 17,
+    fontSize: 19,
+    letterSpacing: -0.3,
     textAlign: 'center',
     includeFontPadding: false,
   },
   subtitle: {
-    color: '#64748B',
     fontFamily: FONT_REGULAR,
-    fontSize: 12.5,
+    fontSize: 13.5,
+    lineHeight: 19,
     textAlign: 'center',
-    marginTop: 6,
+    marginTop: 7,
     includeFontPadding: false,
+  },
+  dotsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 7,
+    marginTop: 20,
+  },
+  dot: {
+    width: 7,
+    height: 7,
+    borderRadius: 3.5,
   },
 });

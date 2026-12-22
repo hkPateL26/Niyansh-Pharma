@@ -24,6 +24,7 @@ import { ThemeProvider, useTheme } from '../src/context/ThemeContext';
 import { LanguageProvider } from '../src/context/LanguageContext';
 import { AuthProvider, useAuth } from '../src/context/AuthContext';
 import { DialogProvider } from '../src/context/DialogContext';
+import { LoadingProvider } from '../src/context/LoadingContext';
 import { AnimatedSplash } from '../src/components/AnimatedSplash';
 import { createToastConfig } from '../src/components/ToastConfig';
 import { setNetworkOffline, subscribeNetworkState } from '../src/api/client';
@@ -242,19 +243,21 @@ export default function RootLayout() {
       <SafeAreaProvider>
         <QueryClientProvider client={queryClient}>
           <ThemeProvider>
-            <LanguageProvider>
-              <AuthProvider>
-                <DialogProvider>
-                  <GlobalErrorBoundary>
-                    <View style={{ flex: 1 }}>
-                      <RootNavigator />
-                      <SplashGate splashDone={splashDone} onFinish={handleSplashFinish} />
-                      <SafeAreaToast />
-                    </View>
-                  </GlobalErrorBoundary>
-                </DialogProvider>
-              </AuthProvider>
-            </LanguageProvider>
+            <LoadingProvider>
+              <LanguageProvider>
+                <AuthProvider>
+                  <DialogProvider>
+                    <GlobalErrorBoundary>
+                      <View style={{ flex: 1 }}>
+                        <RootNavigator />
+                        <SplashGate splashDone={splashDone} onFinish={handleSplashFinish} />
+                        <SafeAreaToast />
+                      </View>
+                    </GlobalErrorBoundary>
+                  </DialogProvider>
+                </AuthProvider>
+              </LanguageProvider>
+            </LoadingProvider>
           </ThemeProvider>
         </QueryClientProvider>
       </SafeAreaProvider>

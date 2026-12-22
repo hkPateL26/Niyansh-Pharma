@@ -53,6 +53,7 @@ import { apiClient } from '../src/api/client';
 import { useTheme } from '../src/context/ThemeContext';
 import { useLanguage } from '../src/context/LanguageContext';
 import { useAuth } from '../src/context/AuthContext';
+import { useLoading } from '../src/context/LoadingContext';
 import { useCartStore } from '../src/store/useCartStore';
 import { computeCartSummary } from '../src/shared/cartPricing';
 import { getStockBoxCount } from '../src/shared/pricing';
@@ -137,6 +138,7 @@ export default function CheckoutScreen() {
   const { colors, isDark } = useTheme();
   const { language, t } = useLanguage();
   const { user, refreshUserProfile } = useAuth();
+  const { showLoader, hideLoader } = useLoading();
 
   const items = useCartStore((s) => s.items);
   const updateQuantity = useCartStore((s) => s.updateQuantity);
@@ -688,6 +690,7 @@ export default function CheckoutScreen() {
     };
 
     setSubmitting(true);
+    showLoader('Placing wholesale order', 'Locking live stock & generating invoice');
     try {
       await persistCheckoutDraft();
       const res = await apiClient.post('/orders', payload);
@@ -707,6 +710,7 @@ export default function CheckoutScreen() {
         visibilityTime: 3500,
       });
     } finally {
+      hideLoader();
       setSubmitting(false);
     }
   };

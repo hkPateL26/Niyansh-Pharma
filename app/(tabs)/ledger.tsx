@@ -47,6 +47,7 @@ import { apiClient } from '../../src/api/client';
 import { useTheme } from '../../src/context/ThemeContext';
 import { useLanguage } from '../../src/context/LanguageContext';
 import { useAuth } from '../../src/context/AuthContext';
+import { useLoading } from '../../src/context/LoadingContext';
 import { useCartStore } from '../../src/store/useCartStore';
 import { formatCurrency, formatDate, formatDateTime } from '../../src/shared/formatters';
 import { AnimatedButton, AnimatedPressCard } from '../../src/components/AnimatedPrimitives';
@@ -183,6 +184,7 @@ export default function LedgerScreen() {
   const { colors, isDark } = useTheme();
   const { language, t } = useLanguage();
   const { user, isAuthenticated, refreshUserProfile } = useAuth();
+  const { showLoader, hideLoader } = useLoading();
   const addToCart = useCartStore((s) => s.addToCart);
 
   const [segment, setSegment] = useState<SegmentTab>('orders');
@@ -463,6 +465,7 @@ export default function LedgerScreen() {
 
     setPayFieldErrors({});
     setSubmittingPay(true);
+    showLoader('Submitting payment proof', 'Sending to Accounts Desk');
     try {
       await apiClient.post('/ledger/payment', {
         retailerMobile: mobileDigits,
@@ -499,6 +502,7 @@ export default function LedgerScreen() {
         visibilityTime: 3000,
       });
     } finally {
+      hideLoader();
       setSubmittingPay(false);
     }
   };

@@ -128,17 +128,19 @@ function DockTabButton({
 function FloatingPillTabBar({ state, descriptors, emitter, navigateToTab, insets }: TabBarProps) {
   const { isDark } = useTheme();
   const cartCount = useCartStore((s) => s.items.reduce((acc, it) => acc + (it.quantity || 0), 0));
-  const bottomOffset = Math.max(insets.bottom, 10) + 6;
+  const bottomMargin = Math.max(insets.bottom, 10);
 
   return (
     <View
       pointerEvents="box-none"
-      style={[styles.dockWrapper, { bottom: bottomOffset }]}
+      style={styles.dockWrapper}
     >
       <View
         style={[
           styles.dock,
           {
+            marginHorizontal: 14,
+            marginBottom: bottomMargin,
             backgroundColor: isDark ? '#0F172A' : '#FFFFFF',
             borderColor: isDark ? 'rgba(148, 163, 184, 0.16)' : 'rgba(7, 34, 59, 0.08)',
             shadowOpacity: isDark ? 0.45 : 0.13,
@@ -192,12 +194,20 @@ function FloatingPillTabBar({ state, descriptors, emitter, navigateToTab, insets
 
 export default function TabLayout() {
   const { t } = useLanguage();
+  const { colors } = useTheme();
 
   return (
     <Tabs
       tabBar={(props) => <FloatingPillTabBar {...props} />}
       screenOptions={{
         headerShown: false,
+        sceneStyle: { backgroundColor: colors.background },
+        tabBarStyle: {
+          position: 'absolute',
+          backgroundColor: 'transparent',
+          borderTopWidth: 0,
+          elevation: 0,
+        },
       }}
     >
       <Tabs.Screen name="index" options={{ title: t('mobile.tabs.home', 'Home') }} />
@@ -212,12 +222,12 @@ export default function TabLayout() {
 const styles = StyleSheet.create({
   dockWrapper: {
     position: 'absolute',
-    left: 14,
-    right: 14,
-    alignItems: 'center',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: 'transparent',
   },
   dock: {
-    width: '100%',
     height: 64,
     borderRadius: 28,
     borderWidth: 1,

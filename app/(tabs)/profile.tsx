@@ -68,13 +68,14 @@ import {
 import { apiClient } from '../../src/api/client';
 import { AuthUser, useAuth } from '../../src/context/AuthContext';
 import { useDialog } from '../../src/context/DialogContext';
+import { useLoading } from '../../src/context/LoadingContext';
 import { useTheme } from '../../src/context/ThemeContext';
 import { SUPPORTED_LANGUAGES, useLanguage } from '../../src/context/LanguageContext';
 import type { SupportedLanguage } from '../../src/shared/formatters';
 import { formatCurrency } from '../../src/shared/formatters';
+import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { triggerLightHaptic, triggerSelectionHaptic, triggerSuccessHaptic, triggerWarningHaptic } from '../../src/utils/haptics';
 import { AuthHeroShell } from '../../src/components/AuthHeroShell';
-import { BrandedAuthLoader } from '../../src/components/BrandedAuthLoader';
 import { AnimatedButton } from '../../src/components/AnimatedPrimitives';
 import { CreditLimitBar } from '../../src/components/CreditLimitBar';
 import { ProfileSkeleton } from '../../src/components/Skeleton';
@@ -121,6 +122,85 @@ const GOOGLE_WEB_CLIENT_ID =
 const HAS_WEB_CLIENT = Boolean(GOOGLE_WEB_CLIENT_ID && !GOOGLE_WEB_CLIENT_ID.includes('your-web-client-id'));
 const IS_GOOGLE_CONFIGURED = HAS_WEB_CLIENT;
 
+function AuthModeSwitch({
+  mode,
+  isDark,
+  onSelect,
+}: {
+  mode: 'login' | 'register';
+  isDark: boolean;
+  onSelect: (next: 'login' | 'register') => void;
+}) {
+  const [trackWidth, setTrackWidth] = useState(0);
+  const pillIndex = useSharedValue(mode === 'register' ? 1 : 0);
+
+  useEffect(() => {
+    pillIndex.value = withSpring(mode === 'register' ? 1 : 0, {
+      damping: 18,
+      stiffness: 180,
+    });
+  }, [mode, pillIndex]);
+
+  const tabWidth = trackWidth > 6 ? (trackWidth - 6) / 2 : 0;
+
+  const pillAnimStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: pillIndex.value * tabWidth }],
+  }));
+
+  return (
+    <View
+      onLayout={(e) => setTrackWidth(e.nativeEvent.layout.width)}
+      style={[styles.modeSwitch, { backgroundColor: isDark ? '#16263A' : '#EFF3F8' }]}
+    >
+      {tabWidth > 0 ? (
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            styles.slidingModePill,
+            {
+              width: tabWidth,
+              backgroundColor: isDark ? '#0D9488' : '#07223B',
+            },
+            pillAnimStyle,
+          ]}
+        />
+      ) : null}
+      <TouchableOpacity
+        activeOpacity={0.85}
+        onPress={() => onSelect('login')}
+        style={styles.modeTab}
+      >
+        <Text
+          allowFontScaling={false}
+          numberOfLines={1}
+          style={[
+            styles.modeTabText,
+            { color: mode === 'login' ? '#FFFFFF' : isDark ? '#94A3B8' : '#475569' },
+          ]}
+        >
+          Login
+        </Text>
+      </TouchableOpacity>
+      <TouchableOpacity
+        activeOpacity={0.85}
+        onPress={() => onSelect('register')}
+        style={styles.modeTab}
+      >
+        <Text
+          allowFontScaling={false}
+          numberOfLines={1}
+          style={[
+            styles.modeTabText,
+            { color: mode === 'register' ? '#FFFFFF' : isDark ? '#94A3B8' : '#475569' },
+          ]}
+        >
+          KYC Register
+        </Text>
+      </TouchableOpacity>
+    </View>
+  );
+}
+
 export default function ProfileScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
@@ -128,6 +208,7 @@ export default function ProfileScreen() {
   const { colors, isDark } = useTheme();
   const { language, t, setLanguage } = useLanguage();
   const { showDialog } = useDialog();
+  const { showLoader, hideLoader } = useLoading();
 
   // --- State ---
   const [loading, setLoading] = useState(false);
@@ -334,6 +415,7 @@ export default function ProfileScreen() {
   // --- Google Native Sign-In ---
   const verifyGoogleWithBackend = async (idToken?: string) => {
     setGoogleLoading(true);
+    showLoader('Signing you in with Google', 'Verifying your chemist account');
     const sourceTab = googleSourceRef.current;
     try {
       const res = await apiClient.post('/users/google-auth', { idToken });
@@ -408,6 +490,7 @@ export default function ProfileScreen() {
         });
       }
     } finally {
+      hideLoader();
       setGoogleLoading(false);
     }
   };
@@ -417,7 +500,9 @@ export default function ProfileScreen() {
     triggerLightHaptic();
 
     setGoogleLoading(true);
+    showLoader('Opening Google Sign-In', 'Connecting to Google Play Services');
     try {
+      await new Promise((resolve) => setTimeout(resolve, 240));
       await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
       try {
         if (GoogleSignin.hasPreviousSignIn()) {
@@ -426,6 +511,8 @@ export default function ProfileScreen() {
       } catch {
         // Ignore signOut failure before fresh signIn
       }
+      // Hide loader cleanly BEFORE native Google Account Picker opens so nothing ghosts behind it
+      hideLoader();
       const response = await GoogleSignin.signIn();
       if (isCancelledResponse(response)) {
         setGoogleLoading(false);
@@ -454,6 +541,7 @@ export default function ProfileScreen() {
         setGoogleLoading(false);
       }
     } catch (err: unknown) {
+      hideLoader();
       setGoogleLoading(false);
       if (isErrorWithCode(err)) {
         if (err.code === statusCodes.SIGN_IN_CANCELLED) {
@@ -515,6 +603,7 @@ export default function ProfileScreen() {
     }
     setLoginErrors({});
     setLoading(true);
+    showLoader('Logging you in', 'Getting your wholesale desk ready');
     try {
       const res = await apiClient.post('/users/login', {
         email: loginEmail.trim(),
@@ -549,6 +638,7 @@ export default function ProfileScreen() {
         });
       }
     } finally {
+      hideLoader();
       setLoading(false);
     }
   };
@@ -1030,6 +1120,7 @@ export default function ProfileScreen() {
 
     setFieldErrors({});
     setLoading(true);
+    showLoader('Submitting KYC', 'Uploading documents securely');
     try {
       await apiClient.post('/users/register', {
         name: regForm.name.trim(),
@@ -1074,6 +1165,7 @@ export default function ProfileScreen() {
         visibilityTime: 3000,
       });
     } finally {
+      hideLoader();
       setLoading(false);
     }
   };
@@ -1436,6 +1528,11 @@ export default function ProfileScreen() {
       const authRes = await authenticateWithBiometrics(`Sign in as ${saved.email || 'Chemist'}`);
       if (!authRes.success) return;
 
+      showLoader(
+        liveAvail.label === 'Face ID' ? 'Verifying Face ID' : 'Verifying fingerprint',
+        'Unlocking your chemist portal'
+      );
+
       if (saved.token) {
         const valRes = await apiClient.get('/users/validate-session', {
           headers: { Authorization: `Bearer ${saved.token}` },
@@ -1475,6 +1572,7 @@ export default function ProfileScreen() {
       }
 
       if (saved.provider === 'google') {
+        hideLoader();
         if (IS_GOOGLE_CONFIGURED) {
           await handleGooglePress('login');
         } else {
@@ -1521,6 +1619,7 @@ export default function ProfileScreen() {
         });
       }
     } finally {
+      hideLoader();
       setBioLoading(false);
     }
   };
@@ -2100,8 +2199,13 @@ export default function ProfileScreen() {
                     cancelText: t('mobile.common.cancel', 'Cancel'),
                     confirmText: t('mobile.profile.logout', 'Log Out'),
                     confirmDestructive: true,
-                    onConfirm: () => {
-                      void signOut();
+                    onConfirm: async () => {
+                      showLoader('Signing out', 'Clearing session securely');
+                      try {
+                        await signOut();
+                      } finally {
+                        hideLoader();
+                      }
                     },
                   });
                 }}
@@ -2651,28 +2755,11 @@ export default function ProfileScreen() {
   }
 
   // --- LOGGED OUT: LOGIN / REGISTER / FORGOT PASSWORD ---
-  const showAuthLoader = (loading || googleLoading || bioLoading) && (authMode === 'login' || authMode === 'register');
-  const authLoaderTitle = googleLoading
-    ? 'Connecting with Google'
-    : bioLoading
-    ? `Verifying ${bioStatus.label}`
-    : authMode === 'register'
-    ? 'Submitting KYC Application'
-    : 'Logging you in';
-  const authLoaderSub = googleLoading
-    ? 'Checking your Niyansh Pharma chemist account'
-    : bioLoading
-    ? 'Unlocking your hardware-encrypted session'
-    : authMode === 'register'
-    ? 'Saving your pharmacy documents securely'
-    : 'Getting your wholesale desk ready';
-
   return (
     <KeyboardAvoidingView
       style={[styles.screen, { backgroundColor: '#07223B' }]}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
-      <BrandedAuthLoader visible={showAuthLoader} title={authLoaderTitle} subtitle={authLoaderSub} />
       <AuthHeroShell mode={authMode}>
       <ScrollView
         ref={authScrollRef}
@@ -3086,62 +3173,17 @@ export default function ProfileScreen() {
           <>
             <View style={styles.authModeSwitch}>
               {authMode !== 'forgot' ? (
-                <View style={[styles.modeSwitch, { backgroundColor: isDark ? '#16263A' : '#EFF3F8' }]}>
-                  <TouchableOpacity
-                    activeOpacity={0.85}
-                    onPress={() => {
-                      triggerSelectionHaptic();
-                      setAuthMode('login');
-                      setLoginErrors({});
-                      setRegStep1Errors({});
-                      setForgotErrors({});
-                    }}
-                    style={[
-                      styles.modeTab,
-                      authMode === 'login' && {
-                        backgroundColor: '#07223B',
-                      },
-                    ]}
-                  >
-                    <Text
-                      allowFontScaling={false}
-                      numberOfLines={1}
-                      style={[
-                        styles.modeTabText,
-                        { color: authMode === 'login' ? '#FFFFFF' : isDark ? '#94A3B8' : '#475569' },
-                      ]}
-                    >
-                      Login
-                    </Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    activeOpacity={0.85}
-                    onPress={() => {
-                      triggerSelectionHaptic();
-                      setAuthMode('register');
-                      setLoginErrors({});
-                      setRegStep1Errors({});
-                      setForgotErrors({});
-                    }}
-                    style={[
-                      styles.modeTab,
-                      authMode === 'register' && {
-                        backgroundColor: '#07223B',
-                      },
-                    ]}
-                  >
-                    <Text
-                      allowFontScaling={false}
-                      numberOfLines={1}
-                      style={[
-                        styles.modeTabText,
-                        { color: authMode === 'register' ? '#FFFFFF' : isDark ? '#94A3B8' : '#475569' },
-                      ]}
-                    >
-                      KYC Register
-                    </Text>
-                  </TouchableOpacity>
-                </View>
+                <AuthModeSwitch
+                  mode={authMode === 'register' ? 'register' : 'login'}
+                  isDark={isDark}
+                  onSelect={(next) => {
+                    triggerSelectionHaptic();
+                    setAuthMode(next);
+                    setLoginErrors({});
+                    setRegStep1Errors({});
+                    setForgotErrors({});
+                  }}
+                />
               ) : (
                 <TouchableOpacity
                   onPress={() => {
@@ -4248,9 +4290,16 @@ const styles = StyleSheet.create({
     height: 44,
     borderRadius: 12,
     padding: 3,
-    gap: 3,
     backgroundColor: '#EFF3F8',
     alignItems: 'center',
+    position: 'relative',
+  },
+  slidingModePill: {
+    position: 'absolute',
+    top: 3,
+    bottom: 3,
+    left: 3,
+    borderRadius: 9,
   },
   modeTab: {
     flex: 1,
@@ -4258,6 +4307,7 @@ const styles = StyleSheet.create({
     borderRadius: 9,
     alignItems: 'center',
     justifyContent: 'center',
+    zIndex: 1,
   },
   modeTabText: { fontFamily: FONT_BOLD, fontSize: 13, includeFontPadding: false },
   backLink: { flexDirection: 'row', alignItems: 'center', gap: 6 },
