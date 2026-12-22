@@ -72,7 +72,6 @@ import { useTheme } from '../../src/context/ThemeContext';
 import { SUPPORTED_LANGUAGES, useLanguage } from '../../src/context/LanguageContext';
 import type { SupportedLanguage } from '../../src/shared/formatters';
 import { formatCurrency } from '../../src/shared/formatters';
-import Animated, { FadeInDown } from 'react-native-reanimated';
 import { triggerLightHaptic, triggerSelectionHaptic, triggerSuccessHaptic, triggerWarningHaptic } from '../../src/utils/haptics';
 import { AuthHeroShell } from '../../src/components/AuthHeroShell';
 import { BrandedAuthLoader } from '../../src/components/BrandedAuthLoader';
@@ -134,6 +133,7 @@ export default function ProfileScreen() {
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  const [focusedLoginField, setFocusedLoginField] = useState<'email' | 'password' | null>(null);
   const [loginErrors, setLoginErrors] = useState<{ email?: string; password?: string }>({});
   const [forgotErrors, setForgotErrors] = useState<{ email?: string; otp?: string; newPassword?: string }>({});
   const [regStep1Errors, setRegStep1Errors] = useState<Partial<Record<RegStep1ErrorKey, string>>>({});
@@ -2673,10 +2673,10 @@ export default function ProfileScreen() {
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
       <BrandedAuthLoader visible={showAuthLoader} title={authLoaderTitle} subtitle={authLoaderSub} />
-      <AuthHeroShell mode={authMode} topInset={insets.top}>
+      <AuthHeroShell mode={authMode}>
       <ScrollView
         ref={authScrollRef}
-        contentContainerStyle={[styles.scrollBody, { paddingTop: 18, paddingBottom: 118 }]}
+        contentContainerStyle={[styles.scrollBody, { paddingTop: 0, paddingBottom: 118 }]}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
@@ -3086,8 +3086,9 @@ export default function ProfileScreen() {
           <>
             <View style={styles.authModeSwitch}>
               {authMode !== 'forgot' ? (
-                <View style={[styles.modeSwitch, { backgroundColor: isDark ? '#1E293B' : '#F1F5F9' }]}>
+                <View style={[styles.modeSwitch, { backgroundColor: isDark ? '#16263A' : '#EFF3F8' }]}>
                   <TouchableOpacity
+                    activeOpacity={0.85}
                     onPress={() => {
                       triggerSelectionHaptic();
                       setAuthMode('login');
@@ -3098,26 +3099,23 @@ export default function ProfileScreen() {
                     style={[
                       styles.modeTab,
                       authMode === 'login' && {
-                        backgroundColor: isDark ? '#0D9488' : '#07223B',
-                        shadowColor: '#07223B',
-                        shadowOffset: { width: 0, height: 2 },
-                        shadowOpacity: 0.16,
-                        shadowRadius: 6,
-                        elevation: 2,
+                        backgroundColor: '#07223B',
                       },
                     ]}
                   >
                     <Text
                       allowFontScaling={false}
+                      numberOfLines={1}
                       style={[
                         styles.modeTabText,
-                        { color: authMode === 'login' ? '#FFFFFF' : isDark ? '#94A3B8' : '#64748B' },
+                        { color: authMode === 'login' ? '#FFFFFF' : isDark ? '#94A3B8' : '#475569' },
                       ]}
                     >
                       Login
                     </Text>
                   </TouchableOpacity>
                   <TouchableOpacity
+                    activeOpacity={0.85}
                     onPress={() => {
                       triggerSelectionHaptic();
                       setAuthMode('register');
@@ -3128,20 +3126,16 @@ export default function ProfileScreen() {
                     style={[
                       styles.modeTab,
                       authMode === 'register' && {
-                        backgroundColor: isDark ? '#0D9488' : '#07223B',
-                        shadowColor: '#07223B',
-                        shadowOffset: { width: 0, height: 2 },
-                        shadowOpacity: 0.16,
-                        shadowRadius: 6,
-                        elevation: 2,
+                        backgroundColor: '#07223B',
                       },
                     ]}
                   >
                     <Text
                       allowFontScaling={false}
+                      numberOfLines={1}
                       style={[
                         styles.modeTabText,
-                        { color: authMode === 'register' ? '#FFFFFF' : isDark ? '#94A3B8' : '#64748B' },
+                        { color: authMode === 'register' ? '#FFFFFF' : isDark ? '#94A3B8' : '#475569' },
                       ]}
                     >
                       KYC Register
@@ -3168,12 +3162,8 @@ export default function ProfileScreen() {
 
             {/* LOGIN FORM */}
             {authMode === 'login' && (
-              <Animated.View
-                key="auth-login-pane"
-                entering={FadeInDown.duration(220).springify().damping(18)}
-                style={[styles.formGap, { paddingHorizontal: 18 }]}
-              >
-                <Animated.View entering={FadeInDown.duration(220).delay(35)}>
+              <View style={[styles.formGap, { paddingHorizontal: 22 }]}>
+                <View>
                   <Text allowFontScaling={false} style={[styles.formLabel, { color: isDark ? '#CBD5E1' : '#334155' }]}>
                     {t('mobile.profile.emailMobile', 'Email or 10-digit Mobile')}
                   </Text>
@@ -3181,14 +3171,25 @@ export default function ProfileScreen() {
                     style={[
                       styles.iconPillInputWrap,
                       {
-                        backgroundColor: isDark ? '#1E293B' : '#F4F7FA',
-                        borderColor: loginErrors.email ? '#DC2626' : isDark ? '#334155' : 'rgba(15, 23, 42, 0.08)',
+                        backgroundColor: isDark ? '#16263A' : '#F4F7FB',
+                        borderColor: loginErrors.email
+                          ? '#DC2626'
+                          : focusedLoginField === 'email'
+                            ? '#0D9488'
+                            : isDark
+                              ? '#273A52'
+                              : '#DCE4EE',
                       },
                     ]}
                   >
-                    <Mail color={isDark ? '#94A3B8' : '#64748B'} size={17} />
+                    <Mail
+                      color={focusedLoginField === 'email' ? '#0D9488' : isDark ? '#94A3B8' : '#64748B'}
+                      size={17}
+                    />
                     <TextInput
                       value={loginEmail}
+                      onFocus={() => setFocusedLoginField('email')}
+                      onBlur={() => setFocusedLoginField((curr) => (curr === 'email' ? null : curr))}
                       onChangeText={(v) => {
                         setLoginEmail(v);
                         if (loginErrors.email) setLoginErrors((prev) => ({ ...prev, email: undefined }));
@@ -3201,8 +3202,8 @@ export default function ProfileScreen() {
                     />
                   </View>
                   <FieldError text={loginErrors.email} />
-                </Animated.View>
-                <Animated.View entering={FadeInDown.duration(220).delay(75)}>
+                </View>
+                <View>
                   <Text allowFontScaling={false} style={[styles.formLabel, { color: isDark ? '#CBD5E1' : '#334155' }]}>
                     {t('mobile.profile.password', 'Password')}
                   </Text>
@@ -3210,14 +3211,25 @@ export default function ProfileScreen() {
                     style={[
                       styles.iconPillInputWrap,
                       {
-                        backgroundColor: isDark ? '#1E293B' : '#F4F7FA',
-                        borderColor: loginErrors.password ? '#DC2626' : isDark ? '#334155' : 'rgba(15, 23, 42, 0.08)',
+                        backgroundColor: isDark ? '#16263A' : '#F4F7FB',
+                        borderColor: loginErrors.password
+                          ? '#DC2626'
+                          : focusedLoginField === 'password'
+                            ? '#0D9488'
+                            : isDark
+                              ? '#273A52'
+                              : '#DCE4EE',
                       },
                     ]}
                   >
-                    <Lock color={isDark ? '#94A3B8' : '#64748B'} size={17} />
+                    <Lock
+                      color={focusedLoginField === 'password' ? '#0D9488' : isDark ? '#94A3B8' : '#64748B'}
+                      size={17}
+                    />
                     <TextInput
                       value={loginPassword}
+                      onFocus={() => setFocusedLoginField('password')}
+                      onBlur={() => setFocusedLoginField((curr) => (curr === 'password' ? null : curr))}
                       onChangeText={(v) => {
                         setLoginPassword(v);
                         if (loginErrors.password) setLoginErrors((prev) => ({ ...prev, password: undefined }));
@@ -3239,7 +3251,7 @@ export default function ProfileScreen() {
                     </TouchableOpacity>
                   </View>
                   <FieldError text={loginErrors.password} />
-                </Animated.View>
+                </View>
 
                 <TouchableOpacity
                   onPress={() => {
@@ -3262,14 +3274,14 @@ export default function ProfileScreen() {
                   style={[
                     styles.primaryBtn,
                     {
-                      height: 50,
-                      borderRadius: 16,
+                      height: 52,
+                      borderRadius: 14,
                       backgroundColor: retryCountdown > 0 ? '#CBD5E1' : '#07223B',
                       shadowColor: '#07223B',
-                      shadowOffset: { width: 0, height: 6 },
-                      shadowOpacity: retryCountdown > 0 ? 0 : 0.22,
-                      shadowRadius: 12,
-                      elevation: retryCountdown > 0 ? 0 : 5,
+                      shadowOffset: { width: 0, height: 5 },
+                      shadowOpacity: retryCountdown > 0 ? 0 : 0.18,
+                      shadowRadius: 10,
+                      elevation: retryCountdown > 0 ? 0 : 4,
                     },
                   ]}
                 >
@@ -3287,7 +3299,7 @@ export default function ProfileScreen() {
                 </AnimatedButton>
 
                 <View style={styles.dividerRow}>
-                  <View style={[styles.dividerLine, { backgroundColor: isDark ? '#334155' : '#CBD5E1' }]} />
+                  <View style={[styles.dividerLine, { backgroundColor: isDark ? '#273A52' : '#DCE4EE' }]} />
                   <Text
                     allowFontScaling={false}
                     style={[
@@ -3301,7 +3313,7 @@ export default function ProfileScreen() {
                   >
                     OR CONTINUE WITH
                   </Text>
-                  <View style={[styles.dividerLine, { backgroundColor: isDark ? '#334155' : '#CBD5E1' }]} />
+                  <View style={[styles.dividerLine, { backgroundColor: isDark ? '#273A52' : '#DCE4EE' }]} />
                 </View>
 
                 <View style={{ flexDirection: 'row', gap: 12 }}>
@@ -3314,8 +3326,8 @@ export default function ProfileScreen() {
                       height: 48,
                       borderRadius: 12,
                       borderWidth: 1,
-                      borderColor: isDark ? '#334155' : '#CBD5E1',
-                      backgroundColor: isDark ? '#1E293B' : '#FFFFFF',
+                      borderColor: isDark ? '#273A52' : '#DCE4EE',
+                      backgroundColor: isDark ? '#16263A' : '#FFFFFF',
                       flexDirection: 'row',
                       alignItems: 'center',
                       justifyContent: 'center',
@@ -3362,8 +3374,8 @@ export default function ProfileScreen() {
                       height: 48,
                       borderRadius: 12,
                       borderWidth: 1,
-                      borderColor: isDark ? '#334155' : '#CBD5E1',
-                      backgroundColor: isDark ? '#1E293B' : '#FFFFFF',
+                      borderColor: isDark ? '#273A52' : '#DCE4EE',
+                      backgroundColor: isDark ? '#16263A' : '#FFFFFF',
                       flexDirection: 'row',
                       alignItems: 'center',
                       justifyContent: 'center',
@@ -3391,7 +3403,7 @@ export default function ProfileScreen() {
                     </Text>
                   </TouchableOpacity>
                 </View>
-              </Animated.View>
+              </View>
             )}
 
             {/* FORGOT PASSWORD */}
@@ -3521,7 +3533,7 @@ export default function ProfileScreen() {
                 onLayout={(e) => {
                   regSectionYRef.current = e.nativeEvent.layout.y;
                 }}
-                style={[styles.formGap, { paddingHorizontal: 14 }]}
+                style={[styles.formGap, { paddingHorizontal: 22 }]}
               >
                 {/* Polished 2-Step Progress Indicator */}
                 <View
@@ -4227,18 +4239,26 @@ const styles = StyleSheet.create({
 
   /* ===== AUTH MODE SWITCH (logged out) ===== */
   authModeSwitch: {
-    paddingHorizontal: 18,
-    paddingTop: 2,
-    paddingBottom: 14,
+    paddingHorizontal: 22,
+    paddingTop: 22,
+    paddingBottom: 18,
   },
   modeSwitch: {
     flexDirection: 'row',
-    borderRadius: 14,
-    padding: 4,
-    gap: 4,
-    backgroundColor: '#F1F5F9',
+    height: 44,
+    borderRadius: 12,
+    padding: 3,
+    gap: 3,
+    backgroundColor: '#EFF3F8',
+    alignItems: 'center',
   },
-  modeTab: { flex: 1, paddingVertical: 10, borderRadius: 10, alignItems: 'center' },
+  modeTab: {
+    flex: 1,
+    height: 38,
+    borderRadius: 9,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   modeTabText: { fontFamily: FONT_BOLD, fontSize: 13, includeFontPadding: false },
   backLink: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   backLinkText: { fontFamily: FONT_BOLD, fontSize: 13 },
@@ -4744,7 +4764,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderRadius: 14,
     paddingHorizontal: 14,
-    height: 48,
+    height: 50,
   },
   iconPillInput: {
     flex: 1,

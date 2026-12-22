@@ -1,14 +1,13 @@
 import React, { useEffect, useState } from 'react';
-import { Keyboard, Platform, StyleSheet, Text, View } from 'react-native';
+import { Keyboard, Platform, StatusBar as RNStatusBar, StyleSheet, Text, View } from 'react-native';
 import { Image } from 'expo-image';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, LinearGradient as SvgLinearGradient, Path, Stop } from 'react-native-svg';
 import Animated, {
   Easing,
-  FadeIn,
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
-  withSpring,
   withTiming,
 } from 'react-native-reanimated';
 import { useTheme } from '../context/ThemeContext';
@@ -43,22 +42,26 @@ const HERO_COPY: Record<AuthHeroMode, { title: string; subtitle: string }> = {
 
 export function AuthHeroShell({
   mode,
-  topInset,
   children,
 }: {
   mode: AuthHeroMode;
-  topInset: number;
+  topInset?: number;
   children: React.ReactNode;
 }) {
-  const { isDark, colors } = useTheme();
+  const insets = useSafeAreaInsets();
+  const { isDark } = useTheme();
   const reducedMotion = useReducedMotion();
   const [keyboardOpen, setKeyboardOpen] = useState(false);
 
-  const registerOverlay = useSharedValue(mode === 'register' ? 1 : 0);
-  const sheetY = useSharedValue(reducedMotion ? 0 : 40);
-  const sheetOpacity = useSharedValue(reducedMotion ? 1 : 0);
-  const heroTextOpacity = useSharedValue(1);
-  const heroCompact = useSharedValue(0);
+  const safeTop = Math.max(
+    insets.top,
+    Platform.OS === 'android' ? RNStatusBar.currentHeight || 0 : 0,
+    24
+  );
+
+  // Single persistent animated container for headline copy (no key remount, no FadeIn ghost frames)
+  const copyOpacity = useSharedValue(1);
+  const copyTranslateY = useSharedValue(0);
 
   useEffect(() => {
     const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
@@ -73,67 +76,36 @@ export function AuthHeroShell({
 
   useEffect(() => {
     if (reducedMotion) {
-      sheetY.value = 0;
-      sheetOpacity.value = 1;
+      copyOpacity.value = 1;
+      copyTranslateY.value = 0;
       return;
     }
-    sheetOpacity.value = withTiming(1, { duration: 240, easing: Easing.out(Easing.cubic) });
-    sheetY.value = withSpring(0, { damping: 18, stiffness: 200, mass: 0.9 });
-  }, [reducedMotion, sheetOpacity, sheetY]);
+    copyOpacity.value = 0.25;
+    copyTranslateY.value = 8;
+    copyOpacity.value = withTiming(1, { duration: 200, easing: Easing.out(Easing.cubic) });
+    copyTranslateY.value = withTiming(0, { duration: 200, easing: Easing.out(Easing.cubic) });
+  }, [copyOpacity, copyTranslateY, mode, reducedMotion]);
 
-  useEffect(() => {
-    registerOverlay.value = withTiming(mode === 'register' ? 1 : 0, {
-      duration: 280,
-      easing: Easing.out(Easing.cubic),
-    });
-  }, [mode, registerOverlay]);
-
-  useEffect(() => {
-    heroCompact.value = withTiming(keyboardOpen ? 1 : 0, {
-      duration: 200,
-      easing: Easing.out(Easing.cubic),
-    });
-    heroTextOpacity.value = withTiming(keyboardOpen ? 0 : 1, {
-      duration: 160,
-      easing: Easing.out(Easing.cubic),
-    });
-  }, [heroCompact, heroTextOpacity, keyboardOpen]);
-
-  const tealOverlayStyle = useAnimatedStyle(() => ({
-    opacity: registerOverlay.value,
-  }));
-
-  const sheetAnimStyle = useAnimatedStyle(() => ({
-    opacity: sheetOpacity.value,
-    transform: [{ translateY: sheetY.value }],
-  }));
-
-  const subtitleStyle = useAnimatedStyle(() => ({
-    opacity: heroTextOpacity.value,
-    transform: [{ translateY: heroCompact.value * -4 }],
+  const copyAnimStyle = useAnimatedStyle(() => ({
+    opacity: copyOpacity.value,
+    transform: [{ translateY: copyTranslateY.value }],
   }));
 
   const copy = HERO_COPY[mode] || HERO_COPY.login;
 
   return (
-    <View style={[styles.container, { backgroundColor: '#07223B' }]}>
-      {/* Flowing Hero Header */}
+    <View style={styles.container}>
+      {/* Cohesive Deep Navy #07223B Hero Header for all auth modes */}
       <View
         style={[
           styles.hero,
           {
-            paddingTop: topInset + (keyboardOpen ? 10 : 18),
-            paddingBottom: keyboardOpen ? 30 : 52,
+            paddingTop: safeTop + (keyboardOpen ? 10 : 16),
+            paddingBottom: keyboardOpen ? 28 : 48,
           },
         ]}
       >
-        {/* Smooth GPU color shift layer: Navy (#07223B) <-> Deep Teal (#0A3D4D) */}
-        <Animated.View
-          pointerEvents="none"
-          style={[StyleSheet.absoluteFill, styles.tealLayer, tealOverlayStyle]}
-        />
-
-        {/* Flowing Abstract Teal / Cyan / Blue SVG Waves */}
+        {/* Subtle translucent Teal / Sky flowing SVG waves */}
         <Svg
           pointerEvents="none"
           width="100%"
@@ -143,26 +115,26 @@ export function AuthHeroShell({
           style={StyleSheet.absoluteFill}
         >
           <Defs>
-            <SvgLinearGradient id="waveGrad1" x1="0" y1="0" x2="1" y2="1">
-              <Stop offset="0" stopColor="#0D9488" stopOpacity="0.28" />
-              <Stop offset="1" stopColor="#2DD4BF" stopOpacity="0.06" />
+            <SvgLinearGradient id="npWaveTeal" x1="0" y1="0" x2="1" y2="1">
+              <Stop offset="0" stopColor="#0D9488" stopOpacity="0.30" />
+              <Stop offset="1" stopColor="#0D9488" stopOpacity="0.06" />
             </SvgLinearGradient>
-            <SvgLinearGradient id="waveGrad2" x1="1" y1="0" x2="0" y2="1">
-              <Stop offset="0" stopColor="#38BDF8" stopOpacity="0.22" />
-              <Stop offset="1" stopColor="#0D9488" stopOpacity="0.04" />
+            <SvgLinearGradient id="npWaveSky" x1="1" y1="0" x2="0" y2="1">
+              <Stop offset="0" stopColor="#38BDF8" stopOpacity="0.12" />
+              <Stop offset="1" stopColor="#38BDF8" stopOpacity="0.02" />
             </SvgLinearGradient>
           </Defs>
           <Path
-            d="M -20 90 C 60 20, 170 140, 290 55 C 340 20, 385 45, 420 25 L 420 240 L -20 240 Z"
-            fill="url(#waveGrad1)"
+            d="M -20 96 C 70 24, 175 138, 295 58 C 345 24, 388 46, 420 28 L 420 240 L -20 240 Z"
+            fill="url(#npWaveTeal)"
           />
           <Path
-            d="M -20 155 C 85 95, 195 190, 315 118 C 365 88, 395 110, 420 95 L 420 240 L -20 240 Z"
-            fill="url(#waveGrad2)"
+            d="M -20 158 C 90 100, 198 188, 320 120 C 368 92, 396 112, 420 98 L 420 240 L -20 240 Z"
+            fill="url(#npWaveSky)"
           />
           <Path
-            d="M 220 -20 C 260 55, 345 40, 420 90 L 420 -20 Z"
-            fill="rgba(45, 212, 191, 0.12)"
+            d="M 225 -20 C 268 54, 348 40, 420 90 L 420 -20 Z"
+            fill="rgba(13, 148, 136, 0.22)"
           />
         </Svg>
 
@@ -180,34 +152,34 @@ export function AuthHeroShell({
             </Text>
           </View>
 
-          <Animated.View key={mode} entering={reducedMotion ? undefined : FadeIn.duration(220)}>
+          <Animated.View style={copyAnimStyle}>
             <Text
               allowFontScaling={false}
+              numberOfLines={1}
               style={[styles.heroTitle, keyboardOpen && styles.heroTitleCompact]}
             >
               {copy.title}
             </Text>
             {!keyboardOpen ? (
-              <Animated.Text allowFontScaling={false} style={[styles.heroSub, subtitleStyle]}>
+              <Text allowFontScaling={false} numberOfLines={2} style={styles.heroSub}>
                 {copy.subtitle}
-              </Animated.Text>
+              </Text>
             ) : null}
           </Animated.View>
         </View>
       </View>
 
-      {/* Rounded Bottom Sheet */}
-      <Animated.View
+      {/* Crisp static rounded bottom sheet (no elevation/opacity layer ghosting over ScrollView text) */}
+      <View
         style={[
           styles.sheet,
           {
-            backgroundColor: isDark ? colors.background : '#FFFFFF',
+            backgroundColor: isDark ? '#0F1D2E' : '#FFFFFF',
           },
-          sheetAnimStyle,
         ]}
       >
         {children}
-      </Animated.View>
+      </View>
     </View>
   );
 }
@@ -215,14 +187,13 @@ export function AuthHeroShell({
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+    backgroundColor: '#07223B',
   },
   hero: {
     paddingHorizontal: 22,
     overflow: 'hidden',
     position: 'relative',
-  },
-  tealLayer: {
-    backgroundColor: '#0A3D4D',
+    backgroundColor: '#07223B',
   },
   heroContent: {
     zIndex: 2,
@@ -236,55 +207,52 @@ const styles = StyleSheet.create({
   logoTile: {
     width: 38,
     height: 38,
-    borderRadius: 12,
+    borderRadius: 11,
     backgroundColor: '#FFFFFF',
     padding: 5,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#000000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.18,
-    shadowRadius: 8,
-    elevation: 6,
   },
   logoImg: {
     width: '100%',
     height: '100%',
   },
   brandName: {
-    color: 'rgba(255, 255, 255, 0.92)',
+    color: '#FFFFFF',
     fontFamily: FONT_BOLD,
     fontSize: 14,
-    letterSpacing: 0.3,
+    letterSpacing: 0.25,
     includeFontPadding: false,
   },
   heroTitle: {
     color: '#FFFFFF',
     fontFamily: FONT_BOLD,
-    fontSize: 28,
-    letterSpacing: -0.5,
+    fontSize: 27,
+    lineHeight: 33,
+    letterSpacing: -0.4,
     includeFontPadding: false,
   },
   heroTitleCompact: {
     fontSize: 21,
+    lineHeight: 26,
   },
   heroSub: {
-    color: 'rgba(226, 232, 240, 0.85)',
+    color: 'rgba(226, 232, 240, 0.86)',
     fontFamily: FONT_REGULAR,
     fontSize: 13.5,
+    lineHeight: 19,
     marginTop: 4,
     includeFontPadding: false,
   },
   sheet: {
     flex: 1,
-    marginTop: -26,
-    borderTopLeftRadius: 32,
-    borderTopRightRadius: 32,
+    marginTop: -24,
+    borderTopLeftRadius: 30,
+    borderTopRightRadius: 30,
     overflow: 'hidden',
-    shadowColor: '#07223B',
-    shadowOffset: { width: 0, height: -6 },
-    shadowOpacity: 0.16,
-    shadowRadius: 18,
-    elevation: 16,
+    shadowColor: '#041424',
+    shadowOffset: { width: 0, height: -4 },
+    shadowOpacity: 0.14,
+    shadowRadius: 14,
   },
 });

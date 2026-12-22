@@ -1,6 +1,6 @@
 import 'react-native-gesture-handler';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { View, ActivityIndicator, Text, TouchableOpacity, StyleSheet, AppState, Platform } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet, AppState, Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as ImagePicker from 'expo-image-picker';
 import * as Location from 'expo-location';
@@ -231,8 +231,8 @@ export default function RootLayout() {
 
   if (!fontsLoaded) {
     return (
-      <View style={{ flex: 1, backgroundColor: '#07223B', alignItems: 'center', justifyContent: 'center' }}>
-        <ActivityIndicator size="large" color="#2DD4BF" />
+      <View style={{ flex: 1, backgroundColor: '#07223B' }}>
+        <StatusBar style="light" />
       </View>
     );
   }
