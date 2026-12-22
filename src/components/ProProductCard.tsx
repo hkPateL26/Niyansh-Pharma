@@ -39,7 +39,7 @@ import {
   ProductLike,
 } from '../shared/pricing';
 import { AnimatedPressCard } from './AnimatedPrimitives';
-import { triggerLightHaptic, triggerSuccessHaptic } from '../utils/haptics';
+import { triggerLightHaptic, triggerSuccessHaptic, triggerWarningHaptic } from '../utils/haptics';
 
 const FONT_REGULAR = 'PlusJakartaSans_400Regular';
 const FONT_SEMIBOLD = 'PlusJakartaSans_600SemiBold';
@@ -149,7 +149,10 @@ export function ProProductCard({ item, width, variant = 'grid' }: ProProductCard
   };
 
   const handleAddPress = () => {
-    if (!inStock) return;
+    if (!inStock) {
+      triggerWarningHaptic();
+      return;
+    }
     if (!isApprovedChemist) {
       triggerLightHaptic();
       router.push('/(tabs)/profile');
@@ -382,6 +385,11 @@ export function ProProductCard({ item, width, variant = 'grid' }: ProProductCard
                 </Text>
                 <TouchableOpacity
                   onPress={() => {
+                    if (stockCap !== null && qty >= stockCap) {
+                      triggerWarningHaptic();
+                      if (item._id) updateQuantity(item._id, qty + 1);
+                      return;
+                    }
                     triggerLightHaptic();
                     actionScale.value = withSequence(
                       withTiming(0.94, { duration: 60 }),

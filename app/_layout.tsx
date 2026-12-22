@@ -22,7 +22,7 @@ import {
 } from '@expo-google-fonts/plus-jakarta-sans';
 import { ThemeProvider, useTheme } from '../src/context/ThemeContext';
 import { LanguageProvider } from '../src/context/LanguageContext';
-import { AuthProvider } from '../src/context/AuthContext';
+import { AuthProvider, useAuth } from '../src/context/AuthContext';
 import { DialogProvider } from '../src/context/DialogContext';
 import { AnimatedSplash } from '../src/components/AnimatedSplash';
 import { createToastConfig } from '../src/components/ToastConfig';
@@ -165,6 +165,12 @@ function RootNavigator() {
   );
 }
 
+function SplashGate({ splashDone, onFinish }: { splashDone: boolean; onFinish: () => void }) {
+  const { isLoading: authLoading } = useAuth();
+  if (splashDone) return null;
+  return <AnimatedSplash isReady={!authLoading} onFinish={onFinish} />;
+}
+
 export default function RootLayout() {
   const [splashDone, setSplashDone] = useState(false);
   const [fontsLoaded] = useFonts({
@@ -242,7 +248,7 @@ export default function RootLayout() {
                   <GlobalErrorBoundary>
                     <View style={{ flex: 1 }}>
                       <RootNavigator />
-                      {!splashDone && <AnimatedSplash onFinish={handleSplashFinish} />}
+                      <SplashGate splashDone={splashDone} onFinish={handleSplashFinish} />
                       <SafeAreaToast />
                     </View>
                   </GlobalErrorBoundary>

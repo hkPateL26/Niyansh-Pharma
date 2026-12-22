@@ -73,6 +73,7 @@ import {
   triggerLightHaptic,
   triggerSelectionHaptic,
   triggerSuccessHaptic,
+  triggerWarningHaptic,
 } from '../../src/utils/haptics';
 
 const FONT_REGULAR = 'PlusJakartaSans_400Regular';
@@ -207,6 +208,7 @@ export default function ProductDetailScreen() {
     if (!product) return;
     const stockCapNow = getStockBoxCount(product);
     if (product.inStock === false || (stockCapNow !== null && stockCapNow <= 0)) {
+      triggerWarningHaptic();
       Toast.show({
         type: 'info',
         text1: 'Out of stock',
@@ -218,6 +220,7 @@ export default function ProductDetailScreen() {
     const isMrpBilling = product.ptrVisible === false;
     const validPrice = isMrpBilling ? getEffectiveMrp(product) > 0 : getEffectivePtr(product) > 0;
     if (!validPrice) {
+      triggerWarningHaptic();
       Toast.show({
         type: 'info',
         text1: 'Quote / Price Unavailable',
@@ -228,6 +231,7 @@ export default function ProductDetailScreen() {
     }
     const safeQty = stockCapNow !== null ? Math.min(qty, stockCapNow) : qty;
     if (safeQty !== qty) {
+      triggerWarningHaptic();
       setQty(safeQty);
       Toast.show({
         type: 'info',
@@ -692,6 +696,7 @@ export default function ProductDetailScreen() {
                           const base = Math.max(1, Number(q) || 1);
                           const next = base + add;
                           if (hasStockCap && stockCap !== null && next > stockCap) {
+                            triggerWarningHaptic();
                             Toast.show({
                               type: 'info',
                               text1: 'Stock limit reached',
@@ -1085,20 +1090,19 @@ export default function ProductDetailScreen() {
               <TouchableOpacity
                 disabled={!inStock}
                 onPress={() => {
+                  if (stockCap !== null && qty >= stockCap) {
+                    triggerWarningHaptic();
+                    Toast.show({
+                      type: 'info',
+                      text1: 'Stock limit reached',
+                      text2: `Only ${stockCap} box${stockCap === 1 ? '' : 'es'} in stock — max available added.`,
+                      visibilityTime: 2200,
+                    });
+                    setQty(Math.max(1, stockCap));
+                    return;
+                  }
                   triggerLightHaptic();
-                  setQty((q) => {
-                    const next = q + 1;
-                    if (stockCap !== null && next > stockCap) {
-                      Toast.show({
-                        type: 'info',
-                        text1: 'Stock limit reached',
-                        text2: `Only ${stockCap} box${stockCap === 1 ? '' : 'es'} in stock — max available added.`,
-                        visibilityTime: 2200,
-                      });
-                      return Math.max(1, stockCap);
-                    }
-                    return next;
-                  });
+                  setQty((q) => q + 1);
                 }}
                 style={[styles.stepBtn, { opacity: inStock ? 1 : 0.4 }]}
               >

@@ -70,6 +70,7 @@ import {
   triggerLightHaptic,
   triggerSelectionHaptic,
   triggerSuccessHaptic,
+  triggerWarningHaptic,
 } from '../src/utils/haptics';
 
 const FONT_REGULAR = 'PlusJakartaSans_400Regular';
@@ -388,6 +389,7 @@ export default function CheckoutScreen() {
       addrErrs.city = 'City is required.';
     }
     if (addrErrs.deliveryAddress || addrErrs.city) {
+      triggerWarningHaptic();
       setFieldErrors((prev) => ({ ...prev, ...addrErrs }));
       triggerShake(addressShake);
       scrollRef.current?.scrollTo({ y: Math.max(0, sectionY.current.address - 12), animated: true });
@@ -477,6 +479,7 @@ export default function CheckoutScreen() {
     }
 
     if (items.length === 0) {
+      triggerWarningHaptic();
       Toast.show({
         type: 'error',
         text1: 'Cart is empty',
@@ -491,6 +494,7 @@ export default function CheckoutScreen() {
       return it.productObj?.inStock === false || (cap !== null && cap <= 0);
     });
     if (outOfStockLines.length > 0) {
+      triggerWarningHaptic();
       Toast.show({
         type: 'error',
         text1: 'Out of stock item in cart',
@@ -505,6 +509,7 @@ export default function CheckoutScreen() {
       return cap !== null && it.boxes > cap;
     });
     if (overStockLine) {
+      triggerWarningHaptic();
       const cap = getStockBoxCount(overStockLine.productObj) ?? 0;
       Toast.show({
         type: 'error',
@@ -516,6 +521,7 @@ export default function CheckoutScreen() {
     }
 
     if (summary.moqWarnings.length > 0) {
+      triggerWarningHaptic();
       const first = summary.moqWarnings[0];
       Toast.show({
         type: 'error',
@@ -528,6 +534,7 @@ export default function CheckoutScreen() {
 
     const unpricedLines = summary.lineItems.filter((it) => !(Number(it.unitPrice) > 0));
     if (unpricedLines.length > 0 || !(Number(summary.grandTotal) > 0)) {
+      triggerWarningHaptic();
       const names = unpricedLines.map((it) => it.productName).slice(0, 3).join(', ');
       Toast.show({
         type: 'error',
@@ -542,7 +549,7 @@ export default function CheckoutScreen() {
 
     if (Object.keys(nextErrors).length > 0) {
       setFieldErrors(nextErrors);
-      triggerLightHaptic();
+      triggerWarningHaptic();
       if (nextErrors.shopName || nextErrors.retailerMobile) {
         setChemistExpanded(true);
         scrollRef.current?.scrollTo({ y: Math.max(0, sectionY.current.chemist - 14), animated: true });
@@ -588,6 +595,7 @@ export default function CheckoutScreen() {
       return it.productObj?.inStock === false || (cap !== null && cap <= 0);
     });
     if (outOfStockLines.length > 0) {
+      triggerWarningHaptic();
       Toast.show({
         type: 'error',
         text1: 'Out of stock item in cart',
@@ -602,6 +610,7 @@ export default function CheckoutScreen() {
       return cap !== null && it.boxes > cap;
     });
     if (overStockLine) {
+      triggerWarningHaptic();
       const cap = getStockBoxCount(overStockLine.productObj) ?? 0;
       Toast.show({
         type: 'error',
@@ -613,6 +622,7 @@ export default function CheckoutScreen() {
     }
 
     if (summary.moqWarnings.length > 0) {
+      triggerWarningHaptic();
       const first = summary.moqWarnings[0];
       Toast.show({
         type: 'error',
@@ -625,6 +635,7 @@ export default function CheckoutScreen() {
 
     const unpricedLines = summary.lineItems.filter((it) => !(Number(it.unitPrice) > 0));
     if (unpricedLines.length > 0 || !(Number(summary.grandTotal) > 0)) {
+      triggerWarningHaptic();
       Toast.show({
         type: 'error',
         text1: 'Cannot submit ₹0 order',

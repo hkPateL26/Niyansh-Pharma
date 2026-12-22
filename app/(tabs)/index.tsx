@@ -604,7 +604,7 @@ export default function HomeScreen() {
         showsVerticalScrollIndicator={false}
         contentContainerStyle={[
           styles.scrollContent,
-          { paddingBottom: cartCount > 0 ? 84 : 28 },
+          { paddingBottom: cartCount > 0 ? 156 : 108 },
         ]}
         refreshControl={
           <RefreshControl
@@ -662,7 +662,7 @@ export default function HomeScreen() {
               styles.reorderStrip,
               {
                 backgroundColor: colors.card,
-                borderColor: colors.border,
+                borderColor: isDark ? colors.border : 'rgba(15, 23, 42, 0.06)',
               },
             ]}
           >
@@ -678,7 +678,10 @@ export default function HomeScreen() {
             </Text>
             <TouchableOpacity
               activeOpacity={0.85}
-              onPress={() => reorderItems(lastOrder, addToCart, products)}
+              onPress={() => {
+                triggerLightHaptic();
+                reorderItems(lastOrder, addToCart, products);
+              }}
               style={styles.reorderPill}
             >
               <Text allowFontScaling={false} style={styles.reorderPillText}>
@@ -708,7 +711,7 @@ export default function HomeScreen() {
                 }
                 style={[
                   styles.categoryCard,
-                  { backgroundColor: colors.card, borderColor: colors.border },
+                  { backgroundColor: colors.card, borderColor: isDark ? colors.border : 'rgba(15, 23, 42, 0.06)' },
                 ]}
               >
                 <View style={[styles.squircleIcon, { backgroundColor: colors.badgeTealBg }]}>
@@ -1000,13 +1003,18 @@ const styles = StyleSheet.create({
   reorderStrip: {
     marginTop: 10,
     minHeight: 50,
-    borderRadius: 12,
-    borderWidth: 1,
+    borderRadius: 14,
+    borderWidth: StyleSheet.hairlineWidth,
     paddingHorizontal: 10,
     paddingVertical: 7,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
+    shadowColor: '#07223B',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.06,
+    shadowRadius: 10,
+    elevation: 2,
   },
   reorderIconWrap: {
     width: 30,
@@ -1117,12 +1125,17 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   quickActionTile: {
-    borderRadius: 12,
-    borderWidth: 1,
+    borderRadius: 14,
+    borderWidth: StyleSheet.hairlineWidth,
     paddingVertical: 10,
     paddingHorizontal: 4,
     alignItems: 'center',
     gap: 6,
+    shadowColor: '#07223B',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 8,
+    elevation: 2,
   },
   quickActionIcon: {
     width: 36,
@@ -1170,11 +1183,16 @@ const styles = StyleSheet.create({
   categoryCard: {
     paddingHorizontal: 12,
     paddingVertical: 10,
-    borderRadius: 12,
-    borderWidth: 1,
+    borderRadius: 14,
+    borderWidth: StyleSheet.hairlineWidth,
     alignItems: 'center',
     gap: 6,
     minWidth: 74,
+    shadowColor: '#07223B',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 8,
+    elevation: 2,
   },
   squircleIcon: {
     width: 38,
@@ -1204,14 +1222,14 @@ const styles = StyleSheet.create({
     width: 168,
     backgroundColor: '#FFFFFF',
     borderRadius: 14,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: 'rgba(15, 23, 42, 0.06)',
     padding: 12,
     alignItems: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
+    shadowColor: '#07223B',
+    shadowOffset: { width: 0, height: 3 },
     shadowOpacity: 0.06,
-    shadowRadius: 8,
+    shadowRadius: 10,
     elevation: 2,
   },
   brandLogoContainer: {

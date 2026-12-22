@@ -316,6 +316,7 @@ export default function LedgerScreen() {
   };
 
   const handleQuickReorder = (ord: OrderSummary) => {
+    triggerLightHaptic();
     reorderItems(ord, addToCart);
   };
 
@@ -1300,7 +1301,7 @@ const styles = StyleSheet.create({
   filterChipText: { fontFamily: FONT_BOLD, fontSize: 11.5, includeFontPadding: false },
   centerBox: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 10 },
   emptyTitle: { fontFamily: FONT_BOLD, fontSize: 15 },
-  listBody: { padding: 14, paddingBottom: 32, gap: 11 },
+  listBody: { padding: 14, paddingBottom: 112, gap: 11 },
   orderCard: { borderRadius: 14, borderWidth: 1, padding: 14, gap: 10 },
   orderTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 },
   orderNum: { fontFamily: FONT_BOLD, fontSize: 14.5 },
