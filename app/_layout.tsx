@@ -1,11 +1,11 @@
 import 'react-native-gesture-handler';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, AppState, Platform } from 'react-native';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { View, Text, TouchableOpacity, StyleSheet, AppState, Platform, ActivityIndicator } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as ImagePicker from 'expo-image-picker';
 import * as Location from 'expo-location';
 import * as Notifications from 'expo-notifications';
-import { Stack } from 'expo-router';
+import { Stack, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -27,7 +27,7 @@ import { DialogProvider } from '../src/context/DialogContext';
 import { LoadingProvider } from '../src/context/LoadingContext';
 import { AnimatedSplash } from '../src/components/AnimatedSplash';
 import { createToastConfig } from '../src/components/ToastConfig';
-import { setNetworkOffline, subscribeNetworkState } from '../src/api/client';
+import { checkServerReachability, setNetworkOffline, subscribeNetworkState } from '../src/api/client';
 import { ensureNotificationChannels, handleNotificationResponse } from '../src/utils/pushNotifications';
 
 function SafeAreaToast() {
@@ -93,10 +93,39 @@ class GlobalErrorBoundary extends React.Component<
 function GlobalOfflineBanner() {
   const insets = useSafeAreaInsets();
   const [isOffline, setIsOffline] = useState(false);
+  const [checking, setChecking] = useState(false);
 
   useEffect(() => {
     return subscribeNetworkState(setIsOffline);
   }, []);
+
+  useEffect(() => {
+    if (!isOffline || Platform.OS === 'web') return;
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') {
+        void checkServerReachability().then((ok) => {
+          if (ok) queryClient.refetchQueries({ type: 'active' });
+        });
+      }
+    });
+    return () => {
+      sub.remove();
+    };
+  }, [isOffline]);
+
+  const handleRetry = useCallback(async () => {
+    if (checking) return;
+    setChecking(true);
+    try {
+      const reachable = await checkServerReachability(6500);
+      if (reachable) {
+        setNetworkOffline(false);
+        await queryClient.refetchQueries({ type: 'active' });
+      }
+    } finally {
+      setChecking(false);
+    }
+  }, [checking]);
 
   if (!isOffline) return null;
 
@@ -109,15 +138,19 @@ function GlobalOfflineBanner() {
         </Text>
       </View>
       <TouchableOpacity
+        disabled={checking}
         onPress={() => {
-          setNetworkOffline(false);
-          queryClient.refetchQueries({ type: 'active' });
+          void handleRetry();
         }}
         style={offlineStyles.retryBtn}
       >
-        <RefreshCw color="#FFFFFF" size={12} />
+        {checking ? (
+          <ActivityIndicator size="small" color="#FFFFFF" style={{ transform: [{ scale: 0.7 }] }} />
+        ) : (
+          <RefreshCw color="#FFFFFF" size={12} />
+        )}
         <Text allowFontScaling={false} style={offlineStyles.retryText}>
-          Retry
+          {checking ? 'Checking...' : 'Retry'}
         </Text>
       </TouchableOpacity>
     </View>
@@ -167,7 +200,19 @@ function RootNavigator() {
 }
 
 function SplashGate({ splashDone, onFinish }: { splashDone: boolean; onFinish: () => void }) {
-  const { isLoading: authLoading } = useAuth();
+  const { isLoading: authLoading, isAuthenticated } = useAuth();
+  const router = useRouter();
+  const didInitialRedirectRef = useRef(false);
+
+  useEffect(() => {
+    if (didInitialRedirectRef.current || authLoading) return;
+    didInitialRedirectRef.current = true;
+    // Route unauthenticated users straight to the Login screen BEFORE splash fades out (zero Home flash)
+    if (!isAuthenticated) {
+      router.replace('/(tabs)/profile');
+    }
+  }, [authLoading, isAuthenticated, router]);
+
   if (splashDone) return null;
   return <AnimatedSplash isReady={!authLoading} onFinish={onFinish} />;
 }

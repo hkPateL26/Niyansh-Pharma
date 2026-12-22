@@ -35,6 +35,8 @@ export function registerAuthExpiredHandler(handler: (message: string) => void) {
 type NetworkListener = (isOffline: boolean) => void;
 const networkListeners = new Set<NetworkListener>();
 let currentOffline = false;
+let verifyInFlight: Promise<boolean> | null = null;
+const APP_BOOT_AT = Date.now();
 
 export function setNetworkOffline(offline: boolean) {
   if (currentOffline === offline) return;
@@ -48,6 +50,58 @@ export function subscribeNetworkState(listener: NetworkListener): () => void {
   return () => {
     networkListeners.delete(listener);
   };
+}
+
+/**
+ * Actively probes the live backend health endpoint before showing/clearing the offline banner.
+ * Returns true if the server is reachable (any HTTP response status < 600).
+ */
+export async function checkServerReachability(timeoutMs = 6000): Promise<boolean> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch(
+      `${getApiBaseUrl()}/settings/maintenance-status?t=${Date.now()}`,
+      {
+        method: 'GET',
+        headers: { 'Cache-Control': 'no-cache' },
+        signal: controller.signal,
+      }
+    );
+    const reachable = typeof res.status === 'number' && res.status > 0 && res.status < 600;
+    if (reachable) {
+      setNetworkOffline(false);
+    }
+    return reachable;
+  } catch {
+    return false;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function scheduleOfflineVerification() {
+  if (verifyInFlight) return;
+  verifyInFlight = (async () => {
+    try {
+      // Allow cold-start Wi-Fi/DNS/TLS handshake to settle before marking offline
+      if (Date.now() - APP_BOOT_AT < 3000) {
+        await new Promise((r) => setTimeout(r, 1500));
+      }
+      const firstTry = await checkServerReachability(5500);
+      if (firstTry) {
+        setNetworkOffline(false);
+        return true;
+      }
+      // Second confirmation check after brief delay to prevent false positives on transient DNS/socket resets
+      await new Promise((r) => setTimeout(r, 1200));
+      const secondTry = await checkServerReachability(5500);
+      setNetworkOffline(!secondTry);
+      return secondTry;
+    } finally {
+      verifyInFlight = null;
+    }
+  })();
 }
 
 export const apiClient = axios.create({
@@ -87,9 +141,10 @@ apiClient.interceptors.response.use(
       /timeout/i.test(String(error?.message || ''));
 
     if (!error?.response) {
-      // Only trigger global offline banner on genuine network loss (never single-request timeouts or cancels)
+      // Never flash offline banner blindly on boot, DNS hiccup, timeout, or single socket reset;
+      // actively probe maintenance-status twice before surfacing the banner.
       if (!isCanceledOrTimeout && (errCode === 'ERR_NETWORK' || errCode === '')) {
-        setNetworkOffline(true);
+        scheduleOfflineVerification();
       }
     } else if (status === 401 && hadAuthHeader) {
       try {

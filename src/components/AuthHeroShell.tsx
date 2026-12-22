@@ -29,34 +29,49 @@ export type AuthHeroMode = 'login' | 'register' | 'forgot' | 'pending-approval' 
 const FONT_REGULAR = 'PlusJakartaSans_400Regular';
 const FONT_BOLD = 'PlusJakartaSans_700Bold';
 
-const HERO_COPY: Record<AuthHeroMode, { title: string; subtitle: string }> = {
-  login: {
-    title: 'Welcome Back',
-    subtitle: 'Sign in for live PTR rates & faster dispatch',
-  },
-  register: {
-    title: 'Create Account',
-    subtitle: '2-step chemist KYC for wholesale access',
-  },
-  forgot: {
-    title: 'Reset Password',
-    subtitle: 'Verify via OTP to recover your portal access',
-  },
-  'pending-approval': {
-    title: 'Under Review',
-    subtitle: 'We are verifying your Drug License & KYC',
-  },
-  rejected: {
+function getHeroCopy(mode: AuthHeroMode, hasLoggedInBefore: boolean): { title: string; subtitle: string } {
+  if (mode === 'login') {
+    return hasLoggedInBefore
+      ? {
+          title: 'Welcome Back',
+          subtitle: 'Sign in for live PTR rates & faster dispatch',
+        }
+      : {
+          title: 'Welcome',
+          subtitle: 'Sign in or register for live wholesale rates',
+        };
+  }
+  if (mode === 'register') {
+    return {
+      title: 'Create Account',
+      subtitle: '2-step chemist KYC for wholesale access',
+    };
+  }
+  if (mode === 'forgot') {
+    return {
+      title: 'Reset Password',
+      subtitle: 'Verify via OTP to recover your portal access',
+    };
+  }
+  if (mode === 'pending-approval') {
+    return {
+      title: 'Under Review',
+      subtitle: 'We are verifying your Drug License & KYC',
+    };
+  }
+  return {
     title: 'Update Needed',
     subtitle: 'Review feedback & resubmit your KYC',
-  },
-};
+  };
+}
 
 export function AuthHeroShell({
   mode,
+  hasLoggedInBefore = true,
   children,
 }: {
   mode: AuthHeroMode;
+  hasLoggedInBefore?: boolean;
   topInset?: number;
   children: React.ReactNode;
 }) {
@@ -76,12 +91,11 @@ export function AuthHeroShell({
   const waveWidth = screenWidth * 1.4;
   const waveLeft = -screenWidth * 0.2;
 
-  const enterY = useSharedValue(reducedMotion ? 0 : -18);
   const enterOpacity = useSharedValue(reducedMotion ? 1 : 0);
   const drift = useSharedValue(0);
   const morph = useSharedValue(mode === 'register' ? 1 : 0);
 
-  // Single persistent animated container for headline copy (zero key remount / zero ghost frames)
+  // Single persistent animated container for headline copy (calm opacity + tiny 6dp glide, zero bounce)
   const copyOpacity = useSharedValue(1);
   const copyTranslateY = useSharedValue(0);
 
@@ -96,24 +110,21 @@ export function AuthHeroShell({
     };
   }, []);
 
-  // Glide-in entrance + continuous gentle horizontal sway on focus
+  // Gentle fade-in + calm continuous horizontal sway on focus (±8dp, 6000ms)
   useFocusEffect(
     useCallback(() => {
       if (reducedMotion) {
-        enterY.value = 0;
         enterOpacity.value = 1;
         drift.value = 0;
         return;
       }
 
-      enterY.value = -18;
       enterOpacity.value = 0;
-      enterY.value = withTiming(0, { duration: 550, easing: Easing.out(Easing.cubic) });
-      enterOpacity.value = withTiming(1, { duration: 550, easing: Easing.out(Easing.cubic) });
+      enterOpacity.value = withTiming(1, { duration: 420, easing: Easing.out(Easing.cubic) });
 
-      drift.value = -14;
+      drift.value = -8;
       drift.value = withRepeat(
-        withTiming(14, { duration: 5500, easing: Easing.inOut(Easing.sin) }),
+        withTiming(8, { duration: 6000, easing: Easing.inOut(Easing.sin) }),
         -1,
         true
       );
@@ -121,10 +132,10 @@ export function AuthHeroShell({
       return () => {
         cancelAnimation(drift);
       };
-    }, [drift, enterOpacity, enterY, reducedMotion])
+    }, [drift, enterOpacity, reducedMotion])
   );
 
-  // Smooth wave formation morph + Deep Navy (#07223B) <-> Deep Ocean (#063042) cross-fade
+  // Calm, silky wave morph (±18dp max, 260ms) + Deep Navy (#07223B) <-> Deep Ocean (#063042)
   useEffect(() => {
     const target = mode === 'register' ? 1 : 0;
     if (reducedMotion) {
@@ -135,14 +146,14 @@ export function AuthHeroShell({
     }
 
     morph.value = withTiming(target, {
-      duration: 520,
-      easing: Easing.bezier(0.22, 1, 0.36, 1),
+      duration: 280,
+      easing: Easing.out(Easing.cubic),
     });
 
-    copyOpacity.value = 0.25;
-    copyTranslateY.value = 8;
-    copyOpacity.value = withTiming(1, { duration: 220, easing: Easing.out(Easing.cubic) });
-    copyTranslateY.value = withTiming(0, { duration: 220, easing: Easing.out(Easing.cubic) });
+    copyOpacity.value = 0.7;
+    copyTranslateY.value = 6;
+    copyOpacity.value = withTiming(1, { duration: 240, easing: Easing.out(Easing.cubic) });
+    copyTranslateY.value = withTiming(0, { duration: 240, easing: Easing.out(Easing.cubic) });
   }, [copyOpacity, copyTranslateY, mode, morph, reducedMotion]);
 
   const oceanOverlayStyle = useAnimatedStyle(() => ({
@@ -152,25 +163,24 @@ export function AuthHeroShell({
   const wave1Style = useAnimatedStyle(() => ({
     opacity: enterOpacity.value,
     transform: [
-      { translateX: interpolate(morph.value, [0, 1], [0, -36]) + drift.value },
-      { translateY: enterY.value + interpolate(morph.value, [0, 1], [0, 12]) },
+      { translateX: interpolate(morph.value, [0, 1], [0, -18]) + drift.value },
+      { translateY: interpolate(morph.value, [0, 1], [0, 5]) },
     ],
   }));
 
   const wave2Style = useAnimatedStyle(() => ({
     opacity: enterOpacity.value,
     transform: [
-      { translateX: interpolate(morph.value, [0, 1], [0, 32]) - drift.value * 0.7 },
-      { translateY: enterY.value },
-      { scaleY: interpolate(morph.value, [0, 1], [1, 1.12]) },
+      { translateX: interpolate(morph.value, [0, 1], [0, 16]) - drift.value * 0.65 },
+      { scaleY: interpolate(morph.value, [0, 1], [1, 1.04]) },
     ],
   }));
 
   const wave3Style = useAnimatedStyle(() => ({
     opacity: enterOpacity.value,
     transform: [
-      { translateX: interpolate(morph.value, [0, 1], [0, -22]) + drift.value * 0.45 },
-      { translateY: enterY.value + interpolate(morph.value, [0, 1], [0, -8]) },
+      { translateX: interpolate(morph.value, [0, 1], [0, -12]) + drift.value * 0.4 },
+      { translateY: interpolate(morph.value, [0, 1], [0, -4]) },
     ],
   }));
 
@@ -179,7 +189,7 @@ export function AuthHeroShell({
     transform: [{ translateY: copyTranslateY.value }],
   }));
 
-  const copy = HERO_COPY[mode] || HERO_COPY.login;
+  const copy = getHeroCopy(mode, hasLoggedInBefore);
   const waveLayerBox = {
     position: 'absolute' as const,
     top: 0,
@@ -206,7 +216,7 @@ export function AuthHeroShell({
           style={[StyleSheet.absoluteFill, styles.oceanLayer, oceanOverlayStyle]}
         />
 
-        {/* Layer 1 (Back wave): deep teal-blue #0D9488 @ 0.20, full sweeping S-curve x=0..420 down to y=260 */}
+        {/* Layer 1 (Back wave): deep teal-blue #0D9488 @ 0.20 */}
         <Animated.View pointerEvents="none" style={[waveLayerBox, wave1Style]}>
           <Svg width="100%" height="100%" viewBox="0 0 420 260" preserveAspectRatio="none">
             <Path
@@ -217,7 +227,7 @@ export function AuthHeroShell({
           </Svg>
         </Animated.View>
 
-        {/* Layer 2 (Mid ribbon): rich cyan-teal #14B8A6 @ 0.18, diagonal curve across full width */}
+        {/* Layer 2 (Mid ribbon): rich cyan-teal #14B8A6 @ 0.18 */}
         <Animated.View pointerEvents="none" style={[waveLayerBox, wave2Style]}>
           <Svg width="100%" height="100%" viewBox="0 0 420 260" preserveAspectRatio="none">
             <Path
@@ -228,7 +238,7 @@ export function AuthHeroShell({
           </Svg>
         </Animated.View>
 
-        {/* Layer 3 (Front highlight): soft sky blue #38BDF8 @ 0.10, delicate crest behind logo & title */}
+        {/* Layer 3 (Front highlight): soft sky blue #38BDF8 @ 0.10 */}
         <Animated.View pointerEvents="none" style={[waveLayerBox, wave3Style]}>
           <Svg width="100%" height="100%" viewBox="0 0 420 260" preserveAspectRatio="none">
             <Path
@@ -270,7 +280,7 @@ export function AuthHeroShell({
         </View>
       </View>
 
-      {/* Rounded bottom sheet sitting cleanly over hero bottom (NO elevation: 16 ghosting!) */}
+      {/* Rock-steady rounded bottom sheet */}
       <View
         style={[
           styles.sheet,

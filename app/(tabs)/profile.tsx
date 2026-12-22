@@ -73,7 +73,15 @@ import { useTheme } from '../../src/context/ThemeContext';
 import { SUPPORTED_LANGUAGES, useLanguage } from '../../src/context/LanguageContext';
 import type { SupportedLanguage } from '../../src/shared/formatters';
 import { formatCurrency } from '../../src/shared/formatters';
-import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
+import Animated, {
+  Easing,
+  interpolateColor,
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withSpring,
+  withTiming,
+} from 'react-native-reanimated';
 import { triggerLightHaptic, triggerSelectionHaptic, triggerSuccessHaptic, triggerWarningHaptic } from '../../src/utils/haptics';
 import { AuthHeroShell } from '../../src/components/AuthHeroShell';
 import { AnimatedButton } from '../../src/components/AnimatedPrimitives';
@@ -131,20 +139,41 @@ function AuthModeSwitch({
   isDark: boolean;
   onSelect: (next: 'login' | 'register') => void;
 }) {
+  const reducedMotion = useReducedMotion();
   const [trackWidth, setTrackWidth] = useState(0);
   const pillIndex = useSharedValue(mode === 'register' ? 1 : 0);
+  const colorProgress = useSharedValue(mode === 'register' ? 1 : 0);
 
   useEffect(() => {
-    pillIndex.value = withSpring(mode === 'register' ? 1 : 0, {
-      damping: 18,
-      stiffness: 180,
+    const target = mode === 'register' ? 1 : 0;
+    if (reducedMotion) {
+      pillIndex.value = target;
+      colorProgress.value = target;
+      return;
+    }
+    pillIndex.value = withSpring(target, {
+      damping: 22,
+      stiffness: 200,
     });
-  }, [mode, pillIndex]);
+    colorProgress.value = withTiming(target, {
+      duration: 220,
+      easing: Easing.out(Easing.cubic),
+    });
+  }, [colorProgress, mode, pillIndex, reducedMotion]);
 
   const tabWidth = trackWidth > 6 ? (trackWidth - 6) / 2 : 0;
+  const inactiveHex = isDark ? '#94A3B8' : '#475569';
 
   const pillAnimStyle = useAnimatedStyle(() => ({
     transform: [{ translateX: pillIndex.value * tabWidth }],
+  }));
+
+  const loginTextStyle = useAnimatedStyle(() => ({
+    color: interpolateColor(colorProgress.value, [0, 1], ['#FFFFFF', inactiveHex]),
+  }));
+
+  const registerTextStyle = useAnimatedStyle(() => ({
+    color: interpolateColor(colorProgress.value, [0, 1], [inactiveHex, '#FFFFFF']),
   }));
 
   return (
@@ -170,41 +199,78 @@ function AuthModeSwitch({
         onPress={() => onSelect('login')}
         style={styles.modeTab}
       >
-        <Text
+        <Animated.Text
           allowFontScaling={false}
           numberOfLines={1}
-          style={[
-            styles.modeTabText,
-            { color: mode === 'login' ? '#FFFFFF' : isDark ? '#94A3B8' : '#475569' },
-          ]}
+          style={[styles.modeTabText, loginTextStyle]}
         >
           Login
-        </Text>
+        </Animated.Text>
       </TouchableOpacity>
       <TouchableOpacity
         activeOpacity={0.85}
         onPress={() => onSelect('register')}
         style={styles.modeTab}
       >
-        <Text
+        <Animated.Text
           allowFontScaling={false}
           numberOfLines={1}
-          style={[
-            styles.modeTabText,
-            { color: mode === 'register' ? '#FFFFFF' : isDark ? '#94A3B8' : '#475569' },
-          ]}
+          style={[styles.modeTabText, registerTextStyle]}
         >
           KYC Register
-        </Text>
+        </Animated.Text>
       </TouchableOpacity>
     </View>
   );
 }
 
+function AuthFormTransition({
+  modeKey,
+  children,
+}: {
+  modeKey: string;
+  children: React.ReactNode;
+}) {
+  const reducedMotion = useReducedMotion();
+  const opacity = useSharedValue(1);
+  const translateY = useSharedValue(0);
+
+  useEffect(() => {
+    if (reducedMotion) {
+      opacity.value = 1;
+      translateY.value = 0;
+      return;
+    }
+    opacity.value = 0.7;
+    translateY.value = 6;
+    opacity.value = withTiming(1, { duration: 240, easing: Easing.out(Easing.cubic) });
+    translateY.value = withTiming(0, { duration: 240, easing: Easing.out(Easing.cubic) });
+  }, [modeKey, opacity, reducedMotion, translateY]);
+
+  const animStyle = useAnimatedStyle(() => ({
+    opacity: opacity.value,
+    transform: [{ translateY: translateY.value }],
+  }));
+
+  return <Animated.View style={animStyle}>{children}</Animated.View>;
+}
+
 export default function ProfileScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { user, token, isAuthenticated, isLoading: authLoading, creditStatus, signIn, signOut, refreshProfile, refreshUserProfile } = useAuth();
+  const {
+    user,
+    token,
+    isAuthenticated,
+    isLoading: authLoading,
+    hasLoggedInBefore,
+    creditStatus,
+    signIn,
+    signOut,
+    markHasLoggedInBefore,
+    refreshProfile,
+    refreshUserProfile,
+  } = useAuth();
   const { colors, isDark } = useTheme();
   const { language, t, setLanguage } = useLanguage();
   const { showDialog } = useDialog();
@@ -452,6 +518,7 @@ export default function ProfileScreen() {
         }
         triggerSuccessHaptic();
         await signIn((res.data.user || res.data) as AuthUser);
+        router.replace('/(tabs)');
       }
     } catch (err: unknown) {
       const resp = (err as { response?: { status?: number; data?: { status?: string; rejectionReason?: string; message?: string; email?: string; companyName?: string } } })?.response;
@@ -613,6 +680,7 @@ export default function ProfileScreen() {
       triggerSuccessHaptic();
       await signIn(res.data as AuthUser);
       setLoginPassword('');
+      router.replace('/(tabs)');
     } catch (err: unknown) {
       const resp = (err as { response?: { status?: number; data?: { status?: string; message?: string; retryAfterSeconds?: number } } })?.response;
       if (resp?.status === 429 && resp.data?.retryAfterSeconds) {
@@ -1144,6 +1212,7 @@ export default function ProfileScreen() {
         drugLicense2Doc: docs.drugLicense2Doc.url || '',
       });
       triggerSuccessHaptic();
+      void markHasLoggedInBefore();
       setPendingInfo({
         shopName: regForm.companyName.trim(),
         ownerName: regForm.name.trim(),
@@ -1547,6 +1616,7 @@ export default function ProfileScreen() {
         if (profRes.data && profRes.data._id) {
           triggerSuccessHaptic();
           await signIn({ ...(profRes.data as AuthUser), token: saved.token });
+          router.replace('/(tabs)');
         } else {
           throw new Error('Could not load chemist profile');
         }
@@ -1565,6 +1635,7 @@ export default function ProfileScreen() {
           setBioEnabled(true);
           triggerSuccessHaptic();
           await signIn(data);
+          router.replace('/(tabs)');
         } else {
           throw new Error('Could not complete biometric login');
         }
@@ -2760,7 +2831,7 @@ export default function ProfileScreen() {
       style={[styles.screen, { backgroundColor: '#07223B' }]}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
-      <AuthHeroShell mode={authMode}>
+      <AuthHeroShell mode={authMode} hasLoggedInBefore={hasLoggedInBefore}>
       <ScrollView
         ref={authScrollRef}
         contentContainerStyle={[styles.scrollBody, { paddingTop: 0, paddingBottom: 118 }]}
@@ -3202,6 +3273,7 @@ export default function ProfileScreen() {
               )}
             </View>
 
+            <AuthFormTransition modeKey={authMode}>
             {/* LOGIN FORM */}
             {authMode === 'login' && (
               <View style={[styles.formGap, { paddingHorizontal: 22 }]}>
@@ -4193,6 +4265,7 @@ export default function ProfileScreen() {
                 )}
               </View>
             )}
+            </AuthFormTransition>
           </>
         )}
 

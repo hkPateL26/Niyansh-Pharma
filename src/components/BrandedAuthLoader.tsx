@@ -24,23 +24,23 @@ interface BrandedAuthLoaderProps {
 }
 
 const FONT_REGULAR = 'PlusJakartaSans_400Regular';
-const FONT_BOLD = 'PlusJakartaSans_700Bold';
+const FONT_SEMIBOLD = 'PlusJakartaSans_600SemiBold';
 
 function PulsingDot({ delay, color, active, reduced }: { delay: number; color: string; active: boolean; reduced: boolean }) {
-  const opacity = useSharedValue(0.35);
+  const opacity = useSharedValue(0.32);
 
   useEffect(() => {
     if (!active || reduced) {
       cancelAnimation(opacity);
-      opacity.value = 0.7;
+      opacity.value = 0.65;
       return;
     }
     opacity.value = withDelay(
       delay,
       withRepeat(
         withSequence(
-          withTiming(1, { duration: 420, easing: Easing.inOut(Easing.ease) }),
-          withTiming(0.28, { duration: 420, easing: Easing.inOut(Easing.ease) })
+          withTiming(1, { duration: 400, easing: Easing.inOut(Easing.ease) }),
+          withTiming(0.25, { duration: 400, easing: Easing.inOut(Easing.ease) })
         ),
         -1,
         false
@@ -59,8 +59,8 @@ function PulsingDot({ delay, color, active, reduced }: { delay: number; color: s
 }
 
 /**
- * Skyward-inspired full-screen animated loader.
- * Covers the screen cleanly (zero half-visible inputs or buttons behind it) with smooth 220ms fade.
+ * Compact full-screen animated loader featuring refined 72dp orbiting Teal/Navy arcs
+ * around a transparent NP mark (no enclosing white square/circle box).
  */
 export function BrandedAuthLoader({
   visible,
@@ -79,7 +79,7 @@ export function BrandedAuthLoader({
   useEffect(() => {
     if (visible) {
       setMounted(true);
-      overlayOpacity.value = withTiming(1, { duration: 220, easing: Easing.out(Easing.cubic) });
+      overlayOpacity.value = withTiming(1, { duration: 200, easing: Easing.out(Easing.cubic) });
 
       if (reducedMotion) {
         cancelAnimation(outerRotate);
@@ -92,19 +92,19 @@ export function BrandedAuthLoader({
       }
 
       outerRotate.value = withRepeat(
-        withTiming(360, { duration: 1400, easing: Easing.linear }),
+        withTiming(360, { duration: 1350, easing: Easing.linear }),
         -1,
         false
       );
       innerRotate.value = withRepeat(
-        withTiming(-360, { duration: 1800, easing: Easing.linear }),
+        withTiming(-360, { duration: 1750, easing: Easing.linear }),
         -1,
         false
       );
       markScale.value = withRepeat(
         withSequence(
           withTiming(1.04, { duration: 900, easing: Easing.inOut(Easing.sin) }),
-          withTiming(0.94, { duration: 900, easing: Easing.inOut(Easing.sin) })
+          withTiming(0.95, { duration: 900, easing: Easing.inOut(Easing.sin) })
         ),
         -1,
         false
@@ -115,7 +115,7 @@ export function BrandedAuthLoader({
       cancelAnimation(markScale);
       overlayOpacity.value = withTiming(
         0,
-        { duration: 200, easing: Easing.in(Easing.cubic) },
+        { duration: 190, easing: Easing.in(Easing.cubic) },
         (finished) => {
           if (finished) {
             runOnJS(setMounted)(false);
@@ -154,7 +154,6 @@ export function BrandedAuthLoader({
   const innerArcColor = isDark ? '#38BDF8' : '#07223B';
   const titleColor = isDark ? '#F8FAFC' : '#07223B';
   const subtitleColor = isDark ? '#94A3B8' : '#64748B';
-  const tileBg = isDark ? '#0F2238' : '#F4F7FB';
 
   return (
     <Modal visible={mounted} transparent animationType="none" statusBarTranslucent>
@@ -162,25 +161,25 @@ export function BrandedAuthLoader({
         <StatusBar style={isDark ? 'light' : 'dark'} />
 
         <View style={styles.ringStage}>
-          {/* Outer slow rotating Teal arc ring */}
+          {/* Outer rotating Teal arc ring (72dp) */}
           <Animated.View style={[styles.ringOuter, outerRingStyle]}>
-            <Svg width={118} height={118} viewBox="0 0 118 118">
+            <Svg width={72} height={72} viewBox="0 0 72 72">
               <Circle
-                cx={59}
-                cy={59}
-                r={52}
+                cx={36}
+                cy={36}
+                r={32}
                 stroke={trackColor}
-                strokeWidth={4}
+                strokeWidth={2.8}
                 fill="none"
               />
               <Circle
-                cx={59}
-                cy={59}
-                r={52}
+                cx={36}
+                cy={36}
+                r={32}
                 stroke="#0D9488"
-                strokeWidth={4}
+                strokeWidth={2.8}
                 strokeLinecap="round"
-                strokeDasharray="96 232"
+                strokeDasharray="60 142"
                 fill="none"
               />
             </Svg>
@@ -188,22 +187,22 @@ export function BrandedAuthLoader({
 
           {/* Counter-rotating inner Navy / Sky thin arc ring */}
           <Animated.View style={[styles.ringInner, innerRingStyle]}>
-            <Svg width={94} height={94} viewBox="0 0 94 94">
+            <Svg width={56} height={56} viewBox="0 0 56 56">
               <Circle
-                cx={47}
-                cy={47}
-                r={42}
+                cx={28}
+                cy={28}
+                r={25}
                 stroke={innerArcColor}
-                strokeWidth={2.5}
+                strokeWidth={2.2}
                 strokeLinecap="round"
-                strokeDasharray="52 212"
+                strokeDasharray="34 124"
                 fill="none"
               />
             </Svg>
           </Animated.View>
 
-          {/* Gently breathing NP emblem */}
-          <Animated.View style={[styles.markTile, { backgroundColor: tileBg }, markAnimStyle]}>
+          {/* Transparent NP emblem with NO enclosing box/card/circle */}
+          <Animated.View style={[styles.markWrap, markAnimStyle]}>
             <Image
               source={require('../../assets/np-mark.png')}
               style={styles.markImg}
@@ -239,31 +238,29 @@ const styles = StyleSheet.create({
     paddingHorizontal: 32,
   },
   ringStage: {
-    width: 118,
-    height: 118,
+    width: 72,
+    height: 72,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 24,
+    marginBottom: 16,
   },
   ringOuter: {
     position: 'absolute',
-    width: 118,
-    height: 118,
+    width: 72,
+    height: 72,
     alignItems: 'center',
     justifyContent: 'center',
   },
   ringInner: {
     position: 'absolute',
-    width: 94,
-    height: 94,
+    width: 56,
+    height: 56,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  markTile: {
-    width: 58,
-    height: 58,
-    borderRadius: 17,
-    padding: 8,
+  markWrap: {
+    width: 34,
+    height: 34,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -272,30 +269,30 @@ const styles = StyleSheet.create({
     height: '100%',
   },
   title: {
-    fontFamily: FONT_BOLD,
-    fontSize: 19,
-    letterSpacing: -0.3,
+    fontFamily: FONT_SEMIBOLD,
+    fontSize: 16,
+    letterSpacing: -0.2,
     textAlign: 'center',
     includeFontPadding: false,
   },
   subtitle: {
     fontFamily: FONT_REGULAR,
-    fontSize: 13.5,
-    lineHeight: 19,
+    fontSize: 12.5,
+    lineHeight: 18,
     textAlign: 'center',
-    marginTop: 7,
+    marginTop: 5,
     includeFontPadding: false,
   },
   dotsRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 7,
-    marginTop: 20,
+    gap: 6,
+    marginTop: 14,
   },
   dot: {
-    width: 7,
-    height: 7,
-    borderRadius: 3.5,
+    width: 5,
+    height: 5,
+    borderRadius: 2.5,
   },
 });

@@ -14,6 +14,7 @@ import { showGlobalDialog } from './DialogContext';
 
 const USER_STORAGE_KEY = 'niyansh_user';
 const TOKEN_SECURE_KEY = 'niyansh_token';
+const HAS_LOGGED_IN_KEY = 'niyansh_has_logged_in_before';
 
 export interface AuthUser {
   _id: string;
@@ -66,9 +67,11 @@ interface AuthContextValue {
   token: string | null;
   isAuthenticated: boolean;
   isLoading: boolean;
+  hasLoggedInBefore: boolean;
   creditStatus: CreditStatus;
   signIn: (userData: AuthUser & { token?: string }) => Promise<void>;
   signOut: () => Promise<void>;
+  markHasLoggedInBefore: () => Promise<void>;
   refreshProfile: () => Promise<void>;
   refreshUserProfile: () => Promise<AuthUser | null>;
 }
@@ -80,9 +83,11 @@ const AuthContext = createContext<AuthContextValue>({
   token: null,
   isAuthenticated: false,
   isLoading: true,
+  hasLoggedInBefore: false,
   creditStatus: DEFAULT_CREDIT_STATUS,
   signIn: async () => {},
   signOut: async () => {},
+  markHasLoggedInBefore: async () => {},
   refreshProfile: async () => {},
   refreshUserProfile: async () => null,
 });
@@ -92,7 +97,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const userRef = useRef<AuthUser | null>(null);
   const [ledgerSnapshot, setLedgerSnapshot] = useState<CreditLedgerInput | null>(null);
   const [token, setToken] = useState<string | null>(null);
+  const [hasLoggedInBefore, setHasLoggedInBefore] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
+
+  const markHasLoggedInBefore = useCallback(async () => {
+    setHasLoggedInBefore(true);
+    await AsyncStorage.setItem(HAS_LOGGED_IN_KEY, 'true').catch(() => {});
+  }, []);
 
   useEffect(() => {
     userRef.current = user;
@@ -157,7 +168,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       await SecureStore.setItemAsync(TOKEN_SECURE_KEY, nextToken).catch(() => {});
       void registerForPushNotificationsAsync(nextToken);
     }
-    await AsyncStorage.setItem(USER_STORAGE_KEY, JSON.stringify(cleanUser)).catch(() => {});
+    await Promise.all([
+      AsyncStorage.setItem(USER_STORAGE_KEY, JSON.stringify(cleanUser)).catch(() => {}),
+      markHasLoggedInBefore(),
+    ]);
     if (nextToken) {
       try {
         const profRes = await apiClient.get('/users/profile', {
@@ -246,12 +260,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     let mounted = true;
     (async () => {
       try {
-        const [savedToken, savedUserRaw] = await Promise.all([
+        const [savedToken, savedUserRaw, savedHasLoggedIn] = await Promise.all([
           SecureStore.getItemAsync(TOKEN_SECURE_KEY).catch(() => null),
           AsyncStorage.getItem(USER_STORAGE_KEY).catch(() => null),
+          AsyncStorage.getItem(HAS_LOGGED_IN_KEY).catch(() => null),
         ]);
         if (!mounted) return;
+        if (savedHasLoggedIn === 'true') {
+          setHasLoggedInBefore(true);
+        }
         if (savedToken && savedUserRaw) {
+          setHasLoggedInBefore(true);
           setToken(savedToken);
           try {
             const parsedUser = JSON.parse(savedUserRaw) as AuthUser;
@@ -295,9 +314,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         token,
         isAuthenticated: Boolean(user && token),
         isLoading,
+        hasLoggedInBefore,
         creditStatus,
         signIn,
         signOut,
+        markHasLoggedInBefore,
         refreshProfile,
         refreshUserProfile,
       }}
