@@ -35,10 +35,32 @@ export function registerAuthExpiredHandler(handler: (message: string) => void) {
 type NetworkListener = (isOffline: boolean) => void;
 const networkListeners = new Set<NetworkListener>();
 let currentOffline = false;
+let lastOfflineError: string | null = null;
 let verifyInFlight: Promise<boolean> | null = null;
+let appHydrated = false;
 const APP_BOOT_AT = Date.now();
 
+function formatShortError(err: unknown): string {
+  if (!err) return 'Unknown network error';
+  const e = err as { name?: string; message?: string; code?: string };
+  const name = (e.code || e.name || 'Error').toString().trim();
+  const msg = (e.message || '').toString().replace(/\s+/g, ' ').trim();
+  const combined = msg && !msg.startsWith(name) ? `${name}: ${msg}` : msg || name;
+  return combined.slice(0, 96);
+}
+
+export function getLastOfflineError(): string | null {
+  return lastOfflineError;
+}
+
+export function setAppHydrated(ready: boolean) {
+  appHydrated = ready;
+}
+
 export function setNetworkOffline(offline: boolean) {
+  if (!offline) {
+    lastOfflineError = null;
+  }
   if (currentOffline === offline) return;
   currentOffline = offline;
   networkListeners.forEach((fn) => fn(offline));
@@ -52,50 +74,86 @@ export function subscribeNetworkState(listener: NetworkListener): () => void {
   };
 }
 
-/**
- * Actively probes the live backend health endpoint before showing/clearing the offline banner.
- * Returns true if the server is reachable (any HTTP response status < 600).
- */
-export async function checkServerReachability(timeoutMs = 6000): Promise<boolean> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
-  try {
-    const res = await fetch(
-      `${getApiBaseUrl()}/settings/maintenance-status?t=${Date.now()}`,
-      {
-        method: 'GET',
-        headers: { 'Cache-Control': 'no-cache' },
-        signal: controller.signal,
+function withTimeout<T>(promise: Promise<T>, timeoutMs: number, label: string): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => {
+      const timeoutErr = new Error(`Timed out after ${timeoutMs}ms (${label})`);
+      timeoutErr.name = 'TimeoutError';
+      reject(timeoutErr);
+    }, timeoutMs);
+    promise.then(
+      (val) => {
+        clearTimeout(timer);
+        resolve(val);
+      },
+      (err) => {
+        clearTimeout(timer);
+        reject(err);
       }
     );
-    const reachable = typeof res.status === 'number' && res.status > 0 && res.status < 600;
-    if (reachable) {
+  });
+}
+
+/**
+ * Actively probes the live backend without AbortController/signal or extra Cache-Control headers.
+ * Falls back to plain axios (XMLHttpRequest on RN) if fetch() throws on Hermes/Android.
+ */
+export async function checkServerReachability(timeoutMs = 8000): Promise<boolean> {
+  const url = `${getApiBaseUrl()}/settings/maintenance-status?t=${Date.now()}`;
+  let fetchErrStr = '';
+
+  // Primary probe: minimal clean fetch with Promise.race timeout (no AbortController quirks)
+  try {
+    const res = await withTimeout(fetch(url, { method: 'GET' }), timeoutMs, 'fetch');
+    if (typeof res.status === 'number' && res.status > 0 && res.status < 600) {
       setNetworkOffline(false);
+      return true;
     }
-    return reachable;
-  } catch {
+    fetchErrStr = `Unexpected status ${String(res.status)}`;
+  } catch (err) {
+    fetchErrStr = formatShortError(err);
+  }
+
+  // Fallback probe: bare axios (uses XMLHttpRequest on React Native, zero interceptor recursion)
+  try {
+    const axRes = await axios.get(url, { timeout: timeoutMs });
+    if (typeof axRes.status === 'number' && axRes.status > 0 && axRes.status < 600) {
+      setNetworkOffline(false);
+      return true;
+    }
+    lastOfflineError = `${fetchErrStr} | XHR status ${String(axRes.status)}`;
     return false;
-  } finally {
-    clearTimeout(timer);
+  } catch (axErr: unknown) {
+    const respStatus = (axErr as { response?: { status?: number } })?.response?.status;
+    if (typeof respStatus === 'number' && respStatus > 0 && respStatus < 600) {
+      // Server responded (e.g. 403/429/503) — internet & server ARE reachable
+      setNetworkOffline(false);
+      return true;
+    }
+    const axErrStr = formatShortError(axErr);
+    lastOfflineError = fetchErrStr ? `${fetchErrStr} | ${axErrStr}` : axErrStr;
+    return false;
   }
 }
 
 function scheduleOfflineVerification() {
+  // Ignore errors while the app is still hydrating / redirecting unauthenticated users
+  if (!appHydrated || Date.now() - APP_BOOT_AT < 2500) return;
   if (verifyInFlight) return;
   verifyInFlight = (async () => {
     try {
-      // Allow cold-start Wi-Fi/DNS/TLS handshake to settle before marking offline
-      if (Date.now() - APP_BOOT_AT < 3000) {
-        await new Promise((r) => setTimeout(r, 1500));
+      const waitMs = Math.max(0, 2500 - (Date.now() - APP_BOOT_AT));
+      if (waitMs > 0) {
+        await new Promise((r) => setTimeout(r, waitMs));
       }
-      const firstTry = await checkServerReachability(5500);
+      const firstTry = await checkServerReachability(8000);
       if (firstTry) {
         setNetworkOffline(false);
         return true;
       }
-      // Second confirmation check after brief delay to prevent false positives on transient DNS/socket resets
+      // Second confirmation check after brief delay to avoid false positives on transient resets
       await new Promise((r) => setTimeout(r, 1200));
-      const secondTry = await checkServerReachability(5500);
+      const secondTry = await checkServerReachability(8000);
       setNetworkOffline(!secondTry);
       return secondTry;
     } finally {

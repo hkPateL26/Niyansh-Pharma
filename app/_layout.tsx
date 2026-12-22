@@ -27,7 +27,13 @@ import { DialogProvider } from '../src/context/DialogContext';
 import { LoadingProvider } from '../src/context/LoadingContext';
 import { AnimatedSplash } from '../src/components/AnimatedSplash';
 import { createToastConfig } from '../src/components/ToastConfig';
-import { checkServerReachability, setNetworkOffline, subscribeNetworkState } from '../src/api/client';
+import {
+  checkServerReachability,
+  getLastOfflineError,
+  setAppHydrated,
+  setNetworkOffline,
+  subscribeNetworkState,
+} from '../src/api/client';
 import { ensureNotificationChannels, handleNotificationResponse } from '../src/utils/pushNotifications';
 
 function SafeAreaToast() {
@@ -93,18 +99,27 @@ class GlobalErrorBoundary extends React.Component<
 function GlobalOfflineBanner() {
   const insets = useSafeAreaInsets();
   const [isOffline, setIsOffline] = useState(false);
+  const [offlineReason, setOfflineReason] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
 
   useEffect(() => {
-    return subscribeNetworkState(setIsOffline);
+    return subscribeNetworkState((offline) => {
+      setIsOffline(offline);
+      setOfflineReason(offline ? getLastOfflineError() : null);
+    });
   }, []);
 
   useEffect(() => {
     if (!isOffline || Platform.OS === 'web') return;
     const sub = AppState.addEventListener('change', (state) => {
       if (state === 'active') {
-        void checkServerReachability().then((ok) => {
-          if (ok) queryClient.refetchQueries({ type: 'active' });
+        void checkServerReachability(8000).then((ok) => {
+          if (ok) {
+            setOfflineReason(null);
+            queryClient.refetchQueries({ type: 'active' });
+          } else {
+            setOfflineReason(getLastOfflineError());
+          }
         });
       }
     });
@@ -117,10 +132,13 @@ function GlobalOfflineBanner() {
     if (checking) return;
     setChecking(true);
     try {
-      const reachable = await checkServerReachability(6500);
+      const reachable = await checkServerReachability(8000);
       if (reachable) {
+        setOfflineReason(null);
         setNetworkOffline(false);
         await queryClient.refetchQueries({ type: 'active' });
+      } else {
+        setOfflineReason(getLastOfflineError());
       }
     } finally {
       setChecking(false);
@@ -133,9 +151,16 @@ function GlobalOfflineBanner() {
     <View style={[offlineStyles.bar, { paddingTop: insets.top + 6 }]}>
       <View style={offlineStyles.left}>
         <WifiOff color="#FFFFFF" size={14} />
-        <Text allowFontScaling={false} style={offlineStyles.text}>
-          No Internet Connection
-        </Text>
+        <View style={{ flexShrink: 1 }}>
+          <Text allowFontScaling={false} style={offlineStyles.text}>
+            No Internet Connection
+          </Text>
+          {offlineReason ? (
+            <Text allowFontScaling={false} numberOfLines={2} style={offlineStyles.reason}>
+              {offlineReason}
+            </Text>
+          ) : null}
+        </View>
       </View>
       <TouchableOpacity
         disabled={checking}
@@ -210,6 +235,10 @@ function SplashGate({ splashDone, onFinish }: { splashDone: boolean; onFinish: (
     // Route unauthenticated users straight to the Login screen BEFORE splash fades out (zero Home flash)
     if (!isAuthenticated) {
       router.replace('/(tabs)/profile');
+      // Wait briefly for redirect mount before enabling offline banner verification
+      setTimeout(() => setAppHydrated(true), 600);
+    } else {
+      setAppHydrated(true);
     }
   }, [authLoading, isAuthenticated, router]);
 
@@ -321,6 +350,7 @@ const offlineStyles = StyleSheet.create({
     gap: 10,
   },
   left: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 7,
@@ -329,6 +359,12 @@ const offlineStyles = StyleSheet.create({
     color: '#FFFFFF',
     fontFamily: 'PlusJakartaSans_700Bold',
     fontSize: 12,
+  },
+  reason: {
+    color: 'rgba(255,255,255,0.86)',
+    fontFamily: 'PlusJakartaSans_400Regular',
+    fontSize: 10,
+    marginTop: 1,
   },
   retryBtn: {
     flexDirection: 'row',
