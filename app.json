@@ -3,7 +3,7 @@
     "name": "Niyansh Pharma",
     "slug": "niyansh-mobile",
     "scheme": "niyansh-pharma",
-    "version": "1.0.25",
+    "version": "1.0.26",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -24,7 +24,7 @@
         "foregroundImage": "./assets/android-icon-foreground.png"
       },
       "predictiveBackGestureEnabled": false,
-      "versionCode": 26
+      "versionCode": 27
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -34,9 +34,9 @@
       [
         "expo-splash-screen",
         {
-          "image": "./assets/np-3d-mark.png",
+          "image": "./assets/splash-logo.png",
           "resizeMode": "contain",
-          "backgroundColor": "#021528"
+          "backgroundColor": "#07223B"
         }
       ],
       "expo-secure-store",

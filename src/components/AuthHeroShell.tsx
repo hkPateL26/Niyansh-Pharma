@@ -5,30 +5,25 @@ import {
   StatusBar as RNStatusBar,
   StyleSheet,
   Text,
-  useWindowDimensions,
   View,
 } from 'react-native';
 import { Image } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Defs, LinearGradient, Path, Stop } from 'react-native-svg';
 import Animated, {
   Easing,
-  cancelAnimation,
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
-  withRepeat,
   withTiming,
 } from 'react-native-reanimated';
+import { NavyWaveHeader } from './NavyWaveHeader';
 import { useSplashHandoff } from './AnimatedSplash';
 
 export type AuthHeroMode = 'login' | 'register' | 'forgot' | 'pending-approval' | 'rejected';
 
 const FONT_REGULAR = 'PlusJakartaSans_400Regular';
 const FONT_BOLD = 'PlusJakartaSans_700Bold';
-const FONT_SEMIBOLD = 'PlusJakartaSans_600SemiBold';
-const EASE_SHEET = Easing.bezier(0.22, 1, 0.36, 1);
-const HERO_NAVY = '#021528';
+const OFFICIAL_NAVY = '#07223B';
 
 function getSheetCopy(mode: AuthHeroMode, hasLoggedInBefore: boolean): { title: string; subtitle: string } {
   if (mode === 'login') {
@@ -68,7 +63,6 @@ export function AuthHeroShell({
   children: React.ReactNode;
 }) {
   const insets = useSafeAreaInsets();
-  const { width: screenWidth, height: screenHeight } = useWindowDimensions();
   const { splashExiting } = useSplashHandoff();
   const reducedMotion = useReducedMotion();
   const [keyboardOpen, setKeyboardOpen] = useState(false);
@@ -79,11 +73,10 @@ export function AuthHeroShell({
     24
   );
 
-  const sheetProgress = useSharedValue(reducedMotion || splashExiting ? 1 : 0);
+  const morph = useSharedValue(mode === 'register' ? 1 : 0);
+  const sheetShiftY = useSharedValue(reducedMotion || splashExiting ? 0 : 18);
   const titleOpacity = useSharedValue(1);
   const titleTranslateY = useSharedValue(0);
-  const waveSwayA = useSharedValue(0);
-  const waveSwayB = useSharedValue(0);
 
   useEffect(() => {
     const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
@@ -96,53 +89,37 @@ export function AuthHeroShell({
     };
   }, []);
 
-  // Gentle full-bleed ribbon wave breathing sway
-  useEffect(() => {
-    if (reducedMotion) return;
-    waveSwayA.value = withRepeat(
-      withTiming(1, { duration: 6400, easing: Easing.inOut(Easing.sin) }),
-      -1,
-      true
-    );
-    waveSwayB.value = withRepeat(
-      withTiming(1, { duration: 7600, easing: Easing.inOut(Easing.sin) }),
-      -1,
-      true
-    );
-    return () => {
-      cancelAnimation(waveSwayA);
-      cancelAnimation(waveSwayB);
-    };
-  }, [reducedMotion, waveSwayA, waveSwayB]);
-
-  // Smooth rising white rounded sheet handoff from AnimatedSplash
+  // Subtle calm settle once splash begins revealing the Login screen (zero giant jump, zero wave cut)
   useEffect(() => {
     if (!splashExiting) return;
     if (reducedMotion) {
-      sheetProgress.value = 1;
+      sheetShiftY.value = 0;
       return;
     }
-    sheetProgress.value = withTiming(1, {
-      duration: 440,
-      easing: EASE_SHEET,
+    sheetShiftY.value = withTiming(0, {
+      duration: 280,
+      easing: Easing.bezier(0.22, 1, 0.36, 1),
     });
-  }, [reducedMotion, sheetProgress, splashExiting]);
+  }, [reducedMotion, sheetShiftY, splashExiting]);
 
-  // Calm title transition on Login <-> KYC Register <-> Forgot
+  // Calm #07223B <-> #0A365C wave tint shift + title fade on Login <-> KYC Register <-> Forgot
   useEffect(() => {
+    const target = mode === 'register' ? 1 : 0;
     if (reducedMotion) {
+      morph.value = target;
       titleOpacity.value = 1;
       titleTranslateY.value = 0;
       return;
     }
+    morph.value = withTiming(target, { duration: 240, easing: Easing.out(Easing.cubic) });
     titleOpacity.value = 0;
     titleTranslateY.value = 4;
     titleOpacity.value = withTiming(1, { duration: 180, easing: Easing.out(Easing.cubic) });
     titleTranslateY.value = withTiming(0, { duration: 180, easing: Easing.out(Easing.cubic) });
-  }, [mode, reducedMotion, titleOpacity, titleTranslateY]);
+  }, [mode, morph, reducedMotion, titleOpacity, titleTranslateY]);
 
   const sheetAnimStyle = useAnimatedStyle(() => ({
-    transform: [{ translateY: (1 - sheetProgress.value) * Math.min(screenHeight * 0.6, 420) }],
+    transform: [{ translateY: sheetShiftY.value }],
   }));
 
   const titleAnimStyle = useAnimatedStyle(() => ({
@@ -150,111 +127,48 @@ export function AuthHeroShell({
     transform: [{ translateY: titleTranslateY.value }],
   }));
 
-  const overscan = screenWidth * 0.16;
-  const waveWidth = screenWidth + overscan * 2;
-  const waveAnimA = useAnimatedStyle(() => ({
-    transform: [{ translateX: (waveSwayA.value - 0.5) * 20 }],
-  }));
-  const waveAnimB = useAnimatedStyle(() => ({
-    transform: [{ translateX: (0.5 - waveSwayB.value) * 22 }],
-  }));
-
-  const heroHeight = keyboardOpen ? safeTop + 76 : safeTop + 188;
-  const waveH = keyboardOpen ? 82 : 148;
   const copy = getSheetCopy(mode, hasLoggedInBefore);
-  const showCenteredHeading = mode === 'login' || mode === 'register' || mode === 'forgot';
+  const showHeading = mode === 'login' || mode === 'register' || mode === 'forgot';
 
   return (
     <View style={styles.container}>
-      {/* Full-bleed midnight navy header with lush flowing waves running all the way under the rounded sheet */}
+      {/* Unified website NavyWaveHeader (#07223B <-> #0A365C) extending seamlessly behind rounded corners */}
       <View
         style={[
           styles.hero,
           {
-            height: heroHeight,
-            paddingTop: safeTop + (keyboardOpen ? 8 : 18),
+            paddingTop: safeTop + (keyboardOpen ? 10 : 18),
+            paddingBottom: keyboardOpen ? 36 : 52,
           },
         ]}
       >
-        <Animated.View
-          pointerEvents="none"
-          style={[styles.waveLayer, { width: waveWidth, left: -overscan, bottom: -4 }, waveAnimA]}
-        >
-          <Svg width="100%" height={waveH} viewBox="0 0 460 148" preserveAspectRatio="none">
-            <Defs>
-              <LinearGradient id="heroWaveGradA" x1="0" y1="0" x2="1" y2="0">
-                <Stop offset="0%" stopColor="#1EE3C0" stopOpacity="0.62" />
-                <Stop offset="48%" stopColor="#0D9488" stopOpacity="0.54" />
-                <Stop offset="100%" stopColor="#0EA5E9" stopOpacity="0.56" />
-              </LinearGradient>
-            </Defs>
-            <Path
-              d="M 0 66 C 98 16, 214 108, 344 46 C 398 20, 434 18, 460 14 L 460 148 L 0 148 Z"
-              fill="url(#heroWaveGradA)"
-            />
-          </Svg>
-        </Animated.View>
+        <NavyWaveHeader animateSway fadeIn secondaryTintOpacity={morph} />
 
-        <Animated.View
-          pointerEvents="none"
-          style={[styles.waveLayer, { width: waveWidth, left: -overscan, bottom: -6 }, waveAnimB]}
-        >
-          <Svg width="100%" height={waveH} viewBox="0 0 460 148" preserveAspectRatio="none">
-            <Defs>
-              <LinearGradient id="heroWaveGradB" x1="0" y1="0" x2="1" y2="0">
-                <Stop offset="0%" stopColor="#0F766E" stopOpacity="0.46" />
-                <Stop offset="50%" stopColor="#2DD4BF" stopOpacity="0.38" />
-                <Stop offset="100%" stopColor="#38BDF8" stopOpacity="0.48" />
-              </LinearGradient>
-            </Defs>
-            <Path
-              d="M 0 92 C 122 36, 240 124, 368 62 C 414 40, 442 36, 460 32 L 460 148 L 0 148 Z"
-              fill="url(#heroWaveGradB)"
-            />
-          </Svg>
-        </Animated.View>
-
-        {/* Crisp subtle highlight crest */}
-        <View
-          pointerEvents="none"
-          style={[styles.waveLayer, { width: waveWidth, left: -overscan, bottom: -2 }]}
-        >
-          <Svg width="100%" height={waveH} viewBox="0 0 460 148" preserveAspectRatio="none">
-            <Path
-              d="M 0 66 C 98 16, 214 108, 344 46 C 398 20, 434 18, 460 14"
-              fill="none"
-              stroke="#5EEAD4"
-              strokeOpacity="0.38"
-              strokeWidth={1.6}
-            />
-          </Svg>
-        </View>
-
-        {/* Centered crisp 3D NP monogram + 2-line Niyansh Pharma wordmark */}
+        {/* Official website NP mark on crisp white emblem tile + Niyansh Pharma wordmark */}
         <View style={styles.brandRow}>
-          <Image
-            source={require('../../assets/np-3d-mark.png')}
-            style={keyboardOpen ? styles.logoSmall : styles.logo}
-            contentFit="contain"
-          />
+          <View style={styles.logoTile}>
+            <Image
+              source={require('../../assets/np-mark.png')}
+              style={styles.logoImg}
+              contentFit="contain"
+            />
+          </View>
           <View style={styles.brandWordCol}>
-            <Text allowFontScaling={false} style={[styles.brandPrimary, keyboardOpen && styles.brandCompact]}>
-              Niyansh
+            <Text allowFontScaling={false} style={styles.brandPrimary}>
+              Niyansh Pharma
             </Text>
-            <Text allowFontScaling={false} style={[styles.brandSecondary, keyboardOpen && styles.brandCompact]}>
-              Pharma
-            </Text>
+            {!keyboardOpen ? (
+              <Text allowFontScaling={false} style={styles.brandTag}>
+                CARE • QUALITY • TRUST
+              </Text>
+            ) : null}
           </View>
         </View>
       </View>
 
-      {/* Pure crisp full-width white bottom sheet */}
+      {/* Pure crisp white sheet — NO fake gray drag handle bar */}
       <Animated.View style={[styles.sheet, sheetAnimStyle]}>
-        <View style={styles.handleWrap}>
-          <View style={styles.handle} />
-        </View>
-
-        {showCenteredHeading && !keyboardOpen ? (
+        {showHeading && !keyboardOpen ? (
           <Animated.View style={[styles.headingWrap, titleAnimStyle]}>
             <Text allowFontScaling={false} numberOfLines={1} style={styles.sheetHeading}>
               {copy.title}
@@ -263,7 +177,9 @@ export function AuthHeroShell({
               {copy.subtitle}
             </Text>
           </Animated.View>
-        ) : null}
+        ) : (
+          <View style={{ height: 14 }} />
+        )}
 
         {children}
       </Animated.View>
@@ -274,98 +190,88 @@ export function AuthHeroShell({
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: HERO_NAVY,
+    backgroundColor: OFFICIAL_NAVY,
   },
   hero: {
     width: '100%',
-    backgroundColor: HERO_NAVY,
+    backgroundColor: OFFICIAL_NAVY,
     overflow: 'hidden',
     position: 'relative',
     alignItems: 'center',
-  },
-  waveLayer: {
-    position: 'absolute',
-    bottom: 0,
+    paddingHorizontal: 22,
   },
   brandRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 10,
+    gap: 12,
     zIndex: 2,
-    marginTop: 4,
   },
-  logo: {
-    width: 60,
-    height: 50,
+  logoTile: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    backgroundColor: '#FFFFFF',
+    padding: 5,
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#041424',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.16,
+    shadowRadius: 8,
   },
-  logoSmall: {
-    width: 38,
-    height: 32,
+  logoImg: {
+    width: '100%',
+    height: '100%',
   },
   brandWordCol: {
     justifyContent: 'center',
+    gap: 2,
   },
   brandPrimary: {
     color: '#FFFFFF',
     fontFamily: FONT_BOLD,
-    fontSize: 19.5,
-    lineHeight: 20.5,
+    fontSize: 20,
+    lineHeight: 23,
     letterSpacing: -0.3,
     includeFontPadding: false,
   },
-  brandSecondary: {
-    color: '#E2E8F0',
-    fontFamily: FONT_SEMIBOLD,
-    fontSize: 19.5,
-    lineHeight: 21,
-    letterSpacing: -0.2,
+  brandTag: {
+    color: '#CBD5E1',
+    fontFamily: FONT_BOLD,
+    fontSize: 9.5,
+    letterSpacing: 1.5,
     includeFontPadding: false,
-  },
-  brandCompact: {
-    fontSize: 15,
-    lineHeight: 16.5,
   },
   sheet: {
     flex: 1,
     backgroundColor: '#FFFFFF',
-    marginTop: -30,
-    borderTopLeftRadius: 32,
-    borderTopRightRadius: 32,
+    marginTop: -28,
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
     overflow: 'hidden',
-  },
-  handleWrap: {
-    alignItems: 'center',
-    paddingTop: 11,
-    paddingBottom: 4,
-  },
-  handle: {
-    width: 40,
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: '#D5DCE5',
   },
   headingWrap: {
     alignItems: 'center',
-    paddingTop: 10,
-    paddingBottom: 2,
+    paddingTop: 24,
+    paddingBottom: 4,
     paddingHorizontal: 24,
-    gap: 4,
+    gap: 5,
   },
   sheetHeading: {
-    color: HERO_NAVY,
+    color: OFFICIAL_NAVY,
     fontFamily: FONT_BOLD,
-    fontSize: 28,
-    lineHeight: 33,
-    letterSpacing: -0.5,
+    fontSize: 27,
+    lineHeight: 32,
+    letterSpacing: -0.4,
     textAlign: 'center',
     includeFontPadding: false,
   },
   sheetSub: {
-    color: '#64748B',
+    color: '#475569',
     fontFamily: FONT_REGULAR,
-    fontSize: 12.5,
-    lineHeight: 17,
+    fontSize: 13,
+    lineHeight: 18,
     textAlign: 'center',
     includeFontPadding: false,
   },

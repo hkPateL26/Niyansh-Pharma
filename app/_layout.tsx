@@ -333,7 +333,7 @@ export default function RootLayout() {
 
   if (!fontsLoaded) {
     return (
-      <View style={{ flex: 1, backgroundColor: '#021528' }}>
+      <View style={{ flex: 1, backgroundColor: '#07223B' }}>
         <StatusBar style="light" />
       </View>
     );
