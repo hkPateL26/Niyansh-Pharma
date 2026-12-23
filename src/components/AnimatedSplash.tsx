@@ -1,45 +1,30 @@
-import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Image } from 'expo-image';
 import { StatusBar } from 'expo-status-bar';
 import Svg, { Defs, LinearGradient, Path, Stop } from 'react-native-svg';
 import Animated, {
   Easing,
   runOnJS,
-  useAnimatedProps,
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
   withDelay,
-  withSequence,
   withTiming,
 } from 'react-native-reanimated';
 import { triggerLightHaptic } from '../utils/haptics';
 
-const AnimatedPath = Animated.createAnimatedComponent(Path);
-
-const FONT_REGULAR = 'PlusJakartaSans_400Regular';
-const FONT_SEMIBOLD = 'PlusJakartaSans_600SemiBold';
 const FONT_BOLD = 'PlusJakartaSans_700Bold';
+const FONT_SEMIBOLD = 'PlusJakartaSans_600SemiBold';
 
-const MONO_WIDTH = 152;
-const MONO_HEIGHT = 96;
-const ACCENT_LINE_WIDTH = 196;
-
-// Bespoke geometric N -> P interlocking ribbon paths (echoing assets/np-mark.png)
-const N_RIBBON_PATH =
-  'M 22 92 L 22 34 C 22 24, 30 22, 36 30 L 60 68 C 66 77, 71 74, 76 62 C 83 45, 90 29, 98 15';
-const P_RIBBON_PATH =
-  'M 62 87 C 75 102, 103 98, 111 74 L 111 36 C 111 29, 116 26, 125 26 L 142 26 C 162 26, 162 62, 142 62 L 117 62';
-
-// Measured arc lengths + round-cap safety margin
-const N_PATH_LEN = 208;
-const P_PATH_LEN = 222;
-const SHEEN_SEG = 46;
-
-const DRAW_EASE = Easing.bezier(0.22, 1, 0.36, 1);
+// Exact cropped dimensions of assets/splash-np-intro.webp (448x916, 63 frames, 3300ms, loop=1)
+const WEBP_RATIO = 448 / 916;
+const WEBP_DURATION_MS = 3300;
+const SPLASH_NAVY = '#021528';
+const EASE_OUT = Easing.bezier(0.22, 1, 0.36, 1);
 
 interface SplashHandoffContextValue {
-  /** True once the splash's solid backdrop begins fading out (after lockup fades to 0). */
+  /** True once the splash lockup clears and the Auth sheet should glide up smoothly. */
   splashExiting: boolean;
 }
 
@@ -68,17 +53,18 @@ export function useSplashHandoff() {
 interface AnimatedSplashProps {
   /** True once fonts + initial auth hydration have settled. */
   isReady?: boolean;
-  /** Controls brisk returning-chemist timing vs full auth handoff. */
+  /** Brisk lockup reveal for already-signed-in returning chemists; full 3D video reveal on auth launch. */
   isAuthenticated?: boolean;
-  /** Fires strictly AFTER the centered NP lockup has faded out, as the solid backdrop reveals the app. */
+  /** Fires right as the white Auth sheet rises smoothly up over the centered lockup. */
   onExitStart?: () => void;
   onFinish: () => void;
 }
 
 /**
- * 100% solid opaque #07223B Deep Navy NP Ribbon-Draw splash with strict 2-stage exit:
- *   Stage 1: fade centered NP lockup + wordmark to 0 (scale 1 -> 0.96, 160ms) on solid Navy
- *   Stage 2: ONLY then fade solid #07223B backdrop out (220ms) — zero overlap or ghosting.
+ * Full-bleed #021528 Animated Splash built from the cropped, bezel-free, watermark-free
+ * 3D NP ribbon-draw clip (assets/splash-np-intro.webp, 329 KB, loop=1, 3.3s via expo-image Glide),
+ * transitioning seamlessly into the static 3D NP monogram + Niyansh Pharma + layered teal/cyan waves
+ * and finally handing off to AuthHeroShell's rising white sheet with ZERO text overlap.
  */
 export function AnimatedSplash({
   isReady = true,
@@ -86,33 +72,26 @@ export function AnimatedSplash({
   onExitStart,
   onFinish,
 }: AnimatedSplashProps) {
+  const { width: screenWidth, height: screenHeight } = useWindowDimensions();
   const reducedMotion = useReducedMotion();
-  const [sequenceDone, setSequenceDone] = useState(false);
+  const [stage2Ready, setStage2Ready] = useState(false);
   const [exiting, setExiting] = useState(false);
-  const finishedRef = useRef(false);
-  const exitStartedRef = useRef(false);
-  const backdropFadeStartedRef = useRef(false);
+
+  const webpStartedRef = useRef(false);
   const hapticFiredRef = useRef(false);
+  const exitStartedRef = useRef(false);
+  const finishedRef = useRef(false);
   const isAuthenticatedRef = useRef(isAuthenticated);
   isAuthenticatedRef.current = isAuthenticated;
 
   const containerOpacity = useSharedValue(1);
-  const lockupOpacity = useSharedValue(1);
-  const lockupScale = useSharedValue(1);
-  const nOffset = useSharedValue(reducedMotion ? 0 : N_PATH_LEN);
-  const pOffset = useSharedValue(reducedMotion ? 0 : P_PATH_LEN);
-  const leafOpacity = useSharedValue(reducedMotion ? 1 : 0);
-  const leafScale = useSharedValue(reducedMotion ? 1 : 0.4);
-  const sheenNProgress = useSharedValue(0);
-  const sheenPProgress = useSharedValue(0);
-  const sheenOpacity = useSharedValue(0);
+  const webpOpacity = useSharedValue(1);
+  const lockupOpacity = useSharedValue(reducedMotion || isAuthenticated ? 1 : 0);
+  const lockupScale = useSharedValue(reducedMotion || isAuthenticated ? 1 : 0.96);
   const wordOpacity = useSharedValue(reducedMotion ? 1 : 0);
-  const wordShiftX = useSharedValue(reducedMotion ? 0 : -8);
-  const lineProgress = useSharedValue(reducedMotion ? 1 : 0);
-  const subtitleOpacity = useSharedValue(reducedMotion ? 1 : 0);
-  const subtitleShiftY = useSharedValue(reducedMotion ? 0 : 4);
-  const trailOpacity = useSharedValue(reducedMotion ? 0.14 : 0);
-  const trailOffset = useSharedValue(reducedMotion ? 0 : 120);
+  const wordShiftX = useSharedValue(reducedMotion ? 0 : -12);
+  const waveOpacity = useSharedValue(reducedMotion ? 1 : 0);
+  const waveShiftX = useSharedValue(reducedMotion ? 0 : -28);
 
   const fireFinish = () => {
     if (finishedRef.current) return;
@@ -120,191 +99,147 @@ export function AnimatedSplash({
     onFinish();
   };
 
-  const fireBackdropReveal = () => {
-    if (backdropFadeStartedRef.current) return;
-    backdropFadeStartedRef.current = true;
+  const fireExitStart = () => {
+    if (exitStartedRef.current) return;
+    exitStartedRef.current = true;
     setExiting(true);
     onExitStart?.();
   };
 
-  const fireLockHaptic = () => {
+  const fireLeafHaptic = () => {
     if (hapticFiredRef.current || reducedMotion) return;
     hapticFiredRef.current = true;
     void triggerLightHaptic();
   };
 
-  // Play the full ribbon-draw reveal on a 100% solid opaque #07223B canvas (0.00s - 1.05s)
+  const beginEndLockupPhase = useCallback(() => {
+    // Swap smoothly from final WebP frame into crisp static NP 3D mark + wordmark + flowing wave
+    webpOpacity.value = withTiming(0, { duration: 160, easing: Easing.out(Easing.cubic) });
+    lockupOpacity.value = withTiming(1, { duration: 220, easing: EASE_OUT });
+    lockupScale.value = withTiming(1, { duration: 280, easing: EASE_OUT });
+    wordOpacity.value = withDelay(60, withTiming(1, { duration: 260, easing: EASE_OUT }));
+    wordShiftX.value = withDelay(60, withTiming(0, { duration: 300, easing: EASE_OUT }));
+    waveOpacity.value = withDelay(40, withTiming(1, { duration: 320, easing: EASE_OUT }));
+    waveShiftX.value = withDelay(40, withTiming(0, { duration: 420, easing: EASE_OUT }));
+  }, [lockupOpacity, lockupScale, waveOpacity, waveShiftX, webpOpacity, wordOpacity, wordShiftX]);
+
+  const scheduleAfterWebpLoad = useCallback(() => {
+    if (webpStartedRef.current || reducedMotion || isAuthenticatedRef.current) return;
+    webpStartedRef.current = true;
+    setTimeout(() => fireLeafHaptic(), 1800);
+    setTimeout(() => {
+      beginEndLockupPhase();
+    }, WEBP_DURATION_MS - 120);
+    setTimeout(() => {
+      setStage2Ready(true);
+    }, WEBP_DURATION_MS + 460);
+  }, [beginEndLockupPhase]);
+
   useEffect(() => {
     if (reducedMotion) {
-      nOffset.value = 0;
-      pOffset.value = 0;
-      leafOpacity.value = 1;
-      leafScale.value = 1;
+      webpOpacity.value = 0;
+      lockupOpacity.value = 1;
+      lockupScale.value = 1;
       wordOpacity.value = 1;
       wordShiftX.value = 0;
-      lineProgress.value = 1;
-      subtitleOpacity.value = 1;
-      subtitleShiftY.value = 0;
-      trailOpacity.value = 0.14;
-      trailOffset.value = 0;
-      const doneTimer = setTimeout(() => setSequenceDone(true), 320);
-      const safetyTimer = setTimeout(() => {
-        setSequenceDone(true);
-      }, 2400);
-      return () => {
-        clearTimeout(doneTimer);
-        clearTimeout(safetyTimer);
-      };
+      waveOpacity.value = 1;
+      waveShiftX.value = 0;
+      const t = setTimeout(() => setStage2Ready(true), 320);
+      return () => clearTimeout(t);
     }
 
-    const fast = isAuthenticatedRef.current;
+    if (isAuthenticatedRef.current) {
+      // Brisk returning-chemist launch (~0.85s) straight into Home
+      webpOpacity.value = 0;
+      lockupOpacity.value = 1;
+      lockupScale.value = 1;
+      wordOpacity.value = withDelay(60, withTiming(1, { duration: 240, easing: EASE_OUT }));
+      wordShiftX.value = withDelay(60, withTiming(0, { duration: 260, easing: EASE_OUT }));
+      waveOpacity.value = withTiming(1, { duration: 300, easing: EASE_OUT });
+      waveShiftX.value = withTiming(0, { duration: 360, easing: EASE_OUT });
+      const t = setTimeout(() => setStage2Ready(true), 780);
+      return () => clearTimeout(t);
+    }
 
-    // 1) Live drawn N -> P interlocking ribbons (bold, high contrast)
-    nOffset.value = withTiming(0, { duration: fast ? 310 : 430, easing: DRAW_EASE });
-    pOffset.value = withDelay(
-      fast ? 70 : 100,
-      withTiming(0, { duration: fast ? 290 : 390, easing: DRAW_EASE })
-    );
+    // Fallback kick-off in case onLoad fires late on some devices
+    const kickTimer = setTimeout(() => {
+      scheduleAfterWebpLoad();
+    }, 900);
 
-    // 2) Medical leaf bloom + curved ribbon sheen
-    const leafStart = fast ? 230 : 420;
-    leafOpacity.value = withDelay(
-      leafStart,
-      withTiming(1, { duration: fast ? 180 : 220, easing: DRAW_EASE })
-    );
-    leafScale.value = withDelay(
-      leafStart,
-      withTiming(1, { duration: fast ? 200 : 240, easing: DRAW_EASE })
-    );
-
-    const sheenStart = fast ? 260 : 460;
-    sheenOpacity.value = withDelay(
-      sheenStart,
-      withSequence(
-        withTiming(0.86, { duration: 90, easing: Easing.out(Easing.quad) }),
-        withTiming(0, {
-          duration: fast ? 170 : 220,
-          easing: Easing.in(Easing.quad),
-        })
-      )
-    );
-    sheenNProgress.value = withDelay(
-      sheenStart,
-      withTiming(1, { duration: fast ? 220 : 300, easing: Easing.inOut(Easing.cubic) })
-    );
-    sheenPProgress.value = withDelay(
-      sheenStart + 40,
-      withTiming(1, { duration: fast ? 220 : 300, easing: Easing.inOut(Easing.cubic) })
-    );
-
-    // One-shot subtle haptic as the monogram locks in
-    const hapticTimer = setTimeout(() => {
-      fireLockHaptic();
-    }, fast ? 340 : 580);
-
-    // 3) Wordmark + teal accent rule + subtitle + subtle bottom wave
-    const wordStart = fast ? 290 : 590;
-    wordOpacity.value = withDelay(
-      wordStart,
-      withTiming(1, { duration: fast ? 180 : 260, easing: DRAW_EASE })
-    );
-    wordShiftX.value = withDelay(
-      wordStart,
-      withTiming(0, { duration: fast ? 190 : 260, easing: DRAW_EASE })
-    );
-    lineProgress.value = withDelay(
-      wordStart + 40,
-      withTiming(1, { duration: fast ? 200 : 260, easing: DRAW_EASE })
-    );
-    subtitleOpacity.value = withDelay(
-      wordStart + 80,
-      withTiming(1, { duration: fast ? 160 : 230, easing: DRAW_EASE })
-    );
-    subtitleShiftY.value = withDelay(
-      wordStart + 80,
-      withTiming(0, { duration: fast ? 160 : 230, easing: DRAW_EASE })
-    );
-    trailOpacity.value = withDelay(
-      fast ? 250 : 500,
-      withTiming(0.18, { duration: fast ? 220 : 340, easing: DRAW_EASE })
-    );
-    trailOffset.value = withDelay(
-      fast ? 250 : 500,
-      withTiming(0, { duration: fast ? 240 : 360, easing: DRAW_EASE })
-    );
-
-    // Hold solid Navy until full sequence completes (1.05s full / 0.56s returning)
-    const readyAt = fast ? 560 : 1050;
-    const doneTimer = setTimeout(() => setSequenceDone(true), readyAt);
-    // Safety cap so a stalled auth hydration can never lock the user on splash
+    // Hard safety cap so splash can never hang
     const safetyTimer = setTimeout(() => {
-      setSequenceDone(true);
-    }, 3200);
+      beginEndLockupPhase();
+      setStage2Ready(true);
+    }, 6200);
 
     return () => {
-      clearTimeout(hapticTimer);
-      clearTimeout(doneTimer);
+      clearTimeout(kickTimer);
       clearTimeout(safetyTimer);
     };
   }, [
-    leafOpacity,
-    leafScale,
-    lineProgress,
-    nOffset,
-    pOffset,
+    beginEndLockupPhase,
+    lockupOpacity,
+    lockupScale,
     reducedMotion,
-    sheenNProgress,
-    sheenOpacity,
-    sheenPProgress,
-    subtitleOpacity,
-    subtitleShiftY,
-    trailOffset,
-    trailOpacity,
+    scheduleAfterWebpLoad,
+    waveOpacity,
+    waveShiftX,
+    webpOpacity,
     wordOpacity,
     wordShiftX,
   ]);
 
-  // Strict 2-stage exit: Stage 1 fades NP lockup completely to 0; Stage 2 THEN reveals screen underneath
+  // Strict clean exit: fade splash lockup FIRST (or cleanly reveal rising Auth sheet) — zero text clash!
   useEffect(() => {
-    if (!sequenceDone || !isReady || exitStartedRef.current || finishedRef.current) return;
-    exitStartedRef.current = true;
+    if (!stage2Ready || !isReady || exitStartedRef.current || finishedRef.current) return;
 
-    const lockupFadeMs = reducedMotion ? 110 : 160;
-    const backdropFadeMs = reducedMotion ? 180 : 220;
-
-    // Stage 1: Fade centered NP lockup + wordmark + bottom trail out on solid #07223B
-    lockupOpacity.value = withTiming(0, {
-      duration: lockupFadeMs,
-      easing: Easing.out(Easing.cubic),
-    });
-    if (!reducedMotion) {
-      lockupScale.value = withTiming(0.96, {
-        duration: lockupFadeMs,
-        easing: Easing.out(Easing.cubic),
-      });
-    }
-
-    // Stage 2: Start solid #07223B backdrop fade ONLY after lockup reaches opacity 0
-    const stage2Timer = setTimeout(() => {
-      fireBackdropReveal();
+    if (reducedMotion) {
+      fireExitStart();
       containerOpacity.value = withTiming(
         0,
-        { duration: backdropFadeMs, easing: Easing.out(Easing.cubic) },
-        (finished) => {
-          if (finished) {
-            runOnJS(fireFinish)();
-          }
+        { duration: 200, easing: Easing.out(Easing.cubic) },
+        (ok) => {
+          if (ok) runOnJS(fireFinish)();
         }
       );
-    }, lockupFadeMs + 10);
+      return;
+    }
 
-    return () => {
-      clearTimeout(stage2Timer);
-    };
-  }, [containerOpacity, isReady, lockupOpacity, lockupScale, reducedMotion, sequenceDone]);
+    // Stage A: Fade centered splash lockup & wave cleanly out on solid #021528 (160ms)
+    lockupOpacity.value = withTiming(0, { duration: 160, easing: Easing.out(Easing.cubic) });
+    lockupScale.value = withTiming(0.96, { duration: 160, easing: Easing.out(Easing.cubic) });
+    waveOpacity.value = withTiming(0, { duration: 160, easing: Easing.out(Easing.cubic) });
+
+    // Stage B: THEN fade solid #021528 backdrop as AuthHeroShell's white sheet glides smoothly up
+    const revealTimer = setTimeout(() => {
+      fireExitStart();
+      containerOpacity.value = withTiming(
+        0,
+        { duration: isAuthenticated ? 220 : 280, easing: Easing.out(Easing.cubic) },
+        (ok) => {
+          if (ok) runOnJS(fireFinish)();
+        }
+      );
+    }, 170);
+
+    return () => clearTimeout(revealTimer);
+  }, [
+    containerOpacity,
+    isAuthenticated,
+    isReady,
+    lockupOpacity,
+    lockupScale,
+    reducedMotion,
+    stage2Ready,
+    waveOpacity,
+  ]);
 
   const containerStyle = useAnimatedStyle(() => ({
     opacity: containerOpacity.value,
+  }));
+
+  const webpLayerStyle = useAnimatedStyle(() => ({
+    opacity: webpOpacity.value,
   }));
 
   const lockupStyle = useAnimatedStyle(() => ({
@@ -312,55 +247,21 @@ export function AnimatedSplash({
     transform: [{ scale: lockupScale.value }],
   }));
 
-  const trailLayerStyle = useAnimatedStyle(() => ({
-    opacity: lockupOpacity.value,
-  }));
-
-  const nAnimatedProps = useAnimatedProps(() => ({
-    strokeDashoffset: nOffset.value,
-  }));
-
-  const pAnimatedProps = useAnimatedProps(() => ({
-    strokeDashoffset: pOffset.value,
-  }));
-
-  const sheenNAnimatedProps = useAnimatedProps(() => ({
-    strokeDashoffset: SHEEN_SEG - sheenNProgress.value * (N_PATH_LEN + SHEEN_SEG),
-    strokeOpacity: sheenOpacity.value,
-  }));
-
-  const sheenPAnimatedProps = useAnimatedProps(() => ({
-    strokeDashoffset: SHEEN_SEG - sheenPProgress.value * (P_PATH_LEN + SHEEN_SEG),
-    strokeOpacity: sheenOpacity.value * 0.9,
-  }));
-
-  const trailAnimatedProps = useAnimatedProps(() => ({
-    strokeDashoffset: trailOffset.value,
-    strokeOpacity: trailOpacity.value,
-  }));
-
-  const leafStyle = useAnimatedStyle(() => ({
-    opacity: leafOpacity.value,
-    transform: [{ scale: leafScale.value }],
-  }));
-
   const wordStyle = useAnimatedStyle(() => ({
     opacity: wordOpacity.value,
     transform: [{ translateX: wordShiftX.value }],
   }));
 
-  const accentLineStyle = useAnimatedStyle(() => ({
-    transform: [
-      { translateX: (lineProgress.value - 1) * (ACCENT_LINE_WIDTH / 2) },
-      { scaleX: Math.max(0.001, lineProgress.value) },
-    ],
-    opacity: lineProgress.value > 0.01 ? 1 : 0,
+  const waveStyle = useAnimatedStyle(() => ({
+    opacity: waveOpacity.value,
+    transform: [{ translateX: waveShiftX.value }],
   }));
 
-  const subtitleStyle = useAnimatedStyle(() => ({
-    opacity: subtitleOpacity.value,
-    transform: [{ translateY: subtitleShiftY.value }],
-  }));
+  // Fit edge-to-edge horizontally on every phone aspect ratio (16:9 -> 21:9); cap height for tablets
+  const videoWidth = Math.min(screenWidth, screenHeight * WEBP_RATIO);
+  const videoHeight = videoWidth / WEBP_RATIO;
+  const markWidth = Math.min(118, screenWidth * 0.28);
+  const markHeight = markWidth * (272 / 324);
 
   return (
     <Animated.View
@@ -369,137 +270,68 @@ export function AnimatedSplash({
     >
       <StatusBar style="light" />
 
-      {/* Subtle trailing bottom ribbon wave (fades cleanly with Stage 1) */}
-      <Animated.View pointerEvents="none" style={[styles.trailWrap, trailLayerStyle]}>
-        <Svg width="100%" height={110} viewBox="0 0 420 110" preserveAspectRatio="none">
-          <AnimatedPath
-            d="M -10 88 C 90 36, 200 98, 305 46 C 350 24, 390 22, 430 16"
-            fill="none"
-            stroke="#0D9488"
-            strokeWidth={2.5}
-            strokeLinecap="round"
-            strokeDasharray={520}
-            animatedProps={trailAnimatedProps}
+      {/* Layer 1: Exact cropped 3D NP ribbon-draw animated WebP on seamless #021528 */}
+      {!reducedMotion && !isAuthenticated ? (
+        <Animated.View pointerEvents="none" style={[styles.webpCenter, webpLayerStyle]}>
+          <Image
+            source={require('../../assets/splash-np-intro.webp')}
+            style={{ width: videoWidth, height: videoHeight }}
+            contentFit="contain"
+            autoplay
+            cachePolicy="memory"
+            onLoad={scheduleAfterWebpLoad}
           />
-          <AnimatedPath
-            d="M -10 98 C 110 54, 220 106, 330 62 C 370 46, 400 44, 430 40"
-            fill="none"
-            stroke="#38BDF8"
-            strokeWidth={1.6}
-            strokeLinecap="round"
-            strokeDasharray={520}
-            animatedProps={trailAnimatedProps}
+        </Animated.View>
+      ) : null}
+
+      {/* Layer 2: Seamless flowing glossy teal/aqua/cyan wave sweep matching AuthHeroShell */}
+      <Animated.View
+        pointerEvents="none"
+        style={[
+          styles.waveBand,
+          { width: screenWidth * 1.32, left: -screenWidth * 0.16 },
+          waveStyle,
+        ]}
+      >
+        <Svg width="100%" height={140} viewBox="0 0 420 140" preserveAspectRatio="none">
+          <Defs>
+            <LinearGradient id="splashWave1" x1="0" y1="0" x2="1" y2="0">
+              <Stop offset="0%" stopColor="#1EE3C0" stopOpacity="0.65" />
+              <Stop offset="55%" stopColor="#0D9488" stopOpacity="0.52" />
+              <Stop offset="100%" stopColor="#0EA5E9" stopOpacity="0.48" />
+            </LinearGradient>
+            <LinearGradient id="splashWave2" x1="0" y1="0" x2="1" y2="0">
+              <Stop offset="0%" stopColor="#0F766E" stopOpacity="0.45" />
+              <Stop offset="50%" stopColor="#22D3EE" stopOpacity="0.55" />
+              <Stop offset="100%" stopColor="#38BDF8" stopOpacity="0.42" />
+            </LinearGradient>
+          </Defs>
+          <Path
+            d="M 0 68 C 95 22, 200 104, 315 52 C 365 30, 395 26, 420 22 L 420 74 C 350 96, 265 112, 165 86 C 90 66, 35 90, 0 104 Z"
+            fill="url(#splashWave1)"
+          />
+          <Path
+            d="M 0 92 C 110 42, 225 114, 340 62 C 380 44, 402 42, 420 38 L 420 96 C 320 124, 215 104, 115 112 C 62 116, 26 112, 0 108 Z"
+            fill="url(#splashWave2)"
           />
         </Svg>
       </Animated.View>
 
-      <Animated.View style={[styles.center, lockupStyle]}>
-        {/* Bold, crisp NP Ribbon-Draw Monogram + Blooming Medical Leaf */}
-        <View style={styles.monogramBox}>
-          <Svg width={MONO_WIDTH} height={MONO_HEIGHT} viewBox="0 0 180 112">
-            <Defs>
-              <LinearGradient id="npGradN" x1="0" y1="1" x2="1" y2="0">
-                <Stop offset="0%" stopColor="#FFFFFF" />
-                <Stop offset="58%" stopColor="#F0F9FF" />
-                <Stop offset="100%" stopColor="#38BDF8" />
-              </LinearGradient>
-              <LinearGradient id="npGradP" x1="0" y1="1" x2="1" y2="0">
-                <Stop offset="0%" stopColor="#0D9488" />
-                <Stop offset="52%" stopColor="#2DD4BF" />
-                <Stop offset="100%" stopColor="#38BDF8" />
-              </LinearGradient>
-            </Defs>
-
-            {/* Primary N -> swoosh ribbon */}
-            <AnimatedPath
-              d={N_RIBBON_PATH}
-              fill="none"
-              stroke="url(#npGradN)"
-              strokeWidth={13}
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeDasharray={N_PATH_LEN}
-              animatedProps={nAnimatedProps}
-            />
-
-            {/* Interlocking P ribbon */}
-            <AnimatedPath
-              d={P_RIBBON_PATH}
-              fill="none"
-              stroke="url(#npGradP)"
-              strokeWidth={13}
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeDasharray={P_PATH_LEN}
-              animatedProps={pAnimatedProps}
-            />
-
-            {/* Specular translucent sheen riding directly along the N & P ribbon curvature */}
-            <AnimatedPath
-              d={N_RIBBON_PATH}
-              fill="none"
-              stroke="#FFFFFF"
-              strokeWidth={13}
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeDasharray={`${SHEEN_SEG} ${N_PATH_LEN + SHEEN_SEG}`}
-              animatedProps={sheenNAnimatedProps}
-            />
-            <AnimatedPath
-              d={P_RIBBON_PATH}
-              fill="none"
-              stroke="#FFFFFF"
-              strokeWidth={13}
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeDasharray={`${SHEEN_SEG} ${P_PATH_LEN + SHEEN_SEG}`}
-              animatedProps={sheenPAnimatedProps}
-            />
-          </Svg>
-
-          {/* Blooming minimal medical leaf (GPU-composited Animated.View overlay for Android reliability) */}
-          <Animated.View pointerEvents="none" style={[styles.leafOverlay, leafStyle]}>
-            <Svg width={32} height={32} viewBox="0 0 32 32">
-              <Defs>
-                <LinearGradient id="npLeafGrad" x1="0" y1="1" x2="1" y2="0">
-                  <Stop offset="0%" stopColor="#059669" />
-                  <Stop offset="100%" stopColor="#2DD4BF" />
-                </LinearGradient>
-              </Defs>
-              <Path
-                d="M 7 25 C 6 13, 14 6, 26 5 C 25 17, 18 24, 7 25 Z"
-                fill="url(#npLeafGrad)"
-              />
-              <Path
-                d="M 8 24 C 12 19, 17 13, 23 8"
-                fill="none"
-                stroke="#FFFFFF"
-                strokeOpacity={0.82}
-                strokeWidth={1.7}
-                strokeLinecap="round"
-              />
-            </Svg>
-          </Animated.View>
-        </View>
-
-        {/* Wordmark */}
-        <Animated.View style={[styles.wordRow, wordStyle]}>
+      {/* Layer 3: Crisp extracted 3D NP monogram + Niyansh Pharma wordmark lockup */}
+      <Animated.View pointerEvents="none" style={[styles.lockupRow, lockupStyle]}>
+        <Image
+          source={require('../../assets/np-3d-mark.png')}
+          style={{ width: markWidth, height: markHeight }}
+          contentFit="contain"
+        />
+        <Animated.View style={[styles.wordCol, wordStyle]}>
           <Text allowFontScaling={false} style={styles.wordPrimary}>
-            Niyansh{' '}
+            Niyansh
           </Text>
-          <Text allowFontScaling={false} style={styles.wordAccent}>
+          <Text allowFontScaling={false} style={styles.wordSecondary}>
             Pharma
           </Text>
         </Animated.View>
-
-        {/* Left-anchored teal accent line */}
-        <View style={styles.accentLineTrack}>
-          <Animated.View style={[styles.accentLineFill, accentLineStyle]} />
-        </View>
-
-        <Animated.Text allowFontScaling={false} style={[styles.subtitle, subtitleStyle]}>
-          Authorized Wholesale Portal
-        </Animated.Text>
       </Animated.View>
     </Animated.View>
   );
@@ -512,77 +344,52 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    backgroundColor: '#07223B',
+    backgroundColor: SPLASH_NAVY,
     zIndex: 9999,
     alignItems: 'center',
     justifyContent: 'center',
+    overflow: 'hidden',
   },
-  trailWrap: {
+  webpCenter: {
     position: 'absolute',
+    top: 0,
     left: 0,
     right: 0,
     bottom: 0,
-    height: 110,
-  },
-  center: {
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 28,
+    backgroundColor: SPLASH_NAVY,
   },
-  monogramBox: {
-    width: MONO_WIDTH,
-    height: MONO_HEIGHT,
-    alignItems: 'center',
-    justifyContent: 'center',
-    position: 'relative',
-  },
-  leafOverlay: {
+  waveBand: {
     position: 'absolute',
-    left: 48,
-    top: 4,
-    width: 32,
-    height: 32,
+    top: '39%',
+    height: 140,
   },
-  wordRow: {
+  lockupRow: {
     flexDirection: 'row',
-    alignItems: 'baseline',
+    alignItems: 'center',
     justifyContent: 'center',
-    marginTop: 16,
+    gap: 12,
+    paddingHorizontal: 24,
+  },
+  wordCol: {
+    flexDirection: 'column',
+    justifyContent: 'center',
   },
   wordPrimary: {
     color: '#FFFFFF',
     fontFamily: FONT_BOLD,
-    fontSize: 28,
-    letterSpacing: -0.45,
+    fontSize: 31,
+    lineHeight: 34,
+    letterSpacing: -0.5,
     includeFontPadding: false,
   },
-  wordAccent: {
-    color: '#38BDF8',
+  wordSecondary: {
+    color: '#FFFFFF',
     fontFamily: FONT_SEMIBOLD,
-    fontSize: 28,
-    letterSpacing: -0.3,
-    includeFontPadding: false,
-  },
-  accentLineTrack: {
-    width: ACCENT_LINE_WIDTH,
-    height: 2,
-    borderRadius: 1,
-    overflow: 'hidden',
-    backgroundColor: 'rgba(13, 148, 136, 0.24)',
-    marginTop: 12,
-  },
-  accentLineFill: {
-    width: ACCENT_LINE_WIDTH,
-    height: 2,
-    borderRadius: 1,
-    backgroundColor: '#0D9488',
-  },
-  subtitle: {
-    color: 'rgba(226, 232, 240, 0.88)',
-    fontFamily: FONT_REGULAR,
-    fontSize: 12.5,
-    letterSpacing: 0.4,
-    marginTop: 10,
+    fontSize: 31,
+    lineHeight: 34,
+    letterSpacing: -0.4,
     includeFontPadding: false,
   },
 });
