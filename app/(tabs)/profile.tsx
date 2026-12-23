@@ -2863,13 +2863,16 @@ export default function ProfileScreen() {
       <AuthHeroShell mode={authMode} hasLoggedInBefore={hasLoggedInBefore}>
       <ScrollView
         ref={authScrollRef}
-        contentContainerStyle={[
-          styles.scrollBody,
-          { paddingTop: 0, paddingBottom: Math.max(insets.bottom, 20) },
-        ]}
+        contentContainerStyle={{
+          flexGrow: 1,
+          justifyContent: 'space-between',
+          paddingTop: 0,
+          paddingBottom: Math.max(insets.bottom, 20),
+        }}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
+        <View>
         {authMode === 'pending-approval' ? (
           <View
             style={{
@@ -3306,21 +3309,22 @@ export default function ProfileScreen() {
             <AuthFormTransition modeKey={authMode}>
             {/* LOGIN FORM */}
             {authMode === 'login' && (
-              <View style={[styles.formGap, { paddingHorizontal: 24 }]}>
+              <View style={[styles.formGap, { paddingHorizontal: 24, gap: 14 }]}>
                 <View>
                   <View
                     style={[
                       styles.iconPillInputWrap,
                       {
-                        backgroundColor: '#FFFFFF',
-                        borderRadius: 999,
+                        backgroundColor: focusedLoginField === 'email' ? '#FFFFFF' : '#F4F7FA',
+                        borderRadius: 14,
                         height: 52,
-                        paddingHorizontal: 18,
+                        paddingHorizontal: 16,
+                        borderWidth: focusedLoginField === 'email' ? 1.5 : 1,
                         borderColor: loginErrors.email
                           ? '#DC2626'
                           : focusedLoginField === 'email'
                             ? '#0D9488'
-                            : '#D8E0EA',
+                            : '#E2E8F0',
                       },
                     ]}
                   >
@@ -3336,7 +3340,7 @@ export default function ProfileScreen() {
                         setLoginEmail(v);
                         if (loginErrors.email) setLoginErrors((prev) => ({ ...prev, email: undefined }));
                       }}
-                      placeholder={t('mobile.profile.emailPlaceholder', 'Email or Mobile')}
+                      placeholder={t('mobile.profile.emailPlaceholder', 'Email or 10-digit Mobile')}
                       keyboardType="email-address"
                       autoCapitalize="none"
                       placeholderTextColor="#94A3B8"
@@ -3350,15 +3354,16 @@ export default function ProfileScreen() {
                     style={[
                       styles.iconPillInputWrap,
                       {
-                        backgroundColor: '#FFFFFF',
-                        borderRadius: 999,
+                        backgroundColor: focusedLoginField === 'password' ? '#FFFFFF' : '#F4F7FA',
+                        borderRadius: 14,
                         height: 52,
-                        paddingHorizontal: 18,
+                        paddingHorizontal: 16,
+                        borderWidth: focusedLoginField === 'password' ? 1.5 : 1,
                         borderColor: loginErrors.password
                           ? '#DC2626'
                           : focusedLoginField === 'password'
                             ? '#0D9488'
-                            : '#D8E0EA',
+                            : '#E2E8F0',
                       },
                     ]}
                   >
@@ -3402,9 +3407,9 @@ export default function ProfileScreen() {
                     setForgotStep(1);
                     authScrollRef.current?.scrollTo({ y: 0, animated: false });
                   }}
-                  style={{ alignSelf: 'flex-end', marginTop: -2 }}
+                  style={{ alignSelf: 'flex-end', marginTop: -2, paddingVertical: 2 }}
                 >
-                  <Text allowFontScaling={false} style={{ color: '#0D9488', fontFamily: FONT_BOLD, fontSize: 12.5 }}>
+                  <Text allowFontScaling={false} style={{ color: '#0F766E', fontFamily: FONT_BOLD, fontSize: 12.5 }}>
                     Forgot Password?
                   </Text>
                 </TouchableOpacity>
@@ -3416,13 +3421,8 @@ export default function ProfileScreen() {
                     styles.primaryBtn,
                     {
                       height: 52,
-                      borderRadius: 999,
+                      borderRadius: 14,
                       backgroundColor: retryCountdown > 0 ? '#CBD5E1' : '#021528',
-                      shadowColor: '#021528',
-                      shadowOffset: { width: 0, height: 6 },
-                      shadowOpacity: retryCountdown > 0 ? 0 : 0.22,
-                      shadowRadius: 12,
-                      elevation: retryCountdown > 0 ? 0 : 5,
                       marginTop: 2,
                     },
                   ]}
@@ -3440,42 +3440,55 @@ export default function ProfileScreen() {
                   )}
                 </AnimatedButton>
 
-                {/* Crisp side-by-side white shadow social cards matching video frame_15 */}
-                <View style={{ flexDirection: 'row', gap: 14, marginTop: 8 }}>
+                <View style={[styles.dividerRow, { marginTop: 6, marginBottom: 2 }]}>
+                  <View style={[styles.dividerLine, { backgroundColor: '#E2E8F0' }]} />
+                  <Text
+                    allowFontScaling={false}
+                    style={[
+                      styles.dividerText,
+                      {
+                        color: '#64748B',
+                        fontSize: 10.5,
+                        letterSpacing: 0.7,
+                      },
+                    ]}
+                  >
+                    OR CONTINUE WITH
+                  </Text>
+                  <View style={[styles.dividerLine, { backgroundColor: '#E2E8F0' }]} />
+                </View>
+
+                {/* Crisp side-by-side white outlined cards (zero muddy Android elevation box) */}
+                <View style={{ flexDirection: 'row', gap: 12 }}>
                   <TouchableOpacity
                     disabled={googleLoading || !IS_GOOGLE_CONFIGURED}
                     onPress={() => handleGooglePress('login')}
-                    activeOpacity={0.85}
+                    activeOpacity={0.82}
                     style={{
                       flex: 1,
-                      height: 84,
-                      borderRadius: 18,
+                      height: 76,
+                      borderRadius: 16,
                       borderWidth: 1,
-                      borderColor: '#EEF2F6',
-                      backgroundColor: '#FFFFFF',
+                      borderColor: '#E2E8F0',
+                      backgroundColor: '#F8FAFC',
                       alignItems: 'center',
                       justifyContent: 'center',
-                      gap: 8,
+                      gap: 7,
                       paddingHorizontal: 10,
-                      shadowColor: '#021528',
-                      shadowOffset: { width: 0, height: 4 },
-                      shadowOpacity: 0.08,
-                      shadowRadius: 12,
-                      elevation: 3,
                       opacity: IS_GOOGLE_CONFIGURED ? (googleLoading ? 0.7 : 1) : 0.5,
                     }}
                   >
                     {googleLoading ? (
                       <ActivityIndicator size="small" color="#0F766E" />
                     ) : (
-                      <GoogleColorLogo size={28} />
+                      <GoogleColorLogo size={26} />
                     )}
                     <Text
                       allowFontScaling={false}
                       numberOfLines={1}
                       style={{
                         fontFamily: FONT_BOLD,
-                        fontSize: 13.5,
+                        fontSize: 13,
                         color: '#021528',
                         includeFontPadding: false,
                       }}
@@ -3487,37 +3500,32 @@ export default function ProfileScreen() {
                   <TouchableOpacity
                     disabled={bioLoading}
                     onPress={handleBiometricSignIn}
-                    activeOpacity={0.85}
+                    activeOpacity={0.82}
                     style={{
                       flex: 1,
-                      height: 84,
-                      borderRadius: 18,
+                      height: 76,
+                      borderRadius: 16,
                       borderWidth: 1,
-                      borderColor: '#EEF2F6',
-                      backgroundColor: '#FFFFFF',
+                      borderColor: '#E2E8F0',
+                      backgroundColor: '#F8FAFC',
                       alignItems: 'center',
                       justifyContent: 'center',
-                      gap: 8,
+                      gap: 7,
                       paddingHorizontal: 10,
-                      shadowColor: '#021528',
-                      shadowOffset: { width: 0, height: 4 },
-                      shadowOpacity: 0.08,
-                      shadowRadius: 12,
-                      elevation: 3,
                       opacity: bioLoading ? 0.7 : 1,
                     }}
                   >
                     {bioLoading ? (
                       <ActivityIndicator size="small" color="#021528" />
                     ) : (
-                      <Fingerprint color="#021528" size={28} strokeWidth={1.9} />
+                      <Fingerprint color="#021528" size={26} strokeWidth={1.9} />
                     )}
                     <Text
                       allowFontScaling={false}
                       numberOfLines={1}
                       style={{
                         fontFamily: FONT_BOLD,
-                        fontSize: 13.5,
+                        fontSize: 13,
                         color: '#021528',
                         includeFontPadding: false,
                       }}
@@ -4280,7 +4288,8 @@ export default function ProfileScreen() {
           </>
         )}
 
-        <View style={{ alignItems: 'center', marginTop: 18, marginBottom: 4, gap: 4 }}>
+        </View>
+        <View style={{ alignItems: 'center', paddingTop: 28, paddingBottom: 4, gap: 4 }}>
           <Text allowFontScaling={false} style={[styles.versionFooterText, { marginTop: 0, marginBottom: 0, color: '#64748B' }]}>
             Niyansh Pharma • v{appVersion} (Build {appBuildCode})
           </Text>
@@ -4289,7 +4298,7 @@ export default function ProfileScreen() {
             style={{
               fontFamily: FONT_REGULAR,
               fontSize: 10.5,
-              color: '#64748B',
+              color: '#94A3B8',
               letterSpacing: 0.25,
               textAlign: 'center',
               includeFontPadding: false,
@@ -4378,19 +4387,18 @@ const styles = StyleSheet.create({
   headerTitle: { color: '#FFFFFF', fontFamily: FONT_BOLD, fontSize: 18 },
   headerSub: { color: '#94A3B8', fontFamily: FONT_REGULAR, fontSize: 12, marginTop: 2 },
 
-  /* ===== AUTH MODE SWITCH (logged out — matches video floating white pill) ===== */
+  /* ===== AUTH MODE SWITCH (logged out — zero Android elevation z-order bug!) ===== */
   authModeSwitch: {
     paddingHorizontal: 24,
-    paddingTop: 14,
+    paddingTop: 16,
     paddingBottom: 20,
     alignItems: 'center',
   },
   modeSwitch: {
     flexDirection: 'row',
-    width: '76%',
-    maxWidth: 280,
-    height: 42,
-    borderRadius: 999,
+    width: '100%',
+    height: 44,
+    borderRadius: 12,
     padding: 3,
     backgroundColor: '#EDF1F6',
     alignItems: 'center',
@@ -4401,20 +4409,18 @@ const styles = StyleSheet.create({
     top: 3,
     bottom: 3,
     left: 3,
-    borderRadius: 999,
-    shadowColor: '#021528',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.12,
-    shadowRadius: 6,
-    elevation: 3,
+    borderRadius: 9,
+    borderWidth: 1,
+    borderColor: '#DCE3EC',
+    zIndex: 0,
   },
   modeTab: {
     flex: 1,
-    height: 36,
-    borderRadius: 999,
+    height: 38,
+    borderRadius: 9,
     alignItems: 'center',
     justifyContent: 'center',
-    zIndex: 1,
+    zIndex: 2,
   },
   modeTabText: { fontFamily: FONT_BOLD, fontSize: 13, includeFontPadding: false },
   backLink: { flexDirection: 'row', alignItems: 'center', gap: 6 },
