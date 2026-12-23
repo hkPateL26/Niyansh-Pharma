@@ -4,7 +4,6 @@ import Animated, {
   useAnimatedStyle,
   useSharedValue,
   withSequence,
-  withSpring,
   withTiming,
 } from 'react-native-reanimated';
 import { Image } from 'expo-image';
@@ -160,9 +159,8 @@ export function ProProductCard({ item, width, variant = 'grid' }: ProProductCard
     }
     triggerSuccessHaptic();
     actionScale.value = withSequence(
-      withTiming(0.92, { duration: 75 }),
-      withSpring(1.04, { damping: 12, stiffness: 260 }),
-      withSpring(1, { damping: 14, stiffness: 220 })
+      withTiming(0.96, { duration: 60 }),
+      withTiming(1, { duration: 110 })
     );
     setJustAdded(true);
     addToCart(item, 1, true);
@@ -392,8 +390,8 @@ export function ProProductCard({ item, width, variant = 'grid' }: ProProductCard
                     }
                     triggerLightHaptic();
                     actionScale.value = withSequence(
-                      withTiming(0.94, { duration: 60 }),
-                      withSpring(1, { damping: 14, stiffness: 240 })
+                      withTiming(0.96, { duration: 55 }),
+                      withTiming(1, { duration: 110 })
                     );
                     if (item._id) updateQuantity(item._id, qty + 1);
                   }}
@@ -409,7 +407,7 @@ export function ProProductCard({ item, width, variant = 'grid' }: ProProductCard
                 style={[
                   styles.addBtn,
                   {
-                    backgroundColor: !inStock || (isApprovedChemist && item.ptrVisible !== false && ptr <= 0) ? colors.border : justAdded ? '#059669' : '#0c3d6c',
+                    backgroundColor: !inStock || (isApprovedChemist && item.ptrVisible !== false && ptr <= 0) ? colors.border : justAdded ? '#059669' : '#07223B',
                     opacity: inStock && !(isApprovedChemist && item.ptrVisible !== false && ptr <= 0) ? 1 : 0.6,
                   },
                 ]}

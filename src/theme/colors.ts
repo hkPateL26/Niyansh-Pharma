@@ -89,7 +89,7 @@ export const darkPalette: ThemePalette = {
   corporateBlue: '#0A365C',
   primaryBlue: '#38bdf8',
   teal: '#2dd4bf',
-  tealBright: '#14b8a6',
+  tealBright: '#0D9488',
   amber: '#F59E0B',
   amberBg: 'rgba(245, 158, 11, 0.16)',
   success: '#34d399',

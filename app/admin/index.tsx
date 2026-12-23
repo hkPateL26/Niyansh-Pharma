@@ -14,6 +14,7 @@ import {
 } from 'react-native';
 import Toast from 'react-native-toast-message';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { NavyWaveHeader } from '../../src/components/NavyWaveHeader';
 import { useRouter } from 'expo-router';
 import * as SecureStore from 'expo-secure-store';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -645,7 +646,8 @@ export default function AdminConsoleScreen() {
   if (booting) {
     return (
       <View style={[styles.screen, { backgroundColor: colors.background }]}>
-        <View style={[styles.topBar, { backgroundColor: colors.primaryNavy, paddingTop: insets.top + 10 }]}>
+        <View style={[styles.topBar, { backgroundColor: colors.primaryNavy, paddingTop: Math.max(insets.top, 10) + 10, overflow: 'hidden' }]}>
+          <NavyWaveHeader compact />
           <Text allowFontScaling={false} style={styles.topTitle}>
             Admin Console
           </Text>
@@ -662,7 +664,8 @@ export default function AdminConsoleScreen() {
         style={[styles.screen, { backgroundColor: colors.background }]}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
-        <View style={[styles.topBar, { backgroundColor: colors.primaryNavy, paddingTop: insets.top + 10 }]}>
+        <View style={[styles.topBar, { backgroundColor: colors.primaryNavy, paddingTop: Math.max(insets.top, 10) + 10, overflow: 'hidden' }]}>
+          <NavyWaveHeader compact />
           <TouchableOpacity onPress={() => router.back()} style={styles.iconBtn}>
             <ArrowLeft color="#FFFFFF" size={20} />
           </TouchableOpacity>
@@ -768,7 +771,8 @@ export default function AdminConsoleScreen() {
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
       {/* Admin Header + 3 Tabs */}
-      <View style={[styles.adminHeader, { backgroundColor: colors.primaryNavy, paddingTop: insets.top + 10 }]}>
+      <View style={[styles.adminHeader, { backgroundColor: colors.primaryNavy, paddingTop: Math.max(insets.top, 10) + 10, overflow: 'hidden' }]}>
+        <NavyWaveHeader compact />
         <View style={styles.headerRow}>
           <TouchableOpacity onPress={() => router.back()} style={styles.iconBtn}>
             <ArrowLeft color="#FFFFFF" size={19} />

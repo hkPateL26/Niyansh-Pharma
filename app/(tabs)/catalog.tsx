@@ -14,6 +14,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { FlashList } from '@shopify/flash-list';
 import { Image } from 'expo-image';
+import Animated, { FadeIn } from 'react-native-reanimated';
 import { Surface, TouchableRipple } from 'react-native-paper';
 import {
   BottomSheetBackdrop,
@@ -50,6 +51,7 @@ import {
 import { CatalogSkeleton } from '../../src/components/Skeleton';
 import { ProProductCard } from '../../src/components/ProProductCard';
 import { FloatingCartBar } from '../../src/components/FloatingCartBar';
+import { NavyWaveHeader, useSafeHeaderTop } from '../../src/components/NavyWaveHeader';
 import { triggerLightHaptic, triggerSelectionHaptic } from '../../src/utils/haptics';
 
 const FONT_REGULAR = 'PlusJakartaSans_400Regular';
@@ -60,6 +62,7 @@ const QUICK_FORMS = ['All', 'Tablet', 'Capsule', 'Syrup', 'Injection', 'Drops', 
 
 export default function CatalogScreen() {
   const insets = useSafeAreaInsets();
+  const headerTop = useSafeHeaderTop(10);
   const router = useRouter();
   const params = useLocalSearchParams<{ q?: string; form?: string; company?: string }>();
   const { colors, isDark } = useTheme();
@@ -206,9 +209,10 @@ export default function CatalogScreen() {
       <View
         style={[
           styles.header,
-          { backgroundColor: colors.primaryNavy, paddingTop: insets.top + 10 },
+          { backgroundColor: colors.primaryNavy, paddingTop: headerTop, overflow: 'hidden' },
         ]}
       >
+        <NavyWaveHeader compact />
         <View style={styles.titleRow}>
           <Text allowFontScaling={false} style={styles.headerTitle}>
             {t('mobile.catalog.title', 'Wholesale Catalog')}
@@ -408,19 +412,21 @@ export default function CatalogScreen() {
           </TouchableOpacity>
         </View>
       ) : (
-        <FlashList
-          key={viewMode}
-          data={products}
-          numColumns={viewMode === 'grid' ? 2 : 1}
-          keyExtractor={(item, idx) => String(item._id || idx)}
-          renderItem={renderItem}
-          contentContainerStyle={[styles.listContent, { paddingBottom: cartCount > 0 ? 156 : 108 }]}
-          onRefresh={() => {
-            triggerLightHaptic();
-            refetch();
-          }}
-          refreshing={isRefetching}
-        />
+        <Animated.View entering={FadeIn.duration(180)} style={{ flex: 1 }}>
+          <FlashList
+            key={viewMode}
+            data={products}
+            numColumns={viewMode === 'grid' ? 2 : 1}
+            keyExtractor={(item, idx) => String(item._id || idx)}
+            renderItem={renderItem}
+            contentContainerStyle={[styles.listContent, { paddingBottom: cartCount > 0 ? 156 : 108 }]}
+            onRefresh={() => {
+              triggerLightHaptic();
+              refetch();
+            }}
+            refreshing={isRefetching}
+          />
+        </Animated.View>
       )}
 
       <FloatingCartBar />

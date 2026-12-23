@@ -16,6 +16,7 @@ import {
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import Toast from 'react-native-toast-message';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { NavyWaveHeader, useSafeHeaderTop } from '../src/components/NavyWaveHeader';
 import { useRouter } from 'expo-router';
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
@@ -1136,7 +1137,8 @@ export default function AiAssistantScreen() {
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
       {/* Header */}
-      <View style={[styles.header, { backgroundColor: colors.primaryNavy, paddingTop: insets.top + 10 }]}>
+      <View style={[styles.header, { backgroundColor: colors.primaryNavy, paddingTop: Math.max(insets.top, 10) + 10, overflow: 'hidden' }]}>
+        <NavyWaveHeader compact />
         <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
           <ArrowLeft color="#FFFFFF" size={20} />
         </TouchableOpacity>
@@ -1293,7 +1295,7 @@ export default function AiAssistantScreen() {
                         }}
                         style={[
                           styles.bulkAddBtn,
-                          { backgroundColor: bulkAddedMsgIds[msg.id] ? '#059669' : '#0c3d6c' },
+                          { backgroundColor: bulkAddedMsgIds[msg.id] ? '#059669' : '#07223B' },
                         ]}
                       >
                         {bulkAddedMsgIds[msg.id] ? <Check color="#FFFFFF" size={12} /> : <ShoppingBag color="#FFFFFF" size={12} />}
@@ -1533,7 +1535,7 @@ export default function AiAssistantScreen() {
                                 style={[
                                   styles.addBtn,
                                   {
-                                    backgroundColor: isAdded ? '#059669' : '#0c3d6c',
+                                    backgroundColor: isAdded ? '#059669' : '#07223B',
                                     opacity: inStock ? 1 : 0.5,
                                   },
                                 ]}
@@ -1757,7 +1759,7 @@ const styles = StyleSheet.create({
     width: 7,
     height: 7,
     borderRadius: 3.5,
-    backgroundColor: '#14b8a6',
+    backgroundColor: '#0D9488',
     borderWidth: 1,
     borderColor: '#07223B',
   },
@@ -1840,7 +1842,7 @@ const styles = StyleSheet.create({
     marginBottom: 2,
   },
   tableWrap: { marginVertical: 6, borderWidth: 1, borderRadius: 8, overflow: 'hidden' },
-  tableHeaderRow: { flexDirection: 'row', backgroundColor: '#0c3d6c', paddingVertical: 7, paddingHorizontal: 10, gap: 12 },
+  tableHeaderRow: { flexDirection: 'row', backgroundColor: '#07223B', paddingVertical: 7, paddingHorizontal: 10, gap: 12 },
   tableHeaderCell: { fontFamily: FONT_BOLD, fontSize: 11.5, color: '#FFFFFF', minWidth: 88 },
   tableBodyRow: { flexDirection: 'row', borderTopWidth: StyleSheet.hairlineWidth, paddingVertical: 7, paddingHorizontal: 10, gap: 12 },
   tableBodyCell: { fontFamily: FONT_REGULAR, fontSize: 11.5, minWidth: 88 },
@@ -1851,7 +1853,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   mobileTableCardHeader: {
-    backgroundColor: '#0c3d6c',
+    backgroundColor: '#07223B',
     paddingHorizontal: 12,
     paddingVertical: 8,
   },

@@ -63,6 +63,7 @@ import { useCartStore } from '../../src/store/useCartStore';
 import { formatCurrency, formatDateTime } from '../../src/shared/formatters';
 import { AnimatedButton, AnimatedPressCard } from '../../src/components/AnimatedPrimitives';
 import { OrderDetailSkeleton } from '../../src/components/Skeleton';
+import { NavyWaveHeader } from '../../src/components/NavyWaveHeader';
 import { triggerLightHaptic, triggerSuccessHaptic } from '../../src/utils/haptics';
 import { buildWholesaleInvoiceHtml, generateWholesaleInvoiceCsv } from '../../src/utils/invoiceTemplate';
 
@@ -225,8 +226,8 @@ function LiveTransitBadge() {
 
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: '#DCFCE7', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999 }}>
-      <Animated.View style={[{ width: 7, height: 7, borderRadius: 4, backgroundColor: '#16A34A' }, dotStyle]} />
-      <Text allowFontScaling={false} style={{ color: '#15803D', fontFamily: FONT_BOLD, fontSize: 10 }}>
+      <Animated.View style={[{ width: 7, height: 7, borderRadius: 4, backgroundColor: '#059669' }, dotStyle]} />
+      <Text allowFontScaling={false} style={{ color: '#059669', fontFamily: FONT_BOLD, fontSize: 10 }}>
         Live in Transit
       </Text>
     </View>
@@ -259,8 +260,8 @@ function CopyableField({ label, value, onCopy, copied }: { label: string; value:
         <Text allowFontScaling={false} style={styles.copyableValue} numberOfLines={1}>{value}</Text>
       </View>
       <TouchableOpacity onPress={onCopy} style={[styles.copyBtn, { backgroundColor: copied ? '#D1FAE5' : '#E0F2FE' }]}>
-        {copied ? <Check color="#059669" size={13} /> : <CopyIcon color="#0369A1" size={13} />}
-        <Text allowFontScaling={false} style={{ color: copied ? '#059669' : '#0369A1', fontFamily: FONT_BOLD, fontSize: 11 }}>
+        {copied ? <Check color="#059669" size={13} /> : <CopyIcon color="#155E95" size={13} />}
+        <Text allowFontScaling={false} style={{ color: copied ? '#059669' : '#155E95', fontFamily: FONT_BOLD, fontSize: 11 }}>
           {copied ? 'Copied' : 'Copy'}
         </Text>
       </TouchableOpacity>
@@ -681,7 +682,8 @@ export default function OrderDetailScreen() {
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
-      <View style={[styles.topBar, { backgroundColor: colors.primaryNavy, paddingTop: insets.top + 10 }]}>
+      <View style={[styles.topBar, { backgroundColor: colors.primaryNavy, paddingTop: Math.max(insets.top, 10) + 10, overflow: 'hidden' }]}>
+        <NavyWaveHeader compact />
         <TouchableOpacity
           onPress={() => {
             triggerLightHaptic();
@@ -982,7 +984,8 @@ export default function OrderDetailScreen() {
       >
         <View style={{ flex: 1, backgroundColor: '#FFFFFF' }}>
           {/* Top Modal Header (Navy #07223B) */}
-          <View style={[styles.invoiceModalHeader, { paddingTop: Math.max(insets.top, 12) + 8 }]}>
+          <View style={[styles.invoiceModalHeader, { paddingTop: Math.max(insets.top, 12) + 8, overflow: 'hidden' }]}>
+            <NavyWaveHeader compact />
             <Text allowFontScaling={false} numberOfLines={1} style={styles.invoiceModalTitle}>
               Tax Invoice • #{order.orderNumber}
             </Text>

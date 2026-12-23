@@ -208,16 +208,22 @@ function RootNavigator() {
       <BottomSheetModalProvider>
         <StatusBar style="light" />
         <GlobalOfflineBanner />
-        <Stack screenOptions={{ headerShown: false }}>
-          <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+        <Stack
+          screenOptions={{
+            headerShown: false,
+            animation: 'slide_from_right',
+            animationDuration: 220,
+          }}
+        >
+          <Stack.Screen name="(tabs)" options={{ headerShown: false, animation: 'fade' }} />
           <Stack.Screen name="product/[id]" options={{ headerShown: false }} />
-          <Stack.Screen name="cart" options={{ headerShown: false }} />
+          <Stack.Screen name="cart" options={{ headerShown: false, animation: 'fade_from_bottom' }} />
           <Stack.Screen name="checkout" options={{ headerShown: false }} />
-          <Stack.Screen name="order-confirmation/[orderNumber]" options={{ headerShown: false }} />
+          <Stack.Screen name="order-confirmation/[orderNumber]" options={{ headerShown: false, animation: 'fade' }} />
           <Stack.Screen name="order/[id]" options={{ headerShown: false }} />
           <Stack.Screen name="admin/index" options={{ headerShown: false }} />
-          <Stack.Screen name="ai-assistant" options={{ headerShown: false }} />
-          <Stack.Screen name="auth" options={{ headerShown: false }} />
+          <Stack.Screen name="ai-assistant" options={{ headerShown: false, animation: 'fade_from_bottom' }} />
+          <Stack.Screen name="auth" options={{ headerShown: false, animation: 'fade' }} />
         </Stack>
       </BottomSheetModalProvider>
     </PaperProvider>

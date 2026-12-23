@@ -149,7 +149,7 @@ export function BrandedAuthLoader({
 
   if (!mounted) return null;
 
-  const bgColor = isDark ? '#071525' : '#FFFFFF';
+  const bgColor = isDark ? '#07111E' : '#FFFFFF';
   const trackColor = isDark ? 'rgba(56, 189, 248, 0.14)' : 'rgba(7, 34, 59, 0.08)';
   const innerArcColor = isDark ? '#38BDF8' : '#07223B';
   const titleColor = isDark ? '#F8FAFC' : '#07223B';
@@ -222,7 +222,7 @@ export function BrandedAuthLoader({
 
         <View style={styles.dotsRow}>
           <PulsingDot delay={0} color="#0D9488" active={visible} reduced={reducedMotion} />
-          <PulsingDot delay={160} color="#14B8A6" active={visible} reduced={reducedMotion} />
+          <PulsingDot delay={160} color="#0D9488" active={visible} reduced={reducedMotion} />
           <PulsingDot delay={320} color={innerArcColor} active={visible} reduced={reducedMotion} />
         </View>
       </Animated.View>

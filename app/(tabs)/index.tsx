@@ -24,6 +24,7 @@ import {
 } from '@gorhom/bottom-sheet';
 import Animated, {
   Extrapolation,
+  FadeIn,
   interpolate,
   useAnimatedScrollHandler,
   useAnimatedStyle,
@@ -64,6 +65,7 @@ import { HomeSkeleton, ProductCardSkeleton } from '../../src/components/Skeleton
 import { ProProductCard } from '../../src/components/ProProductCard';
 import { HeroLaunchCarousel, HeroSlideBanner } from '../../src/components/HeroLaunchCarousel';
 import { FloatingCartBar } from '../../src/components/FloatingCartBar';
+import { NavyWaveHeader, useSafeHeaderTop } from '../../src/components/NavyWaveHeader';
 import { triggerLightHaptic, triggerSelectionHaptic } from '../../src/utils/haptics';
 import { formatCurrency } from '../../src/shared/formatters';
 import { reorderItems, type ReorderableOrder } from '../../src/utils/reorder';
@@ -249,6 +251,7 @@ export default function HomeScreen() {
   const router = useRouter();
   const { width: windowWidth } = useWindowDimensions();
   const isCompact = windowWidth < 380;
+  const headerTop = useSafeHeaderTop(8);
   const { colors, isDark, toggleTheme } = useTheme();
   const { language, setLanguage, t } = useLanguage();
   const { user, isAuthenticated } = useAuth();
@@ -265,14 +268,11 @@ export default function HomeScreen() {
   });
 
   const collapsibleRowStyle = useAnimatedStyle(() => {
-    const height = interpolate(scrollY.value, [0, 56], [52, 0], Extrapolation.CLAMP);
-    const opacity = interpolate(scrollY.value, [0, 36], [1, 0], Extrapolation.CLAMP);
-    const marginBottom = interpolate(scrollY.value, [0, 56], [10, 0], Extrapolation.CLAMP);
+    const translateY = interpolate(scrollY.value, [0, 56], [0, -6], Extrapolation.CLAMP);
+    const opacity = interpolate(scrollY.value, [0, 48], [1, 0.85], Extrapolation.CLAMP);
     return {
-      height,
       opacity,
-      marginBottom,
-      overflow: 'hidden',
+      transform: [{ translateY }],
     };
   });
 
@@ -464,11 +464,13 @@ export default function HomeScreen() {
           styles.stickyHeader,
           {
             backgroundColor: colors.primaryNavy,
-            paddingTop: insets.top + 8,
+            paddingTop: headerTop,
             paddingHorizontal: isCompact ? 12 : 16,
+            overflow: 'hidden',
           },
         ]}
       >
+        <NavyWaveHeader animateSway />
         <Animated.View style={[styles.headerTopRow, collapsibleRowStyle]}>
           <View style={[styles.brandBlock, isCompact && { gap: 8 }]}>
             <View style={[styles.brandLogoBox, isCompact && { width: 34, height: 34, borderRadius: 9 }]}>
@@ -622,7 +624,7 @@ export default function HomeScreen() {
             <HomeSkeleton />
           </View>
         ) : (
-        <>
+        <Animated.View entering={FadeIn.duration(180)} style={{ gap: 18 }}>
         {/* 4-Tile Quick Action Strip */}
         <View style={styles.quickActionRow}>
           {quickActions.map((act) => {
@@ -841,7 +843,7 @@ export default function HomeScreen() {
             </View>
           </>
         ) : null}
-        </>
+        </Animated.View>
         )}
       </Animated.ScrollView>
 
@@ -1056,7 +1058,7 @@ const styles = StyleSheet.create({
     height: 44,
     paddingHorizontal: 11,
     borderRadius: 12,
-    backgroundColor: '#0c3d6c',
+    backgroundColor: '#0A365C',
     borderWidth: 1,
     borderColor: 'rgba(56, 189, 248, 0.5)',
     flexDirection: 'row',
@@ -1078,9 +1080,9 @@ const styles = StyleSheet.create({
     width: 6,
     height: 6,
     borderRadius: 3,
-    backgroundColor: '#14b8a6',
+    backgroundColor: '#0D9488',
     borderWidth: 1,
-    borderColor: '#0c3d6c',
+    borderColor: '#0A365C',
   },
   askNiyanshPillText: {
     fontFamily: FONT_BOLD,

@@ -17,7 +17,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect, useRouter } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Image } from 'expo-image';
-import { LinearGradient } from 'expo-linear-gradient';
 import * as ImagePicker from 'expo-image-picker';
 import * as DocumentPicker from 'expo-document-picker';
 import * as Linking from 'expo-linking';
@@ -79,11 +78,11 @@ import Animated, {
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
-  withSpring,
   withTiming,
 } from 'react-native-reanimated';
 import { triggerLightHaptic, triggerSelectionHaptic, triggerSuccessHaptic, triggerWarningHaptic } from '../../src/utils/haptics';
 import { AuthHeroShell } from '../../src/components/AuthHeroShell';
+import { NavyWaveHeader } from '../../src/components/NavyWaveHeader';
 import { AnimatedButton } from '../../src/components/AnimatedPrimitives';
 import { CreditLimitBar } from '../../src/components/CreditLimitBar';
 import { ProfileSkeleton } from '../../src/components/Skeleton';
@@ -151,9 +150,9 @@ function AuthModeSwitch({
       colorProgress.value = target;
       return;
     }
-    pillIndex.value = withSpring(target, {
-      damping: 22,
-      stiffness: 200,
+    pillIndex.value = withTiming(target, {
+      duration: 220,
+      easing: Easing.out(Easing.cubic),
     });
     colorProgress.value = withTiming(target, {
       duration: 220,
@@ -179,7 +178,7 @@ function AuthModeSwitch({
   return (
     <View
       onLayout={(e) => setTrackWidth(e.nativeEvent.layout.width)}
-      style={[styles.modeSwitch, { backgroundColor: isDark ? '#16263A' : '#EFF3F8' }]}
+      style={[styles.modeSwitch, { backgroundColor: isDark ? '#13233B' : '#EFF3F8' }]}
     >
       {tabWidth > 0 ? (
         <Animated.View
@@ -241,10 +240,10 @@ function AuthFormTransition({
       translateY.value = 0;
       return;
     }
-    opacity.value = 0.7;
-    translateY.value = 6;
-    opacity.value = withTiming(1, { duration: 240, easing: Easing.out(Easing.cubic) });
-    translateY.value = withTiming(0, { duration: 240, easing: Easing.out(Easing.cubic) });
+    opacity.value = 0;
+    translateY.value = 4;
+    opacity.value = withTiming(1, { duration: 180, easing: Easing.out(Easing.cubic) });
+    translateY.value = withTiming(0, { duration: 180, easing: Easing.out(Easing.cubic) });
   }, [modeKey, opacity, reducedMotion, translateY]);
 
   const animStyle = useAnimatedStyle(() => ({
@@ -1768,12 +1767,17 @@ export default function ProfileScreen() {
 
     // --- HERO HEADER CARD ---
     const heroHeader = (
-      <LinearGradient
-        colors={['#07223B', '#0D192B']}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={[styles.heroHeaderGradient, { paddingTop: insets.top + 14 }]}
+      <View
+        style={[
+          styles.heroHeaderGradient,
+          {
+            backgroundColor: colors.primaryNavy,
+            paddingTop: Math.max(insets.top, 10) + 14,
+            overflow: 'hidden',
+          },
+        ]}
       >
+        <NavyWaveHeader />
         <View style={styles.heroHeaderRow}>
           <View style={styles.heroAvatarBox}>
             {avatarUri ? (
@@ -1812,7 +1816,7 @@ export default function ProfileScreen() {
             </Text>
           </TouchableOpacity>
         </View>
-      </LinearGradient>
+      </View>
     );
 
     // --- SMART CREDIT CARD (Unified CreditStatus) ---
@@ -1928,18 +1932,18 @@ export default function ProfileScreen() {
 
       if (creditStatus.mode === 'ACTIVE') {
         return (
-          <Surface elevation={1} style={[styles.creditCard, { backgroundColor: '#FFFFFF', borderColor: '#E2E8F0', borderWidth: 1 }]}>
+          <Surface elevation={1} style={[styles.creditCard, { backgroundColor: colors.card, borderColor: colors.border, borderWidth: 1 }]}>
             <View style={styles.creditTopRow}>
               <View>
-                <Text allowFontScaling={false} style={[styles.creditLabel, { color: '#64748B' }]}>
+                <Text allowFontScaling={false} style={[styles.creditLabel, { color: colors.textMuted }]}>
                   Credit Limit ({creditStatus.creditDays}-Day)
                 </Text>
-                <Text allowFontScaling={false} style={[styles.creditVal, { color: '#0F766E' }]}>
+                <Text allowFontScaling={false} style={[styles.creditVal, { color: isDark ? '#2DD4BF' : '#0F766E' }]}>
                   {formatCurrency(creditStatus.creditLimit, language)}
                 </Text>
               </View>
               <View style={{ alignItems: 'center' }}>
-                <Text allowFontScaling={false} style={[styles.creditLabel, { color: '#64748B' }]}>
+                <Text allowFontScaling={false} style={[styles.creditLabel, { color: colors.textMuted }]}>
                   Available Credit
                 </Text>
                 <Text allowFontScaling={false} style={[styles.creditVal, { color: '#059669' }]}>
@@ -1947,10 +1951,10 @@ export default function ProfileScreen() {
                 </Text>
               </View>
               <View style={{ alignItems: 'flex-end' }}>
-                <Text allowFontScaling={false} style={[styles.creditLabel, { color: '#64748B' }]}>
+                <Text allowFontScaling={false} style={[styles.creditLabel, { color: colors.textMuted }]}>
                   Status
                 </Text>
-                <View style={{ backgroundColor: '#DCFCE7', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, marginTop: 2 }}>
+                <View style={{ backgroundColor: isDark ? 'rgba(5,150,105,0.2)' : '#DCFCE7', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, marginTop: 2 }}>
                   <Text allowFontScaling={false} style={{ color: '#059669', fontFamily: FONT_BOLD, fontSize: 11 }}>
                     {t('mobile.profile.active', 'Active')}
                   </Text>
@@ -1960,9 +1964,9 @@ export default function ProfileScreen() {
             <CreditLimitBar
               creditLimit={creditStatus.creditLimit}
               usedAmount={creditStatus.outstanding}
-              isDark={false}
-              trackColor="#E2E8F0"
-              textMutedColor="#64748B"
+              isDark={isDark}
+              trackColor={isDark ? '#1E3148' : '#E2E8F0'}
+              textMutedColor={colors.textMuted}
             />
           </Surface>
         );
@@ -1998,14 +2002,14 @@ export default function ProfileScreen() {
 
       // PREPAID
       return (
-        <Surface elevation={1} style={[styles.cashPrepaidCard, { backgroundColor: '#F8FAFC', borderColor: '#E2E8F0', borderWidth: 1 }]}>
+        <Surface elevation={1} style={[styles.cashPrepaidCard, { backgroundColor: colors.card, borderColor: colors.border, borderWidth: 1 }]}>
           <View style={styles.cashPrepaidHeader}>
-            <Text allowFontScaling={false} style={styles.cashPrepaidTitle}>
+            <Text allowFontScaling={false} style={[styles.cashPrepaidTitle, { color: colors.text }]}>
               Cash / UPI Prepaid Mode
             </Text>
           </View>
           <View style={styles.cashPrepaidBody}>
-            <Text allowFontScaling={false} style={styles.cashPrepaidDesc}>
+            <Text allowFontScaling={false} style={[styles.cashPrepaidDesc, { color: colors.textMuted }]}>
               No active credit line. Orders will be Cash / UPI Prepaid.
             </Text>
           </View>
@@ -2043,8 +2047,8 @@ export default function ProfileScreen() {
           {renderCreditCard()}
 
           {/* ===== CARD 2: KYC Numbers & Documents (2x2 GRID) ===== */}
-          <Surface elevation={1} style={[styles.card, { backgroundColor: '#FFFFFF', borderColor: '#E2E8F0' }]}> 
-            <Text allowFontScaling={false} style={[styles.sectionTitle, { color: '#0F172A' }]}>
+          <Surface elevation={1} style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}> 
+            <Text allowFontScaling={false} style={[styles.sectionTitle, { color: colors.text }]}>
               {t('mobile.profile.kycNumbersDocs', 'KYC Numbers & Documents')}
             </Text>
 
@@ -2053,7 +2057,7 @@ export default function ProfileScreen() {
                 const resolved = resolveMediaUrl(doc.url);
                 const hasDoc = Boolean(resolved);
                 const status = hasDoc ? (isApproved ? 'Verified' : 'Uploaded') : 'Not uploaded';
-                const statusColor = hasDoc ? '#059669' : '#64748B';
+                const statusColor = hasDoc ? '#059669' : colors.textMuted;
                 const statusBg = hasDoc ? 'rgba(5,150,105,0.14)' : 'rgba(100,116,139,0.08)';
 
                 return (
@@ -2061,14 +2065,14 @@ export default function ProfileScreen() {
                     key={doc.key}
                     style={[
                       styles.kycGridItem,
-                      { backgroundColor: statusBg, borderColor: '#CBD5E1' },
+                      { backgroundColor: statusBg, borderColor: isDark ? colors.border : '#CBD5E1' },
                     ]}
                   >
                     <View style={styles.kycItemContent}>
-                      <Text allowFontScaling={false} style={[styles.kycItemLabel, { color: '#64748B' }]}>
+                      <Text allowFontScaling={false} style={[styles.kycItemLabel, { color: colors.textMuted }]}>
                         {doc.label}
                       </Text>
-                      <Text allowFontScaling={false} style={[styles.kycItemValue, { color: '#0F172A' }]} numberOfLines={1}>
+                      <Text allowFontScaling={false} style={[styles.kycItemValue, { color: colors.text }]} numberOfLines={1}>
                         {(user as unknown as Record<string, string | undefined>)[doc.numKey] || 'N/A'}
                       </Text>
                       <Text allowFontScaling={false} style={[styles.kycItemStatus, { color: statusColor }]}>
@@ -2096,8 +2100,8 @@ export default function ProfileScreen() {
           </Surface>
 
           {/* ===== CARD 3: ACCOUNT ACTIONS (GROUPED) ===== */}
-          <Surface elevation={1} style={[styles.card, { backgroundColor: '#FFFFFF', borderColor: '#E2E8F0' }]}> 
-            <Text allowFontScaling={false} style={[styles.sectionTitle, { color: '#0F172A' }]}>
+          <Surface elevation={1} style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}> 
+            <Text allowFontScaling={false} style={[styles.sectionTitle, { color: colors.text }]}>
               {t('mobile.profile.accountActions', 'Account Actions')}
             </Text>
 
@@ -2105,11 +2109,11 @@ export default function ProfileScreen() {
               {/* Edit Profile */}
               <TouchableOpacity
                 onPress={openEditProfileModal}
-                style={styles.actionRowBtn}
+                style={[styles.actionRowBtn, { borderColor: colors.border }]}
               >
                 <View style={styles.prefLeft}>
                   <Pencil color={colors.teal} size={18} />
-                  <Text allowFontScaling={false} style={[styles.prefText, { color: '#0F172A' }]}>
+                  <Text allowFontScaling={false} style={[styles.prefText, { color: colors.text }]}>
                     {t('mobile.profile.editProfile', 'Edit Profile Details')}
                   </Text>
                 </View>
@@ -2127,11 +2131,11 @@ export default function ProfileScreen() {
                   setChangePwdErrors({});
                   setPasswordModalVisible(true);
                 }}
-                style={styles.actionRowBtn}
+                style={[styles.actionRowBtn, { borderColor: colors.border }]}
               >
                 <View style={styles.prefLeft}>
                   <KeyRound color="#F59E0B" size={18} />
-                  <Text allowFontScaling={false} style={[styles.prefText, { color: '#0F172A' }]}>
+                  <Text allowFontScaling={false} style={[styles.prefText, { color: colors.text }]}>
                     {t('mobile.profile.changePassword', 'Change Password')}
                   </Text>
                 </View>
@@ -2141,10 +2145,10 @@ export default function ProfileScreen() {
               </TouchableOpacity>
 
               {/* Fingerprint / Face ID Login Row (always visible right below Change Password) */}
-              <View style={styles.actionRowBtn}>
+              <View style={[styles.actionRowBtn, { borderColor: colors.border }]}>
                 <View style={styles.prefLeft}>
-                  <Fingerprint color="#07223B" size={18} />
-                  <Text allowFontScaling={false} style={[styles.prefText, { color: '#0F172A' }]}>
+                  <Fingerprint color={isDark ? '#E2E8F0' : '#07223B'} size={18} />
+                  <Text allowFontScaling={false} style={[styles.prefText, { color: colors.text }]}>
                     {bioStatus.label === 'Face ID' ? 'Face ID Login' : 'Fingerprint / Face ID Login'}
                   </Text>
                 </View>
@@ -2152,7 +2156,7 @@ export default function ProfileScreen() {
                   <Switch
                     value={bioEnabled}
                     onValueChange={handleToggleBiometric}
-                    trackColor={{ false: '#CBD5E1', true: '#07223B' }}
+                    trackColor={{ false: isDark ? '#334155' : '#CBD5E1', true: isDark ? '#0D9488' : '#07223B' }}
                     thumbColor="#FFFFFF"
                   />
                 ) : bioStatus.hasHardware && !bioStatus.isEnrolled ? (
@@ -2204,11 +2208,11 @@ export default function ProfileScreen() {
                   const nextIndex = (currentIndex + 1) % codes.length;
                   setLanguage(codes[nextIndex]);
                 }}
-                style={styles.actionRowBtn}
+                style={[styles.actionRowBtn, { borderColor: colors.border }]}
               >
                 <View style={styles.prefLeft}>
                   <Globe color={colors.teal} size={18} />
-                  <Text allowFontScaling={false} style={[styles.prefText, { color: '#0F172A' }]}>
+                  <Text allowFontScaling={false} style={[styles.prefText, { color: colors.text }]}>
                     {t('mobile.profile.language', 'Language')}
                   </Text>
                 </View>
@@ -2226,15 +2230,15 @@ export default function ProfileScreen() {
                     Toast.show({ type: 'error', text1: 'WhatsApp', text2: 'Could not open WhatsApp.', visibilityTime: 2500 })
                   );
                 }}
-                style={styles.actionRowBtn}
+                style={[styles.actionRowBtn, { borderColor: colors.border }]}
               >
                 <View style={styles.prefLeft}>
-                  <MessageSquare color="#075985" size={18} />
-                  <Text allowFontScaling={false} style={[styles.prefText, { color: '#075985' }]}>
+                  <MessageSquare color={isDark ? '#38BDF8' : '#075985'} size={18} />
+                  <Text allowFontScaling={false} style={[styles.prefText, { color: isDark ? '#38BDF8' : '#075985' }]}>
                     {t('mobile.profile.whatsappSupport', 'WhatsApp Support')}
                   </Text>
                 </View>
-                <Text allowFontScaling={false} style={[styles.prefAction, { color: '#075985' }]}>
+                <Text allowFontScaling={false} style={[styles.prefAction, { color: isDark ? '#38BDF8' : '#075985' }]}>
                   Chat
                 </Text>
               </TouchableOpacity>
@@ -2245,7 +2249,7 @@ export default function ProfileScreen() {
                   triggerLightHaptic();
                   setPrivacyModalVisible(true);
                 }}
-                style={styles.actionRowBtn}
+                style={[styles.actionRowBtn, { borderColor: colors.border }]}
               >
                 <View style={styles.prefLeft}>
                   <EyeOff color={colors.textMuted} size={18} />
@@ -2280,11 +2284,11 @@ export default function ProfileScreen() {
                     },
                   });
                 }}
-                style={styles.actionRowBtn}
+                style={[styles.actionRowBtn, { borderColor: colors.border }]}
               >
                 <View style={styles.prefLeft}>
                   <LogOut color="#F59E0B" size={18} />
-                  <Text allowFontScaling={false} style={[styles.prefText, { color: '#0F172A' }]}>
+                  <Text allowFontScaling={false} style={[styles.prefText, { color: colors.text }]}>
                     {t('mobile.profile.logout', 'Log Out')}
                   </Text>
                 </View>
@@ -2316,10 +2320,10 @@ export default function ProfileScreen() {
             <Modal
               visible={Boolean(previewDoc)}
               onDismiss={() => setPreviewDoc(null)}
-              contentContainerStyle={[styles.previewModalCard, { backgroundColor: '#FFFFFF', borderColor: '#E2E8F0' }]}
+              contentContainerStyle={[styles.previewModalCard, { backgroundColor: colors.card, borderColor: colors.border }]}
             >
-              <View style={styles.previewHeader}>
-                <Text allowFontScaling={false} style={[styles.modalTitle, { color: '#0F172A' }]}>
+              <View style={[styles.previewHeader, { borderColor: colors.border }]}>
+                <Text allowFontScaling={false} style={[styles.modalTitle, { color: colors.text }]}>
                   {previewDoc?.label || 'Document'}
                 </Text>
                 <TouchableOpacity onPress={() => setPreviewDoc(null)} style={styles.closeBtn}>
@@ -2329,7 +2333,7 @@ export default function ProfileScreen() {
               {previewDoc?.url && previewDoc.url.toLowerCase().includes('.pdf') ? (
                 <View style={styles.pdfPreviewBox}>
                   <FileText color="#059669" size={42} />
-                  <Text allowFontScaling={false} style={[styles.modalBody, { color: '#64748B', textAlign: 'center' }]}>
+                  <Text allowFontScaling={false} style={[styles.modalBody, { color: colors.textMuted, textAlign: 'center' }]}>
                     PDF documents open externally in your device viewer.
                   </Text>
                   <TouchableOpacity
@@ -2378,7 +2382,7 @@ export default function ProfileScreen() {
         <RNModal
           visible={editModalVisible}
           transparent
-          animationType="slide"
+          animationType="fade"
           statusBarTranslucent
           onRequestClose={() => setEditModalVisible(false)}
         >
@@ -2508,7 +2512,7 @@ export default function ProfileScreen() {
         <RNModal
           visible={passwordModalVisible}
           transparent
-          animationType="slide"
+          animationType="fade"
           statusBarTranslucent
           onRequestClose={() => setPasswordModalVisible(false)}
         >
@@ -2608,7 +2612,7 @@ export default function ProfileScreen() {
         <RNModal
           visible={privacyModalVisible}
           transparent
-          animationType="slide"
+          animationType="fade"
           statusBarTranslucent
           onRequestClose={() => setPrivacyModalVisible(false)}
         >
@@ -2666,7 +2670,7 @@ export default function ProfileScreen() {
         <RNModal
           visible={deleteModalVisible}
           transparent
-          animationType="slide"
+          animationType="fade"
           statusBarTranslucent
           onRequestClose={() => setDeleteModalVisible(false)}
         >
@@ -3076,13 +3080,13 @@ export default function ProfileScreen() {
                     borderRadius: 12,
                   }}
                 >
-                  <CheckCircle2 color={isDark ? '#34D399' : '#15803D'} size={16} />
+                  <CheckCircle2 color={isDark ? '#34D399' : '#059669'} size={16} />
                   <Text
                     allowFontScaling={false}
                     style={{
                       fontFamily: FONT_BOLD,
                       fontSize: 12.5,
-                      color: isDark ? '#A7F3D0' : '#166534',
+                      color: isDark ? '#A7F3D0' : '#0F766E',
                       includeFontPadding: false,
                     }}
                   >
@@ -3157,6 +3161,7 @@ export default function ProfileScreen() {
                   setPendingInfo((prev) => ({ ...prev, password: undefined }));
                   setAuthMode('login');
                   setRegStep(1);
+                  authScrollRef.current?.scrollTo({ y: 0, animated: false });
                 }}
                 style={{
                   width: '100%',
@@ -3212,14 +3217,14 @@ export default function ProfileScreen() {
             </View>
           </View>
         ) : authMode === 'rejected' ? (
-          <Surface elevation={1} style={[styles.card, { backgroundColor: '#FFFFFF', borderColor: '#CBD5E1' }]}> 
-            <View style={[styles.avatarCircle, { backgroundColor: '#FEE2E2' }]}>
+          <Surface elevation={1} style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}> 
+            <View style={[styles.avatarCircle, { backgroundColor: isDark ? 'rgba(220,38,38,0.18)' : '#FEE2E2' }]}>
               <AlertTriangle color="#DC2626" size={28} />
             </View>
-            <Text allowFontScaling={false} style={styles.shopTitle}>
+            <Text allowFontScaling={false} style={[styles.shopTitle, { color: colors.text }]}>
               Registration Not Approved
             </Text>
-            <Text allowFontScaling={false} style={[styles.contactSub, { color: '#64748B', textAlign: 'center', lineHeight: 20 }]}>
+            <Text allowFontScaling={false} style={[styles.contactSub, { color: colors.textMuted, textAlign: 'center', lineHeight: 20 }]}>
               {rejectionReason}
             </Text>
             <TouchableOpacity
@@ -3227,6 +3232,7 @@ export default function ProfileScreen() {
                 setAuthMode('register');
                 setRegStep(1);
                 setRegStep1Errors({});
+                authScrollRef.current?.scrollTo({ y: 0, animated: false });
               }}
               style={[styles.primaryBtn, { backgroundColor: '#07223B', width: '100%' }]}
             >
@@ -3234,7 +3240,12 @@ export default function ProfileScreen() {
                 Re-Register / Update KYC
               </Text>
             </TouchableOpacity>
-            <TouchableOpacity onPress={() => setAuthMode('login')}>
+            <TouchableOpacity
+              onPress={() => {
+                setAuthMode('login');
+                authScrollRef.current?.scrollTo({ y: 0, animated: false });
+              }}
+            >
               <Text allowFontScaling={false} style={[styles.forgotLink, { color: '#0F766E' }]}>
                 Back to Login
               </Text>
@@ -3253,6 +3264,7 @@ export default function ProfileScreen() {
                     setLoginErrors({});
                     setRegStep1Errors({});
                     setForgotErrors({});
+                    authScrollRef.current?.scrollTo({ y: 0, animated: false });
                   }}
                 />
               ) : (
@@ -3262,11 +3274,12 @@ export default function ProfileScreen() {
                     setForgotStep(1);
                     setForgotErrors({});
                     setLoginErrors({});
+                    authScrollRef.current?.scrollTo({ y: 0, animated: false });
                   }}
                   style={styles.backLink}
                 >
-                  <ArrowLeft color="#0F7669" size={16} />
-                  <Text allowFontScaling={false} style={[styles.backLinkText, { color: '#0F7669' }]}>
+                  <ArrowLeft color="#0F766E" size={16} />
+                  <Text allowFontScaling={false} style={[styles.backLinkText, { color: '#0F766E' }]}>
                     Back to Login
                   </Text>
                 </TouchableOpacity>
@@ -3285,7 +3298,7 @@ export default function ProfileScreen() {
                     style={[
                       styles.iconPillInputWrap,
                       {
-                        backgroundColor: isDark ? '#16263A' : '#F4F7FB',
+                        backgroundColor: isDark ? '#13233B' : '#F4F7FB',
                         borderColor: loginErrors.email
                           ? '#DC2626'
                           : focusedLoginField === 'email'
@@ -3325,7 +3338,7 @@ export default function ProfileScreen() {
                     style={[
                       styles.iconPillInputWrap,
                       {
-                        backgroundColor: isDark ? '#16263A' : '#F4F7FB',
+                        backgroundColor: isDark ? '#13233B' : '#F4F7FB',
                         borderColor: loginErrors.password
                           ? '#DC2626'
                           : focusedLoginField === 'password'
@@ -3374,6 +3387,7 @@ export default function ProfileScreen() {
                     setForgotErrors({});
                     setAuthMode('forgot');
                     setForgotStep(1);
+                    authScrollRef.current?.scrollTo({ y: 0, animated: false });
                   }}
                   style={{ alignSelf: 'flex-end' }}
                 >
@@ -3441,7 +3455,7 @@ export default function ProfileScreen() {
                       borderRadius: 12,
                       borderWidth: 1,
                       borderColor: isDark ? '#273A52' : '#DCE4EE',
-                      backgroundColor: isDark ? '#16263A' : '#FFFFFF',
+                      backgroundColor: isDark ? '#13233B' : '#FFFFFF',
                       flexDirection: 'row',
                       alignItems: 'center',
                       justifyContent: 'center',
@@ -3489,7 +3503,7 @@ export default function ProfileScreen() {
                       borderRadius: 12,
                       borderWidth: 1,
                       borderColor: isDark ? '#273A52' : '#DCE4EE',
-                      backgroundColor: isDark ? '#16263A' : '#FFFFFF',
+                      backgroundColor: isDark ? '#13233B' : '#FFFFFF',
                       flexDirection: 'row',
                       alignItems: 'center',
                       justifyContent: 'center',
@@ -3523,13 +3537,13 @@ export default function ProfileScreen() {
             {/* FORGOT PASSWORD */}
             {authMode === 'forgot' && (
               <View style={[styles.formGap, { paddingHorizontal: 16 }]}>
-                <Text style={[styles.stepHeading, { color: '#0F172A' }]}>
+                <Text style={[styles.stepHeading, { color: isDark ? '#F8FAFC' : '#0F172A' }]}>
                   Password Reset — Step {forgotStep} of 3
                 </Text>
                 {forgotStep === 1 && (
                   <>
                     <View>
-                      <Text allowFontScaling={false} style={styles.formLabel}>
+                      <Text allowFontScaling={false} style={[styles.formLabel, { color: isDark ? '#CBD5E1' : '#334155' }]}>
                         {t('mobile.profile.registerEmail', 'Registered Email Address')}
                       </Text>
                       <TextInput
@@ -3545,9 +3559,9 @@ export default function ProfileScreen() {
                         style={[
                           styles.formInput,
                           {
-                            backgroundColor: '#F1F5F9',
-                            borderColor: forgotErrors.email ? '#DC2626' : '#CBD5E1',
-                            color: '#0F172A',
+                            backgroundColor: isDark ? '#13233B' : '#F4F7FB',
+                            borderColor: forgotErrors.email ? '#DC2626' : isDark ? '#273A52' : '#DCE4EE',
+                            color: isDark ? '#F8FAFC' : '#0F172A',
                           },
                         ]}
                       />
@@ -3565,7 +3579,7 @@ export default function ProfileScreen() {
                 {forgotStep === 2 && (
                   <>
                     <View>
-                      <Text allowFontScaling={false} style={styles.formLabel}>
+                      <Text allowFontScaling={false} style={[styles.formLabel, { color: isDark ? '#CBD5E1' : '#334155' }]}>
                         {t('mobile.profile.enterOtp', 'Enter 6-digit OTP')}
                       </Text>
                       <TextInput
@@ -3580,9 +3594,9 @@ export default function ProfileScreen() {
                         style={[
                           styles.formInput,
                           {
-                            backgroundColor: '#F1F5F9',
-                            borderColor: forgotErrors.otp ? '#DC2626' : '#CBD5E1',
-                            color: '#0F172A',
+                            backgroundColor: isDark ? '#13233B' : '#F4F7FB',
+                            borderColor: forgotErrors.otp ? '#DC2626' : isDark ? '#273A52' : '#DCE4EE',
+                            color: isDark ? '#F8FAFC' : '#0F172A',
                           },
                         ]}
                       />
@@ -3606,7 +3620,7 @@ export default function ProfileScreen() {
                 {forgotStep === 3 && (
                   <>
                     <View>
-                      <Text allowFontScaling={false} style={styles.formLabel}>
+                      <Text allowFontScaling={false} style={[styles.formLabel, { color: isDark ? '#CBD5E1' : '#334155' }]}>
                         {t('mobile.profile.newPassword', 'New Password (min 6 chars)')}
                       </Text>
                       <TextInput
@@ -3621,9 +3635,9 @@ export default function ProfileScreen() {
                         style={[
                           styles.formInput,
                           {
-                            backgroundColor: '#F1F5F9',
-                            borderColor: forgotErrors.newPassword ? '#DC2626' : '#CBD5E1',
-                            color: '#0F172A',
+                            backgroundColor: isDark ? '#13233B' : '#F4F7FB',
+                            borderColor: forgotErrors.newPassword ? '#DC2626' : isDark ? '#273A52' : '#DCE4EE',
+                            color: isDark ? '#F8FAFC' : '#0F172A',
                           },
                         ]}
                       />
@@ -3669,6 +3683,7 @@ export default function ProfileScreen() {
                       if (regStep === 2) {
                         triggerLightHaptic();
                         setRegStep(1);
+                        authScrollRef.current?.scrollTo({ y: 0, animated: false });
                       }
                     }}
                     style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 }}
@@ -3752,6 +3767,7 @@ export default function ProfileScreen() {
                   </View>
                 </View>
 
+                <AuthFormTransition modeKey={`reg-${regStep}`}>
                 {regStep === 1 ? (
                   <>
                     {!googleId ? (
@@ -4211,6 +4227,7 @@ export default function ProfileScreen() {
                         onPress={() => {
                           triggerLightHaptic();
                           setRegStep(1);
+                          authScrollRef.current?.scrollTo({ y: 0, animated: false });
                         }}
                         style={[
                           styles.secondaryBtn,
@@ -4263,6 +4280,7 @@ export default function ProfileScreen() {
                     </View>
                   </View>
                 )}
+                </AuthFormTransition>
               </View>
             )}
             </AuthFormTransition>
@@ -4796,7 +4814,7 @@ const styles = StyleSheet.create({
     width: '100%',
     height: 360,
     borderRadius: 12,
-    backgroundColor: '#0B1626',
+    backgroundColor: '#07111E',
   },
 
   previewHeader: {

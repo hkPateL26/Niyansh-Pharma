@@ -19,7 +19,6 @@ import Animated, {
   useAnimatedStyle,
   useSharedValue,
   withSequence,
-  withSpring,
   withTiming,
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -69,6 +68,7 @@ import {
 } from '../../src/shared/pricing';
 import { ProProductCard } from '../../src/components/ProProductCard';
 import { ProductDetailSkeleton } from '../../src/components/Skeleton';
+import { NavyWaveHeader } from '../../src/components/NavyWaveHeader';
 import {
   triggerLightHaptic,
   triggerSelectionHaptic,
@@ -242,9 +242,8 @@ export default function ProductDetailScreen() {
     }
     triggerSuccessHaptic();
     addScale.value = withSequence(
-      withTiming(0.92, { duration: 75 }),
-      withSpring(1.04, { damping: 12, stiffness: 260 }),
-      withSpring(1, { damping: 14, stiffness: 220 })
+      withTiming(0.96, { duration: 60 }),
+      withTiming(1, { duration: 110 })
     );
     addToCart(product, safeQty, true);
     setLastAddedQty(safeQty);
@@ -401,9 +400,10 @@ export default function ProductDetailScreen() {
       <View
         style={[
           styles.topBar,
-          { backgroundColor: colors.primaryNavy, paddingTop: insets.top + 10 },
+          { backgroundColor: colors.primaryNavy, paddingTop: Math.max(insets.top, 10) + 10, overflow: 'hidden' },
         ]}
       >
+        <NavyWaveHeader compact />
         <TouchableOpacity
           onPress={() => {
             triggerLightHaptic();
@@ -760,7 +760,7 @@ export default function ProductDetailScreen() {
                         flex: 1,
                         fontFamily: FONT_BOLD,
                         fontSize: 11.5,
-                        color: isDark ? '#6EE7B7' : '#047857',
+                        color: isDark ? '#6EE7B7' : '#0F766E',
                         includeFontPadding: false,
                       }}
                     >
@@ -1582,7 +1582,7 @@ const styles = StyleSheet.create({
     width: 46,
     height: 46,
     borderRadius: 12,
-    backgroundColor: '#16A34A',
+    backgroundColor: '#0F766E',
     alignItems: 'center',
     justifyContent: 'center',
   },

@@ -25,6 +25,7 @@ import { useLanguage } from '../../src/context/LanguageContext';
 import { formatCurrency } from '../../src/shared/formatters';
 import { AnimatedButton } from '../../src/components/AnimatedPrimitives';
 import { OrderDetailSkeleton } from '../../src/components/Skeleton';
+import { NavyWaveHeader, useSafeHeaderTop } from '../../src/components/NavyWaveHeader';
 import { triggerLightHaptic } from '../../src/utils/haptics';
 
 const FONT_REGULAR = 'PlusJakartaSans_400Regular';
@@ -47,6 +48,7 @@ export default function OrderConfirmationScreen() {
     enabled: Boolean(orderNumber),
   });
 
+  const headerTop = useSafeHeaderTop(16);
   if (isLoading) {
     return <OrderDetailSkeleton />;
   }
@@ -56,9 +58,10 @@ export default function OrderConfirmationScreen() {
       <View
         style={[
           styles.header,
-          { backgroundColor: colors.primaryNavy, paddingTop: insets.top + 16 },
+          { backgroundColor: colors.primaryNavy, paddingTop: headerTop, overflow: 'hidden' },
         ]}
       >
+        <NavyWaveHeader compact />
         <View style={[styles.checkCircle, { backgroundColor: 'rgba(45, 212, 191, 0.2)' }]}>
           <CheckCircle2 color="#2dd4bf" size={34} />
         </View>

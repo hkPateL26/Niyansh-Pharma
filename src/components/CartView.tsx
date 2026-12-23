@@ -8,8 +8,6 @@ import {
 } from 'react-native';
 import Animated, {
   Easing,
-  FadeIn,
-  FadeInDown,
   FadeOutRight,
   LinearTransition,
   useAnimatedStyle,
@@ -46,6 +44,7 @@ import Toast from 'react-native-toast-message';
 import { formatCurrency } from '../shared/formatters';
 import { AnimatedButton } from './AnimatedPrimitives';
 import { CartSkeleton } from './Skeleton';
+import { NavyWaveHeader } from './NavyWaveHeader';
 import { triggerLightHaptic, triggerSelectionHaptic } from '../utils/haptics';
 
 const FONT_REGULAR = 'PlusJakartaSans_400Regular';
@@ -109,25 +108,23 @@ function AnimatedEmptyCart({
         </Animated.View>
       </View>
 
-      <Animated.Text
-        entering={FadeInDown.delay(100).duration(300)}
+      <Text
         allowFontScaling={false}
         style={[styles.emptyTitle, { color: colors.text }]}
       >
         {t('mobile.cart.emptyTitle', 'Your Wholesale Cart is Empty')}
-      </Animated.Text>
+      </Text>
 
-      <Animated.Text
-        entering={FadeInDown.delay(180).duration(300)}
+      <Text
         style={[styles.emptySub, { color: colors.textMuted }]}
       >
         {t(
           'mobile.cart.emptySub',
           'Browse the wholesale catalog or Trade Schemes to add boxes to your order.'
         )}
-      </Animated.Text>
+      </Text>
 
-      <Animated.View entering={FadeInDown.delay(250).duration(300)}>
+      <View>
         <AnimatedButton
           onPress={onBrowse}
           style={[styles.primaryBtn, { backgroundColor: colors.teal }]}
@@ -137,7 +134,7 @@ function AnimatedEmptyCart({
             {t('mobile.cart.browseProducts', 'Browse Wholesale Catalog')}
           </Text>
         </AnimatedButton>
-      </Animated.View>
+      </View>
     </View>
   );
 }
@@ -181,9 +178,8 @@ function AnimatedCartLineItem({
 
   return (
     <Animated.View
-      entering={FadeInDown.delay(Math.min(index, 8) * 45).duration(240)}
-      exiting={FadeOutRight.duration(200)}
-      layout={LinearTransition.springify().damping(16).stiffness(180)}
+      exiting={FadeOutRight.duration(160)}
+      layout={LinearTransition.duration(180)}
     >
       <Surface
         elevation={1}
@@ -231,7 +227,7 @@ function AnimatedCartLineItem({
                     allowFontScaling={false}
                     style={[
                       styles.schemeNudgeText,
-                      { color: isDark ? '#6EE7B7' : '#047857' },
+                      { color: isDark ? '#6EE7B7' : '#0F766E' },
                     ]}
                   >
                     {unlocked
@@ -419,9 +415,10 @@ export function CartView({ isTab = false }: { isTab?: boolean }) {
         <View
           style={[
             styles.topBar,
-            { backgroundColor: colors.primaryNavy, paddingTop: insets.top + 10 },
+            { backgroundColor: colors.primaryNavy, paddingTop: Math.max(insets.top, 10) + 10, overflow: 'hidden' },
           ]}
         >
+          <NavyWaveHeader compact />
           {!isTab ? (
             <TouchableOpacity
               onPress={() => {
@@ -457,9 +454,10 @@ export function CartView({ isTab = false }: { isTab?: boolean }) {
       <View
         style={[
           styles.topBar,
-          { backgroundColor: colors.primaryNavy, paddingTop: insets.top + 10 },
+          { backgroundColor: colors.primaryNavy, paddingTop: Math.max(insets.top, 10) + 10, overflow: 'hidden' },
         ]}
       >
+        <NavyWaveHeader compact />
         {!isTab ? (
           <TouchableOpacity
             onPress={() => {
@@ -508,8 +506,8 @@ export function CartView({ isTab = false }: { isTab?: boolean }) {
       ) : (
         <>
           <ScrollView contentContainerStyle={styles.scrollBody} showsVerticalScrollIndicator={false}>
-            {/* Animated Free Delivery Progress Bar */}
-            <Animated.View entering={FadeInDown.duration(250)}>
+            {/* Free Delivery Progress Bar */}
+            <View>
               <Surface elevation={1} style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
                 <View style={styles.deliveryRow}>
                   <Animated.View style={truckIconStyle}>
@@ -537,11 +535,11 @@ export function CartView({ isTab = false }: { isTab?: boolean }) {
                   />
                 </View>
               </Surface>
-            </Animated.View>
+            </View>
 
             {/* MOQ Warnings Banner */}
             {summary.moqWarnings.length > 0 ? (
-              <Animated.View entering={FadeInDown.duration(220)} exiting={FadeOutRight.duration(180)}>
+              <Animated.View exiting={FadeOutRight.duration(160)}>
                 <Surface elevation={1} style={[styles.moqBanner, { backgroundColor: colors.amberBg, borderColor: colors.amber }]}>
                   <View style={styles.moqTop}>
                     <AlertTriangle color={colors.amber} size={16} />
@@ -574,7 +572,7 @@ export function CartView({ isTab = false }: { isTab?: boolean }) {
             ))}
 
             {/* GST & Totals Summary */}
-            <Animated.View entering={FadeIn.delay(120).duration(260)} layout={LinearTransition.springify()}>
+            <Animated.View layout={LinearTransition.duration(180)}>
               <Surface elevation={1} style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
                 <Text allowFontScaling={false} style={[styles.summaryHeading, { color: colors.text }]}>
                   {t('mobile.cart.title', 'Billing Estimate')}

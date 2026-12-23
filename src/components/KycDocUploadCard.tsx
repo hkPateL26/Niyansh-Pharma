@@ -151,7 +151,7 @@ export function KycDocUploadCard({
 
   const uploadedBg = isDark ? 'rgba(16, 185, 129, 0.12)' : '#F0FDF4';
   const uploadedBorder = isDark ? 'rgba(52, 211, 153, 0.45)' : '#86EFAC';
-  const uploadedText = isDark ? '#A7F3D0' : '#166534';
+  const uploadedText = isDark ? '#A7F3D0' : '#0F766E';
 
   const failedBg = isDark ? 'rgba(239, 68, 68, 0.12)' : '#FEF2F2';
   const failedBorder = isDark ? 'rgba(248, 113, 113, 0.5)' : '#FCA5A5';
@@ -331,7 +331,7 @@ export function KycDocUploadCard({
               </Text>
               <View style={styles.uploadedMetaRow}>
                 <View style={[styles.uploadedPill, { backgroundColor: isDark ? 'rgba(16,185,129,0.25)' : '#DCFCE7' }]}>
-                  <CheckCircle2 color={isDark ? '#34D399' : '#15803D'} size={11} />
+                  <CheckCircle2 color={isDark ? '#34D399' : '#059669'} size={11} />
                   <Text allowFontScaling={false} style={[styles.uploadedPillText, { color: uploadedText }]}>
                     Uploaded
                   </Text>

@@ -141,7 +141,7 @@ function FloatingPillTabBar({ state, descriptors, emitter, navigateToTab, insets
           {
             marginHorizontal: 14,
             marginBottom: bottomMargin,
-            backgroundColor: isDark ? '#0F172A' : '#FFFFFF',
+            backgroundColor: isDark ? '#0C1727' : '#FFFFFF',
             borderColor: isDark ? 'rgba(148, 163, 184, 0.16)' : 'rgba(7, 34, 59, 0.08)',
             shadowOpacity: isDark ? 0.45 : 0.13,
           },
@@ -201,6 +201,7 @@ export default function TabLayout() {
       tabBar={(props) => <FloatingPillTabBar {...props} />}
       screenOptions={{
         headerShown: false,
+        animation: 'fade',
         sceneStyle: { backgroundColor: colors.background },
         tabBarStyle: {
           position: 'absolute',

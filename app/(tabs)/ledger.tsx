@@ -11,7 +11,16 @@ import {
   Switch,
 } from 'react-native';
 import Toast from 'react-native-toast-message';
-import Animated, { FadeInDown } from 'react-native-reanimated';
+import Animated, {
+  Easing,
+  FadeIn,
+  SharedValue,
+  interpolateColor,
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withTiming,
+} from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -53,6 +62,7 @@ import { formatCurrency, formatDate, formatDateTime } from '../../src/shared/for
 import { AnimatedButton, AnimatedPressCard } from '../../src/components/AnimatedPrimitives';
 import { LedgerSkeleton } from '../../src/components/Skeleton';
 import { CreditLimitBar } from '../../src/components/CreditLimitBar';
+import { NavyWaveHeader } from '../../src/components/NavyWaveHeader';
 import { FieldError } from '../../src/components/FieldError';
 import { reorderItems } from '../../src/utils/reorder';
 import { computeCreditStatus } from '../../src/utils/creditStatus';
@@ -175,6 +185,94 @@ function getOrderGrandTotal(order: OrderSummary): number {
     return acc + base + (base * rate) / 100;
   }, 0);
   return Math.round((itemsTotal + freight) * 100) / 100;
+}
+
+function LedgerSegmentLabel({
+  label,
+  index,
+  progress,
+}: {
+  label: string;
+  index: number;
+  progress: SharedValue<number>;
+}) {
+  const textStyle = useAnimatedStyle(() => {
+    const distance = Math.min(1, Math.abs(progress.value - index));
+    return {
+      color: interpolateColor(distance, [0, 1], ['#FFFFFF', '#CBD5E1']),
+    };
+  });
+  return (
+    <Animated.Text allowFontScaling={false} numberOfLines={1} style={[styles.segmentText, textStyle]}>
+      {label}
+    </Animated.Text>
+  );
+}
+
+function LedgerSegmentSwitch({
+  segment,
+  tabs,
+  onSelect,
+}: {
+  segment: SegmentTab;
+  tabs: ReadonlyArray<{ key: SegmentTab; label: string }>;
+  onSelect: (key: SegmentTab) => void;
+}) {
+  const reducedMotion = useReducedMotion();
+  const [trackWidth, setTrackWidth] = useState(0);
+  const activeIdx = Math.max(0, tabs.findIndex((tab) => tab.key === segment));
+  const pillIndex = useSharedValue(activeIdx);
+
+  React.useEffect(() => {
+    if (reducedMotion) {
+      pillIndex.value = activeIdx;
+      return;
+    }
+    pillIndex.value = withTiming(activeIdx, {
+      duration: 220,
+      easing: Easing.out(Easing.cubic),
+    });
+  }, [activeIdx, pillIndex, reducedMotion]);
+
+  const tabWidth = trackWidth > 6 ? (trackWidth - 6) / tabs.length : 0;
+  const pillStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: pillIndex.value * tabWidth }],
+  }));
+
+  return (
+    <View
+      onLayout={(e) => setTrackWidth(e.nativeEvent.layout.width)}
+      style={[styles.segmentTrack, { gap: 0 }]}
+    >
+      {tabWidth > 0 ? (
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            {
+              position: 'absolute',
+              left: 3,
+              top: 3,
+              bottom: 3,
+              width: tabWidth,
+              borderRadius: 8,
+              backgroundColor: '#07223B',
+            },
+            pillStyle,
+          ]}
+        />
+      ) : null}
+      {tabs.map((tab, idx) => (
+        <TouchableOpacity
+          key={tab.key}
+          activeOpacity={0.85}
+          onPress={() => onSelect(tab.key)}
+          style={styles.segmentBtn}
+        >
+          <LedgerSegmentLabel label={tab.label} index={idx} progress={pillIndex} />
+        </TouchableOpacity>
+      ))}
+    </View>
+  );
 }
 
 export default function LedgerScreen() {
@@ -524,7 +622,17 @@ export default function LedgerScreen() {
   if (!isAuthenticated) {
     return (
       <View style={[styles.screen, { backgroundColor: colors.background }]}>
-        <View style={[styles.header, { backgroundColor: colors.primaryNavy, paddingTop: insets.top + 12 }]}>
+        <View
+          style={[
+            styles.header,
+            {
+              backgroundColor: colors.primaryNavy,
+              paddingTop: Math.max(insets.top, 10) + 12,
+              overflow: 'hidden',
+            },
+          ]}
+        >
+          <NavyWaveHeader compact />
           <Text allowFontScaling={false} style={styles.headerTitle}>
             {t('mobile.ledger.title', 'Orders & Ledger')}
           </Text>
@@ -571,7 +679,17 @@ export default function LedgerScreen() {
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
       {/* Top Navy Header + Segmented Tabs */}
-      <View style={[styles.header, { backgroundColor: colors.primaryNavy, paddingTop: insets.top + 12 }]}>
+      <View
+        style={[
+          styles.header,
+          {
+            backgroundColor: colors.primaryNavy,
+            paddingTop: Math.max(insets.top, 10) + 12,
+            overflow: 'hidden',
+          },
+        ]}
+      >
+        <NavyWaveHeader compact />
         <View style={styles.headerTopRow}>
           <View>
             <Text allowFontScaling={false} style={styles.headerTitle}>
@@ -593,52 +711,38 @@ export default function LedgerScreen() {
           </TouchableOpacity>
         </View>
 
-        <View style={styles.segmentTrack}>
-          {([
+        <LedgerSegmentSwitch
+          segment={segment}
+          tabs={[
             { key: 'orders', label: t('mobile.ledger.tabOrders', 'Orders') },
             { key: 'ledger', label: t('mobile.ledger.tabLedger', 'Ledger') },
             { key: 'payments', label: t('mobile.ledger.tabPayments', 'Payments') },
-          ] as const).map((tab) => {
-            const active = segment === tab.key;
-            return (
-              <TouchableOpacity
-                key={tab.key}
-                onPress={() => {
-                  triggerSelectionHaptic();
-                  setSegment(tab.key);
-                }}
-                style={[styles.segmentBtn, active && { backgroundColor: '#07223B' }]}
-              >
-                <Text
-                  allowFontScaling={false}
-                  style={[styles.segmentText, { color: active ? '#FFFFFF' : '#CBD5E1' }]}
-                >
-                  {tab.label}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
-        </View>
+          ]}
+          onSelect={(next) => {
+            triggerSelectionHaptic();
+            setSegment(next);
+          }}
+        />
       </View>
 
       {/* SEGMENT 1: ENTERPRISE ORDERS */}
       {segment === 'orders' ? (
         <View style={{ flex: 1 }}>
           {/* 3-Stat Summary Strip */}
-          <View style={styles.statsStrip}>
+          <View style={[styles.statsStrip, { backgroundColor: colors.card, borderBottomColor: colors.border }]}>
             <View style={[styles.statItem, { flex: 0.8 }]}>
-              <Text allowFontScaling={false} style={styles.statValue} numberOfLines={1}>
+              <Text allowFontScaling={false} style={[styles.statValue, { color: colors.text }]} numberOfLines={1}>
                 {totalOrders}
               </Text>
-              <Text allowFontScaling={false} style={styles.statLabel} numberOfLines={1}>
+              <Text allowFontScaling={false} style={[styles.statLabel, { color: colors.textMuted }]} numberOfLines={1}>
                 Total Orders
               </Text>
             </View>
             <View style={[styles.statItem, { flex: 0.8, borderLeftWidth: StyleSheet.hairlineWidth, borderRightWidth: StyleSheet.hairlineWidth, borderLeftColor: colors.border, borderRightColor: colors.border }]}>
-              <Text allowFontScaling={false} style={styles.statValue} numberOfLines={1}>
+              <Text allowFontScaling={false} style={[styles.statValue, { color: colors.text }]} numberOfLines={1}>
                 {inTransitOrders}
               </Text>
-              <Text allowFontScaling={false} style={styles.statLabel} numberOfLines={1}>
+              <Text allowFontScaling={false} style={[styles.statLabel, { color: colors.textMuted }]} numberOfLines={1}>
                 In Transit
               </Text>
             </View>
@@ -648,11 +752,11 @@ export default function LedgerScreen() {
                 numberOfLines={1}
                 adjustsFontSizeToFit
                 minimumFontScale={0.75}
-                style={[styles.statValue, { color: '#07223B' }]}
+                style={[styles.statValue, { color: isDark ? '#38BDF8' : '#07223B' }]}
               >
                 {formatCurrency(totalBilled, language)}
               </Text>
-              <Text allowFontScaling={false} style={styles.statLabel} numberOfLines={1}>
+              <Text allowFontScaling={false} style={[styles.statLabel, { color: colors.textMuted }]} numberOfLines={1}>
                 Total Billed
               </Text>
             </View>
@@ -724,7 +828,7 @@ export default function LedgerScreen() {
                 return (
                   <Animated.View
                     key={String(ord._id || ord.orderNumber)}
-                    entering={FadeInDown.delay(Math.min(idx, 8) * 40).duration(220)}
+                    entering={FadeIn.duration(160)}
                   >
                     <AnimatedPressCard
                       onPress={() => router.push(`/order/${encodeURIComponent(ord._id || ord.orderNumber)}`)}

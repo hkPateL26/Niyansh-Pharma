@@ -62,6 +62,7 @@ import { computeCreditStatus } from '../src/utils/creditStatus';
 import { AnimatedButton } from '../src/components/AnimatedPrimitives';
 import { SkeletonBox } from '../src/components/Skeleton';
 import { FieldError } from '../src/components/FieldError';
+import { NavyWaveHeader, useSafeHeaderTop } from '../src/components/NavyWaveHeader';
 import {
   CheckoutPaymentReceipt,
   PaymentGatewayModal,
@@ -138,6 +139,7 @@ export default function CheckoutScreen() {
   const { colors, isDark } = useTheme();
   const { language, t } = useLanguage();
   const { user, refreshUserProfile } = useAuth();
+  const headerTop = useSafeHeaderTop(10);
   const { showLoader, hideLoader } = useLoading();
 
   const items = useCartStore((s) => s.items);
@@ -760,9 +762,10 @@ export default function CheckoutScreen() {
       <View
         style={[
           styles.topBar,
-          { backgroundColor: colors.primaryNavy, paddingTop: insets.top + 10 },
+          { backgroundColor: colors.primaryNavy, paddingTop: headerTop, overflow: 'hidden' },
         ]}
       >
+        <NavyWaveHeader compact />
         <TouchableOpacity
           onPress={() => {
             triggerLightHaptic();
@@ -813,7 +816,7 @@ export default function CheckoutScreen() {
           onLayout={(e) => {
             sectionY.current.chemist = e.nativeEvent.layout.y;
           }}
-          layout={LinearTransition.springify()}
+          layout={LinearTransition.duration(200)}
           style={chemistShakeStyle}
         >
           <Surface elevation={1} style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
@@ -1181,7 +1184,7 @@ export default function CheckoutScreen() {
                         {opt.title}
                       </Text>
                       <View style={[styles.optBadge, { backgroundColor: isDark ? '#1e3148' : '#E0F2FE' }]}>
-                        <Text allowFontScaling={false} style={[styles.optBadgeText, { color: isDark ? '#38bdf8' : '#0369A1' }]}>
+                        <Text allowFontScaling={false} style={[styles.optBadgeText, { color: isDark ? '#38bdf8' : '#155E95' }]}>
                           {opt.badge}
                         </Text>
                       </View>
@@ -1230,8 +1233,8 @@ export default function CheckoutScreen() {
                   style={[
                     styles.checkbox,
                     {
-                      backgroundColor: dispatchTermsAccepted ? '#0c3d6c' : 'transparent',
-                      borderColor: dispatchTermsAccepted ? '#0c3d6c' : fieldErrors.terms ? '#DC2626' : colors.amber,
+                      backgroundColor: dispatchTermsAccepted ? '#07223B' : 'transparent',
+                      borderColor: dispatchTermsAccepted ? '#07223B' : fieldErrors.terms ? '#DC2626' : colors.amber,
                     },
                   ]}
                 >
