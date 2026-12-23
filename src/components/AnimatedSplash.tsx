@@ -105,39 +105,39 @@ export function AnimatedSplash({
   const trailOpacity = useSharedValue(0);
 
   // Piece 1: Official Royal-Blue "N"
-  const nX = useSharedValue(reducedMotion ? 0 : -68);
-  const nScale = useSharedValue(reducedMotion ? 1 : 0.88);
-  const nRotate = useSharedValue(reducedMotion ? 0 : -4);
+  const nX = useSharedValue(reducedMotion ? 0 : -105);
+  const nScale = useSharedValue(reducedMotion ? 1 : 0.72);
+  const nRotate = useSharedValue(reducedMotion ? 0 : -8);
   const nOpacity = useSharedValue(reducedMotion ? 1 : 0);
 
   // Piece 2: Official Blue Swoosh + Pharma-Green "P"
-  const pX = useSharedValue(reducedMotion ? 0 : 68);
-  const pScale = useSharedValue(reducedMotion ? 1 : 0.88);
-  const pRotate = useSharedValue(reducedMotion ? 0 : 5);
+  const pX = useSharedValue(reducedMotion ? 0 : 105);
+  const pScale = useSharedValue(reducedMotion ? 1 : 0.72);
+  const pRotate = useSharedValue(reducedMotion ? 0 : 8);
   const pOpacity = useSharedValue(reducedMotion ? 1 : 0);
 
   // Piece 3: Official Blue/White Capsule
-  const capY = useSharedValue(reducedMotion ? 0 : -22);
-  const capScale = useSharedValue(reducedMotion ? 1 : 0.28);
-  const capRotate = useSharedValue(reducedMotion ? 0 : -34);
+  const capY = useSharedValue(reducedMotion ? 0 : -42);
+  const capScale = useSharedValue(reducedMotion ? 1 : 0.16);
+  const capRotate = useSharedValue(reducedMotion ? 0 : -48);
   const capOpacity = useSharedValue(reducedMotion ? 1 : 0);
 
   // Piece 4: Official Green Medical Leaf
-  const leafY = useSharedValue(reducedMotion ? 0 : 18);
-  const leafScale = useSharedValue(reducedMotion ? 1 : 0.22);
-  const leafRotate = useSharedValue(reducedMotion ? 0 : -18);
+  const leafY = useSharedValue(reducedMotion ? 0 : 34);
+  const leafScale = useSharedValue(reducedMotion ? 1 : 0.15);
+  const leafRotate = useSharedValue(reducedMotion ? 0 : -26);
   const leafOpacity = useSharedValue(reducedMotion ? 1 : 0);
 
   // Botanical sparkles + subtle glass sheen + bottom flowing brand waves
   const sparkleOpacity = useSharedValue(0);
-  const sparkleScale = useSharedValue(0.7);
+  const sparkleScale = useSharedValue(0.65);
   const sheenX = useSharedValue(-160);
   const sheenOpacity = useSharedValue(0);
-  const waveOpacity = useSharedValue(reducedMotion ? 0.34 : 0);
-  const waveShiftX = useSharedValue(reducedMotion ? 0 : -26);
+  const waveOpacity = useSharedValue(reducedMotion ? 0.36 : 0);
+  const waveShiftX = useSharedValue(reducedMotion ? 0 : -36);
 
   // Piece 5: Official Wordmark + Blue -> Green Accent Bar
-  const wordY = useSharedValue(reducedMotion ? 0 : 14);
+  const wordY = useSharedValue(reducedMotion ? 0 : 22);
   const wordOpacity = useSharedValue(reducedMotion ? 1 : 0);
   const barProgress = useSharedValue(reducedMotion ? 1 : 0);
   const barOpacity = useSharedValue(reducedMotion ? 1 : 0);
@@ -168,86 +168,91 @@ export function AnimatedSplash({
     }
 
     const fast = isAuthenticatedRef.current;
-    const s = fast ? 0.62 : 1; // Accelerated timing for returning signed-in chemists
+    const s = fast ? 0.62 : 1;
+    // Wait until native Android OS splash finishes handing off so user sees 100% of the animation!
+    const d0 = fast ? 160 : 320;
 
     // 1) Twin Royal-Blue & Pharma-Green curved energy ribbons sweep across center
-    trailOpacity.value = withSequence(
-      withTiming(0.85, { duration: Math.round(120 * s), easing: Easing.out(Easing.quad) }),
-      withDelay(Math.round(320 * s), withTiming(0, { duration: Math.round(280 * s), easing: Easing.in(Easing.quad) }))
-    );
-    trailBlueOffset.value = withTiming(0, { duration: Math.round(520 * s), easing: EASE_OUT });
-    trailGreenOffset.value = withDelay(
-      Math.round(60 * s),
-      withTiming(0, { duration: Math.round(520 * s), easing: EASE_OUT })
-    );
-
-    // 2) Official Royal-Blue "N" whips in from left
-    nOpacity.value = withDelay(Math.round(70 * s), withTiming(1, { duration: Math.round(240 * s), easing: EASE_OUT }));
-    nX.value = withDelay(Math.round(70 * s), withTiming(0, { duration: Math.round(420 * s), easing: EASE_OUT }));
-    nScale.value = withDelay(Math.round(70 * s), withTiming(1, { duration: Math.round(440 * s), easing: EASE_OUT }));
-    nRotate.value = withDelay(Math.round(70 * s), withTiming(0, { duration: Math.round(420 * s), easing: EASE_OUT }));
-
-    // 3) Official Swoosh + Pharma-Green "P" interlocks from right
-    pOpacity.value = withDelay(Math.round(190 * s), withTiming(1, { duration: Math.round(240 * s), easing: EASE_OUT }));
-    pX.value = withDelay(Math.round(190 * s), withTiming(0, { duration: Math.round(430 * s), easing: EASE_OUT }));
-    pScale.value = withDelay(Math.round(190 * s), withTiming(1, { duration: Math.round(440 * s), easing: EASE_OUT }));
-    pRotate.value = withDelay(Math.round(190 * s), withTiming(0, { duration: Math.round(430 * s), easing: EASE_OUT }));
-
-    // 4) Medicine capsule drops cleanly into cradle
-    capOpacity.value = withDelay(Math.round(420 * s), withTiming(1, { duration: Math.round(180 * s), easing: EASE_OUT }));
-    capY.value = withDelay(Math.round(420 * s), withSpring(0, { damping: 14, stiffness: 210, mass: 0.8 }));
-    capScale.value = withDelay(Math.round(420 * s), withSpring(1, { damping: 13, stiffness: 210, mass: 0.8 }));
-    capRotate.value = withDelay(Math.round(420 * s), withSpring(0, { damping: 14, stiffness: 190 }));
-
-    // 5) Green medical leaf blooms upward out of stem
-    leafOpacity.value = withDelay(Math.round(470 * s), withTiming(1, { duration: Math.round(200 * s), easing: EASE_OUT }));
-    leafY.value = withDelay(Math.round(470 * s), withSpring(0, { damping: 13, stiffness: 190, mass: 0.78 }));
-    leafScale.value = withDelay(Math.round(470 * s), withSpring(1, { damping: 12, stiffness: 185, mass: 0.78 }));
-    leafRotate.value = withDelay(Math.round(470 * s), withSpring(0, { damping: 13, stiffness: 180 }));
-
-    // Botanical Blue/Green/White sparkle twinkle around the emblem
-    sparkleOpacity.value = withDelay(
-      Math.round(520 * s),
+    trailOpacity.value = withDelay(
+      d0,
       withSequence(
-        withTiming(1, { duration: Math.round(160 * s), easing: Easing.out(Easing.quad) }),
-        withDelay(Math.round(260 * s), withTiming(0, { duration: Math.round(320 * s), easing: Easing.in(Easing.quad) }))
+        withTiming(0.95, { duration: Math.round(140 * s), easing: Easing.out(Easing.quad) }),
+        withDelay(Math.round(460 * s), withTiming(0, { duration: Math.round(320 * s), easing: Easing.in(Easing.quad) }))
+      )
+    );
+    trailBlueOffset.value = withDelay(d0, withTiming(0, { duration: Math.round(580 * s), easing: EASE_OUT }));
+    trailGreenOffset.value = withDelay(
+      d0 + Math.round(90 * s),
+      withTiming(0, { duration: Math.round(580 * s), easing: EASE_OUT })
+    );
+
+    // 2) Official Royal-Blue "N" whips boldly in from left
+    nOpacity.value = withDelay(d0 + Math.round(60 * s), withTiming(1, { duration: Math.round(280 * s), easing: EASE_OUT }));
+    nX.value = withDelay(d0 + Math.round(60 * s), withTiming(0, { duration: Math.round(520 * s), easing: EASE_OUT }));
+    nScale.value = withDelay(d0 + Math.round(60 * s), withTiming(1, { duration: Math.round(540 * s), easing: EASE_OUT }));
+    nRotate.value = withDelay(d0 + Math.round(60 * s), withTiming(0, { duration: Math.round(520 * s), easing: EASE_OUT }));
+
+    // 3) Official Swoosh + Pharma-Green "P" interlocks decisively from right
+    pOpacity.value = withDelay(d0 + Math.round(260 * s), withTiming(1, { duration: Math.round(280 * s), easing: EASE_OUT }));
+    pX.value = withDelay(d0 + Math.round(260 * s), withTiming(0, { duration: Math.round(540 * s), easing: EASE_OUT }));
+    pScale.value = withDelay(d0 + Math.round(260 * s), withTiming(1, { duration: Math.round(540 * s), easing: EASE_OUT }));
+    pRotate.value = withDelay(d0 + Math.round(260 * s), withTiming(0, { duration: Math.round(540 * s), easing: EASE_OUT }));
+
+    // 4) Medicine capsule drops playfully from above into cradle
+    capOpacity.value = withDelay(d0 + Math.round(600 * s), withTiming(1, { duration: Math.round(200 * s), easing: EASE_OUT }));
+    capY.value = withDelay(d0 + Math.round(600 * s), withSpring(0, { damping: 12, stiffness: 185, mass: 0.85 }));
+    capScale.value = withDelay(d0 + Math.round(600 * s), withSpring(1, { damping: 11, stiffness: 195, mass: 0.85 }));
+    capRotate.value = withDelay(d0 + Math.round(600 * s), withSpring(0, { damping: 12, stiffness: 175 }));
+
+    // 5) Green medical leaf blooms strongly upward out of stem
+    leafOpacity.value = withDelay(d0 + Math.round(680 * s), withTiming(1, { duration: Math.round(220 * s), easing: EASE_OUT }));
+    leafY.value = withDelay(d0 + Math.round(680 * s), withSpring(0, { damping: 12, stiffness: 175, mass: 0.82 }));
+    leafScale.value = withDelay(d0 + Math.round(680 * s), withSpring(1, { damping: 11, stiffness: 180, mass: 0.82 }));
+    leafRotate.value = withDelay(d0 + Math.round(680 * s), withSpring(0, { damping: 12, stiffness: 170 }));
+
+    // Crisp Blue/Green/White botanical sparkle burst around leaf & swoosh
+    sparkleOpacity.value = withDelay(
+      d0 + Math.round(760 * s),
+      withSequence(
+        withTiming(1, { duration: Math.round(180 * s), easing: Easing.out(Easing.quad) }),
+        withDelay(Math.round(360 * s), withTiming(0, { duration: Math.round(340 * s), easing: Easing.in(Easing.quad) }))
       )
     );
     sparkleScale.value = withDelay(
-      Math.round(520 * s),
-      withTiming(1.16, { duration: Math.round(640 * s), easing: EASE_OUT })
+      d0 + Math.round(760 * s),
+      withTiming(1.22, { duration: Math.round(720 * s), easing: EASE_OUT })
     );
 
     // Subtle soft white glass sheen sweep clipped inside the emblem box
     sheenOpacity.value = withDelay(
-      Math.round(740 * s),
+      d0 + Math.round(980 * s),
       withSequence(
-        withTiming(0.28, { duration: Math.round(90 * s), easing: Easing.out(Easing.quad) }),
-        withDelay(Math.round(180 * s), withTiming(0, { duration: Math.round(140 * s), easing: Easing.in(Easing.quad) }))
+        withTiming(0.42, { duration: Math.round(100 * s), easing: Easing.out(Easing.quad) }),
+        withDelay(Math.round(220 * s), withTiming(0, { duration: Math.round(160 * s), easing: Easing.in(Easing.quad) }))
       )
     );
     sheenX.value = withDelay(
-      Math.round(740 * s),
-      withTiming(260, { duration: Math.round(420 * s), easing: Easing.inOut(Easing.cubic) })
+      d0 + Math.round(980 * s),
+      withTiming(270, { duration: Math.round(480 * s), easing: Easing.inOut(Easing.cubic) })
     );
 
     // One-shot haptic right as capsule & leaf lock into the official emblem
     const hapticTimer = setTimeout(() => {
       fireHapticOnce();
-    }, Math.round(650 * s));
+    }, d0 + Math.round(860 * s));
 
     // 6) Official NIYANSH PHARMA wordmark rises cleanly + Blue -> Green accent bar draws + calm waves glide
-    wordOpacity.value = withDelay(Math.round(680 * s), withTiming(1, { duration: Math.round(340 * s), easing: EASE_OUT }));
-    wordY.value = withDelay(Math.round(680 * s), withTiming(0, { duration: Math.round(360 * s), easing: EASE_OUT }));
+    wordOpacity.value = withDelay(d0 + Math.round(860 * s), withTiming(1, { duration: Math.round(380 * s), easing: EASE_OUT }));
+    wordY.value = withDelay(d0 + Math.round(860 * s), withTiming(0, { duration: Math.round(400 * s), easing: EASE_OUT }));
 
-    barOpacity.value = withDelay(Math.round(800 * s), withTiming(1, { duration: Math.round(140 * s), easing: EASE_OUT }));
-    barProgress.value = withDelay(Math.round(800 * s), withTiming(1, { duration: Math.round(360 * s), easing: EASE_OUT }));
+    barOpacity.value = withDelay(d0 + Math.round(1020 * s), withTiming(1, { duration: Math.round(160 * s), easing: EASE_OUT }));
+    barProgress.value = withDelay(d0 + Math.round(1020 * s), withTiming(1, { duration: Math.round(420 * s), easing: EASE_OUT }));
 
-    waveOpacity.value = withDelay(Math.round(560 * s), withTiming(0.36, { duration: Math.round(460 * s), easing: EASE_OUT }));
-    waveShiftX.value = withDelay(Math.round(560 * s), withTiming(0, { duration: Math.round(680 * s), easing: EASE_OUT }));
+    waveOpacity.value = withDelay(d0 + Math.round(720 * s), withTiming(0.38, { duration: Math.round(520 * s), easing: EASE_OUT }));
+    waveShiftX.value = withDelay(d0 + Math.round(720 * s), withTiming(0, { duration: Math.round(760 * s), easing: EASE_OUT }));
 
-    const doneTimer = setTimeout(() => setSequenceDone(true), fast ? 950 : 1580);
-    const safetyTimer = setTimeout(() => setSequenceDone(true), 3400);
+    const doneTimer = setTimeout(() => setSequenceDone(true), d0 + (fast ? 1150 : 1960));
+    const safetyTimer = setTimeout(() => setSequenceDone(true), 4200);
 
     return () => {
       clearTimeout(hapticTimer);

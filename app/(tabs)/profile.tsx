@@ -6,6 +6,7 @@ import {
   ScrollView,
   TouchableOpacity,
   ActivityIndicator,
+  Keyboard,
   KeyboardAvoidingView,
   Platform,
   TextInput,
@@ -395,6 +396,31 @@ export default function ProfileScreen() {
   const regSectionYRef = useRef<number>(0);
   const step2AnchorYRef = useRef<Partial<Record<Step2AnchorKey, number>>>({});
   const step1AnchorYRef = useRef<Partial<Record<RegStep1ErrorKey, number>>>({});
+  const step1ExtraYRef = useRef<{ address?: number; pincode?: number; cityState?: number }>({});
+  const [keyboardHeight, setKeyboardHeight] = useState(0);
+
+  useEffect(() => {
+    const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
+    const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
+    const showSub = Keyboard.addListener(showEvent, (e) => {
+      setKeyboardHeight(e.endCoordinates?.height || 0);
+    });
+    const hideSub = Keyboard.addListener(hideEvent, () => {
+      setKeyboardHeight(0);
+    });
+    return () => {
+      showSub.remove();
+      hideSub.remove();
+    };
+  }, []);
+
+  const scrollAuthFieldIntoView = useCallback((localY?: number) => {
+    if (localY === undefined) return;
+    setTimeout(() => {
+      const targetY = Math.max(0, regSectionYRef.current + localY - 36);
+      authScrollRef.current?.scrollTo({ y: targetY, animated: true });
+    }, 120);
+  }, []);
 
   const clearRegStep1Error = useCallback((key: RegStep1ErrorKey) => {
     setRegStep1Errors((prev) => {
@@ -2863,11 +2889,12 @@ export default function ProfileScreen() {
       <AuthHeroShell mode={authMode} hasLoggedInBefore={hasLoggedInBefore}>
       <ScrollView
         ref={authScrollRef}
+        keyboardDismissMode="interactive"
         contentContainerStyle={{
           flexGrow: 1,
           justifyContent: 'space-between',
           paddingTop: 0,
-          paddingBottom: Math.max(insets.bottom, 20),
+          paddingBottom: keyboardHeight > 0 ? keyboardHeight + 68 : Math.max(insets.bottom, 24),
         }}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
@@ -3846,12 +3873,13 @@ export default function ProfileScreen() {
                       </Text>
                       <TextInput
                         value={regForm.companyName}
+                        onFocus={() => scrollAuthFieldIntoView(step1AnchorYRef.current.companyName)}
                         onChangeText={(v) => {
                           setRegForm({ ...regForm, companyName: v });
                           clearRegStep1Error('companyName');
                         }}
                         placeholder="e.g. Aariv Medical Store"
-                        placeholderTextColor="#64748B"
+                        placeholderTextColor="#475569"
                         autoCapitalize="words"
                         style={[
                           styles.formInput,
@@ -3870,12 +3898,13 @@ export default function ProfileScreen() {
                       </Text>
                       <TextInput
                         value={regForm.name}
+                        onFocus={() => scrollAuthFieldIntoView(step1AnchorYRef.current.name)}
                         onChangeText={(v) => {
                           setRegForm({ ...regForm, name: v });
                           clearRegStep1Error('name');
                         }}
                         placeholder="e.g. Rajesh Patel"
-                        placeholderTextColor="#64748B"
+                        placeholderTextColor="#475569"
                         autoCapitalize="words"
                         style={[
                           styles.formInput,
@@ -3894,13 +3923,14 @@ export default function ProfileScreen() {
                       </Text>
                       <TextInput
                         value={regForm.phone}
+                        onFocus={() => scrollAuthFieldIntoView(step1AnchorYRef.current.phone)}
                         onChangeText={(v) => {
                           setRegForm({ ...regForm, phone: v });
                           clearRegStep1Error('phone');
                         }}
-                        placeholder="••••••••••"
+                        placeholder="98XXXXXXXX"
                         keyboardType="phone-pad"
-                        placeholderTextColor="#64748B"
+                        placeholderTextColor="#475569"
                         autoCapitalize="none"
                         style={[
                           styles.formInput,
@@ -3919,12 +3949,13 @@ export default function ProfileScreen() {
                       </Text>
                       <TextInput
                         value={regForm.email}
+                        onFocus={() => scrollAuthFieldIntoView(step1AnchorYRef.current.email)}
                         onChangeText={(v) => {
                           setRegForm({ ...regForm, email: v });
                           clearRegStep1Error('email');
                         }}
                         placeholder="example@store.com"
-                        placeholderTextColor="#64748B"
+                        placeholderTextColor="#475569"
                         autoCapitalize="none"
                         style={[
                           styles.formInput,
@@ -3944,13 +3975,14 @@ export default function ProfileScreen() {
                         </Text>
                         <TextInput
                           value={regForm.password}
+                          onFocus={() => scrollAuthFieldIntoView(step1AnchorYRef.current.password)}
                           onChangeText={(v) => {
                             setRegForm({ ...regForm, password: v });
                             clearRegStep1Error('password');
                           }}
-                          placeholder="••••••"
+                          placeholder="Min 6 characters"
                           secureTextEntry={true}
-                          placeholderTextColor="#64748B"
+                          placeholderTextColor="#475569"
                           autoCapitalize="none"
                           style={[
                             styles.formInput,
@@ -3960,90 +3992,110 @@ export default function ProfileScreen() {
                         <FieldError text={regStep1Errors.password} />
                       </View>
                     )}
-                    <Text allowFontScaling={false} style={styles.formLabel}>
-                      {t('mobile.profile.shopAddress', 'Shop Address')}
-                    </Text>
-                    <TextInput
-                      value={regForm.address}
-                      onChangeText={(v) => setRegForm({ ...regForm, address: v })}
-                      placeholder="Shop/Godown address"
-                      placeholderTextColor="#64748B"
-                      autoCapitalize="words"
-                      style={styles.formInput}
-                    />
-                    <Text allowFontScaling={false} style={styles.formLabel}>
-                      {t('mobile.profile.pincode', 'Pincode')}
-                    </Text>
-                    <View style={{ position: 'relative', justifyContent: 'center' }}>
+                    <View
+                      onLayout={(e) => {
+                        step1ExtraYRef.current.address = e.nativeEvent.layout.y;
+                      }}
+                    >
+                      <Text allowFontScaling={false} style={styles.formLabel}>
+                        {t('mobile.profile.shopAddress', 'Shop Address')}
+                      </Text>
                       <TextInput
-                        value={regForm.pincode}
-                        onChangeText={(v) => {
-                          const clean = sanitizePincode(v);
-                          setRegForm((prev) => ({ ...prev, pincode: clean }));
-                          void triggerRegPinLookup(clean);
-                        }}
-                        placeholder="e.g. 360001"
-                        keyboardType="number-pad"
-                        maxLength={6}
-                        placeholderTextColor="#64748B"
-                        autoCapitalize="none"
-                        style={[styles.formInput, { paddingRight: regPinLoading ? 38 : 12 }]}
+                        value={regForm.address}
+                        onFocus={() => scrollAuthFieldIntoView(step1ExtraYRef.current.address)}
+                        onChangeText={(v) => setRegForm({ ...regForm, address: v })}
+                        placeholder="Shop / Godown address"
+                        placeholderTextColor="#475569"
+                        autoCapitalize="words"
+                        style={styles.formInput}
                       />
-                      {regPinLoading ? (
-                        <ActivityIndicator
-                          size="small"
-                          color="#0F766E"
-                          style={{ position: 'absolute', right: 12 }}
+                    </View>
+                    <View
+                      onLayout={(e) => {
+                        step1ExtraYRef.current.pincode = e.nativeEvent.layout.y;
+                      }}
+                    >
+                      <Text allowFontScaling={false} style={styles.formLabel}>
+                        {t('mobile.profile.pincode', 'Pincode')}
+                      </Text>
+                      <View style={{ position: 'relative', justifyContent: 'center' }}>
+                        <TextInput
+                          value={regForm.pincode}
+                          onFocus={() => scrollAuthFieldIntoView(step1ExtraYRef.current.pincode)}
+                          onChangeText={(v) => {
+                            const clean = sanitizePincode(v);
+                            setRegForm((prev) => ({ ...prev, pincode: clean }));
+                            void triggerRegPinLookup(clean);
+                          }}
+                          placeholder="e.g. 360001"
+                          keyboardType="number-pad"
+                          maxLength={6}
+                          placeholderTextColor="#475569"
+                          autoCapitalize="none"
+                          style={[styles.formInput, { paddingRight: regPinLoading ? 38 : 12 }]}
                         />
+                        {regPinLoading ? (
+                          <ActivityIndicator
+                            size="small"
+                            color="#0F766E"
+                            style={{ position: 'absolute', right: 12 }}
+                          />
+                        ) : null}
+                      </View>
+                      {regPinStatus === 'success' && regPinLabel ? (
+                        <Text
+                          allowFontScaling={false}
+                          style={{
+                            fontFamily: FONT_SEMIBOLD,
+                            fontSize: 11.5,
+                            color: '#0F766E',
+                            marginTop: 5,
+                          }}
+                        >
+                          ✓ {regPinLabel}
+                        </Text>
+                      ) : regPinStatus === 'not_found' ? (
+                        <Text
+                          allowFontScaling={false}
+                          style={{
+                            fontFamily: FONT_REGULAR,
+                            fontSize: 11.5,
+                            color: '#475569',
+                            marginTop: 5,
+                          }}
+                        >
+                          Pincode not found — please enter City &amp; State manually.
+                        </Text>
+                      ) : regPinStatus === 'error' ? (
+                        <Text
+                          allowFontScaling={false}
+                          style={{
+                            fontFamily: FONT_REGULAR,
+                            fontSize: 11.5,
+                            color: '#475569',
+                            marginTop: 5,
+                          }}
+                        >
+                          Could not look up pincode — please enter City &amp; State manually.
+                        </Text>
                       ) : null}
                     </View>
-                    {regPinStatus === 'success' && regPinLabel ? (
-                      <Text
-                        allowFontScaling={false}
-                        style={{
-                          fontFamily: FONT_SEMIBOLD,
-                          fontSize: 11.5,
-                          color: '#0F766E',
-                          marginTop: -4,
-                        }}
-                      >
-                        ✓ {regPinLabel}
-                      </Text>
-                    ) : regPinStatus === 'not_found' ? (
-                      <Text
-                        allowFontScaling={false}
-                        style={{
-                          fontFamily: FONT_REGULAR,
-                          fontSize: 11.5,
-                          color: '#64748B',
-                          marginTop: -4,
-                        }}
-                      >
-                        Pincode not found — please enter City &amp; State manually.
-                      </Text>
-                    ) : regPinStatus === 'error' ? (
-                      <Text
-                        allowFontScaling={false}
-                        style={{
-                          fontFamily: FONT_REGULAR,
-                          fontSize: 11.5,
-                          color: '#64748B',
-                          marginTop: -4,
-                        }}
-                      >
-                        Could not look up pincode — please enter City &amp; State manually.
-                      </Text>
-                    ) : null}
-                    <View style={styles.row2}>
+                    <View
+                      onLayout={(e) => {
+                        step1ExtraYRef.current.cityState = e.nativeEvent.layout.y;
+                      }}
+                      style={styles.row2}
+                    >
                       <View style={{ flex: 1 }}>
                         <Text allowFontScaling={false} style={styles.formLabel}>
                           {t('mobile.profile.city', 'City / District')}
                         </Text>
                         <TextInput
                           value={regForm.city}
+                          onFocus={() => scrollAuthFieldIntoView(step1ExtraYRef.current.cityState)}
                           onChangeText={(v) => setRegForm((prev) => ({ ...prev, city: v }))}
                           placeholder="City / District"
-                          placeholderTextColor="#64748B"
+                          placeholderTextColor="#475569"
                           autoCapitalize="words"
                           style={styles.formInput}
                         />
@@ -4054,9 +4106,10 @@ export default function ProfileScreen() {
                         </Text>
                         <TextInput
                           value={regForm.state}
+                          onFocus={() => scrollAuthFieldIntoView(step1ExtraYRef.current.cityState)}
                           onChangeText={(v) => setRegForm((prev) => ({ ...prev, state: v }))}
                           placeholder="State"
-                          placeholderTextColor="#64748B"
+                          placeholderTextColor="#475569"
                           autoCapitalize="words"
                           style={styles.formInput}
                         />
@@ -4065,7 +4118,17 @@ export default function ProfileScreen() {
 
                     <TouchableOpacity
                       onPress={handleNextRegStep}
-                      style={[styles.primaryBtn, { backgroundColor: '#07223B' }]}
+                      activeOpacity={0.86}
+                      style={[
+                        styles.primaryBtn,
+                        {
+                          backgroundColor: '#07223B',
+                          height: 52,
+                          borderRadius: 14,
+                          marginTop: 12,
+                          marginBottom: 4,
+                        },
+                      ]}
                     >
                       <Text allowFontScaling={false} style={styles.primaryBtnText}>
                         Continue to Step 2 (KYC Docs)
@@ -4221,7 +4284,7 @@ export default function ProfileScreen() {
                     </View>
 
                     {/* Clean Back + Submit KYC Row */}
-                    <View style={[styles.row2, { marginTop: 4 }]}>
+                    <View style={[styles.row2, { marginTop: 14, gap: 12 }]}>
                       <TouchableOpacity
                         disabled={loading}
                         onPress={() => {
@@ -4232,10 +4295,11 @@ export default function ProfileScreen() {
                         style={[
                           styles.secondaryBtn,
                           {
-                            borderColor: '#DCE3EC',
+                            height: 52,
+                            borderColor: '#CBD5E1',
                             backgroundColor: '#FFFFFF',
-                            paddingHorizontal: 20,
-                            borderRadius: 12,
+                            paddingHorizontal: 22,
+                            borderRadius: 14,
                           },
                         ]}
                       >
@@ -4253,9 +4317,10 @@ export default function ProfileScreen() {
                         style={[
                           styles.primaryBtn,
                           {
+                            height: 52,
                             backgroundColor: '#07223B',
                             flex: 1,
-                            borderRadius: 12,
+                            borderRadius: 14,
                             flexDirection: 'row',
                             alignItems: 'center',
                             justifyContent: 'center',
@@ -4435,19 +4500,19 @@ const styles = StyleSheet.create({
   backLinkText: { fontFamily: FONT_BOLD, fontSize: 13 },
 
   /* ===== LOGIN / REGISTER / FORGOT FORM ===== */
-  formGap: { gap: 12 },
+  formGap: { gap: 15 },
   stepHeading: { fontFamily: FONT_BOLD, fontSize: 14, color: '#0F172A' },
-  formLabel: { fontFamily: FONT_SEMIBOLD, fontSize: 11.5, marginBottom: 4, color: '#475569' },
+  formLabel: { fontFamily: FONT_SEMIBOLD, fontSize: 12, marginBottom: 6, color: '#334155' },
   formInput: {
-    minHeight: 46,
+    minHeight: 48,
     fontFamily: FONT_REGULAR,
-    fontSize: 13,
-    paddingVertical: 10,
-    paddingHorizontal: 12,
+    fontSize: 13.5,
+    paddingVertical: 11,
+    paddingHorizontal: 14,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: '#DCE3EC',
-    backgroundColor: '#F6F8FA',
+    borderColor: '#CBD5E1',
+    backgroundColor: '#FFFFFF',
     color: '#0F172A',
   },
   passwordInputRow: {
