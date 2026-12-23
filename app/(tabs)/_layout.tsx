@@ -1,13 +1,16 @@
 import React, { useEffect } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { Tabs } from 'expo-router';
+import { Tabs, useRouter, useSegments } from 'expo-router';
 import Animated, {
+  Easing,
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
   withSpring,
+  withTiming,
 } from 'react-native-reanimated';
 import { Home, Package, ShoppingCart, FileText, User } from 'lucide-react-native';
+import { useAuth } from '../../src/context/AuthContext';
 import { useTheme } from '../../src/context/ThemeContext';
 import { useLanguage } from '../../src/context/LanguageContext';
 import { useCartStore } from '../../src/store/useCartStore';
@@ -127,13 +130,31 @@ function DockTabButton({
 
 function FloatingPillTabBar({ state, descriptors, emitter, navigateToTab, insets }: TabBarProps) {
   const { isDark } = useTheme();
+  const reducedMotion = useReducedMotion();
   const cartCount = useCartStore((s) => s.items.reduce((acc, it) => acc + (it.quantity || 0), 0));
   const bottomMargin = Math.max(insets.bottom, 10);
+  const dockOpacity = useSharedValue(reducedMotion ? 1 : 0);
+  const dockTranslateY = useSharedValue(reducedMotion ? 0 : 16);
+
+  useEffect(() => {
+    if (reducedMotion) {
+      dockOpacity.value = 1;
+      dockTranslateY.value = 0;
+      return;
+    }
+    dockOpacity.value = withTiming(1, { duration: 220, easing: Easing.out(Easing.cubic) });
+    dockTranslateY.value = withTiming(0, { duration: 240, easing: Easing.out(Easing.cubic) });
+  }, [dockOpacity, dockTranslateY, reducedMotion]);
+
+  const dockEnterStyle = useAnimatedStyle(() => ({
+    opacity: dockOpacity.value,
+    transform: [{ translateY: dockTranslateY.value }],
+  }));
 
   return (
-    <View
+    <Animated.View
       pointerEvents="box-none"
-      style={styles.dockWrapper}
+      style={[styles.dockWrapper, dockEnterStyle]}
     >
       <View
         style={[
@@ -188,17 +209,30 @@ function FloatingPillTabBar({ state, descriptors, emitter, navigateToTab, insets
           );
         })}
       </View>
-    </View>
+    </Animated.View>
   );
 }
 
 export default function TabLayout() {
   const { t } = useLanguage();
   const { colors } = useTheme();
+  const { isAuthenticated, isLoading: authLoading } = useAuth();
+  const segments = useSegments();
+  const router = useRouter();
+
+  // Strict full-screen auth gate: keep logged-out users on Login / KYC Register only
+  useEffect(() => {
+    if (authLoading || isAuthenticated) return;
+    if (segments[0] === '(tabs)' && segments[segments.length - 1] !== 'profile') {
+      router.replace('/(tabs)/profile');
+    }
+  }, [authLoading, isAuthenticated, router, segments]);
+
+  const showTabBar = !authLoading && isAuthenticated;
 
   return (
     <Tabs
-      tabBar={(props) => <FloatingPillTabBar {...props} />}
+      tabBar={(props) => (showTabBar ? <FloatingPillTabBar {...props} /> : null)}
       screenOptions={{
         headerShown: false,
         animation: 'fade',
@@ -208,6 +242,7 @@ export default function TabLayout() {
           backgroundColor: 'transparent',
           borderTopWidth: 0,
           elevation: 0,
+          display: showTabBar ? 'flex' : 'none',
         },
       }}
     >

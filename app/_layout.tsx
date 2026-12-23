@@ -25,7 +25,7 @@ import { LanguageProvider } from '../src/context/LanguageContext';
 import { AuthProvider, useAuth } from '../src/context/AuthContext';
 import { DialogProvider } from '../src/context/DialogContext';
 import { LoadingProvider } from '../src/context/LoadingContext';
-import { AnimatedSplash } from '../src/components/AnimatedSplash';
+import { AnimatedSplash, SplashHandoffProvider } from '../src/components/AnimatedSplash';
 import { createToastConfig } from '../src/components/ToastConfig';
 import {
   checkServerReachability,
@@ -230,7 +230,15 @@ function RootNavigator() {
   );
 }
 
-function SplashGate({ splashDone, onFinish }: { splashDone: boolean; onFinish: () => void }) {
+function SplashGate({
+  splashDone,
+  onExitStart,
+  onFinish,
+}: {
+  splashDone: boolean;
+  onExitStart: () => void;
+  onFinish: () => void;
+}) {
   const { isLoading: authLoading, isAuthenticated } = useAuth();
   const router = useRouter();
   const didInitialRedirectRef = useRef(false);
@@ -238,7 +246,7 @@ function SplashGate({ splashDone, onFinish }: { splashDone: boolean; onFinish: (
   useEffect(() => {
     if (didInitialRedirectRef.current || authLoading) return;
     didInitialRedirectRef.current = true;
-    // Route unauthenticated users straight to the Login screen BEFORE splash fades out (zero Home flash)
+    // Route unauthenticated users straight to Login BEFORE splash fades out (zero Home flash)
     if (!isAuthenticated) {
       router.replace('/(tabs)/profile');
       // Wait briefly for redirect mount before enabling offline banner verification
@@ -249,11 +257,19 @@ function SplashGate({ splashDone, onFinish }: { splashDone: boolean; onFinish: (
   }, [authLoading, isAuthenticated, router]);
 
   if (splashDone) return null;
-  return <AnimatedSplash isReady={!authLoading} onFinish={onFinish} />;
+  return (
+    <AnimatedSplash
+      isReady={!authLoading}
+      isAuthenticated={isAuthenticated}
+      onExitStart={onExitStart}
+      onFinish={onFinish}
+    />
+  );
 }
 
 export default function RootLayout() {
   const [splashDone, setSplashDone] = useState(false);
+  const [splashExiting, setSplashExiting] = useState(false);
   const [fontsLoaded] = useFonts({
     PlusJakartaSans_400Regular,
     PlusJakartaSans_600SemiBold,
@@ -295,7 +311,12 @@ export default function RootLayout() {
     };
   }, [fontsLoaded]);
 
+  const handleSplashExitStart = useCallback(() => {
+    setSplashExiting(true);
+  }, []);
+
   const handleSplashFinish = useCallback(async () => {
+    setSplashExiting(true);
     setSplashDone(true);
     try {
       const asked = await AsyncStorage.getItem('niyansh_permissions_asked');
@@ -328,11 +349,17 @@ export default function RootLayout() {
                 <AuthProvider>
                   <DialogProvider>
                     <GlobalErrorBoundary>
-                      <View style={{ flex: 1 }}>
-                        <RootNavigator />
-                        <SplashGate splashDone={splashDone} onFinish={handleSplashFinish} />
-                        <SafeAreaToast />
-                      </View>
+                      <SplashHandoffProvider splashExiting={splashExiting}>
+                        <View style={{ flex: 1 }}>
+                          <RootNavigator />
+                          <SplashGate
+                            splashDone={splashDone}
+                            onExitStart={handleSplashExitStart}
+                            onFinish={handleSplashFinish}
+                          />
+                          <SafeAreaToast />
+                        </View>
+                      </SplashHandoffProvider>
                     </GlobalErrorBoundary>
                   </DialogProvider>
                 </AuthProvider>

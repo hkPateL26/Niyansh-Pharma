@@ -18,6 +18,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useTheme } from '../context/ThemeContext';
 import { NavyWaveHeader } from './NavyWaveHeader';
+import { useSplashHandoff } from './AnimatedSplash';
 
 export type AuthHeroMode = 'login' | 'register' | 'forgot' | 'pending-approval' | 'rejected';
 
@@ -72,6 +73,7 @@ export function AuthHeroShell({
 }) {
   const insets = useSafeAreaInsets();
   const { isDark } = useTheme();
+  const { splashExiting } = useSplashHandoff();
   const reducedMotion = useReducedMotion();
   const [keyboardOpen, setKeyboardOpen] = useState(false);
 
@@ -84,6 +86,20 @@ export function AuthHeroShell({
   const morph = useSharedValue(mode === 'register' ? 1 : 0);
   const copyOpacity = useSharedValue(1);
   const copyTranslateY = useSharedValue(0);
+  const sheetProgress = useSharedValue(reducedMotion || splashExiting ? 1 : 0);
+
+  // Seamless shared-element settle as splash cross-fades out (zero bounce, zero ghosting)
+  useEffect(() => {
+    if (!splashExiting) return;
+    if (reducedMotion) {
+      sheetProgress.value = 1;
+      return;
+    }
+    sheetProgress.value = withTiming(1, {
+      duration: 420,
+      easing: Easing.bezier(0.22, 1, 0.36, 1),
+    });
+  }, [reducedMotion, sheetProgress, splashExiting]);
 
   useEffect(() => {
     const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
@@ -118,6 +134,11 @@ export function AuthHeroShell({
   const copyAnimStyle = useAnimatedStyle(() => ({
     opacity: copyOpacity.value,
     transform: [{ translateY: copyTranslateY.value }],
+  }));
+
+  const sheetAnimStyle = useAnimatedStyle(() => ({
+    opacity: sheetProgress.value,
+    transform: [{ translateY: (1 - sheetProgress.value) * 42 }],
   }));
 
   const copy = getHeroCopy(mode, hasLoggedInBefore);
@@ -168,16 +189,17 @@ export function AuthHeroShell({
       </View>
 
       {/* Rock-steady rounded bottom sheet matching website surface tokens (#FFFFFF / #0C1727) */}
-      <View
+      <Animated.View
         style={[
           styles.sheet,
           {
             backgroundColor: isDark ? '#0C1727' : '#FFFFFF',
           },
+          sheetAnimStyle,
         ]}
       >
         {children}
-      </View>
+      </Animated.View>
     </View>
   );
 }

@@ -811,6 +811,7 @@ export default function ProfileScreen() {
       triggerSuccessHaptic();
       if (res.data?.token) {
         await signIn(res.data as AuthUser);
+        router.replace('/(tabs)');
       } else {
         setAuthMode('login');
         Toast.show({
@@ -2838,7 +2839,10 @@ export default function ProfileScreen() {
       <AuthHeroShell mode={authMode} hasLoggedInBefore={hasLoggedInBefore}>
       <ScrollView
         ref={authScrollRef}
-        contentContainerStyle={[styles.scrollBody, { paddingTop: 0, paddingBottom: 118 }]}
+        contentContainerStyle={[
+          styles.scrollBody,
+          { paddingTop: 0, paddingBottom: Math.max(insets.bottom, 20) },
+        ]}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
@@ -4287,9 +4291,24 @@ export default function ProfileScreen() {
           </>
         )}
 
-        <Text allowFontScaling={false} style={styles.versionFooterText}>
-          Niyansh Pharma • v{appVersion} (Build {appBuildCode})
-        </Text>
+        <View style={{ alignItems: 'center', marginTop: 18, marginBottom: 4, gap: 4 }}>
+          <Text allowFontScaling={false} style={[styles.versionFooterText, { marginTop: 0, marginBottom: 0 }]}>
+            Niyansh Pharma • v{appVersion} (Build {appBuildCode})
+          </Text>
+          <Text
+            allowFontScaling={false}
+            style={{
+              fontFamily: FONT_REGULAR,
+              fontSize: 10.5,
+              color: isDark ? '#64748B' : '#94A3B8',
+              letterSpacing: 0.25,
+              textAlign: 'center',
+              includeFontPadding: false,
+            }}
+          >
+            Authorized B2B Wholesale Portal • Rajkot Hub
+          </Text>
+        </View>
       </ScrollView>
       </AuthHeroShell>
 
