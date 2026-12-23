@@ -21,9 +21,9 @@ const FONT_REGULAR = 'PlusJakartaSans_400Regular';
 const FONT_SEMIBOLD = 'PlusJakartaSans_600SemiBold';
 const FONT_BOLD = 'PlusJakartaSans_700Bold';
 
-const MONO_WIDTH = 132;
-const MONO_HEIGHT = 82;
-const ACCENT_LINE_WIDTH = 188;
+const MONO_WIDTH = 152;
+const MONO_HEIGHT = 96;
+const ACCENT_LINE_WIDTH = 196;
 
 // Bespoke geometric N -> P interlocking ribbon paths (echoing assets/np-mark.png)
 const N_RIBBON_PATH =
@@ -39,7 +39,7 @@ const SHEEN_SEG = 46;
 const DRAW_EASE = Easing.bezier(0.22, 1, 0.36, 1);
 
 interface SplashHandoffContextValue {
-  /** True once the splash begins its exit cross-fade (or after it completes). */
+  /** True once the splash's solid backdrop begins fading out (after lockup fades to 0). */
   splashExiting: boolean;
 }
 
@@ -68,16 +68,17 @@ export function useSplashHandoff() {
 interface AnimatedSplashProps {
   /** True once fonts + initial auth hydration have settled. */
   isReady?: boolean;
-  /** Controls brisk returning-chemist timing (~0.75s) vs full auth handoff (~1.3s). */
+  /** Controls brisk returning-chemist timing vs full auth handoff. */
   isAuthenticated?: boolean;
-  /** Fires right as the splash starts cross-fading out so AuthHeroShell settles seamlessly. */
+  /** Fires strictly AFTER the centered NP lockup has faded out, as the solid backdrop reveals the app. */
   onExitStart?: () => void;
   onFinish: () => void;
 }
 
 /**
- * Keynote-grade 60fps vector NP Ribbon-Draw splash on seamless #07223B Deep Navy.
- * Zero video files, zero spinner, zero hard cut into AuthHeroShell or Home.
+ * 100% solid opaque #07223B Deep Navy NP Ribbon-Draw splash with strict 2-stage exit:
+ *   Stage 1: fade centered NP lockup + wordmark to 0 (scale 1 -> 0.96, 160ms) on solid Navy
+ *   Stage 2: ONLY then fade solid #07223B backdrop out (220ms) — zero overlap or ghosting.
  */
 export function AnimatedSplash({
   isReady = true,
@@ -90,12 +91,14 @@ export function AnimatedSplash({
   const [exiting, setExiting] = useState(false);
   const finishedRef = useRef(false);
   const exitStartedRef = useRef(false);
+  const backdropFadeStartedRef = useRef(false);
   const hapticFiredRef = useRef(false);
   const isAuthenticatedRef = useRef(isAuthenticated);
   isAuthenticatedRef.current = isAuthenticated;
 
-  // Shared values (initialized to static final frame if reduced motion is enabled)
   const containerOpacity = useSharedValue(1);
+  const lockupOpacity = useSharedValue(1);
+  const lockupScale = useSharedValue(1);
   const nOffset = useSharedValue(reducedMotion ? 0 : N_PATH_LEN);
   const pOffset = useSharedValue(reducedMotion ? 0 : P_PATH_LEN);
   const leafOpacity = useSharedValue(reducedMotion ? 1 : 0);
@@ -110,7 +113,6 @@ export function AnimatedSplash({
   const subtitleShiftY = useSharedValue(reducedMotion ? 0 : 4);
   const trailOpacity = useSharedValue(reducedMotion ? 0.14 : 0);
   const trailOffset = useSharedValue(reducedMotion ? 0 : 120);
-  const lockupShiftY = useSharedValue(0);
 
   const fireFinish = () => {
     if (finishedRef.current) return;
@@ -118,9 +120,9 @@ export function AnimatedSplash({
     onFinish();
   };
 
-  const fireExitStart = () => {
-    if (exitStartedRef.current) return;
-    exitStartedRef.current = true;
+  const fireBackdropReveal = () => {
+    if (backdropFadeStartedRef.current) return;
+    backdropFadeStartedRef.current = true;
     setExiting(true);
     onExitStart?.();
   };
@@ -131,7 +133,7 @@ export function AnimatedSplash({
     void triggerLightHaptic();
   };
 
-  // Start the ribbon-draw choreography once on mount
+  // Play the full ribbon-draw reveal on a 100% solid opaque #07223B canvas (0.00s - 1.05s)
   useEffect(() => {
     if (reducedMotion) {
       nOffset.value = 0;
@@ -145,16 +147,9 @@ export function AnimatedSplash({
       subtitleShiftY.value = 0;
       trailOpacity.value = 0.14;
       trailOffset.value = 0;
-      const doneTimer = setTimeout(() => setSequenceDone(true), 260);
+      const doneTimer = setTimeout(() => setSequenceDone(true), 320);
       const safetyTimer = setTimeout(() => {
-        fireExitStart();
-        containerOpacity.value = withTiming(
-          0,
-          { duration: 200, easing: Easing.out(Easing.cubic) },
-          (ok) => {
-            if (ok) runOnJS(fireFinish)();
-          }
-        );
+        setSequenceDone(true);
       }, 2400);
       return () => {
         clearTimeout(doneTimer);
@@ -164,15 +159,15 @@ export function AnimatedSplash({
 
     const fast = isAuthenticatedRef.current;
 
-    // 1) Live drawn N -> P interlocking ribbons (0.00s - 0.45s full, brisk when returning)
-    nOffset.value = withTiming(0, { duration: fast ? 310 : 390, easing: DRAW_EASE });
+    // 1) Live drawn N -> P interlocking ribbons (bold, high contrast)
+    nOffset.value = withTiming(0, { duration: fast ? 310 : 430, easing: DRAW_EASE });
     pOffset.value = withDelay(
-      fast ? 70 : 95,
-      withTiming(0, { duration: fast ? 290 : 355, easing: DRAW_EASE })
+      fast ? 70 : 100,
+      withTiming(0, { duration: fast ? 290 : 390, easing: DRAW_EASE })
     );
 
-    // 2) Medical leaf bloom + specular ribbon sheen (0.38s - 0.62s)
-    const leafStart = fast ? 220 : 380;
+    // 2) Medical leaf bloom + curved ribbon sheen
+    const leafStart = fast ? 230 : 420;
     leafOpacity.value = withDelay(
       leafStart,
       withTiming(1, { duration: fast ? 180 : 220, easing: DRAW_EASE })
@@ -182,33 +177,33 @@ export function AnimatedSplash({
       withTiming(1, { duration: fast ? 200 : 240, easing: DRAW_EASE })
     );
 
-    const sheenStart = fast ? 250 : 410;
+    const sheenStart = fast ? 260 : 460;
     sheenOpacity.value = withDelay(
       sheenStart,
       withSequence(
-        withTiming(0.82, { duration: 90, easing: Easing.out(Easing.quad) }),
+        withTiming(0.86, { duration: 90, easing: Easing.out(Easing.quad) }),
         withTiming(0, {
-          duration: fast ? 170 : 210,
+          duration: fast ? 170 : 220,
           easing: Easing.in(Easing.quad),
         })
       )
     );
     sheenNProgress.value = withDelay(
       sheenStart,
-      withTiming(1, { duration: fast ? 220 : 290, easing: Easing.inOut(Easing.cubic) })
+      withTiming(1, { duration: fast ? 220 : 300, easing: Easing.inOut(Easing.cubic) })
     );
     sheenPProgress.value = withDelay(
       sheenStart + 40,
-      withTiming(1, { duration: fast ? 220 : 290, easing: Easing.inOut(Easing.cubic) })
+      withTiming(1, { duration: fast ? 220 : 300, easing: Easing.inOut(Easing.cubic) })
     );
 
-    // One-shot crisp haptic as the monogram locks in (0.55s full / 0.34s returning)
+    // One-shot subtle haptic as the monogram locks in
     const hapticTimer = setTimeout(() => {
       fireLockHaptic();
-    }, fast ? 340 : 550);
+    }, fast ? 340 : 580);
 
-    // 3) Wordmark + teal accent rule + subtitle + subtle trailing wave (0.55s - 0.85s)
-    const wordStart = fast ? 290 : 550;
+    // 3) Wordmark + teal accent rule + subtitle + subtle bottom wave
+    const wordStart = fast ? 290 : 590;
     wordOpacity.value = withDelay(
       wordStart,
       withTiming(1, { duration: fast ? 180 : 260, easing: DRAW_EASE })
@@ -218,38 +213,32 @@ export function AnimatedSplash({
       withTiming(0, { duration: fast ? 190 : 260, easing: DRAW_EASE })
     );
     lineProgress.value = withDelay(
-      wordStart + 35,
-      withTiming(1, { duration: fast ? 200 : 265, easing: DRAW_EASE })
+      wordStart + 40,
+      withTiming(1, { duration: fast ? 200 : 260, easing: DRAW_EASE })
     );
     subtitleOpacity.value = withDelay(
-      wordStart + 70,
+      wordStart + 80,
       withTiming(1, { duration: fast ? 160 : 230, easing: DRAW_EASE })
     );
     subtitleShiftY.value = withDelay(
-      wordStart + 70,
+      wordStart + 80,
       withTiming(0, { duration: fast ? 160 : 230, easing: DRAW_EASE })
     );
     trailOpacity.value = withDelay(
-      fast ? 260 : 480,
-      withTiming(0.16, { duration: fast ? 220 : 340, easing: DRAW_EASE })
+      fast ? 250 : 500,
+      withTiming(0.18, { duration: fast ? 220 : 340, easing: DRAW_EASE })
     );
     trailOffset.value = withDelay(
-      fast ? 260 : 480,
+      fast ? 250 : 500,
       withTiming(0, { duration: fast ? 240 : 360, easing: DRAW_EASE })
     );
 
-    const readyAt = fast ? 530 : 850;
+    // Hold solid Navy until full sequence completes (1.05s full / 0.56s returning)
+    const readyAt = fast ? 560 : 1050;
     const doneTimer = setTimeout(() => setSequenceDone(true), readyAt);
+    // Safety cap so a stalled auth hydration can never lock the user on splash
     const safetyTimer = setTimeout(() => {
       setSequenceDone(true);
-      fireExitStart();
-      containerOpacity.value = withTiming(
-        0,
-        { duration: 240, easing: Easing.out(Easing.cubic) },
-        (ok) => {
-          if (ok) runOnJS(fireFinish)();
-        }
-      );
     }, 3200);
 
     return () => {
@@ -258,7 +247,6 @@ export function AnimatedSplash({
       clearTimeout(safetyTimer);
     };
   }, [
-    containerOpacity,
     leafOpacity,
     leafScale,
     lineProgress,
@@ -276,33 +264,56 @@ export function AnimatedSplash({
     wordShiftX,
   ]);
 
-  // 4) Seamless shared-element handoff once sequence & auth readiness settle
+  // Strict 2-stage exit: Stage 1 fades NP lockup completely to 0; Stage 2 THEN reveals screen underneath
   useEffect(() => {
-    if (!sequenceDone || !isReady || finishedRef.current) return;
-    fireExitStart();
+    if (!sequenceDone || !isReady || exitStartedRef.current || finishedRef.current) return;
+    exitStartedRef.current = true;
 
-    const exitDuration = reducedMotion ? 200 : isAuthenticated ? 220 : 380;
-    if (!reducedMotion && !isAuthenticated) {
-      // Gentle upward settle hinting toward the Login hero lockup
-      lockupShiftY.value = withTiming(-18, { duration: exitDuration, easing: DRAW_EASE });
+    const lockupFadeMs = reducedMotion ? 110 : 160;
+    const backdropFadeMs = reducedMotion ? 180 : 220;
+
+    // Stage 1: Fade centered NP lockup + wordmark + bottom trail out on solid #07223B
+    lockupOpacity.value = withTiming(0, {
+      duration: lockupFadeMs,
+      easing: Easing.out(Easing.cubic),
+    });
+    if (!reducedMotion) {
+      lockupScale.value = withTiming(0.96, {
+        duration: lockupFadeMs,
+        easing: Easing.out(Easing.cubic),
+      });
     }
-    containerOpacity.value = withTiming(
-      0,
-      { duration: exitDuration, easing: Easing.out(Easing.cubic) },
-      (finished) => {
-        if (finished) {
-          runOnJS(fireFinish)();
+
+    // Stage 2: Start solid #07223B backdrop fade ONLY after lockup reaches opacity 0
+    const stage2Timer = setTimeout(() => {
+      fireBackdropReveal();
+      containerOpacity.value = withTiming(
+        0,
+        { duration: backdropFadeMs, easing: Easing.out(Easing.cubic) },
+        (finished) => {
+          if (finished) {
+            runOnJS(fireFinish)();
+          }
         }
-      }
-    );
-  }, [containerOpacity, isAuthenticated, isReady, lockupShiftY, reducedMotion, sequenceDone]);
+      );
+    }, lockupFadeMs + 10);
+
+    return () => {
+      clearTimeout(stage2Timer);
+    };
+  }, [containerOpacity, isReady, lockupOpacity, lockupScale, reducedMotion, sequenceDone]);
 
   const containerStyle = useAnimatedStyle(() => ({
     opacity: containerOpacity.value,
   }));
 
   const lockupStyle = useAnimatedStyle(() => ({
-    transform: [{ translateY: lockupShiftY.value }],
+    opacity: lockupOpacity.value,
+    transform: [{ scale: lockupScale.value }],
+  }));
+
+  const trailLayerStyle = useAnimatedStyle(() => ({
+    opacity: lockupOpacity.value,
   }));
 
   const nAnimatedProps = useAnimatedProps(() => ({
@@ -358,8 +369,8 @@ export function AnimatedSplash({
     >
       <StatusBar style="light" />
 
-      {/* Subtle trailing bottom ribbon wave harmonizing with AuthHeroShell's NavyWaveHeader */}
-      <View pointerEvents="none" style={styles.trailWrap}>
+      {/* Subtle trailing bottom ribbon wave (fades cleanly with Stage 1) */}
+      <Animated.View pointerEvents="none" style={[styles.trailWrap, trailLayerStyle]}>
         <Svg width="100%" height={110} viewBox="0 0 420 110" preserveAspectRatio="none">
           <AnimatedPath
             d="M -10 88 C 90 36, 200 98, 305 46 C 350 24, 390 22, 430 16"
@@ -380,22 +391,22 @@ export function AnimatedSplash({
             animatedProps={trailAnimatedProps}
           />
         </Svg>
-      </View>
+      </Animated.View>
 
       <Animated.View style={[styles.center, lockupStyle]}>
-        {/* Bespoke NP Ribbon-Draw Monogram + Blooming Medical Leaf */}
+        {/* Bold, crisp NP Ribbon-Draw Monogram + Blooming Medical Leaf */}
         <View style={styles.monogramBox}>
           <Svg width={MONO_WIDTH} height={MONO_HEIGHT} viewBox="0 0 180 112">
             <Defs>
               <LinearGradient id="npGradN" x1="0" y1="1" x2="1" y2="0">
                 <Stop offset="0%" stopColor="#FFFFFF" />
-                <Stop offset="62%" stopColor="#E0F2FE" />
+                <Stop offset="58%" stopColor="#F0F9FF" />
                 <Stop offset="100%" stopColor="#38BDF8" />
               </LinearGradient>
               <LinearGradient id="npGradP" x1="0" y1="1" x2="1" y2="0">
-                <Stop offset="0%" stopColor="#0F766E" />
-                <Stop offset="48%" stopColor="#0D9488" />
-                <Stop offset="100%" stopColor="#2DD4BF" />
+                <Stop offset="0%" stopColor="#0D9488" />
+                <Stop offset="52%" stopColor="#2DD4BF" />
+                <Stop offset="100%" stopColor="#38BDF8" />
               </LinearGradient>
             </Defs>
 
@@ -404,7 +415,7 @@ export function AnimatedSplash({
               d={N_RIBBON_PATH}
               fill="none"
               stroke="url(#npGradN)"
-              strokeWidth={11.5}
+              strokeWidth={13}
               strokeLinecap="round"
               strokeLinejoin="round"
               strokeDasharray={N_PATH_LEN}
@@ -416,7 +427,7 @@ export function AnimatedSplash({
               d={P_RIBBON_PATH}
               fill="none"
               stroke="url(#npGradP)"
-              strokeWidth={11.5}
+              strokeWidth={13}
               strokeLinecap="round"
               strokeLinejoin="round"
               strokeDasharray={P_PATH_LEN}
@@ -428,7 +439,7 @@ export function AnimatedSplash({
               d={N_RIBBON_PATH}
               fill="none"
               stroke="#FFFFFF"
-              strokeWidth={11.5}
+              strokeWidth={13}
               strokeLinecap="round"
               strokeLinejoin="round"
               strokeDasharray={`${SHEEN_SEG} ${N_PATH_LEN + SHEEN_SEG}`}
@@ -438,7 +449,7 @@ export function AnimatedSplash({
               d={P_RIBBON_PATH}
               fill="none"
               stroke="#FFFFFF"
-              strokeWidth={11.5}
+              strokeWidth={13}
               strokeLinecap="round"
               strokeLinejoin="round"
               strokeDasharray={`${SHEEN_SEG} ${P_PATH_LEN + SHEEN_SEG}`}
@@ -448,11 +459,11 @@ export function AnimatedSplash({
 
           {/* Blooming minimal medical leaf (GPU-composited Animated.View overlay for Android reliability) */}
           <Animated.View pointerEvents="none" style={[styles.leafOverlay, leafStyle]}>
-            <Svg width={28} height={28} viewBox="0 0 32 32">
+            <Svg width={32} height={32} viewBox="0 0 32 32">
               <Defs>
                 <LinearGradient id="npLeafGrad" x1="0" y1="1" x2="1" y2="0">
                   <Stop offset="0%" stopColor="#059669" />
-                  <Stop offset="100%" stopColor="#0D9488" />
+                  <Stop offset="100%" stopColor="#2DD4BF" />
                 </LinearGradient>
               </Defs>
               <Path
@@ -463,8 +474,8 @@ export function AnimatedSplash({
                 d="M 8 24 C 12 19, 17 13, 23 8"
                 fill="none"
                 stroke="#FFFFFF"
-                strokeOpacity={0.78}
-                strokeWidth={1.6}
+                strokeOpacity={0.82}
+                strokeWidth={1.7}
                 strokeLinecap="round"
               />
             </Svg>
@@ -527,28 +538,28 @@ const styles = StyleSheet.create({
   },
   leafOverlay: {
     position: 'absolute',
-    left: 41,
+    left: 48,
     top: 4,
-    width: 28,
-    height: 28,
+    width: 32,
+    height: 32,
   },
   wordRow: {
     flexDirection: 'row',
     alignItems: 'baseline',
     justifyContent: 'center',
-    marginTop: 14,
+    marginTop: 16,
   },
   wordPrimary: {
     color: '#FFFFFF',
     fontFamily: FONT_BOLD,
-    fontSize: 27,
+    fontSize: 28,
     letterSpacing: -0.45,
     includeFontPadding: false,
   },
   wordAccent: {
     color: '#38BDF8',
     fontFamily: FONT_SEMIBOLD,
-    fontSize: 27,
+    fontSize: 28,
     letterSpacing: -0.3,
     includeFontPadding: false,
   },
@@ -557,7 +568,7 @@ const styles = StyleSheet.create({
     height: 2,
     borderRadius: 1,
     overflow: 'hidden',
-    backgroundColor: 'rgba(13, 148, 136, 0.22)',
+    backgroundColor: 'rgba(13, 148, 136, 0.24)',
     marginTop: 12,
   },
   accentLineFill: {
@@ -567,7 +578,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#0D9488',
   },
   subtitle: {
-    color: 'rgba(226, 232, 240, 0.84)',
+    color: 'rgba(226, 232, 240, 0.88)',
     fontFamily: FONT_REGULAR,
     fontSize: 12.5,
     letterSpacing: 0.4,

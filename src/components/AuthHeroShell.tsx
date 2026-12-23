@@ -16,7 +16,6 @@ import Animated, {
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated';
-import { useTheme } from '../context/ThemeContext';
 import { NavyWaveHeader } from './NavyWaveHeader';
 import { useSplashHandoff } from './AnimatedSplash';
 
@@ -72,7 +71,6 @@ export function AuthHeroShell({
   children: React.ReactNode;
 }) {
   const insets = useSafeAreaInsets();
-  const { isDark } = useTheme();
   const { splashExiting } = useSplashHandoff();
   const reducedMotion = useReducedMotion();
   const [keyboardOpen, setKeyboardOpen] = useState(false);
@@ -188,12 +186,12 @@ export function AuthHeroShell({
         </View>
       </View>
 
-      {/* Rock-steady rounded bottom sheet matching website surface tokens (#FFFFFF / #0C1727) */}
+      {/* Always-crisp pure white bottom sheet on the logged-out Auth experience (no OS dark/white clash) */}
       <Animated.View
         style={[
           styles.sheet,
           {
-            backgroundColor: isDark ? '#0C1727' : '#FFFFFF',
+            backgroundColor: '#FFFFFF',
           },
           sheetAnimStyle,
         ]}

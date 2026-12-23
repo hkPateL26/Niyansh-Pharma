@@ -54,6 +54,8 @@ export interface KycDocUploadCardProps {
   onPick: () => void;
   onDelete: () => void;
   onLayout?: (e: LayoutChangeEvent) => void;
+  /** Render crisp light palette regardless of device Dark Mode (used in Auth KYC sheet). */
+  forceLight?: boolean;
 }
 
 function formatFileSize(bytes?: number): string {
@@ -86,8 +88,10 @@ export function KycDocUploadCard({
   onPick,
   onDelete,
   onLayout,
+  forceLight = false,
 }: KycDocUploadCardProps) {
-  const { isDark, colors } = useTheme();
+  const { isDark: themeIsDark, colors } = useTheme();
+  const isDark = forceLight ? false : themeIsDark;
   const progressAnim = useRef(new Animated.Value(0)).current;
   const pulseAnim = useRef(new Animated.Value(0)).current;
 
@@ -127,8 +131,8 @@ export function KycDocUploadCard({
 
   const cardBg = isDark ? colors.card : '#FFFFFF';
   const cardBorder = isDark ? colors.border : '#E2E8F0';
-  const inputBg = isDark ? colors.surfaceAlt : '#F8FAFC';
-  const inputBorder = inputError ? '#DC2626' : isDark ? colors.border : '#CBD5E1';
+  const inputBg = isDark ? colors.surfaceAlt : '#F6F8FA';
+  const inputBorder = inputError ? '#DC2626' : isDark ? colors.border : '#DCE3EC';
   const textPrimary = isDark ? colors.text : '#0F172A';
   const textMuted = isDark ? colors.textMuted : '#64748B';
 
