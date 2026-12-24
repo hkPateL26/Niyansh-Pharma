@@ -1,7 +1,8 @@
 import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
-import { StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Platform, StatusBar as RNStatusBar, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Image } from 'expo-image';
 import { StatusBar } from 'expo-status-bar';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Circle, Defs, LinearGradient as SvgGrad, Path, Stop } from 'react-native-svg';
 import Animated, {
@@ -83,7 +84,8 @@ export function AnimatedSplash({
   onExitStart,
   onFinish,
 }: AnimatedSplashProps) {
-  const { width: screenWidth } = useWindowDimensions();
+  const { width: screenWidth, height: screenHeight } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
   const reducedMotion = useReducedMotion();
   const [sequenceDone, setSequenceDone] = useState(false);
   const [exiting, setExiting] = useState(false);
@@ -292,23 +294,54 @@ export function AnimatedSplash({
     wordY,
   ]);
 
-  // Strict 2-stage zero-jatka exit: lockup gently lifts & fades (160ms), THEN backdrop crossfades (220ms)
+  const logoW = Math.min(244, screenWidth * 0.64);
+  const emblemH = logoW * EMBLEM_RATIO;
+  const wordH = logoW * WORDMARK_RATIO;
+  const waveW = screenWidth * 1.32;
+
+  // Compute exact pixel center of AuthHeroShell's expanded Login hero logo for seamless glide handoff
+  // (Compensate half of accentTrack height + marginTop = 20.5/2 so the emblem+wordmark optical center matches 1:1)
+  const safeTop = Math.max(
+    insets.top,
+    Platform.OS === 'android' ? RNStatusBar.currentHeight || 0 : 0,
+    24
+  );
+  const loginHeroH = Math.max(280, Math.min(360, Math.round(screenHeight * 0.41)));
+  const heroLogoCenterY = safeTop + (loginHeroH - 28 - safeTop) / 2;
+  const splashCenterY = screenHeight / 2;
+  const heroLogoW = Math.min(208, screenWidth * 0.54);
+  const glideTargetScale = heroLogoW / logoW;
+  const glideTargetY = heroLogoCenterY - splashCenterY + 10.25 * glideTargetScale;
+
+  // 2-stage handoff: glide official logo straight into Login's ~41% Navy hero center (zero overlap over form!)
   useEffect(() => {
     if (!sequenceDone || !isReady || exitStartedRef.current || finishedRef.current) return;
     exitStartedRef.current = true;
 
-    const outMs = reducedMotion ? 100 : 160;
+    const handoffToLogin = !isAuthenticatedRef.current && !reducedMotion;
+    const glideMs = handoffToLogin ? 320 : reducedMotion ? 100 : 160;
     const backdropOutMs = reducedMotion ? 180 : 220;
 
-    sceneOpacity.value = withTiming(0, { duration: outMs, easing: Easing.out(Easing.cubic) });
-    waveOpacity.value = withTiming(0, { duration: outMs, easing: Easing.out(Easing.cubic) });
-    if (!reducedMotion) {
-      sceneScale.value = withTiming(0.97, { duration: outMs, easing: Easing.out(Easing.cubic) });
-      sceneShiftY.value = withTiming(-10, { duration: outMs, easing: Easing.out(Easing.cubic) });
+    barOpacity.value = withTiming(0, { duration: 150, easing: Easing.out(Easing.cubic) });
+    waveOpacity.value = withTiming(0, { duration: 180, easing: Easing.out(Easing.cubic) });
+
+    if (handoffToLogin) {
+      // Glide logo straight UP into exact Login hero center & scale cleanly to match AuthHeroShell
+      sceneShiftY.value = withTiming(glideTargetY, { duration: glideMs, easing: EASE_OUT });
+      sceneScale.value = withTiming(glideTargetScale, { duration: glideMs, easing: EASE_OUT });
+    } else {
+      sceneOpacity.value = withTiming(0, { duration: glideMs, easing: Easing.out(Easing.cubic) });
+      if (!reducedMotion) {
+        sceneScale.value = withTiming(0.97, { duration: glideMs, easing: Easing.out(Easing.cubic) });
+        sceneShiftY.value = withTiming(-10, { duration: glideMs, easing: Easing.out(Easing.cubic) });
+      }
     }
 
     const revealTimer = setTimeout(() => {
       fireExitStart();
+      if (handoffToLogin) {
+        sceneOpacity.value = withTiming(0, { duration: backdropOutMs, easing: Easing.out(Easing.cubic) });
+      }
       backdropOpacity.value = withTiming(
         0,
         { duration: backdropOutMs, easing: Easing.out(Easing.cubic) },
@@ -316,10 +349,22 @@ export function AnimatedSplash({
           if (ok) runOnJS(fireFinish)();
         }
       );
-    }, outMs);
+    }, glideMs);
 
     return () => clearTimeout(revealTimer);
-  }, [backdropOpacity, isReady, reducedMotion, sceneOpacity, sceneScale, sceneShiftY, sequenceDone, waveOpacity]);
+  }, [
+    backdropOpacity,
+    barOpacity,
+    glideTargetScale,
+    glideTargetY,
+    isReady,
+    reducedMotion,
+    sceneOpacity,
+    sceneScale,
+    sceneShiftY,
+    sequenceDone,
+    waveOpacity,
+  ]);
 
   const backdropStyle = useAnimatedStyle(() => ({
     opacity: backdropOpacity.value,
@@ -408,11 +453,6 @@ export function AnimatedSplash({
     opacity: waveOpacity.value,
     transform: [{ translateX: waveShiftX.value }],
   }));
-
-  const logoW = Math.min(244, screenWidth * 0.64);
-  const emblemH = logoW * EMBLEM_RATIO;
-  const wordH = logoW * WORDMARK_RATIO;
-  const waveW = screenWidth * 1.32;
 
   return (
     <Animated.View

@@ -186,24 +186,24 @@ function AuthModeSwitch({
   }, [colorProgress, mode, pillIndex, reducedMotion]);
 
   const tabWidth = trackWidth > 6 ? (trackWidth - 6) / 2 : 0;
-  const inactiveHex = '#334155';
+  const inactiveHex = '#475569';
 
   const pillAnimStyle = useAnimatedStyle(() => ({
     transform: [{ translateX: pillIndex.value * tabWidth }],
   }));
 
   const loginTextStyle = useAnimatedStyle(() => ({
-    color: interpolateColor(colorProgress.value, [0, 1], ['#07223B', inactiveHex]),
+    color: interpolateColor(colorProgress.value, [0, 1], ['#FFFFFF', inactiveHex]),
   }));
 
   const registerTextStyle = useAnimatedStyle(() => ({
-    color: interpolateColor(colorProgress.value, [0, 1], [inactiveHex, '#07223B']),
+    color: interpolateColor(colorProgress.value, [0, 1], [inactiveHex, '#FFFFFF']),
   }));
 
   return (
     <View
       onLayout={(e) => setTrackWidth(e.nativeEvent.layout.width)}
-      style={[styles.modeSwitch, { backgroundColor: '#EDF1F6' }]}
+      style={[styles.modeSwitch, { backgroundColor: '#EEF2F7' }]}
     >
       {tabWidth > 0 ? (
         <Animated.View
@@ -212,7 +212,8 @@ function AuthModeSwitch({
             styles.slidingModePill,
             {
               width: tabWidth,
-              backgroundColor: '#FFFFFF',
+              backgroundColor: '#07223B',
+              opacity: 1,
             },
             pillAnimStyle,
           ]}
@@ -4473,7 +4474,7 @@ const styles = StyleSheet.create({
     height: 44,
     borderRadius: 12,
     padding: 3,
-    backgroundColor: '#EDF1F6',
+    backgroundColor: '#EEF2F7',
     alignItems: 'center',
     position: 'relative',
   },
@@ -4483,8 +4484,6 @@ const styles = StyleSheet.create({
     bottom: 3,
     left: 3,
     borderRadius: 9,
-    borderWidth: 1,
-    borderColor: '#CBD5E1',
     zIndex: 0,
   },
   modeTab: {
