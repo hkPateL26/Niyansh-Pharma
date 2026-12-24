@@ -33,6 +33,13 @@ const resolveLedgerEmail = async (ledger, reqUser = null, explicitEmail = '') =>
 
 const round2 = (val) => Math.round((Number(val) || 0) * 100) / 100;
 
+// Step A transition logging: never log mobile numbers, tokens, passwords, or raw URLs
+const warnUnauthLedgerAccess = (req, routePattern) => {
+  const hasAuthHeader = Boolean(req.headers && req.headers.authorization);
+  const reason = hasAuthHeader ? 'invalid_or_expired_token' : 'missing_auth_header';
+  console.warn(`[AuthAudit] ${req.method} ${routePattern} unauthenticated (reason=${reason})`);
+};
+
 const ALLOWED_METHODS = ['UPI', 'Card', 'NetBanking', 'NEFT', 'RTGS', 'Bank Transfer', 'Cheque', 'Cash'];
 const PENDING_STATUSES = ['Pending Verification', 'In Clearing'];
 
@@ -494,10 +501,16 @@ router.post('/payment', optionalProtect, async (req, res) => {
       req.user && (req.user.role === 'admin' || req.user.role === 'superadmin')
     );
 
+    if (!req.user) {
+      warnUnauthLedgerAccess(req, '/api/ledger/payment');
+    }
+
     // Authorization guard: if authenticated as a non-admin, can only apply payments to their own mobile account
     if (req.user && !isAdminActor) {
       const userMobile = (req.user.phone || '').replace(/\D/g, '').slice(-10);
-      if (userMobile && targetMobile !== userMobile) {
+      if (!userMobile) {
+        console.warn('[AuthAudit] POST /api/ledger/payment authenticated_missing_phone');
+      } else if (targetMobile !== userMobile) {
         return res.status(403).json({ message: 'You are not authorized to record payments for another retailer account' });
       }
     }
@@ -929,9 +942,12 @@ router.put('/:mobile/hold', protect, adminOnly, checkPermission('canManageLedger
 
 // @desc    Generate and send formatted ledger statement via WhatsApp/Email
 // @route   POST /api/ledger/send-statement
-// @access  Public
-router.post('/send-statement', async (req, res) => {
+// @access  Public (Step A: optionalProtect + warning-only logging)
+router.post('/send-statement', optionalProtect, async (req, res) => {
   try {
+    if (!req.user) {
+      warnUnauthLedgerAccess(req, '/api/ledger/send-statement');
+    }
     const { retailerMobile, mobile, channel = 'whatsapp', email: explicitEmail = '', sendEmail = false } = req.body;
 
     const targetMobile = (retailerMobile || mobile || '').toString().replace(/\D/g, '').slice(-10);
@@ -1022,10 +1038,16 @@ router.get('/:mobile', optionalProtect, async (req, res) => {
       return res.status(400).json({ message: 'Retailer mobile number must contain exactly 10 numeric digits' });
     }
 
+    if (!req.user) {
+      warnUnauthLedgerAccess(req, '/api/ledger/:mobile');
+    }
+
     // Authorization guard: if authenticated as a non-admin, can only view their own ledger
     if (req.user && req.user.role !== 'admin' && req.user.role !== 'superadmin') {
       const userMobile = (req.user.phone || '').replace(/\D/g, '').slice(-10);
-      if (userMobile && cleanMobile !== userMobile) {
+      if (!userMobile) {
+        console.warn('[AuthAudit] GET /api/ledger/:mobile authenticated_missing_phone');
+      } else if (cleanMobile !== userMobile) {
         return res.status(403).json({ message: 'Not authorized to view another retailer ledger' });
       }
     }

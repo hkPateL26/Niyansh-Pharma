@@ -610,7 +610,7 @@ const DEFAULT_COMPANIES = [
 function QuickOrder() {
   usePageSeo({ title: 'Quick Order Pad | Niyansh Pharma', path: '/quick-order', noindex: true });
   const { t, formatCurrency, formatDate, translatePaymentStatus, translateDosageForm } = useLanguage();
-  const { isLoggedIn, user, openAuth } = useAuth();
+  const { isLoggedIn, user, token, openAuth } = useAuth();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   // Retailer Header Info State
@@ -1130,7 +1130,10 @@ function QuickOrder() {
     try {
       const response = await fetch('/api/orders', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {})
+        },
         body: JSON.stringify(payload)
       });
 
@@ -1336,7 +1339,9 @@ function QuickOrder() {
     setStatementSentMessage(false);
 
     try {
-      const response = await fetch(`/api/ledger/${targetMobile}?shopName=${encodeURIComponent(shopName || 'Retailer')}`);
+      const response = await fetch(`/api/ledger/${targetMobile}?shopName=${encodeURIComponent(shopName || 'Retailer')}`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {}
+      });
       if (!response.ok) throw new Error('Could not fetch ledger from server');
       const data = await response.json();
       if (data.ledger) {
@@ -1370,7 +1375,10 @@ function QuickOrder() {
     try {
       const res = await fetch('/api/ledger/send-statement', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {})
+        },
         body: JSON.stringify({ retailerMobile: ledgerData.retailerMobile })
       });
       if (res.ok) {

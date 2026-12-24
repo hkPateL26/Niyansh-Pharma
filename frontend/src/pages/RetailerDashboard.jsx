@@ -321,7 +321,10 @@ export default function RetailerDashboard({ reorderToCart }) {
     try {
       const res = await fetch('/api/ledger/send-statement', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
         body: JSON.stringify({ retailerMobile: cleanMobile, channel: 'whatsapp' }),
       });
       const data = await res.json();

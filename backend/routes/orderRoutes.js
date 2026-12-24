@@ -344,6 +344,10 @@ const buildWhatsAppUrl = (destinationWhatsApp, message) => {
 // @route   POST /api/orders
 // @access  Public / Optional Auth
 router.post('/', optionalProtect, async (req, res) => {
+  if (!req.user) {
+    const reason = req.headers && req.headers.authorization ? 'invalid_or_expired_token' : 'missing_auth_header';
+    console.warn(`[AuthAudit] POST /api/orders unauthenticated (reason=${reason})`);
+  }
   try {
     const {
       shopName,
@@ -888,6 +892,8 @@ router.get('/', optionalProtect, async (req, res) => {
   if (retailerMobile && retailerMobile.trim()) {
     const cleanDigits = retailerMobile.replace(/\D/g, '').slice(-10);
     if (cleanDigits.length === 10) {
+      const reason = req.headers && req.headers.authorization ? 'invalid_or_expired_token' : 'missing_auth_header';
+      console.warn(`[AuthAudit] GET /api/orders unauthenticated (reason=${reason})`);
       req.query.retailerMobile = cleanDigits;
       return executeGetOrders(req, res);
     }
@@ -919,6 +925,10 @@ const findOrderByIdOrNumber = async (idOrNumber, populateProducts = false) => {
 // @route   GET /api/orders/:id
 // @access  Public / Optional Protect
 router.get('/:id', optionalProtect, async (req, res) => {
+  if (!req.user) {
+    const reason = req.headers && req.headers.authorization ? 'invalid_or_expired_token' : 'missing_auth_header';
+    console.warn(`[AuthAudit] GET /api/orders/:id unauthenticated (reason=${reason})`);
+  }
   try {
     const order = await findOrderByIdOrNumber(req.params.id, true);
 

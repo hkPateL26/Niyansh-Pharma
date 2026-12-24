@@ -329,7 +329,10 @@ export default function OutstandingLedger({ user }) {
     try {
       const res = await fetch('/api/ledger/send-statement', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
         body: JSON.stringify({ retailerMobile: ledgerData.retailerMobile }),
       });
       const data = await res.json();
@@ -370,7 +373,10 @@ _Niyansh Pharma Wholesale & Distribution • Rajkot_`;
     try {
       const res = await fetch('/api/ledger/send-statement', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
         body: JSON.stringify({
           retailerMobile: ledgerData.retailerMobile,
           email: ledgerData.email || '',
