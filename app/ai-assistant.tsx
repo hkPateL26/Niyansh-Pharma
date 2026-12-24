@@ -59,7 +59,7 @@ import {
   Share2,
   Square,
 } from 'lucide-react-native';
-import { apiClient, getApiBaseUrl } from '../src/api/client';
+import { apiClient, getApiBaseUrl, getClientIdentityHeaders } from '../src/api/client';
 import { useTheme } from '../src/context/ThemeContext';
 import { useLanguage } from '../src/context/LanguageContext';
 import { useAuth } from '../src/context/AuthContext';
@@ -1152,6 +1152,9 @@ export default function AiAssistantScreen() {
         xhr.open('POST', `${getApiBaseUrl()}/ai/chat-stream`);
         xhr.timeout = 30000;
         xhr.setRequestHeader('Content-Type', 'application/json');
+        Object.entries(getClientIdentityHeaders()).forEach(([key, value]) => {
+          xhr.setRequestHeader(key, value);
+        });
         if (token) xhr.setRequestHeader('Authorization', `Bearer ${token}`);
 
         xhr.onprogress = () => {

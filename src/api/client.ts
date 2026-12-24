@@ -1,7 +1,23 @@
 import axios from 'axios';
+import Constants from 'expo-constants';
+import * as Device from 'expo-device';
 import * as SecureStore from 'expo-secure-store';
+import { Platform } from 'react-native';
 
 const LIVE_BACKEND_ORIGIN = 'https://niyanshpharma.com';
+
+export function getClientIdentityHeaders(): Record<string, string> {
+  const appVersion = String(Constants.expoConfig?.version || '1.0.31').trim();
+  const deviceModel = String(Device.modelName || Device.deviceName || '').trim().slice(0, 48);
+  const headers: Record<string, string> = {
+    'X-Client-Platform': Platform.OS,
+    'X-App-Version': appVersion,
+  };
+  if (deviceModel) {
+    headers['X-Device-Name'] = deviceModel;
+  }
+  return headers;
+}
 
 export function getBackendOrigin(): string {
   const envUrl = process.env.EXPO_PUBLIC_API_URL;
@@ -171,6 +187,10 @@ export const apiClient = axios.create({
 });
 
 apiClient.interceptors.request.use(async (config) => {
+  const identityHeaders = getClientIdentityHeaders();
+  Object.entries(identityHeaders).forEach(([key, value]) => {
+    config.headers[key] = value;
+  });
   try {
     const token = await SecureStore.getItemAsync('niyansh_token');
     if (token) {
