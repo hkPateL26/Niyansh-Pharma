@@ -110,7 +110,7 @@ function toAbsoluteImageUrl(urlOrPath) {
   return `${SITE_ORIGIN}${normalized}`;
 }
 
-function injectMetaIntoHtml(html, { title, description, canonicalPath, image, type = 'website', noindex = false, jsonLd = null }) {
+function injectMetaIntoHtml(html, { title, description, canonicalPath, image, type = 'website', noindex = false, jsonLd = null, noscriptHtml = '' }) {
   let out = html;
   const cleanPath = canonicalPath === '/' ? '/' : canonicalPath.replace(/\/+$/, '');
   const canonicalUrl = `${SITE_ORIGIN}${cleanPath}`;
@@ -148,6 +148,10 @@ function injectMetaIntoHtml(html, { title, description, canonicalPath, image, ty
   if (jsonLd) {
     const safeJson = JSON.stringify(jsonLd).replace(/<\/script/gi, '<\\/script');
     out = out.replace(/<\/head>/i, `    <script id="np-page-jsonld" type="application/ld+json">${safeJson}</script>\n  </head>`);
+  }
+
+  if (noscriptHtml) {
+    out = out.replace(/<div\s+id="root"><\/div>/i, `<div id="root"></div>\n    <noscript>${noscriptHtml}</noscript>`);
   }
 
   return out;
@@ -202,12 +206,27 @@ async function resolveRouteSeo(reqPath) {
         if (!image && Array.isArray(product.images) && product.images.length > 0) {
           image = product.images[0];
         }
+        const noscriptHtml = [
+          `<main>`,
+          `<h1>${escapeHtmlText(product.name)}</h1>`,
+          `<p>${escapeHtmlText(description)}</p>`,
+          `<ul>`,
+          `<li>Brand / Manufacturer: ${escapeHtmlText(product.brand || product.company || 'Niyansh Pharma')}</li>`,
+          product.composition ? `<li>Composition: ${escapeHtmlText(product.composition)}</li>` : '',
+          product.form ? `<li>Dosage Form: ${escapeHtmlText(product.form)}</li>` : '',
+          product.packing ? `<li>Packing: ${escapeHtmlText(product.packing)}</li>` : '',
+          product.category ? `<li>Category: ${escapeHtmlText(product.category)}</li>` : '',
+          Number(product.mrp || product.price || 0) > 0 ? `<li>MRP: INR ${Number(product.mrp || product.price).toFixed(2)}</li>` : '',
+          `</ul>`,
+          `</main>`,
+        ].filter(Boolean).join('');
         return {
           title,
           description,
           canonicalPath: canonicalRoute,
           image,
           type: 'product',
+          noscriptHtml,
           jsonLd: {
             '@context': 'https://schema.org',
             '@graph': [
@@ -244,10 +263,21 @@ async function resolveRouteSeo(reqPath) {
           },
         };
       }
+      return {
+        title: 'Product Not Found | Niyansh Pharma',
+        description: 'The requested pharmaceutical product could not be found in the Niyansh Pharma wholesale catalog.',
+        canonicalPath: cleanPath,
+        noindex: true,
+        statusCode: 404,
+      };
     } catch (err) {
-      // Fall back gracefully to default HTML if DB is temporarily unreachable
+      // Transient DB error: return 503 so Googlebot retries instead of marking as Soft 404
+      return {
+        title: 'Temporarily Unavailable | Niyansh Pharma',
+        canonicalPath: cleanPath,
+        statusCode: 503,
+      };
     }
-    return { canonicalPath: cleanPath };
   }
 
   const companyMatch = cleanPath.match(/^\/companies\/([^/]+)$/);
@@ -271,11 +301,19 @@ async function resolveRouteSeo(reqPath) {
         const description =
           company.description ||
           `Order genuine ${company.name} wholesale medicines, tablets, syrups, and injectables from Niyansh Pharma, Rajkot.`;
+        const noscriptHtml = [
+          `<main>`,
+          `<h1>${escapeHtmlText(company.name)} Wholesale Products</h1>`,
+          `<p>${escapeHtmlText(description)}</p>`,
+          company.location ? `<p>Location: ${escapeHtmlText(company.location)}</p>` : '',
+          `</main>`,
+        ].filter(Boolean).join('');
         return {
           title,
           description,
           canonicalPath: canonicalRoute,
           image: company.logoUrl || company.coverImageUrl,
+          noscriptHtml,
           jsonLd: {
             '@context': 'https://schema.org',
             '@graph': [
@@ -299,10 +337,20 @@ async function resolveRouteSeo(reqPath) {
           },
         };
       }
+      return {
+        title: 'Company Not Found | Niyansh Pharma',
+        description: 'The requested pharmaceutical manufacturer could not be found in the Niyansh Pharma directory.',
+        canonicalPath: cleanPath,
+        noindex: true,
+        statusCode: 404,
+      };
     } catch (err) {
-      // Fall back gracefully
+      return {
+        title: 'Temporarily Unavailable | Niyansh Pharma',
+        canonicalPath: cleanPath,
+        statusCode: 503,
+      };
     }
-    return { canonicalPath: cleanPath };
   }
 
   return null;
@@ -317,7 +365,11 @@ async function sendSeoHtml(req, res, frontendDist) {
     const baseHtml = readIndexHtml(frontendDist);
     const finalHtml = meta ? injectMetaIntoHtml(baseHtml, meta) : baseHtml;
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
-    return res.send(finalHtml);
+    if (meta && meta.statusCode === 503) {
+      res.setHeader('Retry-After', '60');
+    }
+    const httpStatus = (meta && meta.statusCode) || 200;
+    return res.status(httpStatus).send(finalHtml);
   } catch (err) {
     return res.sendFile(path.join(frontendDist, 'index.html'));
   }

@@ -24,6 +24,7 @@ function CompanyDetail({ addToCart }) {
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [notFound, setNotFound] = useState(false);
 
   const canonicalCompanySlug = company?.slug || id;
   const companyJsonLd = useMemo(() => {
@@ -80,6 +81,7 @@ function CompanyDetail({ addToCart }) {
     const fetchCompanyData = async () => {
       setLoading(true);
       setError('');
+      setNotFound(false);
       try {
         const res = await fetch(`/api/companies/${id}`);
         const data = await res.json();
@@ -87,8 +89,11 @@ function CompanyDetail({ addToCart }) {
           if (res.ok && data.success) {
             setCompany(data.company);
             setProducts(data.products || []);
-          } else {
+          } else if (res.status === 404) {
+            setNotFound(true);
             setError(data.message || t('companies.notFound', 'Company not found'));
+          } else {
+            setError(data.message || 'Server is temporarily busy. Please try again.');
           }
         }
       } catch (err) {
@@ -159,7 +164,9 @@ function CompanyDetail({ addToCart }) {
       <div className="container" style={{ padding: '60px 20px', textAlign: 'center' }}>
         <div className="card" style={{ padding: '40px', maxWidth: '500px', margin: '0 auto' }}>
           <Building2 size={48} color="#ef4444" style={{ margin: '0 auto 15px' }} />
-          <h2 style={{ margin: '0 0 10px', color: 'var(--text-dark)' }}>{t('products.noProductsFound', 'Company Not Found')}</h2>
+          <h2 style={{ margin: '0 0 10px', color: 'var(--text-dark)' }}>
+            {notFound ? 'Company Not Found' : 'Unable to Load Company'}
+          </h2>
           <p style={{ color: 'var(--text-medium)', marginBottom: '20px' }}>
             {error || t('companies.subtitle', 'The company you are looking for does not exist or has been removed.')}
           </p>

@@ -26,6 +26,8 @@ function ProductDetail({ addToCart }) {
   const [product, setProduct] = useState(null);
   const [related, setRelated] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [notFound, setNotFound] = useState(false);
+  const [fetchError, setFetchError] = useState(false);
   const [quantity, setQuantity] = useState(1);
   const [activeImageIndex, setActiveImageIndex] = useState(0);
   const [isAdded, setIsAdded] = useState(false);
@@ -33,21 +35,41 @@ function ProductDetail({ addToCart }) {
   const [showStickyBuyBar, setShowStickyBuyBar] = useState(false);
   const primaryCtaRef = useRef(null);
 
-  const fetchProduct = useCallback(async (isSilent = false) => {
-    if (!isSilent) setLoading(true);
+  const fetchProduct = useCallback(async (isSilent = false, attempt = 0) => {
+    if (!isSilent) {
+      setLoading(true);
+      setFetchError(false);
+      setNotFound(false);
+    }
     try {
       const response = await fetch(`/api/products/${id}`, {
         headers: isSilent ? { 'x-silent-request': 'true' } : {}
       });
-      if (!response.ok) {
+      if (response.status === 404) {
         setProduct(null);
+        setNotFound(true);
+        return;
+      }
+      if (!response.ok) {
+        if (attempt < 1) {
+          await new Promise((r) => setTimeout(r, 900));
+          return fetchProduct(isSilent, attempt + 1);
+        }
+        setFetchError(true);
         return;
       }
       const data = await response.json();
       setProduct(data.product);
       setRelated(data.related || []);
+      setNotFound(false);
+      setFetchError(false);
     } catch (error) {
       console.error('Error fetching product detail:', error);
+      if (attempt < 1) {
+        await new Promise((r) => setTimeout(r, 900));
+        return fetchProduct(isSilent, attempt + 1);
+      }
+      if (!isSilent) setFetchError(true);
     } finally {
       if (!isSilent) setLoading(false);
     }
@@ -162,10 +184,16 @@ function ProductDetail({ addToCart }) {
     return (
       <div className="container section" style={{ textAlign: 'center', padding: '60px 20px' }}>
         <div className="card" style={{ maxWidth: '480px', margin: '0 auto', padding: '40px' }}>
-          <AlertTriangle size={48} color="#ef4444" style={{ margin: '0 auto 16px' }} />
-          <h2 style={{ marginBottom: '10px', color: 'var(--text-dark)' }}>{t('productDetail.notFoundTitle', 'Product Not Found')}</h2>
+          <AlertTriangle size={48} color={fetchError && !notFound ? '#f59e0b' : '#ef4444'} style={{ margin: '0 auto 16px' }} />
+          <h2 style={{ marginBottom: '10px', color: 'var(--text-dark)' }}>
+            {fetchError && !notFound
+              ? t('productDetail.tempUnavailableTitle', 'Unable to Load Product Right Now')
+              : t('productDetail.notFoundTitle', 'Product Not Found')}
+          </h2>
           <p style={{ margin: '0 0 24px', color: 'var(--text-medium)' }}>
-            The medicine or formulation you requested does not exist or has been removed from catalog.
+            {fetchError && !notFound
+              ? t('productDetail.tempUnavailableDesc', 'Our server is momentarily busy. Please tap Try Again to load this medicine.')
+              : 'The medicine or formulation you requested does not exist or has been removed from catalog.'}
           </p>
           <div style={{ display: 'flex', justifyContent: 'center', gap: '10px', flexWrap: 'wrap' }}>
             <button onClick={() => fetchProduct()} className="btn btn-outline btn-sm" style={{ cursor: 'pointer' }}>
