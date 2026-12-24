@@ -69,6 +69,7 @@ const ALLOWED_GOOGLE_CLIENT_IDS = new Set([
   process.env.GOOGLE_CLIENT_ID,
   '501693234114-63ap97lk8op6p12tioarj0nsqnv7b6ir.apps.googleusercontent.com', // Web
   '501693234114-f9v3mq570d4ujeehjj0qda0s57i13tor.apps.googleusercontent.com', // Android
+  '501693234114-ct6nqta4onbchrva331ki5ata23hpbbc.apps.googleusercontent.com', // iOS
 ].filter(Boolean));
 
 function verifyGoogleAudience(googleInfo) {
