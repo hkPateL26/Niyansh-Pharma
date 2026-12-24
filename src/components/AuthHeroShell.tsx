@@ -19,6 +19,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { NavyWaveHeader } from './NavyWaveHeader';
 import { useSplashHandoff } from './AnimatedSplash';
+import { useTheme } from '../context/ThemeContext';
 
 export type AuthHeroMode = 'login' | 'register' | 'forgot' | 'pending-approval' | 'rejected';
 
@@ -27,6 +28,7 @@ const FONT_BOLD = 'PlusJakartaSans_700Bold';
 const OFFICIAL_NAVY = '#07223B';
 const HERO_EASE = Easing.bezier(0.22, 1, 0.36, 1);
 const SHEET_OVERLAP = 28;
+const LOGO_ASPECT = 288 / 360;
 
 /** Shared proportional Login hero height (~41% clamped [280, 360]) used by both AuthHeroShell and AnimatedSplash. */
 export function getLoginHeroHeight(screenHeight: number): number {
@@ -80,6 +82,7 @@ export function AuthHeroShell({
   topInset?: number;
   children: React.ReactNode;
 }) {
+  const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const { width: screenWidth, height: screenHeight } = useWindowDimensions();
   const { splashExiting } = useSplashHandoff();
@@ -97,8 +100,27 @@ export function AuthHeroShell({
   const compactHeroH = keyboardOpen ? safeTop + 68 : getCompactHeroHeight(screenHeight, safeTop);
   const targetHeroH = isCompact ? compactHeroH : expandedHeroH;
 
+  // Single transparent splash-logo.png geometry (ZERO box/tile, smooth scale + translateX/Y morph)
+  const heroLogoW = getHeroLogoWidth(screenWidth);
+  const heroLogoH = heroLogoW * LOGO_ASPECT;
+  const expandedLogoCenterY = safeTop + (expandedHeroH - SHEET_OVERLAP - safeTop) / 2;
+  const compactLogoScale = keyboardOpen
+    ? Math.max(0.32, Math.min(0.42, 50 / heroLogoH))
+    : Math.max(0.46, Math.min(0.56, (compactHeroH - safeTop - SHEET_OVERLAP - 6) / heroLogoH));
+  const compactLogoCenterY = keyboardOpen
+    ? safeTop + (compactHeroH - SHEET_OVERLAP - safeTop) / 2
+    : safeTop + (compactHeroH - SHEET_OVERLAP - safeTop) / 2;
+
+  const targetLogoScale = isCompact ? compactLogoScale : 1;
+  const targetLogoTranslateY = isCompact ? compactLogoCenterY - expandedLogoCenterY : 0;
+  // Slightly left-align on Register/Keyboard? Actually keeping it cleanly centered looks super balanced with zero crop;
+  // subtle X shift of 0 keeps symmetry matching Login & AnimatedSplash glide 1:1.
+  const targetLogoTranslateX = 0;
+
   const heroHeight = useSharedValue(targetHeroH);
-  const compactProgress = useSharedValue(isCompact ? 1 : 0);
+  const logoScale = useSharedValue(targetLogoScale);
+  const logoTranslateX = useSharedValue(targetLogoTranslateX);
+  const logoTranslateY = useSharedValue(targetLogoTranslateY);
   const morph = useSharedValue(mode === 'register' ? 1 : 0);
   const sheetShiftY = useSharedValue(reducedMotion || splashExiting ? 0 : 22);
   const titleOpacity = useSharedValue(1);
@@ -115,20 +137,35 @@ export function AuthHeroShell({
     };
   }, []);
 
-  // Animate Hero height & logo layout smoothly between ~41% Login and ~18% Register (340ms)
+  // Animate Hero height & single transparent logo morph smoothly between ~41% Login and ~18% Register (340ms)
   useEffect(() => {
-    const nextCompact = isCompact ? 1 : 0;
     const nextTint = mode === 'register' ? 1 : 0;
     if (reducedMotion) {
       heroHeight.value = targetHeroH;
-      compactProgress.value = nextCompact;
+      logoScale.value = targetLogoScale;
+      logoTranslateX.value = targetLogoTranslateX;
+      logoTranslateY.value = targetLogoTranslateY;
       morph.value = nextTint;
       return;
     }
     heroHeight.value = withTiming(targetHeroH, { duration: 340, easing: HERO_EASE });
-    compactProgress.value = withTiming(nextCompact, { duration: 320, easing: HERO_EASE });
+    logoScale.value = withTiming(targetLogoScale, { duration: 340, easing: HERO_EASE });
+    logoTranslateX.value = withTiming(targetLogoTranslateX, { duration: 340, easing: HERO_EASE });
+    logoTranslateY.value = withTiming(targetLogoTranslateY, { duration: 340, easing: HERO_EASE });
     morph.value = withTiming(nextTint, { duration: 280, easing: Easing.out(Easing.cubic) });
-  }, [compactProgress, heroHeight, isCompact, mode, morph, reducedMotion, targetHeroH]);
+  }, [
+    heroHeight,
+    logoScale,
+    logoTranslateX,
+    logoTranslateY,
+    mode,
+    morph,
+    reducedMotion,
+    targetHeroH,
+    targetLogoScale,
+    targetLogoTranslateX,
+    targetLogoTranslateY,
+  ]);
 
   // Smooth calm sheet settle once splash fades out (zero jump, zero text overlap)
   useEffect(() => {
@@ -157,19 +194,12 @@ export function AuthHeroShell({
     height: heroHeight.value,
   }));
 
-  // Expanded centered official logo (visible on Login & Forgot)
-  const expandedLogoStyle = useAnimatedStyle(() => ({
-    opacity: Math.max(0, 1 - compactProgress.value * 1.45),
+  const logoMorphStyle = useAnimatedStyle(() => ({
     transform: [
-      { scale: 1 - compactProgress.value * 0.12 },
-      { translateY: -compactProgress.value * 14 },
+      { translateX: logoTranslateX.value },
+      { translateY: logoTranslateY.value },
+      { scale: logoScale.value },
     ],
-  }));
-
-  // Compact top-left horizontal row (visible on Register & when keyboard is open)
-  const compactLogoStyle = useAnimatedStyle(() => ({
-    opacity: Math.max(0, (compactProgress.value - 0.25) / 0.75),
-    transform: [{ translateY: (1 - compactProgress.value) * 8 }],
   }));
 
   const sheetAnimStyle = useAnimatedStyle(() => ({
@@ -181,8 +211,6 @@ export function AuthHeroShell({
     transform: [{ translateY: titleTranslateY.value }],
   }));
 
-  const heroLogoW = getHeroLogoWidth(screenWidth);
-  const heroLogoH = heroLogoW * (288 / 360);
   const copy = getSheetCopy(mode, hasLoggedInBefore);
   const showHeading = mode === 'login' || mode === 'register' || mode === 'forgot';
 
@@ -192,16 +220,18 @@ export function AuthHeroShell({
       <Animated.View style={[styles.hero, heroAnimStyle]}>
         <NavyWaveHeader animateSway fadeIn secondaryTintOpacity={morph} />
 
-        {/* Expanded Centered Official Logo (Login / Forgot) */}
+        {/* Single transparent official splash-logo.png smoothly morphed across Login / Register / Keyboard */}
         <Animated.View
           pointerEvents="none"
           style={[
-            styles.expandedBrandWrap,
+            styles.brandAnchor,
             {
-              top: safeTop,
-              bottom: SHEET_OVERLAP,
+              top: expandedLogoCenterY - heroLogoH / 2,
+              left: (screenWidth - heroLogoW) / 2,
+              width: heroLogoW,
+              height: heroLogoH,
             },
-            expandedLogoStyle,
+            logoMorphStyle,
           ]}
         >
           <Image
@@ -210,40 +240,10 @@ export function AuthHeroShell({
             contentFit="contain"
           />
         </Animated.View>
-
-        {/* Compact Top-Left Brand Bar (KYC Register / Keyboard Open) */}
-        <Animated.View
-          pointerEvents="none"
-          style={[
-            styles.compactBrandRow,
-            {
-              top: safeTop + (keyboardOpen ? 8 : 12),
-            },
-            compactLogoStyle,
-          ]}
-        >
-          <View style={styles.compactLogoTile}>
-            <Image
-              source={require('../../assets/np-mark.png')}
-              style={styles.compactLogoImg}
-              contentFit="contain"
-            />
-          </View>
-          <View style={styles.compactWordCol}>
-            <Text allowFontScaling={false} style={styles.compactBrandTitle}>
-              Niyansh Pharma
-            </Text>
-            {!keyboardOpen ? (
-              <Text allowFontScaling={false} style={styles.compactBrandTag}>
-                CARE • QUALITY • TRUST
-              </Text>
-            ) : null}
-          </View>
-        </Animated.View>
       </Animated.View>
 
-      {/* Pure crisp white bottom sheet — fills remaining height edge-to-edge */}
-      <Animated.View style={[styles.sheet, sheetAnimStyle]}>
+      {/* Theme-aware rounded bottom sheet — fills remaining height edge-to-edge */}
+      <Animated.View style={[styles.sheet, { backgroundColor: colors.surface }, sheetAnimStyle]}>
         {showHeading && !keyboardOpen ? (
           <Animated.View
             style={[
@@ -252,10 +252,18 @@ export function AuthHeroShell({
               titleAnimStyle,
             ]}
           >
-            <Text allowFontScaling={false} numberOfLines={1} style={styles.sheetHeading}>
+            <Text
+              allowFontScaling={false}
+              numberOfLines={1}
+              style={[styles.sheetHeading, { color: colors.text }]}
+            >
               {copy.title}
             </Text>
-            <Text allowFontScaling={false} numberOfLines={1} style={styles.sheetSub}>
+            <Text
+              allowFontScaling={false}
+              numberOfLines={1}
+              style={[styles.sheetSub, { color: colors.textMuted }]}
+            >
               {copy.subtitle}
             </Text>
           </Animated.View>
@@ -280,58 +288,14 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     position: 'relative',
   },
-  expandedBrandWrap: {
+  brandAnchor: {
     position: 'absolute',
-    left: 24,
-    right: 24,
     alignItems: 'center',
     justifyContent: 'center',
     zIndex: 2,
-  },
-  compactBrandRow: {
-    position: 'absolute',
-    left: 20,
-    right: 20,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    zIndex: 2,
-  },
-  compactLogoTile: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
-    backgroundColor: '#FFFFFF',
-    padding: 4,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  compactLogoImg: {
-    width: '100%',
-    height: '100%',
-  },
-  compactWordCol: {
-    justifyContent: 'center',
-    gap: 1,
-  },
-  compactBrandTitle: {
-    color: '#FFFFFF',
-    fontFamily: FONT_BOLD,
-    fontSize: 16.5,
-    lineHeight: 19,
-    letterSpacing: -0.25,
-    includeFontPadding: false,
-  },
-  compactBrandTag: {
-    color: '#CBD5E1',
-    fontFamily: FONT_BOLD,
-    fontSize: 8.5,
-    letterSpacing: 1.3,
-    includeFontPadding: false,
   },
   sheet: {
     flex: 1,
-    backgroundColor: '#FFFFFF',
     marginTop: -SHEET_OVERLAP,
     borderTopLeftRadius: 30,
     borderTopRightRadius: 30,
@@ -344,7 +308,6 @@ const styles = StyleSheet.create({
     gap: 5,
   },
   sheetHeading: {
-    color: OFFICIAL_NAVY,
     fontFamily: FONT_BOLD,
     fontSize: 27,
     lineHeight: 32,
@@ -353,7 +316,6 @@ const styles = StyleSheet.create({
     includeFontPadding: false,
   },
   sheetSub: {
-    color: '#475569',
     fontFamily: FONT_REGULAR,
     fontSize: 13,
     lineHeight: 18,

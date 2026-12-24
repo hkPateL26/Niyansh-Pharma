@@ -153,7 +153,7 @@ function getVariantStyle(variant: DialogVariant, isDark: boolean) {
  * Supports 1-button alerts, 50/50 2-button confirmations, and multi-option action pickers.
  */
 export function AppDialogModal({ visible, config, onClose }: AppDialogModalProps) {
-  const { isDark } = useTheme();
+  const { isDark, colors } = useTheme();
 
   if (!config) return null;
 
@@ -329,7 +329,7 @@ export function AppDialogModal({ visible, config, onClose }: AppDialogModalProps
                   {
                     backgroundColor: config.confirmDestructive
                       ? '#DC2626'
-                      : '#07223B',
+                      : colors.btnPrimary,
                   },
                 ]}
               >

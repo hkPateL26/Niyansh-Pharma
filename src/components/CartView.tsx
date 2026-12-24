@@ -655,7 +655,7 @@ export function CartView({ isTab = false }: { isTab?: boolean }) {
             ) : (
               <AnimatedButton
                 onPress={() => router.push('/(tabs)/profile')}
-                style={[styles.checkoutBtn, { backgroundColor: colors.primaryNavy }]}
+                style={[styles.checkoutBtn, { backgroundColor: colors.btnPrimary }]}
               >
                 <Lock color="#2dd4bf" size={15} />
                 <Text allowFontScaling={false} style={styles.checkoutBtnText}>

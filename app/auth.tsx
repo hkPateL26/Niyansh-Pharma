@@ -42,7 +42,7 @@ export default function GoogleAuthRedirectScreen() {
             backgroundColor: '#FFFFFF',
             padding: 12,
             borderWidth: 1,
-            borderColor: '#E2E8F0',
+            borderColor: isDark ? colors.border : '#E2E8F0',
             alignItems: 'center',
             justifyContent: 'center',
             marginBottom: 18,

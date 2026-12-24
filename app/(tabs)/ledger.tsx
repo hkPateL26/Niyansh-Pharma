@@ -218,6 +218,7 @@ function LedgerSegmentSwitch({
   tabs: ReadonlyArray<{ key: SegmentTab; label: string }>;
   onSelect: (key: SegmentTab) => void;
 }) {
+  const { colors } = useTheme();
   const reducedMotion = useReducedMotion();
   const [trackWidth, setTrackWidth] = useState(0);
   const activeIdx = Math.max(0, tabs.findIndex((tab) => tab.key === segment));
@@ -255,7 +256,7 @@ function LedgerSegmentSwitch({
               bottom: 3,
               width: tabWidth,
               borderRadius: 8,
-              backgroundColor: '#07223B',
+              backgroundColor: colors.btnPrimary,
             },
             pillStyle,
           ]}
@@ -928,7 +929,7 @@ export default function LedgerScreen() {
                         <View style={styles.orderActionsRow}>
                           <TouchableOpacity
                             onPress={() => handleQuickReorder(ord)}
-                            style={[styles.miniActionBtn, { backgroundColor: '#07223B' }]}
+                            style={[styles.miniActionBtn, { backgroundColor: colors.btnPrimary }]}
                           >
                             <RotateCcw color="#FFFFFF" size={12} />
                             <Text allowFontScaling={false} style={[styles.miniActionText, { color: '#FFFFFF' }]}>
@@ -1524,9 +1525,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 12,
     gap: 0,
-    backgroundColor: '#F8FAFC',
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: '#E2E8F0',
   },
   statItem: {
     flex: 1,
@@ -1538,13 +1537,11 @@ const styles = StyleSheet.create({
   statValue: {
     fontFamily: FONT_BOLD,
     fontSize: 16,
-    color: '#0F172A',
     includeFontPadding: false,
   },
   statLabel: {
     fontFamily: FONT_REGULAR,
     fontSize: 10.5,
-    color: '#64748B',
     marginTop: 4,
     includeFontPadding: false,
   },

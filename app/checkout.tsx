@@ -1233,8 +1233,8 @@ export default function CheckoutScreen() {
                   style={[
                     styles.checkbox,
                     {
-                      backgroundColor: dispatchTermsAccepted ? '#07223B' : 'transparent',
-                      borderColor: dispatchTermsAccepted ? '#07223B' : fieldErrors.terms ? '#DC2626' : colors.amber,
+                      backgroundColor: dispatchTermsAccepted ? colors.btnPrimary : 'transparent',
+                      borderColor: dispatchTermsAccepted ? colors.btnPrimary : fieldErrors.terms ? '#DC2626' : colors.amber,
                     },
                   ]}
                 >
@@ -1548,7 +1548,7 @@ export default function CheckoutScreen() {
           disabled={submitting}
           style={[
             styles.placeBtn,
-            { backgroundColor: '#07223B' },
+            { backgroundColor: colors.btnPrimary },
           ]}
         >
           {submitting ? (

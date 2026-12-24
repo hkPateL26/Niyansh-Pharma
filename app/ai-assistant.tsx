@@ -242,6 +242,7 @@ function MarkdownMessage({
   cardBg: string;
   linkColor: string;
 }) {
+  const { colors } = useTheme();
   if (!text) return null;
   const lines = text.split('\n');
   const blocks: Array<
@@ -292,7 +293,7 @@ function MarkdownMessage({
                     key={rIdx}
                     style={[styles.mobileTableCard, { borderColor, backgroundColor: cardBg }]}
                   >
-                    <View style={styles.mobileTableCardHeader}>
+                    <View style={[styles.mobileTableCardHeader, { backgroundColor: colors.btnPrimaryBlue }]}>
                       <Text allowFontScaling={false} style={styles.mobileTableCardTitle}>
                         {row[0] || `${block.headers[0]} #${rIdx + 1}`}
                       </Text>
@@ -323,7 +324,7 @@ function MarkdownMessage({
               style={[styles.tableWrap, { borderColor, backgroundColor: cardBg }]}
             >
               <View>
-                <View style={styles.tableHeaderRow}>
+                <View style={[styles.tableHeaderRow, { backgroundColor: colors.btnPrimaryBlue }]}>
                   {block.headers.map((h, hIdx) => (
                     <Text key={hIdx} allowFontScaling={false} style={styles.tableHeaderCell}>
                       {h}
@@ -1295,7 +1296,7 @@ export default function AiAssistantScreen() {
                         }}
                         style={[
                           styles.bulkAddBtn,
-                          { backgroundColor: bulkAddedMsgIds[msg.id] ? '#059669' : '#07223B' },
+                          { backgroundColor: bulkAddedMsgIds[msg.id] ? '#059669' : colors.btnPrimary },
                         ]}
                       >
                         {bulkAddedMsgIds[msg.id] ? <Check color="#FFFFFF" size={12} /> : <ShoppingBag color="#FFFFFF" size={12} />}
@@ -1535,7 +1536,7 @@ export default function AiAssistantScreen() {
                                 style={[
                                   styles.addBtn,
                                   {
-                                    backgroundColor: isAdded ? '#059669' : '#07223B',
+                                    backgroundColor: isAdded ? '#059669' : colors.btnPrimary,
                                     opacity: inStock ? 1 : 0.5,
                                   },
                                 ]}
@@ -1842,7 +1843,7 @@ const styles = StyleSheet.create({
     marginBottom: 2,
   },
   tableWrap: { marginVertical: 6, borderWidth: 1, borderRadius: 8, overflow: 'hidden' },
-  tableHeaderRow: { flexDirection: 'row', backgroundColor: '#07223B', paddingVertical: 7, paddingHorizontal: 10, gap: 12 },
+  tableHeaderRow: { flexDirection: 'row', paddingVertical: 7, paddingHorizontal: 10, gap: 12 },
   tableHeaderCell: { fontFamily: FONT_BOLD, fontSize: 11.5, color: '#FFFFFF', minWidth: 88 },
   tableBodyRow: { flexDirection: 'row', borderTopWidth: StyleSheet.hairlineWidth, paddingVertical: 7, paddingHorizontal: 10, gap: 12 },
   tableBodyCell: { fontFamily: FONT_REGULAR, fontSize: 11.5, minWidth: 88 },
@@ -1853,7 +1854,6 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   mobileTableCardHeader: {
-    backgroundColor: '#07223B',
     paddingHorizontal: 12,
     paddingVertical: 8,
   },

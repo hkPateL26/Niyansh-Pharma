@@ -921,7 +921,7 @@ export default function AdminConsoleScreen() {
                       <TouchableOpacity
                         disabled={actionBusyId === chem._id}
                         onPress={() => handleResendCredentials(chem)}
-                        style={[styles.actBtn, { backgroundColor: colors.primaryNavy }]}
+                        style={[styles.actBtn, { backgroundColor: colors.btnPrimary }]}
                       >
                         <Send color="#2dd4bf" size={13} />
                         <Text allowFontScaling={false} style={styles.actBtnText}>Resend Email</Text>
@@ -1063,7 +1063,7 @@ export default function AdminConsoleScreen() {
                       {p.proofUrl ? (
                         <TouchableOpacity
                           onPress={() => handleOpenDoc('Payment Proof', p.proofUrl)}
-                          style={[styles.actBtn, { backgroundColor: colors.primaryNavy }]}
+                          style={[styles.actBtn, { backgroundColor: colors.btnPrimary }]}
                         >
                           <Eye color="#2dd4bf" size={14} />
                           <Text allowFontScaling={false} style={styles.actBtnText}>Proof</Text>
@@ -1212,7 +1212,7 @@ export default function AdminConsoleScreen() {
                       },
                     ]}
                   />
-                  <TouchableOpacity onPress={handleGenerateTracking} style={[styles.genBtn, { backgroundColor: colors.primaryNavy }]}>
+                  <TouchableOpacity onPress={handleGenerateTracking} style={[styles.genBtn, { backgroundColor: colors.btnPrimary }]}>
                     <Text allowFontScaling={false} style={styles.genBtnText}>Generate</Text>
                   </TouchableOpacity>
                 </View>

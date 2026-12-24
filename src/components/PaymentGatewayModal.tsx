@@ -466,7 +466,7 @@ export function PaymentGatewayModal({
               <>
                 {/* QR + Timer Card */}
                 <View style={[styles.qrCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
-                  <View style={styles.timerRow}>
+                  <View style={[styles.timerRow, { backgroundColor: isDark ? colors.dangerBg : '#FEF2F2' }]}>
                     <Clock color="#DC2626" size={13} />
                     <Text allowFontScaling={false} style={styles.timerText}>
                       QR session active: {formatTimer(qrSecondsLeft)}
@@ -860,7 +860,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    backgroundColor: '#FEF2F2',
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 999,

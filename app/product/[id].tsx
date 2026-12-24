@@ -1170,7 +1170,7 @@ export default function ProductDetailScreen() {
                 triggerLightHaptic();
                 router.push('/(tabs)/profile');
               }}
-              style={[styles.addBtn, { backgroundColor: colors.primaryNavy }]}
+              style={[styles.addBtn, { backgroundColor: colors.btnPrimary }]}
             >
               <Lock color="#2DD4BF" size={16} />
               <Text allowFontScaling={false} style={styles.addBtnText} numberOfLines={1}>

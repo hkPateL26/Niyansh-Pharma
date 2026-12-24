@@ -684,7 +684,7 @@ export default function HomeScreen() {
                 triggerLightHaptic();
                 reorderItems(lastOrder, addToCart, products);
               }}
-              style={styles.reorderPill}
+              style={[styles.reorderPill, { backgroundColor: colors.btnPrimary }]}
             >
               <Text allowFontScaling={false} style={styles.reorderPillText}>
                 Reorder
@@ -788,7 +788,7 @@ export default function HomeScreen() {
                       params: { company: brand.name },
                     });
                   }}
-                  style={styles.brandTile}
+                  style={[styles.brandTile, { backgroundColor: colors.card, borderColor: colors.border }]}
                   activeOpacity={0.85}
                 >
                   <View style={styles.brandLogoContainer}>
@@ -810,12 +810,12 @@ export default function HomeScreen() {
                       </View>
                     )}
                   </View>
-                  <Text allowFontScaling={false} style={styles.brandTileName} numberOfLines={2}>
+                  <Text allowFontScaling={false} style={[styles.brandTileName, { color: colors.text }]} numberOfLines={2}>
                     {brand.name}
                   </Text>
                   {brand.skuCount > 0 && (
-                    <View style={styles.brandTileBadge}>
-                      <Text allowFontScaling={false} style={styles.brandTileBadgeText}>
+                    <View style={[styles.brandTileBadge, { backgroundColor: colors.successBg }]}>
+                      <Text allowFontScaling={false} style={[styles.brandTileBadgeText, { color: colors.success }]}>
                         {brand.skuCount} SKUs
                       </Text>
                     </View>
@@ -971,7 +971,7 @@ const styles = StyleSheet.create({
     minWidth: 17,
     height: 17,
     borderRadius: 9,
-    backgroundColor: '#07223B',
+    backgroundColor: '#0D9488',
     borderWidth: 1.5,
     borderColor: '#FFFFFF',
     alignItems: 'center',
@@ -1034,7 +1034,6 @@ const styles = StyleSheet.create({
     includeFontPadding: false,
   },
   reorderPill: {
-    backgroundColor: '#07223B',
     paddingHorizontal: 12,
     height: 32,
     borderRadius: 999,
@@ -1222,7 +1221,6 @@ const styles = StyleSheet.create({
   },
   brandTile: {
     width: 168,
-    backgroundColor: '#FFFFFF',
     borderRadius: 14,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: 'rgba(15, 23, 42, 0.06)',
@@ -1262,13 +1260,11 @@ const styles = StyleSheet.create({
   brandTileName: {
     fontFamily: FONT_BOLD,
     fontSize: 12,
-    color: '#0F172A',
     textAlign: 'center',
     lineHeight: 16,
     marginBottom: 6,
   },
   brandTileBadge: {
-    backgroundColor: '#ECFDF5',
     borderRadius: 999,
     paddingHorizontal: 8,
     paddingVertical: 3,

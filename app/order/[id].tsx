@@ -223,11 +223,12 @@ function LiveTransitBadge() {
   }, [pulse]);
 
   const dotStyle = useAnimatedStyle(() => ({ opacity: pulse.value }));
+  const { isDark } = useTheme();
 
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: '#DCFCE7', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999 }}>
-      <Animated.View style={[{ width: 7, height: 7, borderRadius: 4, backgroundColor: '#059669' }, dotStyle]} />
-      <Text allowFontScaling={false} style={{ color: '#059669', fontFamily: FONT_BOLD, fontSize: 10 }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: isDark ? 'rgba(16,185,129,0.2)' : '#DCFCE7', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999 }}>
+      <Animated.View style={[{ width: 7, height: 7, borderRadius: 4, backgroundColor: isDark ? '#34D399' : '#059669' }, dotStyle]} />
+      <Text allowFontScaling={false} style={{ color: isDark ? '#6EE7B7' : '#059669', fontFamily: FONT_BOLD, fontSize: 10 }}>
         Live in Transit
       </Text>
     </View>
@@ -253,15 +254,41 @@ function ModeBadge({ mode }: { mode: string }) {
 }
 
 function CopyableField({ label, value, onCopy, copied }: { label: string; value: string; onCopy: () => void; copied: boolean }) {
+  const { colors, isDark } = useTheme();
   return (
-    <View style={[styles.copyableRow, { backgroundColor: '#F8FAFC', borderColor: '#E2E8F0' }]}>
+    <View style={[styles.copyableRow, { backgroundColor: colors.surfaceAlt, borderColor: colors.border }]}>
       <View style={{ flex: 1 }}>
-        <Text allowFontScaling={false} style={styles.copyableLabel}>{label}</Text>
-        <Text allowFontScaling={false} style={styles.copyableValue} numberOfLines={1}>{value}</Text>
+        <Text allowFontScaling={false} style={[styles.copyableLabel, { color: colors.textMuted }]}>{label}</Text>
+        <Text allowFontScaling={false} style={[styles.copyableValue, { color: colors.text }]} numberOfLines={1}>{value}</Text>
       </View>
-      <TouchableOpacity onPress={onCopy} style={[styles.copyBtn, { backgroundColor: copied ? '#D1FAE5' : '#E0F2FE' }]}>
-        {copied ? <Check color="#059669" size={13} /> : <CopyIcon color="#155E95" size={13} />}
-        <Text allowFontScaling={false} style={{ color: copied ? '#059669' : '#155E95', fontFamily: FONT_BOLD, fontSize: 11 }}>
+      <TouchableOpacity
+        onPress={onCopy}
+        style={[
+          styles.copyBtn,
+          {
+            backgroundColor: copied
+              ? isDark
+                ? 'rgba(16,185,129,0.2)'
+                : '#D1FAE5'
+              : isDark
+                ? 'rgba(56,189,248,0.16)'
+                : '#E0F2FE',
+          },
+        ]}
+      >
+        {copied ? (
+          <Check color={isDark ? '#6EE7B7' : '#059669'} size={13} />
+        ) : (
+          <CopyIcon color={isDark ? '#7DD3FC' : '#155E95'} size={13} />
+        )}
+        <Text
+          allowFontScaling={false}
+          style={{
+            color: copied ? (isDark ? '#6EE7B7' : '#059669') : isDark ? '#7DD3FC' : '#155E95',
+            fontFamily: FONT_BOLD,
+            fontSize: 11,
+          }}
+        >
           {copied ? 'Copied' : 'Copy'}
         </Text>
       </TouchableOpacity>
@@ -270,15 +297,16 @@ function CopyableField({ label, value, onCopy, copied }: { label: string; value:
 }
 
 function CallableField({ label, value, onCall }: { label: string; value: string; onCall: () => void }) {
+  const { colors, isDark } = useTheme();
   return (
-    <View style={[styles.copyableRow, { backgroundColor: '#F8FAFC', borderColor: '#E2E8F0' }]}>
+    <View style={[styles.copyableRow, { backgroundColor: colors.surfaceAlt, borderColor: colors.border }]}>
       <View style={{ flex: 1 }}>
-        <Text allowFontScaling={false} style={styles.copyableLabel}>{label}</Text>
-        <Text allowFontScaling={false} style={styles.copyableValue} numberOfLines={1}>{value}</Text>
+        <Text allowFontScaling={false} style={[styles.copyableLabel, { color: colors.textMuted }]}>{label}</Text>
+        <Text allowFontScaling={false} style={[styles.copyableValue, { color: colors.text }]} numberOfLines={1}>{value}</Text>
       </View>
-      <TouchableOpacity onPress={onCall} style={[styles.callBtn, { backgroundColor: '#D1FAE5' }]}>
-        <Phone color="#059669" size={13} />
-        <Text allowFontScaling={false} style={{ color: '#059669', fontFamily: FONT_BOLD, fontSize: 11 }}>
+      <TouchableOpacity onPress={onCall} style={[styles.callBtn, { backgroundColor: isDark ? 'rgba(16,185,129,0.2)' : '#D1FAE5' }]}>
+        <Phone color={isDark ? '#6EE7B7' : '#059669'} size={13} />
+        <Text allowFontScaling={false} style={{ color: isDark ? '#6EE7B7' : '#059669', fontFamily: FONT_BOLD, fontSize: 11 }}>
           Call
         </Text>
       </TouchableOpacity>
@@ -291,7 +319,7 @@ export default function OrderDetailScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const queryClient = useQueryClient();
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
   const { language, t } = useLanguage();
   const { showDialog } = useDialog();
   const { showLoader, hideLoader } = useLoading();
@@ -802,16 +830,16 @@ export default function OrderDetailScreen() {
               {mode === 'transport' && (
                 <>
                   {dispatch.transportName && (
-                    <View style={[styles.detailRow, { backgroundColor: '#F8FAFC', borderColor: '#E2E8F0' }]}>
-                      <Text allowFontScaling={false} style={styles.detailLabel}>Transport</Text>
-                      <Text allowFontScaling={false} style={styles.detailValue}>{dispatch.transportName}</Text>
+                    <View style={[styles.detailRow, { backgroundColor: colors.surfaceAlt, borderColor: colors.border }]}>
+                      <Text allowFontScaling={false} style={[styles.detailLabel, { color: colors.textMuted }]}>Transport</Text>
+                      <Text allowFontScaling={false} style={[styles.detailValue, { color: colors.text }]}>{dispatch.transportName}</Text>
                     </View>
                   )}
                   {lrNo && <CopyableField label="LR / Bilty No" value={lrNo} onCopy={() => handleCopyBilty(lrNo)} copied={copiedBilty} />}
                   {dispatch.vehicleNumber && (
-                    <View style={[styles.detailRow, { backgroundColor: '#F8FAFC', borderColor: '#E2E8F0' }]}>
-                      <Text allowFontScaling={false} style={styles.detailLabel}>Vehicle</Text>
-                      <Text allowFontScaling={false} style={styles.detailValue}>{dispatch.vehicleNumber}</Text>
+                    <View style={[styles.detailRow, { backgroundColor: colors.surfaceAlt, borderColor: colors.border }]}>
+                      <Text allowFontScaling={false} style={[styles.detailLabel, { color: colors.textMuted }]}>Vehicle</Text>
+                      <Text allowFontScaling={false} style={[styles.detailValue, { color: colors.text }]}>{dispatch.vehicleNumber}</Text>
                     </View>
                   )}
                   {dispatch.driverPhone && <CallableField label="Driver" value={dispatch.driverPhone} onCall={() => handleCall(dispatch.driverPhone!)} />}
@@ -820,9 +848,9 @@ export default function OrderDetailScreen() {
               {mode === 'courier' && (
                 <>
                   {courier && (
-                    <View style={[styles.detailRow, { backgroundColor: '#F8FAFC', borderColor: '#E2E8F0' }]}>
-                      <Text allowFontScaling={false} style={styles.detailLabel}>Courier</Text>
-                      <Text allowFontScaling={false} style={styles.detailValue}>{courier}</Text>
+                    <View style={[styles.detailRow, { backgroundColor: colors.surfaceAlt, borderColor: colors.border }]}>
+                      <Text allowFontScaling={false} style={[styles.detailLabel, { color: colors.textMuted }]}>Courier</Text>
+                      <Text allowFontScaling={false} style={[styles.detailValue, { color: colors.text }]}>{courier}</Text>
                     </View>
                   )}
                   {trackingCode && <CopyableField label="Tracking ID" value={trackingCode} onCopy={() => handleCopyTracking(trackingCode)} copied={copiedTrack} />}
@@ -831,33 +859,49 @@ export default function OrderDetailScreen() {
               {mode === 'in_person' && (
                 <>
                   {dispatch.personName && (
-                    <View style={[styles.detailRow, { backgroundColor: '#F8FAFC', borderColor: '#E2E8F0' }]}>
-                      <Text allowFontScaling={false} style={styles.detailLabel}>Delivered By</Text>
-                      <Text allowFontScaling={false} style={styles.detailValue}>{dispatch.personName}</Text>
+                    <View style={[styles.detailRow, { backgroundColor: colors.surfaceAlt, borderColor: colors.border }]}>
+                      <Text allowFontScaling={false} style={[styles.detailLabel, { color: colors.textMuted }]}>Delivered By</Text>
+                      <Text allowFontScaling={false} style={[styles.detailValue, { color: colors.text }]}>{dispatch.personName}</Text>
                     </View>
                   )}
                   {dispatch.contact && <CallableField label="Contact" value={dispatch.contact} onCall={() => handleCall(dispatch.contact!)} />}
                 </>
               )}
               {(dispatch.dispatchDate || dispatch.dispatchedAt) && (
-                <View style={[styles.detailRow, { backgroundColor: '#F8FAFC', borderColor: '#E2E8F0' }]}>
-                  <Text allowFontScaling={false} style={styles.detailLabel}>Dispatch Date</Text>
-                  <Text allowFontScaling={false} style={styles.detailValue}>
+                <View style={[styles.detailRow, { backgroundColor: colors.surfaceAlt, borderColor: colors.border }]}>
+                  <Text allowFontScaling={false} style={[styles.detailLabel, { color: colors.textMuted }]}>Dispatch Date</Text>
+                  <Text allowFontScaling={false} style={[styles.detailValue, { color: colors.text }]}>
                     {dispatch.dispatchDate || dispatch.dispatchedAt?.split('T')[0] || ''}
                   </Text>
                 </View>
               )}
               {eta && (
-                <View style={[styles.detailRow, { backgroundColor: '#EFF6FF', borderColor: '#BFDBFE' }]}>
-                  <Text allowFontScaling={false} style={{ ...styles.detailLabel, color: '#1E40AF' }}>ETA</Text>
-                  <Text allowFontScaling={false} style={{ ...styles.detailValue, color: '#1E40AF', fontFamily: FONT_BOLD }}>{eta}</Text>
+                <View
+                  style={[
+                    styles.detailRow,
+                    {
+                      backgroundColor: isDark ? 'rgba(56,189,248,0.14)' : '#EFF6FF',
+                      borderColor: isDark ? 'rgba(56,189,248,0.35)' : '#BFDBFE',
+                    },
+                  ]}
+                >
+                  <Text allowFontScaling={false} style={[styles.detailLabel, { color: isDark ? '#7DD3FC' : '#1E40AF' }]}>ETA</Text>
+                  <Text allowFontScaling={false} style={[styles.detailValue, { color: isDark ? '#BAE6FD' : '#1E40AF', fontFamily: FONT_BOLD }]}>{eta}</Text>
                 </View>
               )}
             </>
           ) : (
-            <View style={[styles.awaitingNote, { backgroundColor: '#FEF3C7', borderColor: '#FDE68A' }]}>
-              <Clock color="#D97706" size={16} />
-              <Text allowFontScaling={false} style={{ color: '#92400E', fontFamily: FONT_REGULAR, fontSize: 12.5 }}>
+            <View
+              style={[
+                styles.awaitingNote,
+                {
+                  backgroundColor: isDark ? colors.amberBg : '#FEF3C7',
+                  borderColor: isDark ? 'rgba(245,158,11,0.4)' : '#FDE68A',
+                },
+              ]}
+            >
+              <Clock color={isDark ? '#FBBF24' : '#D97706'} size={16} />
+              <Text allowFontScaling={false} style={{ color: isDark ? '#FDE68A' : '#92400E', fontFamily: FONT_REGULAR, fontSize: 12.5 }}>
                 Awaiting dispatch assignment from Rajkot Hub
               </Text>
             </View>
@@ -933,8 +977,8 @@ export default function OrderDetailScreen() {
         style={[
           styles.stickyActionBar,
           {
-            backgroundColor: '#FFFFFF',
-            borderTopColor: '#E2E8F0',
+            backgroundColor: colors.surface,
+            borderTopColor: colors.border,
             paddingBottom: Math.max(insets.bottom, 12) + 12,
           },
         ]}
@@ -942,7 +986,7 @@ export default function OrderDetailScreen() {
         <AnimatedButton
           onPress={openInvoiceModal}
           disabled={pdfLoading}
-          style={[styles.stickyBtnPrimary, { backgroundColor: '#07223B' }]}
+          style={[styles.stickyBtnPrimary, { backgroundColor: colors.btnPrimary }]}
         >
           {pdfLoading ? <ActivityIndicator color="#FFFFFF" size="small" /> : <FileText color="#FFFFFF" size={16} />}
           <Text
@@ -982,7 +1026,7 @@ export default function OrderDetailScreen() {
         statusBarTranslucent
         onRequestClose={() => setInvoiceModalVisible(false)}
       >
-        <View style={{ flex: 1, backgroundColor: '#FFFFFF' }}>
+        <View style={{ flex: 1, backgroundColor: colors.surface }}>
           {/* Top Modal Header (Navy #07223B) */}
           <View style={[styles.invoiceModalHeader, { paddingTop: Math.max(insets.top, 12) + 8, overflow: 'hidden' }]}>
             <NavyWaveHeader compact />
@@ -998,7 +1042,7 @@ export default function OrderDetailScreen() {
             </TouchableOpacity>
           </View>
 
-          {/* WebView for Printable Invoice HTML */}
+          {/* WebView for Printable Invoice HTML (intentionally white printable sheet) */}
           <WebView
             originWhitelist={['*']}
             source={{ html: invoiceHtml }}
@@ -1011,12 +1055,21 @@ export default function OrderDetailScreen() {
           />
 
           {/* Bottom Export Bar (4 Equal-Width Actions) */}
-          <View style={[styles.invoiceExportBar, { paddingBottom: Math.max(insets.bottom, 12) + 8 }]}>
+          <View
+            style={[
+              styles.invoiceExportBar,
+              {
+                backgroundColor: colors.surface,
+                borderTopColor: colors.border,
+                paddingBottom: Math.max(insets.bottom, 12) + 8,
+              },
+            ]}
+          >
             <TouchableOpacity
               onPress={handleDownloadPdf}
               disabled={pdfLoading}
               activeOpacity={0.85}
-              style={[styles.invoiceModalActionBtn, { backgroundColor: '#07223B' }]}
+              style={[styles.invoiceModalActionBtn, { backgroundColor: colors.btnPrimary }]}
             >
               <Download color="#FFFFFF" size={16} />
               <Text allowFontScaling={false} numberOfLines={1} style={[styles.invoiceActionText, { color: '#FFFFFF' }]}>
@@ -1027,10 +1080,10 @@ export default function OrderDetailScreen() {
             <TouchableOpacity
               onPress={handleDownloadCsv}
               activeOpacity={0.85}
-              style={[styles.invoiceModalActionBtn, { backgroundColor: '#F1F5F9', borderWidth: 1, borderColor: '#CBD5E1' }]}
+              style={[styles.invoiceModalActionBtn, { backgroundColor: colors.surfaceAlt, borderWidth: 1, borderColor: colors.border }]}
             >
-              <FileText color="#07223B" size={16} />
-              <Text allowFontScaling={false} numberOfLines={1} style={[styles.invoiceActionText, { color: '#07223B' }]}>
+              <FileText color={colors.text} size={16} />
+              <Text allowFontScaling={false} numberOfLines={1} style={[styles.invoiceActionText, { color: colors.text }]}>
                 CSV
               </Text>
             </TouchableOpacity>
@@ -1038,10 +1091,10 @@ export default function OrderDetailScreen() {
             <TouchableOpacity
               onPress={handlePrint}
               activeOpacity={0.85}
-              style={[styles.invoiceModalActionBtn, { backgroundColor: '#F1F5F9', borderWidth: 1, borderColor: '#CBD5E1' }]}
+              style={[styles.invoiceModalActionBtn, { backgroundColor: colors.surfaceAlt, borderWidth: 1, borderColor: colors.border }]}
             >
-              <ExternalLink color="#07223B" size={16} />
-              <Text allowFontScaling={false} numberOfLines={1} style={[styles.invoiceActionText, { color: '#07223B' }]}>
+              <ExternalLink color={colors.text} size={16} />
+              <Text allowFontScaling={false} numberOfLines={1} style={[styles.invoiceActionText, { color: colors.text }]}>
                 Print
               </Text>
             </TouchableOpacity>
@@ -1049,10 +1102,10 @@ export default function OrderDetailScreen() {
             <TouchableOpacity
               onPress={handleShare}
               activeOpacity={0.85}
-              style={[styles.invoiceModalActionBtn, { backgroundColor: '#F1F5F9', borderWidth: 1, borderColor: '#CBD5E1' }]}
+              style={[styles.invoiceModalActionBtn, { backgroundColor: colors.surfaceAlt, borderWidth: 1, borderColor: colors.border }]}
             >
-              <Share2 color="#07223B" size={16} />
-              <Text allowFontScaling={false} numberOfLines={1} style={[styles.invoiceActionText, { color: '#07223B' }]}>
+              <Share2 color={colors.text} size={16} />
+              <Text allowFontScaling={false} numberOfLines={1} style={[styles.invoiceActionText, { color: colors.text }]}>
                 Share
               </Text>
             </TouchableOpacity>
@@ -1150,8 +1203,8 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     gap: 8,
   },
-  detailLabel: { color: '#64748B', fontFamily: FONT_SEMIBOLD, fontSize: 11.5 },
-  detailValue: { color: '#0F172A', fontFamily: FONT_BOLD, fontSize: 12.5 },
+  detailLabel: { fontFamily: FONT_SEMIBOLD, fontSize: 11.5 },
+  detailValue: { fontFamily: FONT_BOLD, fontSize: 12.5 },
   copyableRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1161,8 +1214,8 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     gap: 8,
   },
-  copyableLabel: { color: '#64748B', fontFamily: FONT_SEMIBOLD, fontSize: 11.5 },
-  copyableValue: { color: '#0F172A', fontFamily: FONT_BOLD, fontSize: 12.5 },
+  copyableLabel: { fontFamily: FONT_SEMIBOLD, fontSize: 11.5 },
+  copyableValue: { fontFamily: FONT_BOLD, fontSize: 12.5 },
   copyBtn: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1221,8 +1274,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: 12,
     borderTopWidth: 1,
-    borderTopColor: '#E2E8F0',
-    backgroundColor: '#FFFFFF',
     shadowColor: '#000',
     shadowOffset: { width: 0, height: -4 },
     shadowOpacity: 0.08,
@@ -1311,8 +1362,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingTop: 10,
     borderTopWidth: 1,
-    borderTopColor: '#E2E8F0',
-    backgroundColor: '#FFFFFF',
   },
   invoiceModalActionBtn: {
     flex: 1,

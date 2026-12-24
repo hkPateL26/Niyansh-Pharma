@@ -233,22 +233,46 @@ export function ProProductCard({ item, width, variant = 'grid' }: ProProductCard
         {/* Bottom-Right Priority Badge: Scheme > Featured > WHO-GMP */}
         <View style={styles.bottomRightBadgeWrap}>
           {scheme ? (
-            <View style={[styles.cornerBadge, { backgroundColor: '#FFF7ED', borderColor: '#FED7AA' }]}>
-              <Tag color="#EA580C" size={9} />
-              <Text allowFontScaling={false} style={[styles.cornerBadgeText, { color: '#EA580C' }]} numberOfLines={1}>
+            <View
+              style={[
+                styles.cornerBadge,
+                {
+                  backgroundColor: isDark ? 'rgba(234, 88, 12, 0.22)' : '#FFF7ED',
+                  borderColor: isDark ? 'rgba(251, 146, 60, 0.45)' : '#FED7AA',
+                },
+              ]}
+            >
+              <Tag color={isDark ? '#FDBA74' : '#EA580C'} size={9} />
+              <Text allowFontScaling={false} style={[styles.cornerBadgeText, { color: isDark ? '#FDBA74' : '#EA580C' }]} numberOfLines={1}>
                 {scheme}
               </Text>
             </View>
           ) : item.featured ? (
-            <View style={[styles.cornerBadge, { backgroundColor: '#FEF3C7', borderColor: '#FDE68A' }]}>
-              <Text allowFontScaling={false} style={[styles.cornerBadgeText, { color: '#B45309' }]} numberOfLines={1}>
+            <View
+              style={[
+                styles.cornerBadge,
+                {
+                  backgroundColor: isDark ? colors.amberBg : '#FEF3C7',
+                  borderColor: isDark ? 'rgba(245, 158, 11, 0.45)' : '#FDE68A',
+                },
+              ]}
+            >
+              <Text allowFontScaling={false} style={[styles.cornerBadgeText, { color: isDark ? '#FCD34D' : '#B45309' }]} numberOfLines={1}>
                 ★ Featured
               </Text>
             </View>
           ) : (
-            <View style={[styles.cornerBadge, { backgroundColor: '#ECFDF5', borderColor: '#A7F3D0' }]}>
-              <ShieldCheck color="#059669" size={9} />
-              <Text allowFontScaling={false} style={[styles.cornerBadgeText, { color: '#059669' }]} numberOfLines={1}>
+            <View
+              style={[
+                styles.cornerBadge,
+                {
+                  backgroundColor: isDark ? colors.successBg : '#ECFDF5',
+                  borderColor: isDark ? 'rgba(52, 211, 153, 0.4)' : '#A7F3D0',
+                },
+              ]}
+            >
+              <ShieldCheck color={isDark ? '#6EE7B7' : '#059669'} size={9} />
+              <Text allowFontScaling={false} style={[styles.cornerBadgeText, { color: isDark ? '#6EE7B7' : '#059669' }]} numberOfLines={1}>
                 WHO-GMP
               </Text>
             </View>
@@ -265,8 +289,16 @@ export function ProProductCard({ item, width, variant = 'grid' }: ProProductCard
           </Text>
           <View style={styles.metaRight}>
             {item.prescriptionRequired && (
-              <View style={styles.rxPill}>
-                <Text allowFontScaling={false} style={styles.rxPillText}>Rx</Text>
+              <View
+                style={[
+                  styles.rxPill,
+                  {
+                    backgroundColor: isDark ? colors.dangerBg : '#FEF2F2',
+                    borderColor: isDark ? 'rgba(248,113,113,0.45)' : '#FECACA',
+                  },
+                ]}
+              >
+                <Text allowFontScaling={false} style={[styles.rxPillText, { color: isDark ? '#FCA5A5' : '#DC2626' }]}>Rx</Text>
               </View>
             )}
             {Boolean(sku) && (
@@ -407,7 +439,7 @@ export function ProProductCard({ item, width, variant = 'grid' }: ProProductCard
                 style={[
                   styles.addBtn,
                   {
-                    backgroundColor: !inStock || (isApprovedChemist && item.ptrVisible !== false && ptr <= 0) ? colors.border : justAdded ? '#059669' : '#07223B',
+                    backgroundColor: !inStock || (isApprovedChemist && item.ptrVisible !== false && ptr <= 0) ? colors.border : justAdded ? '#059669' : colors.btnPrimary,
                     opacity: inStock && !(isApprovedChemist && item.ptrVisible !== false && ptr <= 0) ? 1 : 0.6,
                   },
                 ]}
@@ -430,10 +462,16 @@ export function ProProductCard({ item, width, variant = 'grid' }: ProProductCard
 
           <TouchableOpacity
             onPress={handleWhatsAppOrder}
-            style={styles.waBtn}
+            style={[
+              styles.waBtn,
+              {
+                backgroundColor: isDark ? 'rgba(16,185,129,0.2)' : '#DCFCE7',
+                borderColor: isDark ? 'rgba(52,211,153,0.45)' : '#86EFAC',
+              },
+            ]}
             accessibilityLabel="Order on WhatsApp"
           >
-            <MessageCircle color="#15803D" size={15} />
+            <MessageCircle color={isDark ? '#6EE7B7' : '#15803D'} size={15} />
           </TouchableOpacity>
         </View>
       </View>
@@ -551,9 +589,7 @@ const styles = StyleSheet.create({
     flexShrink: 0,
   },
   rxPill: {
-    backgroundColor: '#FEF2F2',
     borderWidth: 1,
-    borderColor: '#FECACA',
     paddingHorizontal: 4,
     paddingVertical: 1,
     borderRadius: 4,
@@ -694,9 +730,7 @@ const styles = StyleSheet.create({
     width: 36,
     height: 34,
     borderRadius: 8,
-    backgroundColor: '#DCFCE7',
     borderWidth: 1,
-    borderColor: '#86EFAC',
     alignItems: 'center',
     justifyContent: 'center',
     flexShrink: 0,

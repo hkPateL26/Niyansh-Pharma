@@ -225,7 +225,7 @@ export function KycDocUploadCard({
           value={value}
           onChangeText={(txt) => onChangeText(txt.toUpperCase())}
           placeholder={placeholder}
-          placeholderTextColor={isDark ? '#64748B' : '#94A3B8'}
+          placeholderTextColor={isDark ? colors.textMuted : '#64748B'}
           autoCapitalize="characters"
           autoCorrect={false}
           maxLength={maxLength}
@@ -311,7 +311,7 @@ export function KycDocUploadCard({
             {!fileIsPdf && previewUri ? (
               <Image
                 source={{ uri: previewUri }}
-                style={styles.thumbnail}
+                style={[styles.thumbnail, { backgroundColor: isDark ? colors.surfaceAlt : '#E2E8F0' }]}
                 contentFit="cover"
                 transition={150}
               />

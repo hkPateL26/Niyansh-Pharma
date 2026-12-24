@@ -20,6 +20,8 @@ export interface ThemePalette {
   primaryNavy: string;
   corporateBlue: string;
   primaryBlue: string;
+  btnPrimary: string;
+  btnPrimaryBlue: string;
   teal: string;
   tealBright: string;
   amber: string;
@@ -54,6 +56,8 @@ export const lightPalette: ThemePalette = {
   primaryNavy: BRAND_COLORS.primaryNavy,
   corporateBlue: BRAND_COLORS.corporateBlue,
   primaryBlue: BRAND_COLORS.corporateBlue,
+  btnPrimary: BRAND_COLORS.primaryNavy,
+  btnPrimaryBlue: BRAND_COLORS.corporateBlue,
   teal: BRAND_COLORS.pharmaTeal,
   tealBright: BRAND_COLORS.tealBright,
   amber: BRAND_COLORS.amber,
@@ -88,6 +92,8 @@ export const darkPalette: ThemePalette = {
   primaryNavy: '#07223B',
   corporateBlue: '#0A365C',
   primaryBlue: '#38bdf8',
+  btnPrimary: '#0D9488',
+  btnPrimaryBlue: '#155E95',
   teal: '#2dd4bf',
   tealBright: '#0D9488',
   amber: '#F59E0B',

@@ -357,7 +357,7 @@ export default function CatalogScreen() {
                 style={[
                   styles.chip,
                   active
-                    ? { backgroundColor: '#07223B', borderColor: '#07223B' }
+                    ? { backgroundColor: colors.tealBright, borderColor: colors.tealBright }
                     : {
                         backgroundColor: 'rgba(255,255,255,0.09)',
                         borderColor: 'rgba(255,255,255,0.18)',
