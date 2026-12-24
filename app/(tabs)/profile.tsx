@@ -22,6 +22,7 @@ import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import * as DocumentPicker from 'expo-document-picker';
 import * as Linking from 'expo-linking';
+import * as AppleAuthentication from 'expo-apple-authentication';
 import Toast from 'react-native-toast-message';
 import {
   GoogleSignin,
@@ -305,6 +306,8 @@ export default function ProfileScreen() {
   // --- State ---
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
+  const [appleLoading, setAppleLoading] = useState(false);
+  const [appleAvailable, setAppleAvailable] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [focusedLoginField, setFocusedLoginField] = useState<'email' | 'password' | null>(null);
   const [loginErrors, setLoginErrors] = useState<{ email?: string; password?: string }>({});
@@ -357,7 +360,9 @@ export default function ProfileScreen() {
 
   // 2-Step Registration State
   const [googleId, setGoogleId] = useState('');
+  const [appleId, setAppleId] = useState('');
   const googleSourceRef = useRef<'login' | 'register'>('login');
+  const appleSourceRef = useRef<'login' | 'register'>('login');
   const [bioStatus, setBioStatus] = useState<BiometricAvailability>({
     available: false,
     hasHardware: false,
@@ -447,7 +452,7 @@ export default function ProfileScreen() {
     ownerName?: string;
     email?: string;
     password?: string;
-    provider?: 'password' | 'google';
+    provider?: 'password' | 'google' | 'apple';
   }>({});
   const [bioPendingReady, setBioPendingReady] = useState(false);
   const [rejectionReason, setRejectionReason] = useState('');
@@ -475,6 +480,21 @@ export default function ProfileScreen() {
         '501693234114-ct6nqta4onbchrva331ki5ata23hpbbc.apps.googleusercontent.com',
       offlineAccess: false,
     });
+  }, []);
+
+  useEffect(() => {
+    if (Platform.OS !== 'ios') return;
+    let mounted = true;
+    AppleAuthentication.isAvailableAsync()
+      .then((available) => {
+        if (mounted) setAppleAvailable(Boolean(available));
+      })
+      .catch(() => {
+        if (mounted) setAppleAvailable(false);
+      });
+    return () => {
+      mounted = false;
+    };
   }, []);
 
   const appVersion = Constants.expoConfig?.version || '1.0.0';
@@ -546,6 +566,7 @@ export default function ProfileScreen() {
         const gp = res.data.googleProfile as { name: string; email: string; googleId: string; picture?: string };
         triggerSuccessHaptic();
         setGoogleId(gp.googleId || 'google-oauth');
+        setAppleId('');
         setRegForm((prev) => ({
           ...prev,
           name: gp.name || prev.name,
@@ -721,6 +742,149 @@ export default function ProfileScreen() {
         text2: (err as Error)?.message || 'Unexpected error',
         visibilityTime: 3000,
       });
+    }
+  };
+
+  // --- Apple Native Sign-In (iOS only, Guideline 4.8) ---
+  const handleApplePress = async (source: 'login' | 'register' = 'login') => {
+    if (Platform.OS !== 'ios') return;
+    appleSourceRef.current = source;
+    triggerLightHaptic();
+    setAppleLoading(true);
+    try {
+      const credential = await AppleAuthentication.signInAsync({
+        requestedScopes: [
+          AppleAuthentication.AppleAuthenticationScope.FULL_NAME,
+          AppleAuthentication.AppleAuthenticationScope.EMAIL,
+        ],
+      });
+      const identityToken = credential.identityToken;
+      if (!identityToken) {
+        triggerWarningHaptic();
+        Toast.show({
+          type: 'error',
+          text1: 'Apple Sign-In Failed',
+          text2: 'No identity token returned by Apple.',
+          visibilityTime: 3000,
+        });
+        return;
+      }
+
+      const fullNameParts = [
+        credential.fullName?.givenName,
+        credential.fullName?.familyName,
+      ]
+        .map((s) => String(s || '').trim())
+        .filter(Boolean);
+      const fullName = fullNameParts.length > 0 ? fullNameParts.join(' ') : undefined;
+
+      showLoader('Signing you in with Apple', 'Verifying your chemist account');
+      const res = await apiClient.post('/users/apple-auth', {
+        identityToken,
+        ...(fullName ? { fullName } : {}),
+        ...(credential.email ? { email: credential.email } : {}),
+      });
+
+      const sourceTab = appleSourceRef.current;
+      if (res.data?.isNewUser && res.data?.appleProfile) {
+        const ap = res.data.appleProfile as {
+          name?: string;
+          email?: string;
+          appleId: string;
+        };
+        triggerSuccessHaptic();
+        setAppleId(ap.appleId || credential.user);
+        setGoogleId('');
+        setRegForm((prev) => ({
+          ...prev,
+          name: ap.name && ap.name !== 'Chemist' ? ap.name : prev.name,
+          email: ap.email || prev.email,
+        }));
+        setAuthMode('register');
+        setRegStep(1);
+        Toast.show({
+          type: 'success',
+          text1: 'Apple account verified',
+          text2: 'Complete your Store & KYC details below.',
+          visibilityTime: 2500,
+        });
+      } else if (res.data?.token) {
+        const existingEmail = String(res.data?.user?.email || res.data?.email || '').trim();
+        if (sourceTab === 'register') {
+          if (existingEmail) setLoginEmail(existingEmail);
+          setAuthMode('login');
+          Toast.show({
+            type: 'info',
+            text1: 'Account already registered',
+            text2: 'Redirected to Login with your Apple account.',
+            visibilityTime: 2500,
+          });
+          return;
+        }
+        triggerSuccessHaptic();
+        await signIn((res.data.user || res.data) as AuthUser);
+        router.replace('/(tabs)');
+      }
+    } catch (err: unknown) {
+      const code = (err as { code?: string })?.code;
+      if (code === 'ERR_REQUEST_CANCELED' || code === 'ERR_CANCELED') {
+        Toast.show({
+          type: 'info',
+          text1: 'Sign-in cancelled',
+          visibilityTime: 2500,
+        });
+        return;
+      }
+      const resp = (err as {
+        response?: {
+          status?: number;
+          data?: {
+            status?: string;
+            rejectionReason?: string;
+            message?: string;
+            email?: string;
+            companyName?: string;
+          };
+        };
+      })?.response;
+      const sourceTab = appleSourceRef.current;
+      if (resp?.status === 403 && (resp.data?.status === 'pending' || resp.data?.status === 'rejected')) {
+        if (resp.data?.email || resp.data?.companyName) {
+          setPendingInfo({
+            email: resp.data.email || '',
+            shopName: resp.data.companyName || '',
+          });
+        }
+        if (sourceTab === 'register') {
+          if (resp.data?.email) setLoginEmail(resp.data.email);
+          setAuthMode('login');
+          Toast.show({
+            type: 'info',
+            text1: 'Account already registered',
+            text2: 'Redirected to Login with your Apple account.',
+            visibilityTime: 2500,
+          });
+          return;
+        }
+        if (resp.data.status === 'pending') {
+          setAuthMode('pending-approval');
+        } else {
+          setRejectionReason(resp.data?.rejectionReason || resp.data?.message || 'KYC Verification Failed');
+          setAuthMode('rejected');
+        }
+      } else {
+        const msg = extractApiError(err, 'Apple authentication failed.');
+        const statusCode = resp?.status ? ` (HTTP ${resp.status})` : '';
+        Toast.show({
+          type: 'error',
+          text1: 'Apple Sign-In Failed',
+          text2: `${msg}${statusCode}`,
+          visibilityTime: 3000,
+        });
+      }
+    } finally {
+      hideLoader();
+      setAppleLoading(false);
     }
   };
 
@@ -1166,7 +1330,7 @@ export default function ProfileScreen() {
     } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailTrim)) {
       nextErrors.email = 'Please enter a valid email address.';
     }
-    if (!googleId && regForm.password.length < 6) {
+    if (!googleId && !appleId && regForm.password.length < 6) {
       nextErrors.password = 'Password must be at least 6 characters.';
     }
 
@@ -1269,6 +1433,7 @@ export default function ProfileScreen() {
         phone: regForm.phone.replace(/\D/g, ''),
         ...(regForm.password ? { password: regForm.password } : {}),
         ...(googleId ? { googleId } : {}),
+        ...(appleId ? { appleId } : {}),
         ...(regForm.avatar ? { avatar: regForm.avatar } : {}),
         address: regForm.address.trim(),
         city: regForm.city.trim(),
@@ -1290,7 +1455,7 @@ export default function ProfileScreen() {
         ownerName: regForm.name.trim(),
         email: regForm.email.trim(),
         password: regForm.password || undefined,
-        provider: googleId ? 'google' : 'password',
+        provider: googleId ? 'google' : appleId ? 'apple' : 'password',
       });
       setBioPendingReady(false);
       setAuthMode('pending-approval');
@@ -1598,7 +1763,7 @@ export default function ProfileScreen() {
       }
       return;
     }
-    const provider = pendingInfo.provider || (googleId ? 'google' : 'password');
+    const provider = pendingInfo.provider || (googleId ? 'google' : appleId ? 'apple' : 'password');
     try {
       await saveBiometricPendingCredentials({
         email,
@@ -1726,6 +1891,18 @@ export default function ProfileScreen() {
             type: 'info',
             text1: 'Biometric Verified',
             text2: 'Please sign in with Google to finish activating your account.',
+            visibilityTime: 3000,
+          });
+        }
+      } else if (saved.provider === 'apple') {
+        hideLoader();
+        if (Platform.OS === 'ios' && appleAvailable) {
+          await handleApplePress('login');
+        } else {
+          Toast.show({
+            type: 'info',
+            text1: 'Biometric Verified',
+            text2: 'Please sign in with Apple to finish activating your account.',
             visibilityTime: 3000,
           });
         }
@@ -3662,6 +3839,24 @@ export default function ProfileScreen() {
                     </Text>
                   </TouchableOpacity>
                 </View>
+
+                {Platform.OS === 'ios' && appleAvailable && (
+                  <AppleAuthentication.AppleAuthenticationButton
+                    buttonType={AppleAuthentication.AppleAuthenticationButtonType.SIGN_IN}
+                    buttonStyle={
+                      isDark
+                        ? AppleAuthentication.AppleAuthenticationButtonStyle.WHITE
+                        : AppleAuthentication.AppleAuthenticationButtonStyle.BLACK
+                    }
+                    cornerRadius={12}
+                    style={{ width: '100%', height: 48 }}
+                    onPress={() => {
+                      if (!appleLoading) {
+                        void handleApplePress('login');
+                      }
+                    }}
+                  />
+                )}
               </View>
             )}
 
@@ -3901,7 +4096,7 @@ export default function ProfileScreen() {
                 <AuthFormTransition modeKey={`reg-${regStep}`}>
                 {regStep === 1 ? (
                   <>
-                    {!googleId ? (
+                    {!googleId && !appleId ? (
                       <>
                         <TouchableOpacity
                           disabled={googleLoading}
@@ -3918,6 +4113,23 @@ export default function ProfileScreen() {
                             Register with Google
                           </Text>
                         </TouchableOpacity>
+                        {Platform.OS === 'ios' && appleAvailable && (
+                          <AppleAuthentication.AppleAuthenticationButton
+                            buttonType={AppleAuthentication.AppleAuthenticationButtonType.SIGN_UP}
+                            buttonStyle={
+                              isDark
+                                ? AppleAuthentication.AppleAuthenticationButtonStyle.WHITE
+                                : AppleAuthentication.AppleAuthenticationButtonStyle.BLACK
+                            }
+                            cornerRadius={12}
+                            style={{ width: '100%', height: 48 }}
+                            onPress={() => {
+                              if (!appleLoading) {
+                                void handleApplePress('register');
+                              }
+                            }}
+                          />
+                        )}
                         <View style={styles.dividerRowReg}>
                           <View style={[styles.dividerLine, { backgroundColor: colors.border }]} />
                           <Text allowFontScaling={false} style={[styles.dividerTextReg, { color: colors.textMuted }]}>
@@ -3931,7 +4143,11 @@ export default function ProfileScreen() {
                         <View style={[styles.googleVerifiedPillReg, { backgroundColor: colors.btnPrimary }]}>
                           <CheckCircle2 color="#FFFFFF" size={15} />
                           <Text allowFontScaling={false} style={[styles.googleVerifiedTextReg, { color: '#FFFFFF' }]}>
-                            Google Account Verified ({regForm.email})
+                            {appleId
+                              ? regForm.email
+                                ? `Apple Account Verified (${regForm.email})`
+                                : 'Apple Account Verified'
+                              : `Google Account Verified (${regForm.email})`}
                           </Text>
                         </View>
                         <View style={[styles.regAvatarCard, { backgroundColor: colors.surfaceAlt, borderColor: colors.border }]}>
@@ -3954,7 +4170,13 @@ export default function ProfileScreen() {
                             >
                               <CheckCircle2 color={isDark ? '#34D399' : '#0F766E'} size={12} />
                               <Text allowFontScaling={false} style={[styles.regAvatarSyncText, { color: isDark ? '#A7F3D0' : '#0F766E' }]}>
-                                {regForm.avatar ? 'Synced from Google' : 'No Google Photo'}
+                                {googleId
+                                  ? regForm.avatar
+                                    ? 'Synced from Google'
+                                    : 'No Google Photo'
+                                  : regForm.avatar
+                                    ? 'Photo Selected'
+                                    : 'Optional Photo'}
                               </Text>
                             </View>
                             <Text allowFontScaling={false} style={{ fontFamily: FONT_REGULAR, fontSize: 11, color: colors.textMuted }}>
@@ -4079,7 +4301,7 @@ export default function ProfileScreen() {
                       />
                       <FieldError text={regStep1Errors.email} />
                     </View>
-                    {!googleId && (
+                    {!googleId && !appleId && (
                       <View
                         onLayout={(e) => {
                           step1AnchorYRef.current.password = e.nativeEvent.layout.y;

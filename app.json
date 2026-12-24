@@ -11,6 +11,7 @@
       "bundleIdentifier": "com.niyanshpharma.app",
       "buildNumber": "32",
       "supportsTablet": true,
+      "usesAppleSignIn": true,
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
         "NSCameraUsageDescription": "Niyansh Pharma uses the camera to scan medicine strips, handwritten order slips, KYC drug licenses, and payment receipts.",
@@ -96,6 +97,7 @@
       "expo-sharing",
       "expo-speech-recognition",
       "expo-local-authentication",
+      "expo-apple-authentication",
       "@react-native-google-signin/google-signin",
       [
         "expo-notifications",

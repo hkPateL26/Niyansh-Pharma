@@ -98,7 +98,11 @@ export async function registerForPushNotificationsAsync(authToken?: string): Pro
     await AsyncStorage.setItem(FCM_TOKEN_STORAGE_KEY, nativeToken).catch(() => {});
 
     const headers = authToken ? { Authorization: `Bearer ${authToken}` } : undefined;
-    await apiClient.post('/users/push-token', { token: nativeToken }, { headers });
+    await apiClient.post(
+      '/users/push-token',
+      { token: nativeToken, platform: Platform.OS },
+      { headers }
+    );
     tokenRegistered = true;
     return nativeToken;
   } catch {

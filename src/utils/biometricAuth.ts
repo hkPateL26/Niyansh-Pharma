@@ -7,7 +7,7 @@ export const BIO_EMAIL_KEY = 'niyansh_bio_email';
 export const BIO_SECRET_KEY = 'niyansh_bio_secret';
 export const BIO_PROVIDER_KEY = 'niyansh_bio_provider';
 
-export type BiometricProvider = 'password' | 'google';
+export type BiometricProvider = 'password' | 'google' | 'apple';
 
 const SECURE_OPTIONS: SecureStore.SecureStoreOptions = {
   keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
@@ -132,13 +132,13 @@ export async function getBiometricSavedSession(): Promise<BiometricSavedSession>
     ]);
     const hasToken = Boolean(token && token.trim());
     const hasPendingCreds = Boolean(secret && email && email.trim());
-    const isGooglePending = provider === 'google' && Boolean(email && email.trim());
+    const isSocialPending = (provider === 'google' || provider === 'apple') && Boolean(email && email.trim());
     return {
-      enabled: enabled === 'true' && (hasToken || hasPendingCreds || isGooglePending),
+      enabled: enabled === 'true' && (hasToken || hasPendingCreds || isSocialPending),
       token: token || null,
       email: email || null,
       secret: secret || null,
-      provider: provider === 'google' ? 'google' : 'password',
+      provider: provider === 'google' ? 'google' : provider === 'apple' ? 'apple' : 'password',
     };
   } catch {
     return {
