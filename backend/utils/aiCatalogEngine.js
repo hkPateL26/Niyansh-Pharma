@@ -1034,6 +1034,7 @@ function buildSystemInstruction({
   webSearchEnabled = false,
   responseLanguage = 'auto',
   detectedLanguage = 'en',
+  preferredScript = 'auto',
   pageContext = null,
 }) {
   const contact = catalogData?.liveContact || formatContactDetails(null);
@@ -1054,6 +1055,15 @@ function buildSystemInstruction({
   const knowledgeDocs = catalogData?.knowledgeDocs || [];
   const customInstructions = catalogData?.customInstructions || '';
 
+  const preferredScriptBlock =
+    responseLanguage === 'auto' && preferredScript === 'gu'
+      ? `\n- **CLIENT SCRIPT PREFERENCE (STRICT):** Reply strictly in proper **Gujarati script (ગુજરાતી લિપિ)**. Do NOT reply in Gujlish (Romanized Gujarati) or English, except medicine brand names, pack sizes, order numbers, and ₹ currency values.`
+      : responseLanguage === 'auto' && preferredScript === 'hi'
+      ? `\n- **CLIENT SCRIPT PREFERENCE (STRICT):** Reply strictly in proper **Hindi Devanagari script (हिन्दी)**. Do NOT reply in Hinglish (Romanized Hindi) or English, except medicine brand names, pack sizes, order numbers, and ₹ currency values.`
+      : responseLanguage === 'auto' && preferredScript === 'en'
+      ? `\n- **CLIENT SCRIPT PREFERENCE (STRICT):** Reply clearly in professional **English**, keeping medicine brand names, pack sizes, order numbers, and ₹ currency values exact.`
+      : '';
+
   const languagePolicy =
     responseLanguage === 'auto'
       ? `## 1. UNIVERSAL LANGUAGE & STYLE MIRRORING (STRICT)
@@ -1066,7 +1076,7 @@ function buildSystemInstruction({
   - If the user writes in **Marathi, Bengali, Tamil, Telugu, Punjabi, Arabic, French, Spanish, or ANY other language** -> reply in that exact language & script!
   - If the user writes in **English** -> reply in crisp, professional **English**.
 - If the user explicitly asks to switch languages (e.g., "explain in Hindi", "Gujarati ma kaho"), switch immediately.
-- Keep medicine brand names (e.g., \`Dolo 650\`), pack sizes (\`10x10\`), order numbers (\`NP-2026-001\`), and currency values (\`PTR ₹24.50\`, \`MRP ₹35.00\`) accurate and unmodified.`
+- Keep medicine brand names (e.g., \`Dolo 650\`), pack sizes (\`10x10\`), order numbers (\`NP-2026-001\`), and currency values (\`PTR ₹24.50\`, \`MRP ₹35.00\`) accurate and unmodified.${preferredScriptBlock}`
       : responseLanguage === 'en'
       ? `## 1. LANGUAGE POLICY (ADMIN OVERRIDE: ENGLISH)
 - Understand any input language and respond clearly in professional English.`

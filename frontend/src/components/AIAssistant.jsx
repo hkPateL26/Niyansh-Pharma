@@ -5,7 +5,7 @@ import {
   Check, Info, Package, Camera, ShieldCheck, Lock, Tag,
   Maximize2, Minimize2, Copy, RotateCcw, Plus, History, Trash2,
   Mic, MicOff, Square, Minus, Receipt, Truck, MessageCircle,
-  Volume2, VolumeX, FileText, ThumbsUp, ThumbsDown
+  Volume2, VolumeX, FileText, ThumbsUp, ThumbsDown, Share2
 } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 import { useAuth } from '../context/AuthContext';
@@ -14,6 +14,7 @@ import { useTheme } from '../context/ThemeContext';
 const MAX_UPLOAD_BYTES = 4 * 1024 * 1024; // 4MB
 const STORAGE_SESSIONS_KEY = 'niyanshu_chat_sessions_v1';
 const STORAGE_ACTIVE_ID_KEY = 'niyanshu_active_session_v1';
+const STORAGE_SESSION_TOKENS_KEY = 'niyanshu_session_tokens_v1';
 const WHATSAPP_SUPPORT_NUMBER = '919909923130';
 
 function createSessionId() {
@@ -43,8 +44,20 @@ function getThemePalette(isDark) {
       tableRowAlt: '#162032',
       authBg: '#064e3b',
       authText: '#a7f3d0',
+      pendingBg: '#451a03',
+      pendingText: '#fcd34d',
       guestBg: '#1e293b',
       guestText: '#cbd5e1',
+      badgeSuccessBg: 'rgba(16, 185, 129, 0.18)',
+      badgeSuccessText: '#6ee7b7',
+      badgeDangerBg: 'rgba(239, 68, 68, 0.18)',
+      badgeDangerText: '#fca5a5',
+      badgeWarningBg: 'rgba(245, 158, 11, 0.18)',
+      badgeWarningText: '#fcd34d',
+      badgeInfoBg: 'rgba(59, 130, 246, 0.18)',
+      badgeInfoText: '#93c5fd',
+      badgeSkyBg: 'rgba(14, 165, 233, 0.18)',
+      badgeSkyText: '#7dd3fc',
     };
   }
   return {
@@ -68,8 +81,20 @@ function getThemePalette(isDark) {
     tableRowAlt: '#f8fafc',
     authBg: '#ecfdf5',
     authText: '#065f46',
+    pendingBg: '#fef3c7',
+    pendingText: '#92400e',
     guestBg: '#f1f5f9',
     guestText: '#475569',
+    badgeSuccessBg: '#dcfce7',
+    badgeSuccessText: '#15803d',
+    badgeDangerBg: '#fee2e2',
+    badgeDangerText: '#b91c1c',
+    badgeWarningBg: '#fef3c7',
+    badgeWarningText: '#b45309',
+    badgeInfoBg: '#dbeafe',
+    badgeInfoText: '#1d4ed8',
+    badgeSkyBg: '#e0f2fe',
+    badgeSkyText: '#0369a1',
   };
 }
 
@@ -345,11 +370,11 @@ function FormattedMessage({ text, isUser, isDark }) {
 function OrderSummaryCards({ orders, palette }) {
   if (!Array.isArray(orders) || orders.length === 0) return null;
   const statusColors = {
-    Delivered: { bg: '#dcfce7', text: '#15803d' },
-    Dispatched: { bg: '#dbeafe', text: '#1d4ed8' },
-    Confirmed: { bg: '#e0f2fe', text: '#0369a1' },
-    Cancelled: { bg: '#fee2e2', text: '#b91c1c' },
-    Booked: { bg: '#fef3c7', text: '#b45309' },
+    Delivered: { bg: palette.badgeSuccessBg, text: palette.badgeSuccessText },
+    Dispatched: { bg: palette.badgeInfoBg, text: palette.badgeInfoText },
+    Confirmed: { bg: palette.badgeSkyBg, text: palette.badgeSkyText },
+    Cancelled: { bg: palette.badgeDangerBg, text: palette.badgeDangerText },
+    Booked: { bg: palette.badgeWarningBg, text: palette.badgeWarningText },
   };
 
   return (
@@ -442,8 +467,8 @@ function LedgerSummaryCard({ ledger, palette }) {
             fontWeight: 700,
             padding: '2px 7px',
             borderRadius: '99px',
-            backgroundColor: ledger.isBillingHold ? '#fee2e2' : '#dcfce7',
-            color: ledger.isBillingHold ? '#b91c1c' : '#15803d',
+            backgroundColor: ledger.isBillingHold ? palette.badgeDangerBg : palette.badgeSuccessBg,
+            color: ledger.isBillingHold ? palette.badgeDangerText : palette.badgeSuccessText,
           }}
         >
           {ledger.isBillingHold ? 'Billing Hold' : 'Active'}
@@ -474,10 +499,12 @@ function LedgerSummaryCard({ ledger, palette }) {
 }
 
 function SlipItemsCard({ slipItems, palette, addToCart, isLoggedIn, openAuth }) {
-  const [bulkAdded, setBulkAdded] = useState(false);
+  const [bulkAddedCount, setBulkAddedCount] = useState(0);
   if (!Array.isArray(slipItems) || slipItems.length === 0) return null;
 
-  const availableItems = slipItems.filter((s) => s.matchedProduct && s.matchedProduct.inStock);
+  const availableItems = slipItems.filter(
+    (s) => s.matchedProduct && s.matchedProduct.inStock && s.matchedProduct.stockQuantity !== 0
+  );
 
   const handleAddAll = () => {
     if (!isLoggedIn && openAuth) {
@@ -485,11 +512,23 @@ function SlipItemsCard({ slipItems, palette, addToCart, isLoggedIn, openAuth }) 
       return;
     }
     if (typeof addToCart !== 'function') return;
+    let addedCount = 0;
     for (const item of availableItems) {
-      addToCart(item.matchedProduct, Math.max(1, item.quantity || 1));
+      const prod = item.matchedProduct;
+      const minQty = Number(prod.minReorderQty) > 1 ? Number(prod.minReorderQty) : 1;
+      const hasStockCap = typeof prod.stockQuantity === 'number' && Number.isFinite(prod.stockQuantity);
+      if (hasStockCap && prod.stockQuantity <= 0) continue;
+      let clampedQty = Math.max(minQty, parseInt(item.quantity, 10) || 1);
+      if (hasStockCap && clampedQty > prod.stockQuantity) {
+        clampedQty = prod.stockQuantity;
+      }
+      const res = addToCart(prod, clampedQty);
+      if (res !== false) addedCount += 1;
     }
-    setBulkAdded(true);
-    setTimeout(() => setBulkAdded(false), 3000);
+    if (addedCount > 0) {
+      setBulkAddedCount(addedCount);
+      setTimeout(() => setBulkAddedCount(0), 3000);
+    }
   };
 
   return (
@@ -516,7 +555,7 @@ function SlipItemsCard({ slipItems, palette, addToCart, isLoggedIn, openAuth }) 
             type="button"
             onClick={handleAddAll}
             style={{
-              backgroundColor: bulkAdded ? '#15803d' : '#0284c7',
+              backgroundColor: bulkAddedCount > 0 ? '#15803d' : '#0284c7',
               color: '#ffffff',
               border: 'none',
               borderRadius: '6px',
@@ -529,8 +568,8 @@ function SlipItemsCard({ slipItems, palette, addToCart, isLoggedIn, openAuth }) 
               gap: '4px',
             }}
           >
-            {bulkAdded ? <Check size={11} /> : <ShoppingBag size={11} />}
-            {bulkAdded ? `Added ${availableItems.length} to Cart` : `Add All Available (${availableItems.length})`}
+            {bulkAddedCount > 0 ? <Check size={11} /> : <ShoppingBag size={11} />}
+            {bulkAddedCount > 0 ? `Added ${bulkAddedCount} to Cart` : `Add All Available (${availableItems.length})`}
           </button>
         )}
       </div>
@@ -567,14 +606,14 @@ function SlipItemsCard({ slipItems, palette, addToCart, isLoggedIn, openAuth }) 
                 borderRadius: '4px',
                 backgroundColor: item.matchedProduct
                   ? item.matchedProduct.inStock
-                    ? '#dcfce7'
-                    : '#fee2e2'
-                  : '#fef3c7',
+                    ? palette.badgeSuccessBg
+                    : palette.badgeDangerBg
+                  : palette.badgeWarningBg,
                 color: item.matchedProduct
                   ? item.matchedProduct.inStock
-                    ? '#15803d'
-                    : '#b91c1c'
-                  : '#b45309',
+                    ? palette.badgeSuccessText
+                    : palette.badgeDangerText
+                  : palette.badgeWarningText,
                 whiteSpace: 'nowrap',
               }}
             >
@@ -594,6 +633,12 @@ function SlipItemsCard({ slipItems, palette, addToCart, isLoggedIn, openAuth }) 
 }
 
 function ProductSuggestionCard({ prod, palette, qty, onChangeQty, onAdd, isAdded, addToCart, t }) {
+  const minQty = Number(prod.minReorderQty) > 1 ? Math.floor(Number(prod.minReorderQty)) : 1;
+  const hasStockCap = typeof prod.stockQuantity === 'number' && Number.isFinite(prod.stockQuantity);
+  const maxQty = hasStockCap ? Math.max(0, Math.floor(prod.stockQuantity)) : 500;
+  const canOrder = Boolean(prod.inStock) && (!hasStockCap || maxQty >= 1);
+  const effectiveMin = maxQty > 0 ? Math.min(minQty, maxQty) : minQty;
+  const clampedQty = Math.max(effectiveMin, Math.min(Math.max(effectiveMin, maxQty), Number(qty) || effectiveMin));
   return (
     <div
       style={{
@@ -622,8 +667,8 @@ function ProductSuggestionCard({ prod, palette, qty, onChangeQty, onAdd, isAdded
                 fontSize: '10px',
                 padding: '1px 6px',
                 borderRadius: '4px',
-                backgroundColor: '#fef3c7',
-                color: '#b45309',
+                backgroundColor: palette.badgeWarningBg,
+                color: palette.badgeWarningText,
                 fontWeight: 700,
               }}
             >
@@ -692,8 +737,8 @@ function ProductSuggestionCard({ prod, palette, qty, onChangeQty, onAdd, isAdded
               fontSize: '10px',
               padding: '1px 6px',
               borderRadius: '4px',
-              backgroundColor: prod.inStock ? '#dcfce7' : '#fee2e2',
-              color: prod.inStock ? '#15803d' : '#b91c1c',
+              backgroundColor: prod.inStock ? palette.badgeSuccessBg : palette.badgeDangerBg,
+              color: prod.inStock ? palette.badgeSuccessText : palette.badgeDangerText,
               fontWeight: 600,
             }}
           >
@@ -706,7 +751,7 @@ function ProductSuggestionCard({ prod, palette, qty, onChangeQty, onAdd, isAdded
 
       {addToCart && (
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '5px', flexShrink: 0 }}>
-          {prod.inStock && (
+          {canOrder && (
             <div
               style={{
                 display: 'inline-flex',
@@ -719,7 +764,7 @@ function ProductSuggestionCard({ prod, palette, qty, onChangeQty, onAdd, isAdded
             >
               <button
                 type="button"
-                onClick={() => onChangeQty(Math.max(1, qty - 1))}
+                onClick={() => onChangeQty(Math.max(effectiveMin, clampedQty - 1))}
                 aria-label="Decrease quantity"
                 style={{
                   background: 'none',
@@ -734,11 +779,11 @@ function ProductSuggestionCard({ prod, palette, qty, onChangeQty, onAdd, isAdded
                 <Minus size={10} />
               </button>
               <span style={{ fontSize: '11px', fontWeight: 700, padding: '0 6px', color: palette.textPrimary }}>
-                {qty}
+                {clampedQty}
               </span>
               <button
                 type="button"
-                onClick={() => onChangeQty(Math.min(prod.stockQuantity > 0 ? prod.stockQuantity : 500, qty + 1))}
+                onClick={() => onChangeQty(Math.min(maxQty, clampedQty + 1))}
                 aria-label="Increase quantity"
                 style={{
                   background: 'none',
@@ -756,8 +801,8 @@ function ProductSuggestionCard({ prod, palette, qty, onChangeQty, onAdd, isAdded
           )}
 
           <button
-            onClick={() => onAdd(prod, qty)}
-            disabled={!prod.inStock}
+            onClick={() => onAdd(prod, clampedQty)}
+            disabled={!canOrder}
             style={{
               backgroundColor: isAdded ? '#15803d' : '#0c3d6c',
               color: '#ffffff',
@@ -766,11 +811,11 @@ function ProductSuggestionCard({ prod, palette, qty, onChangeQty, onAdd, isAdded
               padding: '6px 10px',
               fontSize: '11px',
               fontWeight: 600,
-              cursor: prod.inStock ? 'pointer' : 'not-allowed',
+              cursor: canOrder ? 'pointer' : 'not-allowed',
               display: 'flex',
               alignItems: 'center',
               gap: '4px',
-              opacity: prod.inStock ? 1 : 0.55,
+              opacity: canOrder ? 1 : 0.55,
               transition: 'all 0.2s',
               whiteSpace: 'nowrap',
             }}
@@ -795,10 +840,16 @@ function ProductSuggestionCard({ prod, palette, qty, onChangeQty, onAdd, isAdded
 
 export default function AIAssistant({ addToCart }) {
   const { t, language, formatCurrency, formatTime } = useLanguage();
-  const { isLoggedIn, token, openAuth } = useAuth();
+  const { user, isLoggedIn, token, openAuth } = useAuth();
   const { isDark } = useTheme();
   const location = useLocation();
   const isAdmin = location.pathname.startsWith('/admin');
+  const isApprovedChemist = Boolean(
+    isLoggedIn &&
+      user &&
+      user.isActive !== false &&
+      (user.role === 'admin' || user.role === 'superadmin' || user.isApproved === true || user.status === 'approved')
+  );
   const palette = getThemePalette(isDark);
 
   const createWelcomeMessage = (isReset = false) => ({
@@ -846,7 +897,18 @@ export default function AIAssistant({ addToCart }) {
   const [addedItemIds, setAddedItemIds] = useState({});
   const [productQtys, setProductQtys] = useState({});
   const [copiedMsgId, setCopiedMsgId] = useState(null);
+  const [sharedMsgId, setSharedMsgId] = useState(null);
   const [speakingMsgId, setSpeakingMsgId] = useState(null);
+  const userStoppedRef = useRef(false);
+  const guestSessionTokensRef = useRef((() => {
+    try {
+      const raw = localStorage.getItem(STORAGE_SESSION_TOKENS_KEY);
+      const parsed = raw ? JSON.parse(raw) : {};
+      return parsed && typeof parsed === 'object' ? parsed : {};
+    } catch {
+      return {};
+    }
+  })());
   const [isListening, setIsListening] = useState(false);
   const [voiceLang, setVoiceLang] = useState('auto');
   const [whatsappNumber, setWhatsappNumber] = useState(WHATSAPP_SUPPORT_NUMBER);
@@ -1025,21 +1087,45 @@ export default function AIAssistant({ addToCart }) {
     e.target.value = '';
   };
 
+  const saveGuestSessionToken = (sid, tok) => {
+    if (!sid || !tok) return;
+    guestSessionTokensRef.current = { ...guestSessionTokensRef.current, [sid]: tok };
+    try {
+      localStorage.setItem(STORAGE_SESSION_TOKENS_KEY, JSON.stringify(guestSessionTokensRef.current));
+    } catch (_) {}
+  };
+
+  const getAuthAndSessionHeaders = (sid, includeJson = false) => {
+    const headers = includeJson ? { 'Content-Type': 'application/json' } : {};
+    const authToken = token || localStorage.getItem('niyansh_token');
+    if (authToken) {
+      headers.Authorization = `Bearer ${authToken}`;
+    } else if (sid && guestSessionTokensRef.current[sid]) {
+      headers['x-chat-session-token'] = guestSessionTokensRef.current[sid];
+    }
+    return headers;
+  };
+
   const applyCartActions = (cartActions) => {
     if (!Array.isArray(cartActions) || cartActions.length === 0 || typeof addToCart !== 'function') return;
     for (const action of cartActions) {
       if (action?.product) {
-        const qty = Math.max(1, parseInt(action.quantity, 10) || 1);
-        const added = addToCart(action.product, qty);
-        if (added !== false && action.product._id) {
-          setAddedItemIds((prev) => ({ ...prev, [action.product._id]: true }));
+        const prod = action.product;
+        const minQty = Number(prod.minReorderQty) > 1 ? Math.floor(Number(prod.minReorderQty)) : 1;
+        const hasStockCap = typeof prod.stockQuantity === 'number' && Number.isFinite(prod.stockQuantity);
+        if (prod.inStock === false || (hasStockCap && prod.stockQuantity <= 0)) continue;
+        let qty = Math.max(minQty, parseInt(action.quantity, 10) || 1);
+        if (hasStockCap && qty > prod.stockQuantity) qty = Math.floor(prod.stockQuantity);
+        const added = addToCart(prod, qty);
+        if (added !== false && prod._id) {
+          setAddedItemIds((prev) => ({ ...prev, [prod._id]: true }));
         }
       }
     }
   };
 
   /**
-   * Stream SSE response from /api/ai/chat-stream with graceful fallback to /api/ai/chat.
+   * Stream SSE response from /api/ai/chat-stream with 30s timeout and graceful fallback to /api/ai/chat.
    */
   const requestAIStream = async ({ query, historyMessages, imageSnapshot, assistantMsgId }) => {
     const history = historyMessages
@@ -1050,11 +1136,7 @@ export default function AIAssistant({ addToCart }) {
         text: m.text,
       }));
 
-    const headers = { 'Content-Type': 'application/json' };
-    const authToken = token || localStorage.getItem('niyansh_token');
-    if (authToken) {
-      headers.Authorization = `Bearer ${authToken}`;
-    }
+    const headers = getAuthAndSessionHeaders(sessionId, true);
 
     const pathMatch = (location.pathname || '').match(/^\/products\/([a-zA-Z0-9_-]{4,64})/);
     const payload = {
@@ -1072,99 +1154,155 @@ export default function AIAssistant({ addToCart }) {
       payload.imageMimeType = imageSnapshot.mimeType;
     }
 
+    userStoppedRef.current = false;
+    const streamFallback = async () => {
+      const fbController = new AbortController();
+      abortControllerRef.current = fbController;
+      const fbTimer = setTimeout(() => fbController.abort(), 30000);
+      try {
+        const fbRes = await fetch('/api/ai/chat', {
+          method: 'POST',
+          headers,
+          body: JSON.stringify(payload),
+          signal: fbController.signal,
+        });
+        if (!fbRes.ok) {
+          const errData = await fbRes.json().catch(() => ({}));
+          throw new Error(errData.reply || errData.message || `Server returned ${fbRes.status}`);
+        }
+        const json = await fbRes.json();
+        if (json.sessionToken) saveGuestSessionToken(sessionId, json.sessionToken);
+        applyCartActions(json.cartActions);
+        return json;
+      } finally {
+        clearTimeout(fbTimer);
+      }
+    };
+
     const controller = new AbortController();
     abortControllerRef.current = controller;
+    let timedOut = false;
+    const streamTimeoutId = setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, 30000);
 
-    const res = await fetch('/api/ai/chat-stream', {
-      method: 'POST',
-      headers,
-      body: JSON.stringify(payload),
-      signal: controller.signal,
-    });
+    try {
+      const res = await fetch('/api/ai/chat-stream', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify(payload),
+        signal: controller.signal,
+      });
 
-    if (!res.ok) {
-      const errData = await res.json().catch(() => ({}));
-      throw new Error(errData.reply || errData.message || `Server returned ${res.status}`);
-    }
-
-    const contentType = res.headers.get('content-type') || '';
-    if (!res.body || !contentType.includes('text/event-stream')) {
-      const json = await res.json();
-      applyCartActions(json.cartActions);
-      return json;
-    }
-
-    const reader = res.body.getReader();
-    const decoder = new TextDecoder('utf-8');
-    let buffer = '';
-    let accumulatedText = '';
-    let finalData = null;
-    let currentEvent = 'message';
-
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      buffer += decoder.decode(value, { stream: true });
-
-      const lines = buffer.split('\n');
-      buffer = lines.pop() || '';
-
-      for (const rawLine of lines) {
-        const line = rawLine.trimEnd();
-        if (!line) {
-          currentEvent = 'message';
-          continue;
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        if (res.status >= 400 && res.status < 500) {
+          const clientErr = new Error(errData.reply || errData.message || `Server returned ${res.status}`);
+          clientErr.noFallback = true;
+          throw clientErr;
         }
-        if (line.startsWith('event:')) {
-          currentEvent = line.slice(6).trim();
-          continue;
-        }
-        if (!line.startsWith('data:')) continue;
-        const jsonStr = line.slice(5).trim();
-        if (!jsonStr) continue;
+        clearTimeout(streamTimeoutId);
+        return await streamFallback();
+      }
 
-        try {
-          const parsed = JSON.parse(jsonStr);
-          if (currentEvent === 'status') {
-            setStreamStatusLabel(parsed.label || '');
-          } else if (currentEvent === 'delta') {
-            accumulatedText += parsed.text || '';
-            setStreamStatusLabel('');
-            setMessages((prev) =>
-              prev.map((m) =>
-                m.id === assistantMsgId ? { ...m, text: accumulatedText, isStreaming: true } : m
-              )
-            );
-          } else if (currentEvent === 'done') {
-            finalData = parsed;
-          } else if (currentEvent === 'error') {
-            throw new Error(parsed.message || 'Streaming error');
+      const contentType = res.headers.get('content-type') || '';
+      if (!res.body || !contentType.includes('text/event-stream')) {
+        const json = await res.json();
+        if (json.sessionToken) saveGuestSessionToken(sessionId, json.sessionToken);
+        applyCartActions(json.cartActions);
+        return json;
+      }
+
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder('utf-8');
+      let buffer = '';
+      let accumulatedText = '';
+      let finalData = null;
+      let currentEvent = 'message';
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+
+        const lines = buffer.split('\n');
+        buffer = lines.pop() || '';
+
+        for (const rawLine of lines) {
+          const line = rawLine.trimEnd();
+          if (!line) {
+            currentEvent = 'message';
+            continue;
           }
-        } catch (parseErr) {
-          if (currentEvent === 'error') throw parseErr;
+          if (line.startsWith('event:')) {
+            currentEvent = line.slice(6).trim();
+            continue;
+          }
+          if (!line.startsWith('data:')) continue;
+          const jsonStr = line.slice(5).trim();
+          if (!jsonStr) continue;
+
+          try {
+            const parsed = JSON.parse(jsonStr);
+            if (currentEvent === 'status') {
+              setStreamStatusLabel(parsed.label || '');
+            } else if (currentEvent === 'delta') {
+              accumulatedText += parsed.text || '';
+              setStreamStatusLabel('');
+              setMessages((prev) =>
+                prev.map((m) =>
+                  m.id === assistantMsgId ? { ...m, text: accumulatedText, isStreaming: true } : m
+                )
+              );
+            } else if (currentEvent === 'done') {
+              finalData = parsed;
+            } else if (currentEvent === 'error') {
+              throw new Error(parsed.message || 'Streaming error');
+            }
+          } catch (parseErr) {
+            if (currentEvent === 'error') throw parseErr;
+          }
         }
       }
-    }
 
-    if (finalData) {
-      applyCartActions(finalData.cartActions);
-      return {
-        ...finalData,
-        reply: finalData.reply || accumulatedText,
-      };
-    }
+      if (finalData) {
+        if (finalData.sessionToken) saveGuestSessionToken(sessionId, finalData.sessionToken);
+        applyCartActions(finalData.cartActions);
+        return {
+          ...finalData,
+          reply: finalData.reply || accumulatedText,
+        };
+      }
 
-    return {
-      reply: accumulatedText || 'Here is the verified information from Niyansh Pharma.',
-      suggestedProducts: [],
-      followUpSuggestions: [],
-      orderSummaries: [],
-      ledgerSummary: null,
-      cartActions: [],
-    };
+      if (accumulatedText) {
+        return {
+          reply: accumulatedText,
+          suggestedProducts: [],
+          followUpSuggestions: [],
+          orderSummaries: [],
+          ledgerSummary: null,
+          cartActions: [],
+        };
+      }
+
+      clearTimeout(streamTimeoutId);
+      return await streamFallback();
+    } catch (err) {
+      clearTimeout(streamTimeoutId);
+      if (userStoppedRef.current || err?.noFallback) throw err;
+      if (timedOut || err?.name !== 'AbortError') {
+        setStreamStatusLabel('Reconnecting to assistant...');
+        return await streamFallback();
+      }
+      throw err;
+    } finally {
+      clearTimeout(streamTimeoutId);
+    }
   };
 
   const handleStopGenerating = () => {
+    userStoppedRef.current = true;
     abortControllerRef.current?.abort();
     setIsLoading(false);
     setStreamStatusLabel('');
@@ -1446,6 +1584,26 @@ export default function AIAssistant({ addToCart }) {
     } catch (_) {}
   };
 
+  const handleShareMessage = async (msg) => {
+    const text = String(msg?.text || '').trim();
+    if (!text) return;
+    try {
+      if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+        await navigator.share({ title: 'Niyansh Pharma AI', text });
+        setSharedMsgId(msg.id);
+        setTimeout(() => setSharedMsgId(null), 2000);
+        return;
+      }
+    } catch (err) {
+      if (err?.name === 'AbortError') return;
+    }
+    try {
+      await navigator.clipboard.writeText(text);
+      setSharedMsgId(msg.id);
+      setTimeout(() => setSharedMsgId(null), 2000);
+    } catch (_) {}
+  };
+
   const handleMessageFeedback = async (msg, rating) => {
     if (!msg?.id || feedbackByMsgId[msg.id] === rating) return;
     setFeedbackByMsgId((prev) => ({ ...prev, [msg.id]: rating }));
@@ -1548,7 +1706,10 @@ export default function AIAssistant({ addToCart }) {
       } catch (_) {}
       return next;
     });
-    fetch(`/api/ai/history/${encodeURIComponent(currentId)}`, { method: 'DELETE' }).catch(() => {});
+    fetch(`/api/ai/history/${encodeURIComponent(currentId)}`, {
+      method: 'DELETE',
+      headers: getAuthAndSessionHeaders(currentId, false),
+    }).catch(() => {});
   };
 
   const loadSavedSession = (sess) => {
@@ -1576,7 +1737,10 @@ export default function AIAssistant({ addToCart }) {
       } catch (_) {}
       return next;
     });
-    fetch(`/api/ai/history/${encodeURIComponent(sessId)}`, { method: 'DELETE' }).catch(() => {});
+    fetch(`/api/ai/history/${encodeURIComponent(sessId)}`, {
+      method: 'DELETE',
+      headers: getAuthAndSessionHeaders(sessId, false),
+    }).catch(() => {});
     if (sessId === sessionId) {
       startNewChat();
     }
@@ -2034,19 +2198,33 @@ export default function AIAssistant({ addToCart }) {
           <div
             style={{
               padding: '5px 14px',
-              backgroundColor: isLoggedIn ? palette.authBg : palette.guestBg,
+              backgroundColor: isApprovedChemist
+                ? palette.authBg
+                : isLoggedIn
+                ? palette.pendingBg
+                : palette.guestBg,
               borderBottom: `1px solid ${palette.borderSoft}`,
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-between',
               fontSize: '10.5px',
-              color: isLoggedIn ? palette.authText : palette.guestText,
+              color: isApprovedChemist
+                ? palette.authText
+                : isLoggedIn
+                ? palette.pendingText
+                : palette.guestText,
             }}
           >
             <span style={{ display: 'flex', alignItems: 'center', gap: '5px', fontWeight: 600 }}>
-              {isLoggedIn ? <ShieldCheck size={12} color="#10b981" /> : <Lock size={11} color={palette.textMuted} />}
-              {isLoggedIn
+              {isApprovedChemist ? (
+                <ShieldCheck size={12} color="#10b981" />
+              ) : (
+                <Lock size={11} color={isLoggedIn ? palette.pendingText : palette.textMuted} />
+              )}
+              {isApprovedChemist
                 ? t('aiAssistant.wholesaleMode', 'Authorised Chemist Mode — PTR, Orders, Ledger & Cart Active')
+                : isLoggedIn
+                ? t('aiAssistant.pendingMode', 'Pending KYC Approval — PTR & Cart unlock after verification')
                 : t('aiAssistant.publicMode', 'Catalog Mode — Login for Wholesale PTR, Orders & Ledger')}
             </span>
             {!isLoggedIn && openAuth && (
@@ -2253,8 +2431,8 @@ export default function AIAssistant({ addToCart }) {
                               fontWeight: 600,
                               padding: '3px 8px',
                               borderRadius: '6px',
-                              backgroundColor: '#dcfce7',
-                              color: '#15803d',
+                              backgroundColor: palette.badgeSuccessBg,
+                              color: palette.badgeSuccessText,
                             }}
                           >
                             <Check size={12} />
@@ -2295,6 +2473,27 @@ export default function AIAssistant({ addToCart }) {
                         >
                           {copiedMsgId === msg.id ? <Check size={11} /> : <Copy size={11} />}
                           {copiedMsgId === msg.id ? 'Copied' : 'Copy'}
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => handleShareMessage(msg)}
+                          title="Share response"
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '4px',
+                            background: 'none',
+                            border: 'none',
+                            color: sharedMsgId === msg.id ? '#22c55e' : palette.textMuted,
+                            fontSize: '10.5px',
+                            fontWeight: 600,
+                            cursor: 'pointer',
+                            padding: 0,
+                          }}
+                        >
+                          {sharedMsgId === msg.id ? <Check size={11} /> : <Share2 size={11} />}
+                          {sharedMsgId === msg.id ? 'Shared' : 'Share'}
                         </button>
 
                         {ttsSupported && (

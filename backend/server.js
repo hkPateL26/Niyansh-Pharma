@@ -116,7 +116,7 @@ app.use(
     origin: (origin, callback) => callback(null, isAllowedOrigin(origin)),
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization', 'x-sync-api-key', 'X-Requested-With'],
+    allowedHeaders: ['Content-Type', 'Authorization', 'x-sync-api-key', 'X-Requested-With', 'x-chat-session-token'],
   })
 );
 app.use(express.json({ limit: '50mb' }));

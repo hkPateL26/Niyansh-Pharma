@@ -2,6 +2,9 @@ const express = require('express');
 const router = express.Router();
 const fs = require('fs');
 const path = require('path');
+const crypto = require('crypto');
+const net = require('net');
+const dns = require('dns').promises;
 const { protect, adminOnly, superAdminOnly, optionalProtect, checkPermission } = require('../middleware/authMiddleware');
 const { analyzeProductImage, UNVERIFIED_PRODUCT_MESSAGE } = require('../utils/aiProductAnalyzer');
 const Product = require('../models/Product');
@@ -42,12 +45,24 @@ const RATE_LIMIT_WINDOW_MS = 60 * 1000;
 const RATE_LIMIT_MAX_REQUESTS = 40;
 const rateLimitStore = new Map();
 
+function getClientIp(req) {
+  const cfIp = req.headers['cf-connecting-ip'];
+  if (cfIp && typeof cfIp === 'string') return cfIp.trim();
+  const xff = req.headers['x-forwarded-for'];
+  if (xff && typeof xff === 'string') return xff.split(',')[0].trim();
+  return req.ip || req.socket?.remoteAddress || 'unknown';
+}
+
+function timingSafeTokenMatch(a, b) {
+  if (typeof a !== 'string' || typeof b !== 'string' || !a || !b) return false;
+  const bufA = Buffer.from(a);
+  const bufB = Buffer.from(b);
+  if (bufA.length !== bufB.length) return false;
+  return crypto.timingSafeEqual(bufA, bufB);
+}
+
 function checkRateLimit(req) {
-  const ip =
-    (req.headers['x-forwarded-for'] || '').toString().split(',')[0].trim() ||
-    req.ip ||
-    req.socket?.remoteAddress ||
-    'unknown';
+  const ip = getClientIp(req);
   const now = Date.now();
   const timestamps = (rateLimitStore.get(ip) || []).filter((ts) => now - ts < RATE_LIMIT_WINDOW_MS);
   if (timestamps.length >= RATE_LIMIT_MAX_REQUESTS) {
@@ -140,90 +155,104 @@ async function callGemini({
   if (!apiKey) return { text: null, functionCalls: [], rawParts: [], usedWebSearch: false, errorStatus: 503, errorMessage: 'GEMINI_API_KEY is not configured' };
 
   const models = GEMINI_MODELS;
-  const searchAttempts = enableWebSearch && !functionDeclarations ? [true, false] : [false];
+  const attempts =
+    enableWebSearch && !functionDeclarations
+      ? [
+          { model: models[0], useSearch: true },
+          ...models.map((model) => ({ model, useSearch: false })),
+        ]
+      : models.map((model) => ({ model, useSearch: false }));
+  const OVERALL_DEADLINE_MS = 24000;
+  const deadlineAt = Date.now() + OVERALL_DEADLINE_MS;
   let lastErrorStatus = 0;
   let lastErrorMessage = '';
 
-  for (const useSearch of searchAttempts) {
-    for (const model of models) {
-      try {
-        const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
-        const payload = {
-          contents,
-          generationConfig: {
-            temperature,
-            maxOutputTokens,
-          },
+  for (const { model, useSearch } of attempts) {
+    const remainingMs = deadlineAt - Date.now();
+    if (remainingMs < 1500) break;
+    const perAttemptMs = Math.min(useSearch ? 10000 : 12000, remainingMs);
+    let timeoutId = null;
+    try {
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
+      const payload = {
+        contents,
+        generationConfig: {
+          temperature,
+          maxOutputTokens,
+        },
+      };
+
+      if (responseMimeType && !useSearch) {
+        payload.generationConfig.responseMimeType = responseMimeType;
+      }
+      if (model.startsWith('gemini-2.5')) {
+        payload.generationConfig.thinkingConfig = { thinkingBudget: 0 };
+      }
+
+      if (systemInstruction) {
+        payload.systemInstruction = {
+          parts: [{ text: systemInstruction }],
         };
+      }
 
-        if (responseMimeType && !useSearch) {
-          payload.generationConfig.responseMimeType = responseMimeType;
-        }
-        if (model.startsWith('gemini-2.5') && !functionDeclarations && responseMimeType === 'application/json') {
-          payload.generationConfig.thinkingConfig = { thinkingBudget: 0 };
-        }
+      if (functionDeclarations && functionDeclarations.length > 0) {
+        payload.tools = [{ functionDeclarations }];
+      } else if (useSearch) {
+        payload.tools = [{ google_search: {} }];
+      }
 
-        if (systemInstruction) {
-          payload.systemInstruction = {
-            parts: [{ text: systemInstruction }],
+      const controller = new AbortController();
+      timeoutId = setTimeout(() => controller.abort(), perAttemptMs);
+
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+        signal: controller.signal,
+      });
+
+      clearTimeout(timeoutId);
+      timeoutId = null;
+
+      if (res.ok) {
+        const data = await res.json();
+        const candidate = data?.candidates?.[0];
+        const rawParts = candidate?.content?.parts || [];
+        const functionCalls = rawParts
+          .filter((p) => p?.functionCall)
+          .map((p) => p.functionCall);
+        const text = rawParts
+          .filter((p) => !p?.thought && typeof p?.text === 'string')
+          .map((p) => p.text)
+          .join('')
+          .trim();
+        if (functionCalls.length > 0 || text) {
+          const sources = useSearch ? formatGroundingSources(candidate) : '';
+          return {
+            text: text ? `${text}${sources}`.trim() : null,
+            functionCalls,
+            rawParts,
+            usedWebSearch: useSearch,
+            modelUsed: model,
           };
         }
-
-        if (functionDeclarations && functionDeclarations.length > 0) {
-          payload.tools = [{ functionDeclarations }];
-        } else if (useSearch) {
-          payload.tools = [{ google_search: {} }];
+      } else {
+        lastErrorStatus = res.status;
+        const errorText = await res.text();
+        try {
+          const parsedErr = JSON.parse(errorText);
+          lastErrorMessage = parsedErr?.error?.message || errorText.slice(0, 180);
+        } catch (_) {
+          lastErrorMessage = errorText.slice(0, 180);
         }
-
-        const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), 14000);
-
-        const res = await fetch(url, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload),
-          signal: controller.signal,
-        });
-
-        clearTimeout(timeoutId);
-
-        if (res.ok) {
-          const data = await res.json();
-          const candidate = data?.candidates?.[0];
-          const rawParts = candidate?.content?.parts || [];
-          const functionCalls = rawParts
-            .filter((p) => p?.functionCall)
-            .map((p) => p.functionCall);
-          const text = rawParts
-            .filter((p) => !p?.thought && typeof p?.text === 'string')
-            .map((p) => p.text)
-            .join('')
-            .trim();
-          if (functionCalls.length > 0 || text) {
-            const sources = useSearch ? formatGroundingSources(candidate) : '';
-            return {
-              text: text ? `${text}${sources}`.trim() : null,
-              functionCalls,
-              rawParts,
-              usedWebSearch: useSearch,
-              modelUsed: model,
-            };
-          }
-        } else {
-          lastErrorStatus = res.status;
-          const errorText = await res.text();
-          try {
-            const parsedErr = JSON.parse(errorText);
-            lastErrorMessage = parsedErr?.error?.message || errorText.slice(0, 180);
-          } catch (_) {
-            lastErrorMessage = errorText.slice(0, 180);
-          }
-          console.warn(`Gemini API (${model}, search=${useSearch}) returned status ${res.status}:`, errorText);
-        }
-      } catch (err) {
-        lastErrorMessage = err.message || 'Network request failed';
-        console.warn(`Gemini call error on ${model} (search=${useSearch}):`, err.message);
+        console.warn(`Gemini API (${model}, search=${useSearch}) returned status ${res.status}:`, errorText);
+        if (res.status === 401 || res.status === 403) break;
       }
+    } catch (err) {
+      lastErrorMessage = err.message || 'Network request failed';
+      console.warn(`Gemini call error on ${model} (search=${useSearch}):`, err.message);
+    } finally {
+      if (timeoutId) clearTimeout(timeoutId);
     }
   }
 
@@ -245,93 +274,108 @@ async function streamGemini({
   const { apiKey } = await getResolvedGeminiApiKey();
   if (!apiKey) return { text: null, usedWebSearch: false };
 
-  const searchAttempts = enableWebSearch ? [true, false] : [false];
+  const attempts = enableWebSearch
+    ? [
+        { model: GEMINI_MODELS[0], useSearch: true },
+        ...GEMINI_MODELS.map((model) => ({ model, useSearch: false })),
+      ]
+    : GEMINI_MODELS.map((model) => ({ model, useSearch: false }));
+  const OVERALL_DEADLINE_MS = 28000;
+  const deadlineAt = Date.now() + OVERALL_DEADLINE_MS;
 
-  for (const useSearch of searchAttempts) {
-    for (const model of GEMINI_MODELS) {
-      if (abortSignal?.aborted) return { text: null, usedWebSearch: false, aborted: true };
-      try {
-        const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:streamGenerateContent?alt=sse&key=${encodeURIComponent(apiKey)}`;
-        const payload = {
-          contents,
-          generationConfig: { temperature, maxOutputTokens },
-        };
+  for (const { model, useSearch } of attempts) {
+    if (abortSignal?.aborted) return { text: null, usedWebSearch: false, aborted: true };
+    const remainingMs = deadlineAt - Date.now();
+    if (remainingMs < 1500) break;
+    const perAttemptMs = Math.min(useSearch ? 12000 : 18000, remainingMs);
+    let timeoutId = null;
+    const controller = new AbortController();
+    const onParentAbort = () => controller.abort();
+    if (abortSignal) abortSignal.addEventListener('abort', onParentAbort, { once: true });
 
-        if (systemInstruction) {
-          payload.systemInstruction = { parts: [{ text: systemInstruction }] };
-        }
-        if (useSearch) {
-          payload.tools = [{ google_search: {} }];
-        }
+    try {
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:streamGenerateContent?alt=sse&key=${encodeURIComponent(apiKey)}`;
+      const payload = {
+        contents,
+        generationConfig: { temperature, maxOutputTokens },
+      };
 
-        const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), 28000);
-        const onParentAbort = () => controller.abort();
-        if (abortSignal) abortSignal.addEventListener('abort', onParentAbort, { once: true });
-
-        const res = await fetch(url, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload),
-          signal: controller.signal,
-        });
-
-        clearTimeout(timeoutId);
-        if (!res.ok || !res.body) {
-          if (abortSignal) abortSignal.removeEventListener('abort', onParentAbort);
-          const errText = await res.text().catch(() => '');
-          console.warn(`Gemini stream (${model}, search=${useSearch}) status ${res.status}:`, errText);
-          continue;
-        }
-
-        const reader = res.body.getReader();
-        const decoder = new TextDecoder('utf-8');
-        let buffer = '';
-        let fullText = '';
-        let lastCandidate = null;
-
-        while (true) {
-          const { done, value } = await reader.read();
-          if (done) break;
-          buffer += decoder.decode(value, { stream: true });
-
-          const lines = buffer.split('\n');
-          buffer = lines.pop() || '';
-
-          for (const rawLine of lines) {
-            const line = rawLine.trim();
-            if (!line.startsWith('data:')) continue;
-            const jsonStr = line.slice(5).trim();
-            if (!jsonStr || jsonStr === '[DONE]') continue;
-
-            try {
-              const parsed = JSON.parse(jsonStr);
-              const candidate = parsed?.candidates?.[0];
-              if (candidate) lastCandidate = candidate;
-              const chunkText = (candidate?.content?.parts || [])
-                .filter((p) => !p?.thought && typeof p?.text === 'string')
-                .map((p) => p.text)
-                .join('');
-              if (chunkText) {
-                fullText += chunkText;
-                if (onDelta) onDelta(chunkText);
-              }
-            } catch (_) {}
-          }
-        }
-
-        if (abortSignal) abortSignal.removeEventListener('abort', onParentAbort);
-
-        const trimmed = fullText.trim();
-        if (trimmed) {
-          const sources = useSearch ? formatGroundingSources(lastCandidate) : '';
-          if (sources && onDelta) onDelta(sources);
-          return { text: `${trimmed}${sources}`.trim(), usedWebSearch: useSearch };
-        }
-      } catch (err) {
-        if (abortSignal?.aborted) return { text: null, usedWebSearch: false, aborted: true };
-        console.warn(`Gemini stream error on ${model} (search=${useSearch}):`, err.message);
+      if (model.startsWith('gemini-2.5')) {
+        payload.generationConfig.thinkingConfig = { thinkingBudget: 0 };
       }
+      if (systemInstruction) {
+        payload.systemInstruction = { parts: [{ text: systemInstruction }] };
+      }
+      if (useSearch) {
+        payload.tools = [{ google_search: {} }];
+      }
+
+      timeoutId = setTimeout(() => controller.abort(), perAttemptMs);
+
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+        signal: controller.signal,
+      });
+
+      clearTimeout(timeoutId);
+      timeoutId = null;
+      if (!res.ok || !res.body) {
+        const errText = await res.text().catch(() => '');
+        console.warn(`Gemini stream (${model}, search=${useSearch}) status ${res.status}:`, errText);
+        if (res.status === 401 || res.status === 403) break;
+        continue;
+      }
+
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder('utf-8');
+      let buffer = '';
+      let fullText = '';
+      let lastCandidate = null;
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+
+        const lines = buffer.split('\n');
+        buffer = lines.pop() || '';
+
+        for (const rawLine of lines) {
+          const line = rawLine.trim();
+          if (!line.startsWith('data:')) continue;
+          const jsonStr = line.slice(5).trim();
+          if (!jsonStr || jsonStr === '[DONE]') continue;
+
+          try {
+            const parsed = JSON.parse(jsonStr);
+            const candidate = parsed?.candidates?.[0];
+            if (candidate) lastCandidate = candidate;
+            const chunkText = (candidate?.content?.parts || [])
+              .filter((p) => !p?.thought && typeof p?.text === 'string')
+              .map((p) => p.text)
+              .join('');
+            if (chunkText) {
+              fullText += chunkText;
+              if (onDelta) onDelta(chunkText);
+            }
+          } catch (_) {}
+        }
+      }
+
+      const trimmed = fullText.trim();
+      if (trimmed) {
+        const sources = useSearch ? formatGroundingSources(lastCandidate) : '';
+        if (sources && onDelta) onDelta(sources);
+        return { text: `${trimmed}${sources}`.trim(), usedWebSearch: useSearch };
+      }
+    } catch (err) {
+      if (abortSignal?.aborted) return { text: null, usedWebSearch: false, aborted: true };
+      console.warn(`Gemini stream error on ${model} (search=${useSearch}):`, err.message);
+    } finally {
+      if (timeoutId) clearTimeout(timeoutId);
+      if (abortSignal) abortSignal.removeEventListener('abort', onParentAbort);
     }
   }
 
@@ -500,7 +544,7 @@ async function resolveSlipItemsFromCatalog(items, isAuthorised) {
         ],
       })
         .sort({ inStock: -1, featured: -1 })
-        .select('name brand company manufacturer category form packing composition price mrp inStock stockQuantity scheme minReorderQty unitsPerBox imageUrl images')
+        .select('name brand company manufacturer category form packing composition price mrp inStock stockQuantity scheme minReorderQty unitsPerBox salesGst gstRate hsnCode imageUrl images')
         .lean();
 
       return {
@@ -601,7 +645,7 @@ function buildGeminiContents({ history, userQuery, hasImage, cleanMime, cleanIma
 /**
  * Persist conversation turn to ChatSession asynchronously (non-blocking).
  */
-async function persistChatSession({ sessionId, userId, userQuery, aiReply, detectedLang, sideEffects = null }) {
+async function persistChatSession({ sessionId, userId, guestToken = null, userQuery, aiReply, detectedLang, sideEffects = null }) {
   if (!sessionId || typeof sessionId !== 'string' || sessionId.length > 100) return;
   try {
     const cleanSid = sessionId.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 80);
@@ -628,15 +672,28 @@ async function persistChatSession({ sessionId, userId, userQuery, aiReply, detec
       await ChatSession.create({
         sessionId: cleanSid,
         userId: userId ? String(userId) : null,
+        guestToken: userId ? null : (guestToken || crypto.randomBytes(24).toString('hex')),
         language: detectedLang || 'auto',
         title: userQuery.slice(0, 80),
         messages: newTurns,
         lastActiveAt: new Date().toISOString(),
       });
     } else {
+      // Never bind userId onto an existing unowned guest session, and never mix owners
+      if (existing.userId) {
+        if (!userId || String(existing.userId) !== String(userId)) {
+          return;
+        }
+      } else {
+        if (userId) {
+          return;
+        }
+        if (!existing.guestToken || !timingSafeTokenMatch(existing.guestToken, guestToken)) {
+          return;
+        }
+      }
       const prevMsgs = Array.isArray(existing.messages) ? existing.messages : [];
       existing.messages = [...prevMsgs, ...newTurns].slice(-40);
-      if (userId && !existing.userId) existing.userId = String(userId);
       existing.lastActiveAt = new Date().toISOString();
       await existing.save();
     }
@@ -653,9 +710,9 @@ function parseAndValidateChatRequest(req) {
         success: false,
         message: 'Too many requests. Please wait a moment before sending another message.',
         reply: 'You are sending messages too quickly. Please wait a few seconds and try again.',
-        suggestedProducts: Array.isArray(m.suggestedProducts) ? m.suggestedProducts : [],
-        orderSummaries: Array.isArray(m.orderSummaries) ? m.orderSummaries : [],
-        ledgerSummary: m.ledgerSummary || null,
+        suggestedProducts: [],
+        orderSummaries: [],
+        ledgerSummary: null,
         followUpSuggestions: [],
       },
     };
@@ -665,11 +722,17 @@ function parseAndValidateChatRequest(req) {
     message = '',
     history = [],
     language = 'auto',
+    preferredScript = 'auto',
     imageBase64 = '',
     imageMimeType = '',
     sessionId = '',
     pageContext = null,
   } = req.body || {};
+
+  const allowedScripts = new Set(['en', 'gu', 'hi', 'auto']);
+  const safePreferredScript = allowedScripts.has(String(preferredScript || '').toLowerCase())
+    ? String(preferredScript).toLowerCase()
+    : 'auto';
 
   const cleanImageBase64 =
     typeof imageBase64 === 'string'
@@ -733,6 +796,7 @@ function parseAndValidateChatRequest(req) {
       userQuery: rawMessage || 'Identify this photograph and provide relevant information.',
       history,
       language,
+      preferredScript: safePreferredScript,
       cleanImageBase64,
       cleanMime,
       hasImage,
@@ -785,15 +849,26 @@ function writeSSE(res, event, data) {
  * Core AI orchestrator shared by /api/ai/chat and /api/ai/chat-stream.
  */
 async function runAgentOrchestrator({ req, params, onStatus = null, onDelta = null, abortSignal = null }) {
-  const { rawMessage, userQuery, history, cleanImageBase64, cleanMime, hasImage, sessionId, pageContext } = params;
+  const { rawMessage, userQuery, history, preferredScript = 'auto', cleanImageBase64, cleanMime, hasImage, sessionId, pageContext } = params;
   const isAuthorised = isUserAuthorisedForWholesale(req.user);
+  const clientIp = getClientIp(req);
+  const reqGuestToken =
+    typeof req.headers['x-chat-session-token'] === 'string'
+      ? req.headers['x-chat-session-token'].trim().slice(0, 128)
+      : '';
+  const guestSessionToken = !req.user?._id && sessionId
+    ? reqGuestToken || crypto.randomBytes(24).toString('hex')
+    : null;
   // Pre-warm live catalog vocabulary & settings so product names are always recognized
   await Promise.all([getCatalogVocabulary(), getLiveSettings()]);
   const detectedLang = detectLanguage(userQuery, params.language);
   const intent = detectIntent(userQuery);
   const accountIntent = detectAccountOrCartQuery(userQuery);
   const isCallbackIntent = /\b(call\s*back|callback|request quote|contact me|call me)\b/i.test(userQuery);
-  const needsAgentTools = accountIntent.isAny || isCallbackIntent;
+  const needsAgentTools =
+    accountIntent.isAny ||
+    isCallbackIntent ||
+    (Boolean(req.user) && !hasImage && !intent.isGreeting && !intent.isSmallTalk);
   const { apiKey: resolvedGeminiKey } = await getResolvedGeminiApiKey();
   const hasApiKey = Boolean(resolvedGeminiKey);
   const isPromptInjection = detectPromptInjection(userQuery);
@@ -915,6 +990,7 @@ async function runAgentOrchestrator({ req, params, onStatus = null, onDelta = nu
       webSearchEnabled: !isPharma,
       responseLanguage: catalogData.responseLanguage || 'auto',
       detectedLanguage: detectedLang,
+      preferredScript,
       pageContext,
     });
 
@@ -967,6 +1043,7 @@ async function runAgentOrchestrator({ req, params, onStatus = null, onDelta = nu
               user: req.user || null,
               isAuthorised,
               history,
+              clientIp,
             });
             mergeSideEffects(sideEffects, executed.sideEffects);
             responseParts.push({
@@ -1040,12 +1117,12 @@ async function runAgentOrchestrator({ req, params, onStatus = null, onDelta = nu
   if (!aiReply && !isPromptInjection && accountIntent.isAny) {
     let toolOutput = null;
     if (accountIntent.isOrderQuery) {
-      toolOutput = await executeAgentTool({ name: 'get_my_orders', args: {}, user: req.user || null, isAuthorised, history });
+      toolOutput = await executeAgentTool({ name: 'get_my_orders', args: {}, user: req.user || null, isAuthorised, history, clientIp });
     } else if (accountIntent.isLedgerQuery) {
-      toolOutput = await executeAgentTool({ name: 'get_my_ledger', args: {}, user: req.user || null, isAuthorised, history });
+      toolOutput = await executeAgentTool({ name: 'get_my_ledger', args: {}, user: req.user || null, isAuthorised, history, clientIp });
     } else if (accountIntent.isCartAction) {
       const parsedCart = parseCartRequestText(userQuery);
-      toolOutput = await executeAgentTool({ name: 'add_to_cart_intent', args: parsedCart, user: req.user || null, isAuthorised, history });
+      toolOutput = await executeAgentTool({ name: 'add_to_cart_intent', args: parsedCart, user: req.user || null, isAuthorised, history, clientIp });
     }
     if (toolOutput) {
       mergeSideEffects(sideEffects, toolOutput.sideEffects);
@@ -1097,6 +1174,7 @@ async function runAgentOrchestrator({ req, params, onStatus = null, onDelta = nu
   persistChatSession({
     sessionId,
     userId: req.user?._id || null,
+    guestToken: guestSessionToken,
     userQuery,
     aiReply,
     detectedLang,
@@ -1130,6 +1208,7 @@ async function runAgentOrchestrator({ req, params, onStatus = null, onDelta = nu
     detectedLanguage: detectedLang,
     responseLanguage: catalogData.responseLanguage || 'auto',
     hasApiKey,
+    ...(guestSessionToken ? { sessionToken: guestSessionToken } : {}),
   };
 }
 
@@ -1140,6 +1219,7 @@ router.post('/chat', optionalProtect, async (req, res) => {
   try {
     const parsed = parseAndValidateChatRequest(req);
     if (parsed.errorStatus) {
+      if (parsed.errorStatus === 429) res.setHeader('Retry-After', '5');
       return res.status(parsed.errorStatus).json(parsed.errorPayload);
     }
 
@@ -1161,8 +1241,23 @@ router.post('/chat', optionalProtect, async (req, res) => {
 // @route   POST /api/ai/chat-stream
 // @access  Public (Wholesale PTR, orders & ledger unlocked for authorised users)
 router.post('/chat-stream', optionalProtect, async (req, res) => {
-  const parsed = parseAndValidateChatRequest(req);
+  let parsed;
+  try {
+    parsed = parseAndValidateChatRequest(req);
+  } catch (err) {
+    console.error('AI chat-stream validation error:', err);
+    return res.status(400).json({
+      success: false,
+      message: 'Invalid chat request payload.',
+      reply: 'Invalid chat request. Please try again.',
+      suggestedProducts: [],
+      orderSummaries: [],
+      ledgerSummary: null,
+      followUpSuggestions: [],
+    });
+  }
   if (parsed.errorStatus) {
+    if (parsed.errorStatus === 429) res.setHeader('Retry-After', '5');
     return res.status(parsed.errorStatus).json(parsed.errorPayload);
   }
 
@@ -1251,10 +1346,18 @@ router.get('/history/:sessionId', optionalProtect, async (req, res) => {
     if (!cleanSid) return res.json({ success: true, messages: [] });
     const session = await ChatSession.findOne({ sessionId: cleanSid }).lean();
     if (!session) return res.json({ success: true, messages: [] });
+    const isAdmin = req.user && (req.user.role === 'admin' || req.user.role === 'superadmin');
     if (session.userId) {
       const isOwner = req.user && String(session.userId) === String(req.user._id);
-      const isAdmin = req.user && (req.user.role === 'admin' || req.user.role === 'superadmin');
       if (!isOwner && !isAdmin) {
+        return res.status(403).json({ success: false, message: 'Not authorised to view this chat session' });
+      }
+    } else if (!isAdmin) {
+      const providedToken =
+        typeof req.headers['x-chat-session-token'] === 'string'
+          ? req.headers['x-chat-session-token'].trim()
+          : '';
+      if (!session.guestToken || !timingSafeTokenMatch(session.guestToken, providedToken)) {
         return res.status(403).json({ success: false, message: 'Not authorised to view this chat session' });
       }
     }
@@ -1276,10 +1379,21 @@ router.delete('/history/:sessionId', optionalProtect, async (req, res) => {
     const cleanSid = String(req.params.sessionId || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 80);
     if (cleanSid) {
       const session = await ChatSession.findOne({ sessionId: cleanSid }).lean();
-      if (session?.userId) {
+      if (!session) {
+        return res.json({ success: true });
+      }
+      const isAdmin = req.user && (req.user.role === 'admin' || req.user.role === 'superadmin');
+      if (session.userId) {
         const isOwner = req.user && String(session.userId) === String(req.user._id);
-        const isAdmin = req.user && (req.user.role === 'admin' || req.user.role === 'superadmin');
         if (!isOwner && !isAdmin) {
+          return res.status(403).json({ success: false, message: 'Not authorised to delete this chat session' });
+        }
+      } else if (!isAdmin) {
+        const providedToken =
+          typeof req.headers['x-chat-session-token'] === 'string'
+            ? req.headers['x-chat-session-token'].trim()
+            : '';
+        if (!session.guestToken || !timingSafeTokenMatch(session.guestToken, providedToken)) {
           return res.status(403).json({ success: false, message: 'Not authorised to delete this chat session' });
         }
       }
@@ -1302,6 +1416,73 @@ function inferMimeFromPath(filePath, fallback = 'image/jpeg') {
   return fallback;
 }
 
+function isBlockedIpAddress(rawIp) {
+  const ip = String(rawIp || '').trim().toLowerCase();
+  if (!ip) return true;
+  if (ip.startsWith('::ffff:')) {
+    return isBlockedIpAddress(ip.slice(7));
+  }
+  const family = net.isIP(ip);
+  if (family === 4) {
+    const parts = ip.split('.').map((p) => Number(p));
+    if (parts.length !== 4 || parts.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) return true;
+    const [a, b] = parts;
+    if (a === 0 || a === 10 || a === 127) return true;
+    if (a === 169 && b === 254) return true;
+    if (a === 172 && b >= 16 && b <= 31) return true;
+    if (a === 192 && b === 168) return true;
+    if (a === 100 && b >= 64 && b <= 127) return true;
+    if (a >= 224) return true; // multicast / reserved
+    return false;
+  }
+  if (family === 6) {
+    if (ip === '::' || ip === '::1') return true;
+    if (/^(fc|fd)/i.test(ip)) return true; // ULA private
+    if (/^fe[89ab]/i.test(ip)) return true; // link-local
+    if (/^ff/i.test(ip)) return true; // multicast
+    return false;
+  }
+  return true;
+}
+
+async function assertSafeExternalImageUrl(rawUrl) {
+  let parsed;
+  try {
+    parsed = new URL(rawUrl);
+  } catch {
+    throw new Error('Invalid image URL.');
+  }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    throw new Error('Only HTTP(S) image URLs are allowed.');
+  }
+  const hostname = String(parsed.hostname || '').replace(/^\[|\]$/g, '').toLowerCase();
+  if (
+    !hostname ||
+    hostname === 'localhost' ||
+    hostname.endsWith('.localhost') ||
+    hostname.endsWith('.local') ||
+    hostname.endsWith('.internal')
+  ) {
+    throw new Error('Blocked unsafe image host.');
+  }
+  if (net.isIP(hostname)) {
+    if (isBlockedIpAddress(hostname)) {
+      throw new Error('Blocked private or loopback image IP.');
+    }
+    return parsed.toString();
+  }
+  const resolved = await dns.lookup(hostname, { all: true });
+  if (!Array.isArray(resolved) || resolved.length === 0) {
+    throw new Error('Could not resolve image host.');
+  }
+  for (const entry of resolved) {
+    if (isBlockedIpAddress(entry.address)) {
+      throw new Error('Image host resolved to a blocked private or loopback IP.');
+    }
+  }
+  return parsed.toString();
+}
+
 async function resolveBannerImageInput({ imageBase64, imageMimeType, imageUrl }) {
   if (typeof imageBase64 === 'string' && imageBase64.trim().length > 0) {
     const trimmed = imageBase64.trim();
@@ -1321,17 +1502,31 @@ async function resolveBannerImageInput({ imageBase64, imageMimeType, imageUrl })
     }
 
     if (/^https?:\/\//i.test(src)) {
+      const safeUrl = await assertSafeExternalImageUrl(src);
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), 12000);
-      const res = await fetch(src, { signal: controller.signal });
-      clearTimeout(timeoutId);
-      if (!res.ok) {
-        throw new Error(`Could not fetch image URL (HTTP ${res.status})`);
+      try {
+        const res = await fetch(safeUrl, { signal: controller.signal, redirect: 'manual' });
+        if (res.status >= 300 && res.status < 400) {
+          throw new Error('Image URL redirects are not allowed.');
+        }
+        if (!res.ok) {
+          throw new Error(`Could not fetch image URL (HTTP ${res.status})`);
+        }
+        const contentLen = Number(res.headers.get('content-length') || 0);
+        if (contentLen > 8 * 1024 * 1024) {
+          throw new Error('Image URL exceeds maximum allowed size (8 MB).');
+        }
+        const arrBuf = await res.arrayBuffer();
+        if (arrBuf.byteLength > 8 * 1024 * 1024) {
+          throw new Error('Image URL exceeds maximum allowed size (8 MB).');
+        }
+        const ct = (res.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
+        const mime = ALLOWED_IMAGE_MIMES.has(ct) ? (ct === 'image/jpg' ? 'image/jpeg' : ct) : inferMimeFromPath(src);
+        return { base64: Buffer.from(arrBuf).toString('base64'), mime };
+      } finally {
+        clearTimeout(timeoutId);
       }
-      const arrBuf = await res.arrayBuffer();
-      const ct = (res.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
-      const mime = ALLOWED_IMAGE_MIMES.has(ct) ? (ct === 'image/jpg' ? 'image/jpeg' : ct) : inferMimeFromPath(src);
-      return { base64: Buffer.from(arrBuf).toString('base64'), mime };
     }
 
     // Local relative path under frontend/public, frontend/dist, or backend/uploads

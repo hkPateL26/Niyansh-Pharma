@@ -2,10 +2,47 @@ const Order = require('../models/Order');
 const Ledger = require('../models/Ledger');
 const Product = require('../models/Product');
 const Enquiry = require('../models/Enquiry');
+const { getOverdueSummary, round2 } = require('./billingSync');
+const { detectPromptInjection } = require('./pharmaKnowledgeBase');
 const {
   searchCatalogAndContext,
   sanitizeProductForAI,
 } = require('./aiCatalogEngine');
+
+const CALLBACK_WINDOW_MS = 60 * 60 * 1000; // 1 hour
+const CALLBACK_COOLDOWN_MS = 60 * 1000; // 1 minute min gap between submissions
+const callbackIpStore = new Map();
+const callbackPhoneStore = new Map();
+const callbackUserStore = new Map();
+const callbackMsgHashes = new Map();
+
+function pruneCooldownMap(store, now, windowMs = CALLBACK_WINDOW_MS) {
+  if (store.size <= 1000) return;
+  for (const [k, list] of store.entries()) {
+    const fresh = list.filter((ts) => now - ts < windowMs);
+    if (fresh.length === 0) store.delete(k);
+    else store.set(k, fresh);
+  }
+}
+
+function checkAndRecordLimit(store, key, now, { maxCount, windowMs, cooldownMs }) {
+  if (!key) return { allowed: true };
+  const recent = (store.get(key) || []).filter((ts) => now - ts < windowMs);
+  if (cooldownMs > 0 && recent.length > 0 && now - recent[recent.length - 1] < cooldownMs) {
+    return { allowed: false, reason: 'Please wait at least a minute before submitting another callback request.' };
+  }
+  if (recent.length >= maxCount) {
+    return { allowed: false, reason: 'Too many callback requests submitted recently. Please call our desk directly or try again later.' };
+  }
+  recent.push(now);
+  store.set(key, recent);
+  pruneCooldownMap(store, now, windowMs);
+  return { allowed: true };
+}
+
+function isValidIndianMobile10(phone) {
+  return /^[6-9]\d{9}$/.test(String(phone || ''));
+}
 
 const PRODUCT_FIELDS =
   'name brand company manufacturer category subCategory sku form packing composition price mrp inStock stockQuantity scheme batchNumber expiryDate minReorderQty unitsPerBox qualitySpecs salesGst gstRate hsnCode description imageUrl images isOurProduct';
@@ -123,20 +160,23 @@ const GEMINI_FUNCTION_DECLARATIONS = [
 function detectAccountOrCartQuery(query) {
   const q = (query || '').toLowerCase();
   const isOrderQuery =
-    /\b(my order|my orders|order status|track order|order track|tracking|dispatch|bilty|last order|recent order|order history|order number|np-\d+)\b/i.test(
+    /\b(my order|my orders|order status|status of (?:my )?order|track(?:ing)?|where(?:'s| is) my order|dispatch(?:ed)?|bilty|last order|recent order|order history|order number|np-(?:ord-)?\d+)\b/i.test(
       q
     ) ||
     /(mara|maro|meri|mera)\s+order/i.test(q);
 
   const isLedgerQuery =
-    /\b(ledger|outstanding|pending balance|pending payment|credit limit|due amount|dues|unpaid|khata|baki|udhar|statement|invoice)\b/i.test(
+    /\b(ledger|outstanding|how much (?:do )?i owe|what (?:do )?i owe|pending (?:balance|payment|amount|bill|bills)|credit limit|available credit|credit available|due amount|my dues?|amount due|payment due|overdue|payable|unpaid|khata|baki|udhar|statement|invoice|invoices|my balance|account balance|billing hold|on hold)\b/i.test(
       q
     ) ||
-    /(maru|mara|meri|mera)\s+(payment|baki|khata|balance|bill)/i.test(q);
+    /\bdue\b/i.test(q) && !/\bdue to\b/i.test(q) ||
+    /\bbalance\b/i.test(q) && !/\b(body|electrolyte|water|hormone|pH|gut|diet)\s+balance\b/i.test(q) ||
+    /(maru|mara|meri|mera)\s+(payment|baki|khata|balance|bill|hisaab|hisab)/i.test(q);
 
   const isCartAction =
     /\b(add to cart|add in cart|put in cart|cart ma|cart me|order cart)\b/i.test(q) ||
-    (/\badd\b/i.test(q) && /\b(cart|box|boxes|strip|strips|bottle|bottles)\b/i.test(q));
+    (/\b(add|put)\b/i.test(q) && /\b(cart|box|boxes|strip|strips|bottle|bottles|pack|packs|\d+)\b/i.test(q)) ||
+    /\badd\s+\d+\s+[a-z]/i.test(q);
 
   return {
     isOrderQuery,
@@ -180,7 +220,7 @@ function formatOrderSummary(order) {
 /**
  * Execute a named AI agent tool safely with strict user scoping on MySQL models.
  */
-async function executeAgentTool({ name, args = {}, user = null, isAuthorised = false, history = [] }) {
+async function executeAgentTool({ name, args = {}, user = null, isAuthorised = false, history = [], clientIp = '' }) {
   const sideEffects = {
     suggestedProducts: [],
     cartActions: [],
@@ -301,15 +341,37 @@ async function executeAgentTool({ name, args = {}, user = null, isAuthorised = f
         dueDate: inv.dueDate || null,
       }));
 
+    const creditDays = Number(ledger.creditDays || user.creditDays || 21);
+    const overdue = getOverdueSummary(ledger.invoices, creditDays);
+    const outstandingBalance = round2(ledger.outstandingBalance || 0);
+    const isManualHold = Boolean(ledger.isManualHold);
+    const hasDuesOrOverdue = outstandingBalance > 0 || overdue.overdueCount > 0;
+    const isBillingHold =
+      !hasDuesOrOverdue && !isManualHold
+        ? false
+        : Boolean(ledger.isBillingHold || ledger.billingHold || user.billingHold || overdue.overdueCount > 0 || isManualHold);
+    const holdReason = !isBillingHold
+      ? ''
+      : String(
+          ledger.holdReason ||
+            ledger.billingHoldReason ||
+            user.billingHoldReason ||
+            (overdue.overdueCount > 0 ? `${overdue.overdueCount} overdue invoice(s)` : '')
+        ).trim();
+
     const summary = {
       shopName: ledger.shopName || user.companyName || user.name || 'Chemist Account',
       retailerMobile: ledger.retailerMobile || userPhone,
-      totalBilled: Number(ledger.totalBilled || 0),
-      totalPaid: Number(ledger.totalPaid || 0),
-      outstandingBalance: Number(ledger.outstandingBalance || 0),
-      creditLimit: Number(ledger.creditLimit || 0),
-      isBillingHold: Boolean(ledger.isBillingHold ?? ledger.billingHold),
-      holdReason: ledger.holdReason || ledger.billingHoldReason || '',
+      totalBilled: round2(ledger.totalBilled || 0),
+      totalPaid: round2(ledger.totalPaid || 0),
+      outstandingBalance,
+      creditLimit: round2(ledger.creditLimit || 0),
+      creditDays,
+      overdueCount: overdue.overdueCount,
+      overdueAmount: overdue.overdueAmount,
+      isBillingHold,
+      isManualHold,
+      holdReason,
       pendingInvoices,
     };
 
@@ -442,21 +504,90 @@ async function executeAgentTool({ name, args = {}, user = null, isAuthorised = f
     const contactPhone = cleanPhone10(args.phone || user?.phone || '');
     const enquiryMsg = String(args.message || '').trim();
 
-    if (!contactName || !/^\d{10}$/.test(contactPhone)) {
+    if (!contactName || !isValidIndianMobile10(contactPhone)) {
       return {
         result: {
           created: false,
           needsDetails: true,
           message:
-            'To submit a callback enquiry, ask the user for their Name/Store Name and a valid 10-digit mobile number.',
+            'To submit a callback enquiry, ask the user for their Name/Store Name and a valid 10-digit Indian mobile number (starting with 6, 7, 8, or 9).',
         },
         sideEffects,
       };
     }
 
-    if (!enquiryMsg) {
+    if (!enquiryMsg || enquiryMsg.length < 5) {
       return {
-        result: { created: false, message: 'Enquiry message is required.' },
+        result: { created: false, message: 'Please provide a brief enquiry message (at least 5 characters).' },
+        sideEffects,
+      };
+    }
+
+    // Block prompt-injection payloads or URL-heavy spam bursts
+    const urlMatches = enquiryMsg.match(/https?:\/\/|www\./gi) || [];
+    if (detectPromptInjection(enquiryMsg) || detectPromptInjection(contactName) || urlMatches.length > 2) {
+      return {
+        result: {
+          created: false,
+          blocked: true,
+          message: 'Unable to submit this enquiry automatically. Please contact our Rajkot wholesale desk directly.',
+        },
+        sideEffects,
+      };
+    }
+
+    const now = Date.now();
+    const safeIp = String(clientIp || '').trim();
+    if (user?._id) {
+      const userCheck = checkAndRecordLimit(callbackUserStore, String(user._id), now, {
+        maxCount: 3,
+        windowMs: 15 * 60 * 1000,
+        cooldownMs: CALLBACK_COOLDOWN_MS,
+      });
+      if (!userCheck.allowed) {
+        return { result: { created: false, rateLimited: true, message: userCheck.reason }, sideEffects };
+      }
+    } else {
+      // Unauthenticated guests: strict per-IP and per-phone cooldowns
+      const ipCheck = checkAndRecordLimit(callbackIpStore, safeIp || 'unknown', now, {
+        maxCount: 2,
+        windowMs: CALLBACK_WINDOW_MS,
+        cooldownMs: CALLBACK_COOLDOWN_MS,
+      });
+      if (!ipCheck.allowed) {
+        return { result: { created: false, rateLimited: true, message: ipCheck.reason }, sideEffects };
+      }
+    }
+
+    const phoneCheck = checkAndRecordLimit(callbackPhoneStore, contactPhone, now, {
+      maxCount: 2,
+      windowMs: CALLBACK_WINDOW_MS,
+      cooldownMs: 5 * 60 * 1000,
+    });
+    if (!phoneCheck.allowed) {
+      return {
+        result: {
+          created: false,
+          rateLimited: true,
+          message: 'A callback request for this mobile number was recently received. Our team will contact you shortly.',
+        },
+        sideEffects,
+      };
+    }
+
+    const msgKey = `${contactPhone}:${enquiryMsg.toLowerCase().replace(/\s+/g, ' ').slice(0, 120)}`;
+    const dupCheck = checkAndRecordLimit(callbackMsgHashes, msgKey, now, {
+      maxCount: 1,
+      windowMs: 15 * 60 * 1000,
+      cooldownMs: 15 * 60 * 1000,
+    });
+    if (!dupCheck.allowed) {
+      return {
+        result: {
+          created: false,
+          duplicate: true,
+          message: 'This callback request has already been logged. Our team will contact you shortly.',
+        },
         sideEffects,
       };
     }
