@@ -207,87 +207,18 @@ router.get('/status', protect, adminOnly, async (req, res) => {
   }
 });
 
-// @desc    Debug helper to inspect accounts and audit logs
+// @desc    Disabled diagnostic endpoint (previously GET /api/sync/debug-users)
 // @route   GET /api/sync/debug-users
-// @access  Internal Sync API Key
-router.get('/debug-users', async (req, res) => {
-  try {
-    const apiKey = req.headers['x-sync-api-key'] || req.query.apiKey;
-    const validApiKey = process.env.ERP_SYNC_SECRET || 'NP_PROMPT_SECRET_KEY_2026';
-    if (!validApiKey || apiKey !== validApiKey) {
-      return res.status(401).json({ success: false, message: 'Unauthorized: Invalid or unconfigured Prompt Sync API Key' });
-    }
-    const User = require('../models/User');
-    const AuditLog = require('../models/AuditLog');
-
-    // Auto-heal / restore Hari Patel admin if missing
-    let hari = await User.findOne({ email: 'haripatel267998@gmail.com' });
-    if (!hari) {
-      hari = await User.create({
-        name: 'Hari Patel',
-        email: 'haripatel267998@gmail.com',
-        phone: '9316566894',
-        password: process.env.ADMIN_PASSWORD || 'admin123',
-        role: 'admin',
-        isActive: true,
-        permissions: {
-          canManageProducts: true,
-          canDeleteProducts: false,
-          canBulkImport: true,
-          canManageOrders: true,
-          canManageLedgers: true,
-          canManageCompanies: true,
-          canManageNews: true,
-          canManageEnquiries: true,
-          canClearDatabase: false
-        },
-        companyName: 'Niyansh Pharma Wholesale Operations'
-      });
-      console.log('[SyncBridge] Restored Hari Patel admin account in MongoDB Atlas');
-    }
-
-    const users = await User.find({}).select('-password -resetPasswordOtp').lean();
-    const deleteLogs = await AuditLog.find({ action: 'DELETE' }).sort({ createdAt: -1 }).limit(30).lean();
-    const adminLogs = await AuditLog.find({ category: 'ADMIN_USER' }).sort({ createdAt: -1 }).limit(30).lean();
-    return res.json({ success: true, count: users.length, users, deleteLogs, adminLogs, hariRestored: Boolean(hari) });
-  } catch (err) {
-    return res.status(500).json({ success: false, message: err.message });
-  }
+// @access  Disabled
+router.get('/debug-users', (req, res) => {
+  return res.status(404).json({ success: false, message: 'Not found' });
 });
 
-// @desc    Test trigger for admin welcome email
-// @route   POST /api/sync/test-welcome-email
-router.all('/test-welcome-email', async (req, res) => {
-  try {
-    const apiKey = req.headers['x-sync-api-key'] || req.query.apiKey;
-    const validApiKey = process.env.ERP_SYNC_SECRET || 'NP_PROMPT_SECRET_KEY_2026';
-    if (!validApiKey || apiKey !== validApiKey) {
-      return res.status(401).json({ success: false, message: 'Unauthorized: Invalid or unconfigured Prompt Sync API Key' });
-    }
-    const { sendAdminWelcomeEmail } = require('../utils/emailService');
-    const recipient = req.query.to || 'haripatel267998@gmail.com';
-    const recipientName = req.query.name || 'Hari Patel';
-    const pwd = req.query.password || 'admin123';
-    const mailResult = await sendAdminWelcomeEmail({
-      to: recipient,
-      name: recipientName,
-      password: pwd,
-      role: 'admin',
-      permissions: {
-        canManageProducts: true,
-        canBulkImport: true,
-        canManageOrders: true,
-        canManageCompanies: true,
-        canManageNews: true,
-        canManageEnquiries: true,
-        canManageLedgers: false
-      },
-      isUpdate: req.query.isUpdate === 'true'
-    });
-    return res.json(mailResult);
-  } catch (err) {
-    return res.json({ success: false, error: err.message });
-  }
+// @desc    Disabled test trigger endpoint (previously ALL /api/sync/test-welcome-email)
+// @route   ALL /api/sync/test-welcome-email
+// @access  Disabled
+router.all('/test-welcome-email', (req, res) => {
+  return res.status(404).json({ success: false, message: 'Not found' });
 });
 
 // @desc    Ingest Prompt ERP Stock & Rate Batch from Local Bridge Agent (STRICT EXISTING CATALOG ONLY)
