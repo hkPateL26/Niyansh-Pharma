@@ -16,11 +16,14 @@ const { getJwtSecret } = require('../utils/jwtSecret');
 const { logAuditEvent, getDeviceSummary } = require('../utils/auditLogger');
 const { normalizeHiddenPtrCompanies, isHidePtrEnabled } = require('../utils/ptrVisibility');
 const {
+  isRawApnsHexToken,
+  normalizeTokenEntries,
   normalizeTokens,
   resolveTargetUsers,
   getPushStatus,
   sendPushToUser,
 } = require('../utils/pushService');
+const { verifyAppleIdentityToken } = require('../utils/appleAuth');
 const {
   sendChemistRegistrationPendingEmail,
   sendSuperAdminNewChemistAlertEmail,
@@ -302,6 +305,7 @@ router.post('/register', turnstileMiddleware(), async (req, res) => {
       drugLicense2Doc,
       phone,
       googleId,
+      appleId,
       avatar,
       avatarUrl,
       address,
@@ -317,15 +321,17 @@ router.post('/register', turnstileMiddleware(), async (req, res) => {
       return res.status(400).json({ message: 'Email Address is required' });
     }
     const cleanGoogleId = googleId ? String(googleId).trim() : '';
+    const cleanAppleId = appleId ? String(appleId).trim() : '';
+    const hasSocialId = Boolean(cleanGoogleId || cleanAppleId);
     const effectivePassword =
       password && String(password).length >= 6
         ? String(password)
-        : cleanGoogleId
+        : hasSocialId
         ? require('crypto').randomBytes(24).toString('hex')
         : '';
 
     // Validate password for chemist registration (min 8, max 72 bytes)
-    if (effectivePassword && !cleanGoogleId) {
+    if (effectivePassword && !hasSocialId) {
       const pwdValidation = validatePassword(effectivePassword, false);
       if (!pwdValidation.valid) {
         return res.status(400).json({ message: pwdValidation.message });
@@ -409,6 +415,7 @@ router.post('/register', turnstileMiddleware(), async (req, res) => {
       userExists.name = name.trim();
       userExists.password = effectivePassword;
       if (cleanGoogleId) userExists.googleId = cleanGoogleId;
+      if (cleanAppleId) userExists.appleId = cleanAppleId;
       if (validAvatar) userExists.avatar = validAvatar;
       if (address) userExists.address = String(address).trim();
       if (city) userExists.city = String(city).trim();
@@ -436,6 +443,7 @@ router.post('/register', turnstileMiddleware(), async (req, res) => {
         email: normalizedEmail,
         password: effectivePassword,
         ...(cleanGoogleId ? { googleId: cleanGoogleId } : {}),
+        ...(cleanAppleId ? { appleId: cleanAppleId } : {}),
         ...(validAvatar ? { avatar: validAvatar } : {}),
         ...(address ? { address: String(address).trim() } : {}),
         ...(city ? { city: String(city).trim() } : {}),
@@ -963,6 +971,182 @@ router.post('/google-auth', async (req, res) => {
   } catch (error) {
     console.error('Google auth error:', error);
     return res.status(500).json({ success: false, message: 'Server error during Google authentication' });
+  }
+});
+
+// @desc    Sign in / verify chemist account with Apple (Guideline 4.8)
+// @route   POST /api/users/apple-auth
+// @access  Public
+router.post('/apple-auth', async (req, res) => {
+  try {
+    const { identityToken, fullName, email: clientEmail } = req.body || {};
+    if (!identityToken || typeof identityToken !== 'string') {
+      return res.status(400).json({ success: false, message: 'Apple identityToken is required' });
+    }
+
+    let claims;
+    try {
+      claims = await verifyAppleIdentityToken(identityToken);
+    } catch (verifyErr) {
+      console.warn('[AppleAuth] token verification failed:', verifyErr.message);
+      return res.status(401).json({ success: false, message: verifyErr.message || 'Invalid Apple identity token' });
+    }
+
+    const appleId = String(claims.sub || '').trim();
+    const verifiedEmail = claims.email ? String(claims.email).toLowerCase().trim() : '';
+    const isPrivateRelay =
+      claims.is_private_email === true ||
+      claims.is_private_email === 'true' ||
+      verifiedEmail.endsWith('@privaterelay.appleid.com');
+
+    // Never trust unverified client email for lookup; use verified JWT claim email when present
+    const formattedName = (() => {
+      if (typeof fullName === 'string' && fullName.trim()) return fullName.trim().slice(0, 100);
+      if (fullName && typeof fullName === 'object') {
+        const parts = [fullName.givenName, fullName.familyName].map((s) => String(s || '').trim()).filter(Boolean);
+        if (parts.length > 0) return parts.join(' ').slice(0, 100);
+      }
+      if (verifiedEmail) return verifiedEmail.split('@')[0];
+      return 'Chemist';
+    })();
+
+    // Match returning Apple users by stable `appleId` first, then by verified email
+    let user = await User.findOne({
+      appleId,
+      role: { $nin: ['admin', 'superadmin'] },
+    });
+    if (!user && verifiedEmail) {
+      user = await User.findOne({
+        email: verifiedEmail,
+        role: { $nin: ['admin', 'superadmin'] },
+      });
+    }
+
+    if (!user) {
+      const safeEmail = verifiedEmail || (clientEmail && isPrivateRelay ? String(clientEmail).toLowerCase().trim() : '');
+      return res.json({
+        success: true,
+        isNewUser: true,
+        appleProfile: {
+          name: formattedName,
+          email: safeEmail,
+          appleId,
+          isPrivateRelay,
+        },
+      });
+    }
+
+    if (user.isApproved === false || user.status === 'pending') {
+      logAuditEvent({
+        req,
+        user,
+        action: 'LOGIN_BLOCKED',
+        category: 'AUTH',
+        targetId: String(user._id),
+        targetName: user.companyName || user.name,
+        details: `Apple Sign-In blocked: Chemist account pending KYC approval (${user.email || appleId})`,
+        status: 'BLOCKED',
+      });
+      return res.status(403).json({
+        success: false,
+        isApproved: false,
+        status: 'pending',
+        email: user.email,
+        companyName: user.companyName || '',
+        message: 'Your Drug Licenses (Form 20 & 21) and KYC credentials are currently under verification. Approval will be granted by SuperAdmin within 24 hours, and your Wholesale login details will be sent to your email.',
+      });
+    }
+
+    if (user.status === 'rejected') {
+      logAuditEvent({
+        req,
+        user,
+        action: 'LOGIN_BLOCKED',
+        category: 'AUTH',
+        targetId: String(user._id),
+        targetName: user.companyName || user.name,
+        details: `Apple Sign-In blocked: Chemist account rejected (${user.email || appleId})`,
+        status: 'BLOCKED',
+      });
+      return res.status(403).json({
+        success: false,
+        isApproved: false,
+        status: 'rejected',
+        email: user.email,
+        companyName: user.companyName || '',
+        rejectionReason: user.rejectionReason || '',
+        message: user.rejectionReason
+          ? `Your chemist registration could not be approved: ${user.rejectionReason}`
+          : 'Your chemist registration could not be approved.',
+      });
+    }
+
+    if (user.isActive === false) {
+      logAuditEvent({
+        req,
+        user,
+        action: 'LOGIN_BLOCKED',
+        category: 'AUTH',
+        targetId: String(user._id),
+        targetName: user.companyName || user.name,
+        details: `Apple Sign-In blocked: Account is deactivated (${user.email || appleId})`,
+        status: 'BLOCKED',
+      });
+      return res.status(403).json({
+        success: false,
+        message: 'Your account is deactivated. Please contact Niyansh Pharma Wholesale Desk.',
+      });
+    }
+
+    if (appleId && !user.appleId) {
+      user.appleId = appleId;
+      await user.save().catch(() => {});
+    }
+
+    const token = generateToken(user._id);
+    const userPayload = {
+      _id: user._id,
+      name: user.name,
+      email: user.email,
+      avatar: user.avatar || null,
+      companyName: user.companyName,
+      gstin: user.gstin,
+      pan: user.pan || '',
+      drugLicense: user.drugLicense,
+      drugLicense1: user.drugLicense1 || user.drugLicense,
+      drugLicense2: user.drugLicense2 || '',
+      phone: user.phone,
+      role: user.role,
+      creditLimit: user.creditLimit || 0,
+      billingHold: Boolean(user.billingHold),
+      isActive: user.isActive !== false,
+      isApproved: user.isApproved !== false,
+      status: user.status || 'approved',
+      hidePtr: isHidePtrEnabled(user),
+      hiddenPtrCompanies: normalizeHiddenPtrCompanies(user.hiddenPtrCompanies),
+      token,
+    };
+
+    logAuditEvent({
+      req,
+      user,
+      action: 'APPLE_LOGIN',
+      category: 'AUTH',
+      targetId: String(user._id),
+      targetName: user.companyName || user.name,
+      details: `Successful Apple Sign-In as ${String(user.role || 'retailer').toUpperCase()} (${user.email}${isPrivateRelay ? ', private-relay' : ''})`,
+    });
+
+    return res.json({
+      success: true,
+      isNewUser: false,
+      token,
+      user: userPayload,
+      ...userPayload,
+    });
+  } catch (error) {
+    console.error('Apple auth error:', error);
+    return res.status(500).json({ success: false, message: 'Server error during Apple authentication' });
   }
 });
 
@@ -1927,30 +2111,58 @@ router.get('/inspect/:identifier', async (req, res) => {
 
 const selfDeleteAttempts = new Map();
 
-// @desc    Register an Android FCM push token for the logged-in user (max 5 unique tokens)
+// @desc    Register a push token for the logged-in user (Android FCM or iOS APNs; max 5 unique tokens)
 // @route   POST /api/users/push-token
 // @access  Private
 router.post('/push-token', protect, async (req, res) => {
   try {
     const token = String(req.body?.token || '').trim();
     if (!token || token.length < 20 || token.length > 4096) {
-      return res.status(400).json({ success: false, message: 'Valid FCM push token is required.' });
+      return res.status(400).json({ success: false, message: 'Valid push token is required.' });
     }
+    const rawPlat = String(req.body?.platform || req.headers['x-client-platform'] || '')
+      .trim()
+      .toLowerCase();
+    const isApnsHex = isRawApnsHexToken(token);
+    const platform =
+      rawPlat === 'ios' || rawPlat === 'ios_app' || (!rawPlat && isApnsHex) ? 'ios' : 'android';
+    const tokenType = platform === 'ios' && isApnsHex ? 'apns' : 'fcm';
+
     const userDoc = await User.findById(req.user._id);
     if (!userDoc) {
       return res.status(404).json({ success: false, message: 'User not found.' });
     }
-    const existing = normalizeTokens(userDoc.fcmTokens);
-    const nextTokens = [...existing.filter((t) => t !== token), token].slice(-5);
-    await User.findByIdAndUpdate(req.user._id, { fcmTokens: nextTokens });
-    return res.json({ success: true, count: nextTokens.length });
+
+    const existingEntries = normalizeTokenEntries(userDoc.pushTokens);
+    const nextEntry = {
+      token,
+      platform,
+      tokenType,
+      updatedAt: new Date().toISOString(),
+    };
+    const nextEntries = [...existingEntries.filter((e) => e.token !== token), nextEntry].slice(-5);
+    const patch = { pushTokens: nextEntries };
+
+    // Keep legacy fcmTokens strictly FCM-only so Android push delivery stays 100% clean
+    if (tokenType === 'fcm') {
+      const existingFcm = normalizeTokens(userDoc.fcmTokens);
+      patch.fcmTokens = [...existingFcm.filter((t) => t !== token), token].slice(-5);
+    }
+
+    await User.findByIdAndUpdate(req.user._id, patch);
+    return res.json({
+      success: true,
+      count: nextEntries.length,
+      platform,
+      tokenType,
+    });
   } catch (err) {
     console.error('[Push Token] Register error:', err.message);
     return res.status(500).json({ success: false, message: 'Failed to save push token.' });
   }
 });
 
-// @desc    Remove an Android FCM push token on logout
+// @desc    Remove a push token on logout (both fcmTokens and pushTokens)
 // @route   DELETE /api/users/push-token
 // @access  Private
 router.delete('/push-token', protect, async (req, res) => {
@@ -1960,15 +2172,20 @@ router.delete('/push-token', protect, async (req, res) => {
     if (!userDoc) {
       return res.status(404).json({ success: false, message: 'User not found.' });
     }
-    const existing = normalizeTokens(userDoc.fcmTokens);
+    const existingFcm = normalizeTokens(userDoc.fcmTokens);
+    const existingEntries = normalizeTokenEntries(userDoc.pushTokens);
     if (!token) {
-      return res.json({ success: true, count: existing.length });
+      return res.json({ success: true, count: Math.max(existingFcm.length, existingEntries.length) });
     }
-    const remaining = existing.filter((t) => t !== token);
-    if (remaining.length !== existing.length) {
-      await User.findByIdAndUpdate(req.user._id, { fcmTokens: remaining });
+    const remainingFcm = existingFcm.filter((t) => t !== token);
+    const remainingEntries = existingEntries.filter((e) => e.token !== token);
+    const patch = {};
+    if (remainingFcm.length !== existingFcm.length) patch.fcmTokens = remainingFcm;
+    if (remainingEntries.length !== existingEntries.length) patch.pushTokens = remainingEntries;
+    if (Object.keys(patch).length > 0) {
+      await User.findByIdAndUpdate(req.user._id, patch);
     }
-    return res.json({ success: true, count: remaining.length });
+    return res.json({ success: true, count: Math.max(remainingFcm.length, remainingEntries.length) });
   } catch (err) {
     console.error('[Push Token] Remove error:', err.message);
     return res.status(500).json({ success: false, message: 'Failed to remove push token.' });
@@ -1992,13 +2209,20 @@ router.get('/push-diagnostics', protect, adminOnly, async (req, res) => {
 
     const mobileParam = String(req.query?.mobile || '').trim();
     const matched = mobileParam ? await resolveTargetUsers(mobileParam) : [];
-    const matchedUsers = matched.map((u) => ({
-      id: String(u._id),
-      name: u.companyName || u.name || '',
-      mobile: u.phone || '',
-      role: u.role || 'user',
-      tokenCount: normalizeTokens(u.fcmTokens).length,
-    }));
+    const matchedUsers = matched.map((u) => {
+      const fcmTokens = normalizeTokens(u.fcmTokens);
+      const entries = normalizeTokenEntries(u.pushTokens);
+      const apnsCount = entries.filter((e) => e.tokenType === 'apns').length;
+      return {
+        id: String(u._id),
+        name: u.companyName || u.name || '',
+        mobile: u.phone || '',
+        role: u.role || 'user',
+        tokenCount: fcmTokens.length,
+        apnsTokenCount: apnsCount,
+        pushTokenCount: entries.length,
+      };
+    });
 
     return res.json({
       firebase,

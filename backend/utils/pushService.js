@@ -27,6 +27,47 @@ const INVALID_TOKEN_CODES = new Set([
   'messaging/invalid-registration-token',
 ]);
 
+function isRawApnsHexToken(token) {
+  return /^[a-fA-F0-9]{64,256}$/.test(String(token || '').trim());
+}
+
+function normalizeTokenEntries(raw, fallbackPlatform = null) {
+  let list = [];
+  if (Array.isArray(raw)) {
+    list = raw;
+  } else if (typeof raw === 'string' && raw.trim()) {
+    try {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) list = parsed;
+    } catch {
+      list = [raw];
+    }
+  }
+  const seen = new Set();
+  const out = [];
+  for (const item of list) {
+    const isObj = item && typeof item === 'object';
+    const tok = String(isObj ? item.token : item || '').trim();
+    if (!tok || seen.has(tok)) continue;
+    seen.add(tok);
+    const inferredPlatform = isRawApnsHexToken(tok) ? 'ios' : 'android';
+    const rawPlat = String((isObj ? item.platform : fallbackPlatform) || inferredPlatform)
+      .trim()
+      .toLowerCase();
+    const platform = rawPlat === 'ios' ? 'ios' : 'android';
+    const rawType = String((isObj ? item.tokenType : '') || '').trim().toLowerCase();
+    const tokenType =
+      rawType === 'apns' || (platform === 'ios' && isRawApnsHexToken(tok)) ? 'apns' : 'fcm';
+    out.push({
+      token: tok,
+      platform,
+      tokenType,
+      updatedAt: (isObj && item.updatedAt) || new Date().toISOString(),
+    });
+  }
+  return out;
+}
+
 function normalizeTokens(raw) {
   let list = [];
   if (Array.isArray(raw)) {
@@ -42,7 +83,7 @@ function normalizeTokens(raw) {
   const seen = new Set();
   const out = [];
   for (const item of list) {
-    const tok = String(item || '').trim();
+    const tok = String(item && typeof item === 'object' ? item.token : item || '').trim();
     if (!tok || seen.has(tok)) continue;
     seen.add(tok);
     out.push(tok);
@@ -181,7 +222,12 @@ function ensureInitialized() {
       throw new Error('Firebase service account JSON is missing project_id, client_email, or private_key');
     }
 
-    if (admin) {
+    if (
+      admin &&
+      admin.credential &&
+      typeof admin.credential.cert === 'function' &&
+      typeof admin.initializeApp === 'function'
+    ) {
       admin.initializeApp({
         credential: admin.credential.cert(serviceAccount),
         projectId: lastProjectId,
@@ -404,10 +450,23 @@ async function sendPushToUser(targets, { title, body, channelId = 'orders', data
     const uniqueTokens = [];
     const seenTokens = new Set();
     const tokenOwners = new Map();
+    let apnsSkipped = 0;
 
     for (const userDoc of users) {
-      const userTokens = normalizeTokens(userDoc?.fcmTokens);
-      for (const tok of userTokens) {
+      const structured = normalizeTokenEntries(userDoc?.pushTokens);
+      const legacy = normalizeTokens(userDoc?.fcmTokens);
+      const apnsTokens = new Set(
+        structured.filter((e) => e.tokenType === 'apns').map((e) => e.token)
+      );
+      const candidateTokens = [...legacy, ...structured.filter((e) => e.tokenType !== 'apns').map((e) => e.token)];
+      apnsSkipped += apnsTokens.size;
+
+      for (const tok of candidateTokens) {
+        // Gracefully skip raw APNs hex tokens until APNs .p8 / FCM iOS bridge is configured (Bucket B)
+        if (apnsTokens.has(tok) || isRawApnsHexToken(tok)) {
+          apnsSkipped += 1;
+          continue;
+        }
         if (!tokenOwners.has(tok)) tokenOwners.set(tok, []);
         tokenOwners.get(tok).push(userDoc);
         if (!seenTokens.has(tok)) {
@@ -418,8 +477,9 @@ async function sendPushToUser(targets, { title, body, channelId = 'orders', data
     }
 
     if (!uniqueTokens.length) {
-      const res = { sent: 0, failed: 0, pruned: 0, skipped: true, reason: 'no-tokens-registered' };
-      logPushSummary({ sent: 0, failed: 0, skipped: true, error: res.reason });
+      const reason = apnsSkipped > 0 ? 'apns-not-configured' : 'no-tokens-registered';
+      const res = { sent: 0, failed: 0, pruned: 0, apnsSkipped, skipped: true, reason };
+      logPushSummary({ sent: 0, failed: 0, skipped: true, error: reason });
       return res;
     }
 
@@ -508,6 +568,8 @@ async function sendPushToUser(targets, { title, body, channelId = 'orders', data
 }
 
 module.exports = {
+  isRawApnsHexToken,
+  normalizeTokenEntries,
   normalizeTokens,
   resolveTargetUsers,
   getPushStatus,

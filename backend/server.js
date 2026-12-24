@@ -244,6 +244,7 @@ apiRouter.use(authenticatedLimiter);
 apiRouter.use('/users/login', authLimiter);
 apiRouter.use('/users/register', authLimiter);
 apiRouter.use('/users/google-auth', authLimiter);
+apiRouter.use('/users/apple-auth', authLimiter);
 apiRouter.use('/users/forgot-password', authLimiter);
 apiRouter.use('/users/reset-password', authLimiter);
 apiRouter.use('/users/verify-otp', authLimiter);
