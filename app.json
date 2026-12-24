@@ -8,7 +8,49 @@
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
     "ios": {
-      "supportsTablet": true
+      "bundleIdentifier": "com.niyanshpharma.app",
+      "buildNumber": "32",
+      "supportsTablet": true,
+      "infoPlist": {
+        "NSCameraUsageDescription": "Niyansh Pharma uses the camera to scan medicine strips, handwritten order slips, KYC drug licenses, and payment receipts.",
+        "NSPhotoLibraryUsageDescription": "Niyansh Pharma accesses your photo library so you can upload KYC drug licenses, payment proofs, profile photos, and order slips.",
+        "NSPhotoLibraryAddUsageDescription": "Niyansh Pharma saves invoices and receipt images to your photo library when you choose to save them.",
+        "NSFaceIDUsageDescription": "Niyansh Pharma uses Face ID to securely unlock your approved wholesale chemist account.",
+        "NSMicrophoneUsageDescription": "Niyansh Pharma uses the microphone for voice search and talking to the Ask Niyansh AI assistant.",
+        "NSSpeechRecognitionUsageDescription": "Niyansh Pharma uses speech recognition to transcribe your voice queries in English, Gujarati, or Hindi.",
+        "NSLocationWhenInUseUsageDescription": "Niyansh Pharma uses your location while using the app to pin your medical store delivery address on the map.",
+        "LSApplicationQueriesSchemes": [
+          "upi",
+          "phonepe",
+          "tez",
+          "gpay",
+          "paytmmp",
+          "bhim",
+          "whatsapp",
+          "mailto",
+          "tel"
+        ]
+      },
+      "privacyManifests": {
+        "NSPrivacyAccessedAPITypes": [
+          {
+            "NSPrivacyAccessedAPIType": "NSPrivacyAccessedAPICategoryUserDefaults",
+            "NSPrivacyAccessedAPITypeReasons": ["CA92.1"]
+          },
+          {
+            "NSPrivacyAccessedAPIType": "NSPrivacyAccessedAPICategoryFileTimestamp",
+            "NSPrivacyAccessedAPITypeReasons": ["C617.1"]
+          },
+          {
+            "NSPrivacyAccessedAPIType": "NSPrivacyAccessedAPICategorySystemBootTime",
+            "NSPrivacyAccessedAPITypeReasons": ["35F9.1"]
+          },
+          {
+            "NSPrivacyAccessedAPIType": "NSPrivacyAccessedAPICategoryDiskSpace",
+            "NSPrivacyAccessedAPITypeReasons": ["E174.1"]
+          }
+        ]
+      }
     },
     "android": {
       "package": "com.niyanshpharma.app",

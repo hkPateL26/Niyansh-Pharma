@@ -1,9 +1,6 @@
 import 'react-native-gesture-handler';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, AppState, Platform, ActivityIndicator } from 'react-native';
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import * as ImagePicker from 'expo-image-picker';
-import * as Location from 'expo-location';
 import * as Notifications from 'expo-notifications';
 import { Stack, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
@@ -315,20 +312,9 @@ export default function RootLayout() {
     setSplashExiting(true);
   }, []);
 
-  const handleSplashFinish = useCallback(async () => {
+  const handleSplashFinish = useCallback(() => {
     setSplashExiting(true);
     setSplashDone(true);
-    try {
-      const asked = await AsyncStorage.getItem('niyansh_permissions_asked');
-      if (asked !== 'true') {
-        await AsyncStorage.setItem('niyansh_permissions_asked', 'true');
-        await ImagePicker.requestCameraPermissionsAsync();
-        await ImagePicker.requestMediaLibraryPermissionsAsync();
-        await Location.requestForegroundPermissionsAsync();
-      }
-    } catch {
-      // Non-blocking first-launch permission request
-    }
   }, []);
 
   if (!fontsLoaded) {

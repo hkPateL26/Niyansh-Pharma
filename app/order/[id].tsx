@@ -488,7 +488,11 @@ export default function OrderDetailScreen() {
       const filename = `Invoice_${order?.orderNumber?.replace(/[^a-zA-Z0-9]/g, '_')}_${Date.now()}.pdf`;
       const saved = await saveFileViaSAF(invoiceHtml, filename, 'application/pdf');
       if (!saved && (await Sharing.isAvailableAsync())) {
-        await Sharing.shareAsync(uri, { mimeType: 'application/pdf', dialogTitle: `Invoice ${order?.orderNumber}` });
+        await Sharing.shareAsync(uri, {
+          mimeType: 'application/pdf',
+          UTI: 'com.adobe.pdf',
+          dialogTitle: `Invoice ${order?.orderNumber}`,
+        });
       }
       setSnackMsg(saved ? 'PDF saved to Downloads' : 'PDF ready to share');
     } catch {
@@ -512,7 +516,11 @@ export default function OrderDetailScreen() {
       if (!saved && (await Sharing.isAvailableAsync())) {
         const uri = documentDirectory + filename;
         await FileSystem.writeAsStringAsync(uri, invoiceCsv, { encoding: FileSystem.EncodingType.UTF8 });
-        await Sharing.shareAsync(uri, { mimeType: 'text/csv', dialogTitle: `Invoice CSV ${order?.orderNumber}` });
+        await Sharing.shareAsync(uri, {
+          mimeType: 'text/csv',
+          UTI: 'public.comma-separated-values-text',
+          dialogTitle: `Invoice CSV ${order?.orderNumber}`,
+        });
       }
       setSnackMsg(saved ? 'CSV saved to Downloads' : 'CSV ready to share');
     } catch {
@@ -593,9 +601,17 @@ export default function OrderDetailScreen() {
       });
 
       if (action === 'pdf') {
-        await Sharing.shareAsync(pdfUri, { mimeType: 'application/pdf', dialogTitle: `Invoice ${order.orderNumber}` });
+        await Sharing.shareAsync(pdfUri, {
+          mimeType: 'application/pdf',
+          UTI: 'com.adobe.pdf',
+          dialogTitle: `Invoice ${order.orderNumber}`,
+        });
       } else if (action === 'csv') {
-        await Sharing.shareAsync(csvUri, { mimeType: 'text/csv', dialogTitle: `Invoice CSV ${order.orderNumber}` });
+        await Sharing.shareAsync(csvUri, {
+          mimeType: 'text/csv',
+          UTI: 'public.comma-separated-values-text',
+          dialogTitle: `Invoice CSV ${order.orderNumber}`,
+        });
       } else if (action === 'whatsapp') {
         await Linking.openURL(waUrl).catch(() =>
           Toast.show({
@@ -1322,6 +1338,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 10,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.2,
+    shadowRadius: 6,
     elevation: 6,
   },
   toastText: { color: '#FFFFFF', fontFamily: FONT_BOLD, fontSize: 12.5, flex: 1 },

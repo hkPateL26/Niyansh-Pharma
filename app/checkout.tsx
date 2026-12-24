@@ -807,7 +807,7 @@ export default function CheckoutScreen() {
 
       <ScrollView
         ref={scrollRef}
-        contentContainerStyle={styles.body}
+        contentContainerStyle={[styles.body, { paddingBottom: Math.max(insets.bottom, 16) + 20 }]}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
@@ -1632,7 +1632,7 @@ const styles = StyleSheet.create({
   stepActiveText: { fontFamily: FONT_BOLD, fontSize: 10.5, includeFontPadding: false },
   stepPillPending: { paddingHorizontal: 6, paddingVertical: 4 },
   stepPendingText: { fontFamily: FONT_SEMIBOLD, fontSize: 10.5, includeFontPadding: false },
-  body: { padding: 14, paddingBottom: 34, gap: 14 },
+  body: { padding: 14, gap: 14 },
   card: { borderRadius: 14, borderWidth: 1, padding: 14, gap: 10 },
   cardHeader: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   cardTitle: { fontFamily: FONT_BOLD, fontSize: 14.5 },

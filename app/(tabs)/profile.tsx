@@ -475,7 +475,10 @@ export default function ProfileScreen() {
   }, []);
 
   const appVersion = Constants.expoConfig?.version || '1.0.0';
-  const appBuildCode = Constants.expoConfig?.android?.versionCode || 1;
+  const appBuildCode =
+    Platform.OS === 'ios'
+      ? Constants.expoConfig?.ios?.buildNumber || '1'
+      : Constants.expoConfig?.android?.versionCode || 1;
 
   const syncBiometricState = useCallback(async () => {
     const [avail, saved] = await Promise.all([
@@ -618,10 +621,15 @@ export default function ProfileScreen() {
     triggerLightHaptic();
 
     setGoogleLoading(true);
-    showLoader('Opening Google Sign-In', 'Connecting to Google Play Services');
+    showLoader(
+      'Opening Google Sign-In',
+      Platform.OS === 'ios' ? 'Connecting to Google Sign-In' : 'Connecting to Google Play Services'
+    );
     try {
       await new Promise((resolve) => setTimeout(resolve, 240));
-      await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
+      if (Platform.OS === 'android') {
+        await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
+      }
       try {
         if (GoogleSignin.hasPreviousSignIn()) {
           await GoogleSignin.signOut();
@@ -649,7 +657,10 @@ export default function ProfileScreen() {
           Toast.show({
             type: 'error',
             text1: 'Google Sign-In Failed',
-            text2: 'No ID token returned by Google Play Services.',
+            text2:
+              Platform.OS === 'ios'
+                ? 'No ID token returned by Google Sign-In.'
+                : 'No ID token returned by Google Play Services.',
             visibilityTime: 3000,
           });
           return;
@@ -681,8 +692,14 @@ export default function ProfileScreen() {
         if (err.code === statusCodes.PLAY_SERVICES_NOT_AVAILABLE) {
           Toast.show({
             type: 'error',
-            text1: 'Google Play Services unavailable',
-            text2: `Please update Google Play Services (${err.code}).`,
+            text1:
+              Platform.OS === 'ios'
+                ? 'Google Sign-In unavailable'
+                : 'Google Play Services unavailable',
+            text2:
+              Platform.OS === 'ios'
+                ? `Google Sign-In is unavailable right now (${err.code}).`
+                : `Please update Google Play Services (${err.code}).`,
             visibilityTime: 3000,
           });
           return;
@@ -1624,7 +1641,10 @@ export default function ProfileScreen() {
         Toast.show({
           type: 'info',
           text1: `Set Up ${liveAvail.label} Lock`,
-          text2: 'Enroll Fingerprint or Face Lock in Android Settings, then try again.',
+          text2:
+            Platform.OS === 'ios'
+              ? `Enroll ${liveAvail.label} in Settings → Face ID & Passcode, then try again.`
+              : 'Enroll Fingerprint or Face Lock in Android Settings, then try again.',
           visibilityTime: 3500,
         });
         return;
@@ -1730,7 +1750,7 @@ export default function ProfileScreen() {
         Toast.show({
           type: 'error',
           text1: 'Biometric session expired',
-          text2: 'Please sign in with your password to re-enable Fingerprint Login.',
+          text2: `Please sign in with your password to re-enable ${bioStatus.label} Login.`,
           visibilityTime: 3000,
         });
       } else {
@@ -2275,7 +2295,10 @@ export default function ProfileScreen() {
                       Toast.show({
                         type: 'info',
                         text1: `Set Up ${bioStatus.label} Lock`,
-                        text2: 'Enroll Fingerprint or Face Lock in Android Settings → Security.',
+                        text2:
+                          Platform.OS === 'ios'
+                            ? `Enroll ${bioStatus.label} in Settings → Face ID & Passcode.`
+                            : 'Enroll Fingerprint or Face Lock in Android Settings → Security.',
                         visibilityTime: 3500,
                       });
                     }}
@@ -5100,6 +5123,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 10,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.2,
+    shadowRadius: 6,
     elevation: 6,
   },
   toastText: { color: '#FFFFFF', fontFamily: FONT_BOLD, fontSize: 12.5, flex: 1 },

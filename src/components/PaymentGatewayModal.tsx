@@ -204,11 +204,16 @@ export function PaymentGatewayModal({
     triggerLightHaptic();
     try {
       const supported = await Linking.canOpenURL(upiDeepLink);
-      if (supported) {
-        await Linking.openURL(upiDeepLink);
-      } else {
-        await Linking.openURL(upiDeepLink);
+      if (!supported) {
+        Toast.show({
+          type: 'info',
+          text1: 'UPI App unavailable',
+          text2: `No UPI app detected. Please pay to ${merchantUpiId}.`,
+          visibilityTime: 3500,
+        });
+        return;
       }
+      await Linking.openURL(upiDeepLink);
     } catch {
       Toast.show({
         type: 'info',

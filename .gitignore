@@ -40,3 +40,10 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+# secrets, signing & build binaries
+GoogleService-Info.plist
+google-services.json
+google-play-service-account.json
+*.apk
+*.aab

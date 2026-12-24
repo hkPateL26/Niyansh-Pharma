@@ -78,7 +78,10 @@ export default function OrderConfirmationScreen() {
         </View>
       </View>
 
-      <ScrollView contentContainerStyle={styles.scrollBody} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        contentContainerStyle={[styles.scrollBody, { paddingBottom: Math.max(insets.bottom, 16) + 20 }]}
+        showsVerticalScrollIndicator={false}
+      >
         <Surface elevation={1} style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
           <View style={styles.infoRow}>
             <Package color={colors.teal} size={16} />

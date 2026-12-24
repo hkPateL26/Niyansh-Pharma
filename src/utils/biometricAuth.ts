@@ -193,7 +193,7 @@ export async function clearBiometricSecret(): Promise<void> {
 }
 
 export async function authenticateWithBiometrics(
-  reason = 'Verify your fingerprint to sign in to Niyansh Pharma'
+  reason = 'Verify your identity to sign in to Niyansh Pharma'
 ): Promise<{ success: boolean; error?: string }> {
   try {
     const res = await LocalAuthentication.authenticateAsync({
