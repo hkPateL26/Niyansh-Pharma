@@ -25,7 +25,7 @@ interface CartState {
   items: CartItemInput[];
   _hasHydrated: boolean;
   setHasHydrated: (hydrated: boolean) => void;
-  addToCart: (product: ProductLike, quantity?: number, isBoxMode?: boolean) => void;
+  addToCart: (product: ProductLike, quantity?: number, isBoxMode?: boolean) => boolean;
   updateQuantity: (productId: string, quantity: number) => void;
   removeFromCart: (productId: string) => void;
   clearCart: () => void;
@@ -37,7 +37,8 @@ export const useCartStore = create<CartState>()(
       items: [],
       _hasHydrated: false,
       setHasHydrated: (hydrated) => set({ _hasHydrated: hydrated }),
-      addToCart: (product, quantity = 1, isBoxMode = false) =>
+      addToCart: (product, quantity = 1, isBoxMode = false) => {
+        let didAdd = false;
         set((state) => {
           const id = product._id;
           if (!id) return state;
@@ -60,6 +61,13 @@ export const useCartStore = create<CartState>()(
           const existingIdx = state.items.findIndex((i) => i.product?._id === id);
           if (existingIdx >= 0) {
             const currentQty = Math.max(1, Math.floor(Number(state.items[existingIdx].quantity) || 1));
+            if (stockCap !== null && currentQty >= stockCap) {
+              showStockToast(
+                'Stock limit reached',
+                `Only ${stockCap} box${stockCap === 1 ? '' : 'es'} in stock — max already in cart.`
+              );
+              return state;
+            }
             let nextQty = currentQty + addQty;
             if (stockCap !== null && nextQty > stockCap) {
               nextQty = stockCap;
@@ -74,6 +82,7 @@ export const useCartStore = create<CartState>()(
               product: { ...updated[existingIdx].product, ...product },
               quantity: nextQty,
             };
+            didAdd = true;
             return { items: updated };
           }
 
@@ -86,6 +95,7 @@ export const useCartStore = create<CartState>()(
             );
           }
 
+          didAdd = true;
           return {
             items: [
               ...state.items,
@@ -97,7 +107,9 @@ export const useCartStore = create<CartState>()(
               },
             ],
           };
-        }),
+        });
+        return didAdd;
+      },
       updateQuantity: (productId, quantity) =>
         set((state) => {
           if (quantity <= 0) {

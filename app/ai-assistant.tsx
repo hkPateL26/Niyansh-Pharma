@@ -12,6 +12,7 @@ import {
   LayoutChangeEvent,
   Platform,
   Linking,
+  Share,
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import Toast from 'react-native-toast-message';
@@ -22,6 +23,7 @@ import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import * as ImageManipulator from 'expo-image-manipulator';
 import * as DocumentPicker from 'expo-document-picker';
+import * as Clipboard from 'expo-clipboard';
 import * as Speech from 'expo-speech';
 import {
   ExpoSpeechRecognitionModule,
@@ -53,6 +55,9 @@ import {
   Truck,
   FileText,
   Trash2,
+  Copy,
+  Share2,
+  Square,
 } from 'lucide-react-native';
 import { apiClient, getApiBaseUrl } from '../src/api/client';
 import { useTheme } from '../src/context/ThemeContext';
@@ -61,8 +66,8 @@ import { useAuth } from '../src/context/AuthContext';
 import { useDialog } from '../src/context/DialogContext';
 import { useCartStore } from '../src/store/useCartStore';
 import { formatCurrency } from '../src/shared/formatters';
-import { getEffectiveMrp, getEffectivePtr, ProductLike } from '../src/shared/pricing';
-import { triggerLightHaptic, triggerSuccessHaptic } from '../src/utils/haptics';
+import { getEffectiveMrp, getEffectivePtr, getStockBoxCount, ProductLike } from '../src/shared/pricing';
+import { triggerLightHaptic, triggerSuccessHaptic, triggerWarningHaptic } from '../src/utils/haptics';
 
 const FONT_REGULAR = 'PlusJakartaSans_400Regular';
 const FONT_SEMIBOLD = 'PlusJakartaSans_600SemiBold';
@@ -502,6 +507,7 @@ export default function AiAssistantScreen() {
 
   const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const xhrRef = useRef<XMLHttpRequest | null>(null);
+  const userStoppedRef = useRef(false);
   const baseHeightRef = useRef<number>(0);
 
   const [keyboardHeight, setKeyboardHeight] = useState(0);
@@ -564,7 +570,8 @@ export default function AiAssistantScreen() {
 
   const [productQtys, setProductQtys] = useState<Record<string, number>>({});
   const [addedIds, setAddedIds] = useState<Record<string, boolean>>({});
-  const [bulkAddedMsgIds, setBulkAddedMsgIds] = useState<Record<string, boolean>>({});
+  const [bulkAddedCounts, setBulkAddedCounts] = useState<Record<string, number>>({});
+  const [copiedMsgId, setCopiedMsgId] = useState<string | null>(null);
   const [speakingMsgId, setSpeakingMsgId] = useState<string | null>(null);
   const [feedbackMap, setFeedbackMap] = useState<Record<string, 'up' | 'down'>>({});
 
@@ -867,18 +874,80 @@ export default function AiAssistantScreen() {
     }
   };
 
+  const clampProductOrderQty = (prod: ProductLike, rawQty: number) => {
+    const rawMin = Number((prod as ProductLike & { minReorderQty?: number }).minReorderQty);
+    const minQty = Number.isFinite(rawMin) && rawMin > 1 ? Math.floor(rawMin) : 1;
+    const stockCap = getStockBoxCount(prod);
+    const maxQty = stockCap !== null ? Math.max(0, Math.floor(stockCap)) : 500;
+    const effectiveMin = maxQty > 0 ? Math.min(minQty, maxQty) : minQty;
+    const safeRaw = Math.floor(Number(rawQty) || effectiveMin);
+    return {
+      minQty: effectiveMin,
+      maxQty,
+      stockCap,
+      qty: Math.max(effectiveMin, Math.min(Math.max(effectiveMin, maxQty), safeRaw)),
+    };
+  };
+
   const handleAddProductToCart = (prod: ProductLike & { _id?: string }, qty: number) => {
     if (!isApprovedChemist) {
       triggerLightHaptic();
       router.push('/(tabs)/profile');
       return;
     }
+    const { qty: clampedQty } = clampProductOrderQty(prod, qty);
+    const added = addItem(prod, clampedQty);
+    if (!added) {
+      triggerWarningHaptic();
+      return;
+    }
     triggerSuccessHaptic();
-    addItem(prod, Math.max(1, qty));
     if (prod._id) {
       setAddedIds((p) => ({ ...p, [prod._id as string]: true }));
       setTimeout(() => setAddedIds((p) => ({ ...p, [prod._id as string]: false })), 2200);
     }
+  };
+
+  const handleCopyMessage = async (msg: ChatMsg) => {
+    triggerLightHaptic();
+    try {
+      await Clipboard.setStringAsync(msg.text || '');
+      setCopiedMsgId(msg.id);
+      Toast.show({ type: 'success', text1: 'Copied', text2: 'Response copied to clipboard.', visibilityTime: 1800 });
+      setTimeout(() => setCopiedMsgId((prev) => (prev === msg.id ? null : prev)), 2000);
+    } catch {
+      Toast.show({ type: 'error', text1: 'Copy failed', text2: 'Could not copy text.', visibilityTime: 2000 });
+    }
+  };
+
+  const handleShareMessage = async (msg: ChatMsg) => {
+    triggerLightHaptic();
+    const text = (msg.text || '').trim();
+    if (!text) return;
+    try {
+      await Share.share({ message: text, title: 'Niyansh Pharma AI' });
+    } catch {
+      // user cancelled or unavailable
+    }
+  };
+
+  const handleStopGenerating = () => {
+    triggerLightHaptic();
+    userStoppedRef.current = true;
+    xhrRef.current?.abort();
+    setStreaming(false);
+    setStatusLabel('');
+  };
+
+  const handleRegenerateLast = () => {
+    if (streaming) return;
+    const revIdx = [...messages].reverse().findIndex((m) => m.role === 'user');
+    if (revIdx === -1) return;
+    const actualUserIdx = messages.length - 1 - revIdx;
+    const lastUserMsg = messages[actualUserIdx];
+    const historyBeforeUser = messages.slice(0, actualUserIdx);
+    setMessages(historyBeforeUser);
+    sendMessage(lastUserMsg.text, historyBeforeUser);
   };
 
   const handleSpeak = async (msg: ChatMsg) => {
@@ -890,9 +959,18 @@ export default function AiAssistantScreen() {
     }
     await Speech.stop();
     setSpeakingMsgId(msg.id);
-    const cleanText = (msg.text || '').replace(/[*#`]/g, '');
+    const cleanText = (msg.text || '').replace(/[*#`_>|]/g, ' ').replace(/\s+/g, ' ').trim();
+    const speechLang = /[\u0A80-\u0AFF]/.test(cleanText)
+      ? 'gu-IN'
+      : /[\u0900-\u097F]/.test(cleanText)
+        ? 'hi-IN'
+        : language === 'gu'
+          ? 'gu-IN'
+          : language === 'hi'
+            ? 'hi-IN'
+            : 'en-IN';
     Speech.speak(cleanText, {
-      language: language === 'gu' ? 'gu-IN' : language === 'hi' ? 'hi-IN' : 'en-IN',
+      language: speechLang,
       onDone: () => setSpeakingMsgId(null),
       onStopped: () => setSpeakingMsgId(null),
       onError: () => setSpeakingMsgId(null),
@@ -913,12 +991,13 @@ export default function AiAssistantScreen() {
       .catch(() => {});
   };
 
-  const sendMessage = async (textOverride?: string) => {
+  const sendMessage = async (textOverride?: string, historyOverride?: ChatMsg[]) => {
     const query = (textOverride ?? input).trim();
     const img = attachedImage;
     const doc = attachedDoc;
     if ((!query && !img && !doc) || streaming) return;
     triggerLightHaptic();
+    userStoppedRef.current = false;
 
     const displayUserText =
       query || (doc ? `Attached document: ${doc.name}` : 'Please scan this medicine slip');
@@ -932,7 +1011,8 @@ export default function AiAssistantScreen() {
     const aiId = `a_${Date.now() + 1}`;
     const placeholderAi: ChatMsg = { id: aiId, role: 'assistant', text: '' };
 
-    const historyPayload = messages
+    const sourceMessages = historyOverride ?? messages;
+    const historyPayload = sourceMessages
       .filter((m) => m.id !== 'welcome' && !m.id.startsWith('welcome_'))
       .slice(-12)
       .map((m) => ({
@@ -941,20 +1021,16 @@ export default function AiAssistantScreen() {
       }));
 
     const detectedLangHint = detectQueryLanguageHint(query, language);
-    const outgoingBase =
+    const preferredScript: 'gu' | 'hi' | 'auto' =
+      detectedLangHint === 'gu' ? 'gu' : detectedLangHint === 'hi' ? 'hi' : 'auto';
+    const outgoingMessage =
       doc && !query
         ? `User attached a PDF document (${doc.name}${doc.url ? `, URL: ${doc.url}` : ''}). Please assist them.`
         : doc && query
           ? `${query}\n(Attached PDF: ${doc.name}${doc.url ? ` - ${doc.url}` : ''})`
           : query || 'Scan this medicine slip';
-    const outgoingMessage =
-      detectedLangHint === 'gu'
-        ? `${outgoingBase}\n[Instruction: Reply strictly in proper Gujarati script (ગુજરાતી લિપિ). Do NOT reply in Gujlish or English.]`
-        : detectedLangHint === 'hi'
-          ? `${outgoingBase}\n[Instruction: Reply strictly in proper Hindi Devanagari script (हिन्दी). Do NOT reply in Hinglish or English.]`
-          : outgoingBase;
 
-    setMessages((prev) => [...prev, userMsg, placeholderAi]);
+    setMessages([...sourceMessages, userMsg, placeholderAi]);
     if (!textOverride) setInput('');
     setAttachedImage(null);
     setAttachedDoc(null);
@@ -983,12 +1059,31 @@ export default function AiAssistantScreen() {
         : [];
 
       if (isApprovedChemist && cartActions.length > 0) {
+        let addedCount = 0;
+        let skippedCount = 0;
         for (const act of cartActions) {
           if (act?.product?._id) {
-            addItem(act.product, Math.max(1, act.quantity || 1));
+            const { qty: clampedQty } = clampProductOrderQty(act.product, act.quantity || 1);
+            const ok = addItem(act.product, clampedQty);
+            if (ok) addedCount += 1;
+            else skippedCount += 1;
+          } else {
+            skippedCount += 1;
           }
         }
-        triggerSuccessHaptic();
+        if (addedCount > 0) {
+          triggerSuccessHaptic();
+          if (skippedCount > 0) {
+            Toast.show({
+              type: 'info',
+              text1: `Added ${addedCount} item${addedCount === 1 ? '' : 's'}`,
+              text2: `${skippedCount} unavailable or unpriced item(s) skipped.`,
+              visibilityTime: 2600,
+            });
+          }
+        } else if (skippedCount > 0) {
+          triggerWarningHaptic();
+        }
       }
 
       setMessages((prev) =>
@@ -1055,6 +1150,7 @@ export default function AiAssistantScreen() {
         };
 
         xhr.open('POST', `${getApiBaseUrl()}/ai/chat-stream`);
+        xhr.timeout = 30000;
         xhr.setRequestHeader('Content-Type', 'application/json');
         if (token) xhr.setRequestHeader('Authorization', `Bearer ${token}`);
 
@@ -1077,11 +1173,23 @@ export default function AiAssistantScreen() {
             } catch {
               reject(new Error('Stream incomplete'));
             }
+          } else if (xhr.status >= 400 && xhr.status < 500) {
+            let msg = `Request rejected (${xhr.status})`;
+            try {
+              const errJson = JSON.parse(xhr.responseText);
+              msg = errJson.reply || errJson.message || msg;
+            } catch {
+              // ignore
+            }
+            const clientErr = new Error(msg) as Error & { noFallback?: boolean };
+            clientErr.noFallback = true;
+            reject(clientErr);
           } else {
             reject(new Error(`HTTP ${xhr.status}`));
           }
         };
 
+        xhr.ontimeout = () => reject(new Error('Stream timeout'));
         xhr.onerror = () => reject(new Error('Network error'));
         xhr.onabort = () => resolve();
 
@@ -1090,35 +1198,56 @@ export default function AiAssistantScreen() {
             message: outgoingMessage,
             sessionId,
             language: detectedLangHint,
+            preferredScript,
             history: historyPayload,
             ...(img ? { imageBase64: img.base64, imageMimeType: img.mime } : {}),
           })
         );
       });
-    } catch {
-      try {
-        const res = await apiClient.post(
-          '/ai/chat',
-          {
-            message: outgoingMessage,
-            sessionId,
-            language: detectedLangHint,
-            history: historyPayload,
-            ...(img ? { imageBase64: img.base64, imageMimeType: img.mime } : {}),
-          },
-          token ? { headers: { Authorization: `Bearer ${token}` } } : undefined
+    } catch (streamErr) {
+      if (userStoppedRef.current) {
+        setMessages((prev) =>
+          prev.map((m) => (m.id === aiId && !m.text ? { ...m, text: '_Generation stopped._' } : m))
         );
-        applyDonePayload(res.data || {});
-      } catch {
+      } else if ((streamErr as { noFallback?: boolean })?.noFallback) {
         setMessages((prev) =>
           prev.map((m) =>
             m.id === aiId
-              ? { ...m, text: 'Unable to reach Ask Niyansh right now. Please check your internet and try again.' }
+              ? { ...m, text: (streamErr as Error).message || 'Please wait a moment and try again.' }
               : m
           )
         );
+      } else {
+        try {
+          setStatusLabel(t('mobile.ai.reconnecting', 'Reconnecting...'));
+          const res = await apiClient.post(
+            '/ai/chat',
+            {
+              message: outgoingMessage,
+              sessionId,
+              language: detectedLangHint,
+              preferredScript,
+              history: historyPayload,
+              ...(img ? { imageBase64: img.base64, imageMimeType: img.mime } : {}),
+            },
+            {
+              timeout: 30000,
+              ...(token ? { headers: { Authorization: `Bearer ${token}` } } : {}),
+            }
+          );
+          applyDonePayload(res.data || {});
+        } catch {
+          setMessages((prev) =>
+            prev.map((m) =>
+              m.id === aiId
+                ? { ...m, text: 'Unable to reach Ask Niyansh right now. Please check your internet and try again.' }
+                : m
+            )
+          );
+        }
       }
     } finally {
+      xhrRef.current = null;
       setStreaming(false);
       setStatusLabel('');
       setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 100);
@@ -1204,12 +1333,15 @@ export default function AiAssistantScreen() {
         showsVerticalScrollIndicator={false}
         onContentSizeChange={() => scrollRef.current?.scrollToEnd({ animated: true })}
       >
-        {messages.map((msg) => {
+        {messages.map((msg, msgIdx) => {
           const isUser = msg.role === 'user';
           const isWelcome = msg.id.startsWith('welcome');
+          const isLatestAssistant = !isUser && msgIdx === messages.length - 1;
+          const hasUserBefore = messages.slice(0, msgIdx).some((m) => m.role === 'user');
           const availableSlipItems = (msg.slipItems || []).filter(
-            (s) => s.matchedProduct && s.matchedProduct.inStock
+            (s) => s.matchedProduct && s.matchedProduct.inStock && s.matchedProduct.stockQuantity !== 0
           );
+          const bulkCount = bulkAddedCounts[msg.id] || 0;
 
           return (
             <View key={msg.id} style={isUser ? styles.msgRightWrap : styles.msgLeftWrap}>
@@ -1244,18 +1376,44 @@ export default function AiAssistantScreen() {
                     <ActivityIndicator size="small" color={colors.teal} style={{ alignSelf: 'flex-start', marginVertical: 4 }} />
                   )}
 
-                  {!isWelcome && Boolean(msg.text) && (
+                  {!isWelcome && Boolean(msg.text) && !(streaming && isLatestAssistant) && (
                     <View style={styles.msgActionBar}>
-                      <TouchableOpacity onPress={() => handleSpeak(msg)} style={styles.msgActionBtn}>
-                        {speakingMsgId === msg.id ? (
-                          <VolumeX color={colors.teal} size={14} />
-                        ) : (
-                          <Volume2 color={colors.textMuted} size={14} />
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
+                        <TouchableOpacity onPress={() => handleCopyMessage(msg)} style={styles.msgActionBtn}>
+                          {copiedMsgId === msg.id ? (
+                            <Check color={colors.teal} size={14} />
+                          ) : (
+                            <Copy color={colors.textMuted} size={14} />
+                          )}
+                          <Text allowFontScaling={false} style={[styles.msgActionText, { color: colors.textMuted }]}>
+                            {copiedMsgId === msg.id ? 'Copied' : 'Copy'}
+                          </Text>
+                        </TouchableOpacity>
+                        <TouchableOpacity onPress={() => handleShareMessage(msg)} style={styles.msgActionBtn}>
+                          <Share2 color={colors.textMuted} size={14} />
+                          <Text allowFontScaling={false} style={[styles.msgActionText, { color: colors.textMuted }]}>
+                            Share
+                          </Text>
+                        </TouchableOpacity>
+                        <TouchableOpacity onPress={() => handleSpeak(msg)} style={styles.msgActionBtn}>
+                          {speakingMsgId === msg.id ? (
+                            <VolumeX color={colors.teal} size={14} />
+                          ) : (
+                            <Volume2 color={colors.textMuted} size={14} />
+                          )}
+                          <Text allowFontScaling={false} style={[styles.msgActionText, { color: colors.textMuted }]}>
+                            {speakingMsgId === msg.id ? 'Stop' : 'Listen'}
+                          </Text>
+                        </TouchableOpacity>
+                        {isLatestAssistant && hasUserBefore && !streaming && (
+                          <TouchableOpacity onPress={handleRegenerateLast} style={styles.msgActionBtn}>
+                            <RotateCcw color={colors.textMuted} size={14} />
+                            <Text allowFontScaling={false} style={[styles.msgActionText, { color: colors.textMuted }]}>
+                              Retry
+                            </Text>
+                          </TouchableOpacity>
                         )}
-                        <Text allowFontScaling={false} style={[styles.msgActionText, { color: colors.textMuted }]}>
-                          {speakingMsgId === msg.id ? 'Stop' : 'Listen'}
-                        </Text>
-                      </TouchableOpacity>
+                      </View>
                       <View style={{ flexDirection: 'row', gap: 14 }}>
                         <TouchableOpacity onPress={() => handleFeedback(msg, 'up')} style={styles.msgActionBtn}>
                           <ThumbsUp color={feedbackMap[msg.id] === 'up' ? colors.teal : colors.textMuted} size={14} />
@@ -1286,22 +1444,53 @@ export default function AiAssistantScreen() {
                             router.push('/(tabs)/profile');
                             return;
                           }
-                          triggerSuccessHaptic();
+                          let addedCount = 0;
+                          let skippedCount = 0;
                           for (const item of availableSlipItems) {
                             if (item.matchedProduct) {
-                              addItem(item.matchedProduct, Math.max(1, item.quantity || 1));
+                              const { qty: clampedQty } = clampProductOrderQty(
+                                item.matchedProduct,
+                                item.quantity || 1
+                              );
+                              const ok = addItem(item.matchedProduct, clampedQty);
+                              if (ok) addedCount += 1;
+                              else skippedCount += 1;
                             }
                           }
-                          setBulkAddedMsgIds((p) => ({ ...p, [msg.id]: true }));
+                          if (addedCount > 0) {
+                            triggerSuccessHaptic();
+                            setBulkAddedCounts((p) => ({ ...p, [msg.id]: addedCount }));
+                            Toast.show({
+                              type: skippedCount > 0 ? 'info' : 'success',
+                              text1: `Added ${addedCount} item${addedCount === 1 ? '' : 's'} to cart`,
+                              text2:
+                                skippedCount > 0
+                                  ? `${skippedCount} unavailable or unpriced item(s) skipped.`
+                                  : undefined,
+                              visibilityTime: 2400,
+                            });
+                          } else {
+                            triggerWarningHaptic();
+                            Toast.show({
+                              type: 'info',
+                              text1: 'No items added',
+                              text2: 'Matched items are out of stock, at stock limit, or missing wholesale pricing.',
+                              visibilityTime: 2600,
+                            });
+                          }
                         }}
                         style={[
                           styles.bulkAddBtn,
-                          { backgroundColor: bulkAddedMsgIds[msg.id] ? '#059669' : colors.btnPrimary },
+                          { backgroundColor: bulkCount > 0 ? '#059669' : colors.btnPrimary },
                         ]}
                       >
-                        {bulkAddedMsgIds[msg.id] ? <Check color="#FFFFFF" size={12} /> : <ShoppingBag color="#FFFFFF" size={12} />}
+                        {bulkCount > 0 ? <Check color="#FFFFFF" size={12} /> : <ShoppingBag color="#FFFFFF" size={12} />}
                         <Text allowFontScaling={false} style={styles.bulkAddText}>
-                          {bulkAddedMsgIds[msg.id] ? 'Added All' : `Add All (${availableSlipItems.length})`}
+                          {bulkCount > 0
+                            ? bulkCount === availableSlipItems.length
+                              ? `Added All (${bulkCount})`
+                              : `Added ${bulkCount}`
+                            : `Add All (${availableSlipItems.length})`}
                         </Text>
                       </TouchableOpacity>
                     )}
@@ -1443,9 +1632,10 @@ export default function AiAssistantScreen() {
                     const pid = prod._id || `${msg.id}_p_${pIdx}`;
                     const mrp = getEffectiveMrp(prod);
                     const ptr = getEffectivePtr(prod);
-                    const qty = productQtys[pid] || 1;
+                    const { minQty, maxQty, stockCap, qty } = clampProductOrderQty(prod, productQtys[pid] || 1);
                     const isAdded = Boolean(prod._id && addedIds[prod._id]);
-                    const inStock = prod.inStock !== false;
+                    const inStock = prod.inStock !== false && (stockCap === null || stockCap > 0);
+                    const canOrder = inStock && (!isApprovedChemist || ptr > 0);
 
                     return (
                       <View
@@ -1506,11 +1696,11 @@ export default function AiAssistantScreen() {
 
                           {isApprovedChemist ? (
                             <View style={styles.prodActionsRow}>
-                              {inStock && (
+                              {canOrder && (
                                 <View style={[styles.qtyStepper, { borderColor: colors.border, backgroundColor: colors.surfaceAlt }]}>
                                   <TouchableOpacity
                                     onPress={() =>
-                                      setProductQtys((p) => ({ ...p, [pid]: Math.max(1, (p[pid] || 1) - 1) }))
+                                      setProductQtys((p) => ({ ...p, [pid]: Math.max(minQty, qty - 1) }))
                                     }
                                     style={styles.qtyStepBtn}
                                   >
@@ -1521,7 +1711,19 @@ export default function AiAssistantScreen() {
                                   </Text>
                                   <TouchableOpacity
                                     onPress={() =>
-                                      setProductQtys((p) => ({ ...p, [pid]: (p[pid] || 1) + 1 }))
+                                      setProductQtys((p) => {
+                                        const next = Math.min(maxQty, qty + 1);
+                                        if (qty >= maxQty && stockCap !== null) {
+                                          triggerWarningHaptic();
+                                          Toast.show({
+                                            type: 'info',
+                                            text1: 'Stock limit reached',
+                                            text2: `Only ${stockCap} box${stockCap === 1 ? '' : 'es'} in stock.`,
+                                            visibilityTime: 2000,
+                                          });
+                                        }
+                                        return { ...p, [pid]: next };
+                                      })
                                     }
                                     style={styles.qtyStepBtn}
                                   >
@@ -1531,19 +1733,19 @@ export default function AiAssistantScreen() {
                               )}
 
                               <TouchableOpacity
-                                disabled={!inStock}
+                                disabled={!canOrder}
                                 onPress={() => handleAddProductToCart(prod, qty)}
                                 style={[
                                   styles.addBtn,
                                   {
                                     backgroundColor: isAdded ? '#059669' : colors.btnPrimary,
-                                    opacity: inStock ? 1 : 0.5,
+                                    opacity: canOrder ? 1 : 0.5,
                                   },
                                 ]}
                               >
                                 {isAdded ? <Check color="#FFFFFF" size={13} /> : <Package color="#FFFFFF" size={13} />}
                                 <Text allowFontScaling={false} style={styles.addBtnText}>
-                                  {isAdded ? 'Added' : 'Add'}
+                                  {isAdded ? 'Added' : !inStock ? 'Out' : ptr <= 0 ? 'Quote' : 'Add'}
                                 </Text>
                               </TouchableOpacity>
                             </View>
@@ -1650,7 +1852,7 @@ export default function AiAssistantScreen() {
           placeholderTextColor={colors.textMuted}
           style={[styles.input, { backgroundColor: colors.surfaceAlt, color: colors.text, borderColor: colors.border }]}
           multiline
-          maxLength={1000}
+          maxLength={4000}
         />
 
         <TouchableOpacity onPress={cycleVoiceLang} style={[styles.voiceLangChip, { borderColor: colors.border, backgroundColor: colors.surfaceAlt }]}>
@@ -1672,16 +1874,26 @@ export default function AiAssistantScreen() {
           {isRecording ? <MicOff color="#FFFFFF" size={18} /> : <Mic color={colors.teal} size={19} />}
         </TouchableOpacity>
 
-        <TouchableOpacity
-          disabled={(!input.trim() && !attachedImage && !attachedDoc) || streaming}
-          onPress={() => sendMessage()}
-          style={[
-            styles.sendBtn,
-            { backgroundColor: (input.trim() || attachedImage || attachedDoc) && !streaming ? colors.teal : colors.border },
-          ]}
-        >
-          <Send color="#FFFFFF" size={18} />
-        </TouchableOpacity>
+        {streaming ? (
+          <TouchableOpacity
+            onPress={handleStopGenerating}
+            accessibilityLabel="Stop generating"
+            style={[styles.sendBtn, { backgroundColor: '#DC2626' }]}
+          >
+            <Square color="#FFFFFF" size={15} fill="#FFFFFF" />
+          </TouchableOpacity>
+        ) : (
+          <TouchableOpacity
+            disabled={!input.trim() && !attachedImage && !attachedDoc}
+            onPress={() => sendMessage()}
+            style={[
+              styles.sendBtn,
+              { backgroundColor: input.trim() || attachedImage || attachedDoc ? colors.teal : colors.border },
+            ]}
+          >
+            <Send color="#FFFFFF" size={18} />
+          </TouchableOpacity>
+        )}
       </View>
 
       {/* History Modal */}
