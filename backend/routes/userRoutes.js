@@ -607,6 +607,16 @@ router.post('/login', turnstileMiddleware(), async (req, res) => {
       // 1. Check if user is a Chemist / Retailer pending verification
       if (!isAdminRole) {
         if (user.isApproved === false || user.status === 'pending') {
+          logAuditEvent({
+            req,
+            user,
+            action: 'LOGIN_BLOCKED',
+            category: 'AUTH',
+            targetId: String(user._id),
+            targetName: user.companyName || user.name,
+            details: `Login blocked: Chemist account pending KYC approval (${normalizedEmail})`,
+            status: 'BLOCKED'
+          });
           return res.status(403).json({
             success: false,
             isApproved: false,
@@ -615,6 +625,16 @@ router.post('/login', turnstileMiddleware(), async (req, res) => {
           });
         }
         if (user.status === 'rejected') {
+          logAuditEvent({
+            req,
+            user,
+            action: 'LOGIN_BLOCKED',
+            category: 'AUTH',
+            targetId: String(user._id),
+            targetName: user.companyName || user.name,
+            details: `Login blocked: Chemist account rejected (${normalizedEmail})`,
+            status: 'BLOCKED'
+          });
           return res.status(403).json({
             success: false,
             isApproved: false,
@@ -676,7 +696,12 @@ router.post('/login', turnstileMiddleware(), async (req, res) => {
     } else {
       logAuditEvent({
         req,
-        user: { name: normalizedEmail, email: normalizedEmail, role: 'admin' },
+        user: {
+          _id: user?._id || '',
+          name: user?.name || normalizedEmail,
+          email: user?.email || normalizedEmail,
+          role: user?.role || (portal === 'admin' ? 'admin' : 'unknown'),
+        },
         action: 'LOGIN_FAILED',
         category: 'AUTH',
         targetName: normalizedEmail,
@@ -819,6 +844,16 @@ router.post('/google-auth', async (req, res) => {
     }
 
     if (user.isApproved === false || user.status === 'pending') {
+      logAuditEvent({
+        req,
+        user,
+        action: 'LOGIN_BLOCKED',
+        category: 'AUTH',
+        targetId: String(user._id),
+        targetName: user.companyName || user.name,
+        details: `Google Sign-In blocked: Chemist account pending KYC approval (${normalizedEmail})`,
+        status: 'BLOCKED',
+      });
       return res.status(403).json({
         success: false,
         isApproved: false,
@@ -830,6 +865,16 @@ router.post('/google-auth', async (req, res) => {
     }
 
     if (user.status === 'rejected') {
+      logAuditEvent({
+        req,
+        user,
+        action: 'LOGIN_BLOCKED',
+        category: 'AUTH',
+        targetId: String(user._id),
+        targetName: user.companyName || user.name,
+        details: `Google Sign-In blocked: Chemist account rejected (${normalizedEmail})`,
+        status: 'BLOCKED',
+      });
       return res.status(403).json({
         success: false,
         isApproved: false,
@@ -844,6 +889,16 @@ router.post('/google-auth', async (req, res) => {
     }
 
     if (user.isActive === false) {
+      logAuditEvent({
+        req,
+        user,
+        action: 'LOGIN_BLOCKED',
+        category: 'AUTH',
+        targetId: String(user._id),
+        targetName: user.companyName || user.name,
+        details: `Google Sign-In blocked: Account is deactivated (${normalizedEmail})`,
+        status: 'BLOCKED',
+      });
       return res.status(403).json({
         success: false,
         message: 'Your account is deactivated. Please contact Niyansh Pharma Wholesale Desk.',
@@ -886,6 +941,16 @@ router.post('/google-auth', async (req, res) => {
       hiddenPtrCompanies: normalizeHiddenPtrCompanies(user.hiddenPtrCompanies),
       token,
     };
+
+    logAuditEvent({
+      req,
+      user,
+      action: 'GOOGLE_LOGIN',
+      category: 'AUTH',
+      targetId: String(user._id),
+      targetName: user.companyName || user.name,
+      details: `Successful Google Sign-In as ${String(user.role || 'retailer').toUpperCase()} (${user.email})`,
+    });
 
     return res.json({
       success: true,
@@ -1201,6 +1266,16 @@ router.post('/reset-password', turnstileMiddleware(), async (req, res) => {
     user.resetPasswordExpires = undefined;
     const updatedUser = await user.save();
 
+    logAuditEvent({
+      req,
+      user: updatedUser,
+      action: 'PASSWORD_RESET',
+      category: 'AUTH',
+      targetId: String(updatedUser._id),
+      targetName: updatedUser.companyName || updatedUser.name,
+      details: `Password reset via OTP for ${updatedUser.email}`,
+    });
+
     return res.json({
       success: true,
       message: 'Password reset successfully! You are now logged in.',
@@ -1393,12 +1468,46 @@ router.put('/profile', protect, async (req, res) => {
         user.avatar = req.body.avatar;
       }
 
-      if (req.body.password) {
+      const changedFields = [];
+      if (req.body.name !== undefined) changedFields.push('name');
+      if (req.body.companyName !== undefined) changedFields.push('companyName');
+      if (req.body.gstin !== undefined) changedFields.push('gstin');
+      if (req.body.pan !== undefined) changedFields.push('pan');
+      if (req.body.drugLicense !== undefined || req.body.drugLicense1 !== undefined || req.body.drugLicense2 !== undefined) changedFields.push('drugLicense');
+      if (req.body.gstinDoc !== undefined || req.body.panDoc !== undefined || req.body.drugLicense1Doc !== undefined || req.body.drugLicense2Doc !== undefined) changedFields.push('kycDocs');
+      if (req.body.phone !== undefined) changedFields.push('phone');
+      if (req.body.avatar !== undefined) changedFields.push('avatar');
+
+      const didChangePassword = Boolean(req.body.password);
+      if (didChangePassword) {
         user.password = req.body.password;
         user.plainPassword = req.body.password;
       }
 
       const updatedUser = await user.save();
+
+      if (didChangePassword) {
+        logAuditEvent({
+          req,
+          user: updatedUser,
+          action: 'PASSWORD_CHANGE',
+          category: 'AUTH',
+          targetId: String(updatedUser._id),
+          targetName: updatedUser.companyName || updatedUser.name,
+          details: `Password changed by ${updatedUser.email}`,
+        });
+      }
+      if (changedFields.length > 0) {
+        logAuditEvent({
+          req,
+          user: updatedUser,
+          action: 'PROFILE_UPDATE',
+          category: 'AUTH',
+          targetId: String(updatedUser._id),
+          targetName: updatedUser.companyName || updatedUser.name,
+          details: `Updated profile fields: ${changedFields.join(', ')} (${updatedUser.email})`,
+        });
+      }
 
       return res.json({
         _id: updatedUser._id,

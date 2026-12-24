@@ -13,6 +13,7 @@ router.get('/', protect, adminOnly, async (req, res) => {
       limit = 10,
       category = 'All',
       action = 'All',
+      platform = 'All',
       search = '',
       admin = '',
       startDate,
@@ -24,6 +25,7 @@ router.get('/', protect, adminOnly, async (req, res) => {
     const skip = (pageNum - 1) * limitNum;
 
     const query = {};
+    const andClauses = [];
 
     if (category && category !== 'All') {
       query.category = category;
@@ -33,25 +35,59 @@ router.get('/', protect, adminOnly, async (req, res) => {
       query.action = action;
     }
 
+    if (platform && platform !== 'All') {
+      if (platform === 'mobile') {
+        andClauses.push({
+          $or: [
+            { platform: 'android_app' },
+            { platform: 'ios_app' },
+            { device: { $regex: 'Android App|iOS App', $options: 'i' } }
+          ]
+        });
+      } else if (platform === 'web') {
+        andClauses.push({
+          $or: [
+            { platform: 'web' },
+            { platform: null },
+            { platform: '' }
+          ]
+        });
+      } else {
+        query.platform = platform;
+      }
+    }
+
     if (admin && admin.trim() !== '') {
       const escapedAdmin = admin.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      query.$or = [
-        { adminName: { $regex: escapedAdmin, $options: 'i' } },
-        { adminEmail: { $regex: escapedAdmin, $options: 'i' } }
-      ];
+      andClauses.push({
+        $or: [
+          { adminName: { $regex: escapedAdmin, $options: 'i' } },
+          { adminEmail: { $regex: escapedAdmin, $options: 'i' } }
+        ]
+      });
     }
 
     if (search && search.trim() !== '') {
       const escapedSearch = search.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       const searchRegex = { $regex: escapedSearch, $options: 'i' };
-      query.$or = [
-        { targetName: searchRegex },
-        { details: searchRegex },
-        { adminName: searchRegex },
-        { adminEmail: searchRegex },
-        { ipAddress: searchRegex },
-        { action: searchRegex }
-      ];
+      andClauses.push({
+        $or: [
+          { targetName: searchRegex },
+          { details: searchRegex },
+          { adminName: searchRegex },
+          { adminEmail: searchRegex },
+          { ipAddress: searchRegex },
+          { action: searchRegex },
+          { device: searchRegex },
+          { platform: searchRegex }
+        ]
+      });
+    }
+
+    if (andClauses.length === 1) {
+      query.$or = andClauses[0].$or;
+    } else if (andClauses.length > 1) {
+      query.$and = andClauses;
     }
 
     if (startDate || endDate) {
@@ -122,6 +158,7 @@ router.get('/export', protect, superAdminOnly, async (req, res) => {
       'Target ID',
       'Details',
       'IP Address',
+      'Platform',
       'Device / Browser',
       'Status'
     ];
@@ -142,6 +179,7 @@ router.get('/export', protect, superAdminOnly, async (req, res) => {
         `"${l.targetId || ''}"`,
         `"${(l.details || '').replace(/"/g, '""')}"`,
         `"${l.ipAddress || ''}"`,
+        `"${(l.platform || 'web').replace(/"/g, '""')}"`,
         `"${(l.device || '').replace(/"/g, '""')}"`,
         `"${l.status || 'SUCCESS'}"`
       ].join(',');

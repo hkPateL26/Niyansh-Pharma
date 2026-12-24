@@ -29,18 +29,56 @@ function getClientIp(req) {
 }
 
 /**
- * Extracts friendly human-readable Device & Browser name from user-agent header
+ * Detects normalized client platform: 'android_app' | 'ios_app' | 'web'
+ */
+function getClientPlatform(req) {
+  const headers = (req && req.headers) || {};
+  const explicit = String(headers['x-client-platform'] || '').trim().toLowerCase();
+  if (explicit === 'android' || explicit === 'android_app') return 'android_app';
+  if (explicit === 'ios' || explicit === 'ios_app') return 'ios_app';
+  if (explicit === 'web') return 'web';
+
+  const ua = String(headers['user-agent'] || '');
+  if (/okhttp|dalvik|expo/i.test(ua)) return 'android_app';
+  if (/cfnetwork|darwin/i.test(ua)) return 'ios_app';
+  return 'web';
+}
+
+/**
+ * Extracts friendly human-readable Device & Browser name from custom mobile headers or user-agent
  */
 function getDeviceSummary(req) {
   if (!req || !req.headers) return 'Desktop';
-  const ua = req.headers['user-agent'] || '';
+  const headers = req.headers;
+  const platform = getClientPlatform(req);
+  const rawVersion = String(headers['x-app-version'] || '')
+    .replace(/[^a-zA-Z0-9._-]/g, '')
+    .slice(0, 32);
+  const rawDevice = String(headers['x-device-name'] || '')
+    .replace(/[\r\n\t<>]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 48);
+
+  if (platform === 'android_app') {
+    const verPart = rawVersion ? ` v${rawVersion}` : '';
+    const modelPart = rawDevice ? ` • ${rawDevice}` : '';
+    return `Android App${verPart}${modelPart}`;
+  }
+  if (platform === 'ios_app') {
+    const verPart = rawVersion ? ` v${rawVersion}` : '';
+    const modelPart = rawDevice ? ` • ${rawDevice}` : '';
+    return `iOS App${verPart}${modelPart}`;
+  }
+
+  const ua = headers['user-agent'] || '';
   if (!ua) return 'Desktop';
 
   let os = 'Unknown OS';
   if (/windows/i.test(ua)) os = 'Windows';
-  else if (/macintosh|mac os x/i.test(ua)) os = 'macOS';
   else if (/android/i.test(ua)) os = 'Android';
   else if (/iphone|ipad|ipod/i.test(ua)) os = 'iOS';
+  else if (/macintosh|mac os x/i.test(ua)) os = 'macOS';
   else if (/linux/i.test(ua)) os = 'Linux';
 
   let browser = 'Browser';
@@ -49,6 +87,7 @@ function getDeviceSummary(req) {
   else if (/firefox/i.test(ua)) browser = 'Firefox';
   else if (/safari/i.test(ua) && !/chrome/i.test(ua)) browser = 'Safari';
   else if (/postman/i.test(ua)) browser = 'Postman API';
+  else if (/curl/i.test(ua)) browser = 'cURL';
 
   const isMobile = /mobile|android|iphone/i.test(ua);
   return `${isMobile ? 'Mobile' : 'Desktop'} (${os}) • ${browser}`;
@@ -109,6 +148,7 @@ async function logAuditEvent({
 
     const ipAddress = getClientIp(req);
     const userAgent = req && req.headers ? (req.headers['user-agent'] || '') : '';
+    const platform = getClientPlatform(req);
     const device = getDeviceSummary(req);
 
     // Save asynchronously to DB without holding up main request thread
@@ -125,6 +165,7 @@ async function logAuditEvent({
       diff,
       ipAddress,
       userAgent,
+      platform,
       device,
       status,
       timestamp: new Date()
@@ -141,5 +182,6 @@ async function logAuditEvent({
 module.exports = {
   logAuditEvent,
   getClientIp,
+  getClientPlatform,
   getDeviceSummary
 };

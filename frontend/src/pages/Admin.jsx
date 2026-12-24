@@ -436,6 +436,7 @@ function Admin() {
   const [auditTotalCount, setAuditTotalCount] = useState(0);
   const [auditCategoryFilter, setAuditCategoryFilter] = useState('All');
   const [auditActionFilter, setAuditActionFilter] = useState('All');
+  const [auditPlatformFilter, setAuditPlatformFilter] = useState('All');
   const [auditSearch, setAuditSearch] = useState('');
   const [profileName, setProfileName] = useState('');
   const [profilePhone, setProfilePhone] = useState('');
@@ -1727,9 +1728,9 @@ function Admin() {
   // Refetch audit logs on tab switch or filter changes
   useEffect(() => {
     if (activeTab === 'audit' && isSuperAdmin) {
-      fetchAuditLogs(1, auditCategoryFilter, auditActionFilter, auditSearch, auditLimit);
+      fetchAuditLogs(1, auditCategoryFilter, auditActionFilter, auditSearch, auditLimit, auditPlatformFilter);
     }
-  }, [activeTab, auditCategoryFilter, auditActionFilter, auditLimit]);
+  }, [activeTab, auditCategoryFilter, auditActionFilter, auditPlatformFilter, auditLimit]);
 
   // Auto-refresh products when opening or viewing products tab (skip if fetched within 30s)
   useEffect(() => {
@@ -2150,7 +2151,8 @@ function Admin() {
     cat = auditCategoryFilter,
     act = auditActionFilter,
     searchVal = auditSearch,
-    lim = auditLimit
+    lim = auditLimit,
+    plat = auditPlatformFilter
   ) => {
     setAuditLoading(true);
     try {
@@ -2160,6 +2162,7 @@ function Admin() {
         limit: String(lim),
         category: cat,
         action: act,
+        platform: plat,
         search: (searchVal || '').trim()
       });
       const res = await fetch(`/api/audit?${params.toString()}`, {
@@ -2217,7 +2220,7 @@ function Admin() {
       const data = await res.json();
       if (res.ok && data.success) {
         showToast(data.message || t('admin.alerts.auditPurged', 'Audit logs older than 7 days purged successfully!'));
-        fetchAuditLogs(1, auditCategoryFilter, auditActionFilter, auditSearch, auditLimit);
+        fetchAuditLogs(1, auditCategoryFilter, auditActionFilter, auditSearch, auditLimit, auditPlatformFilter);
       } else {
         showToast(data.message || t('admin.alerts.auditCleanupFailed', 'Failed to cleanup audit logs'), 'error');
       }
@@ -12187,7 +12190,7 @@ function Admin() {
 
                       <button
                         type="button"
-                        onClick={() => fetchAuditLogs(auditPage, auditCategoryFilter, auditActionFilter, auditSearch)}
+                        onClick={() => fetchAuditLogs(auditPage, auditCategoryFilter, auditActionFilter, auditSearch, auditLimit, auditPlatformFilter)}
                         disabled={auditLoading}
                         className="btn btn-outline btn-sm"
                         style={{ gap: '6px' }}
@@ -12283,7 +12286,7 @@ function Admin() {
                         onChange={(e) => setAuditSearch(e.target.value)}
                         onKeyDown={(e) => {
                           if (e.key === 'Enter') {
-                            fetchAuditLogs(1, auditCategoryFilter, auditActionFilter, e.target.value);
+                            fetchAuditLogs(1, auditCategoryFilter, auditActionFilter, e.target.value, auditLimit, auditPlatformFilter);
                           }
                         }}
                         style={{
@@ -12305,7 +12308,7 @@ function Admin() {
                         onChange={(e) => {
                           const val = e.target.value;
                           setAuditCategoryFilter(val);
-                          fetchAuditLogs(1, val, auditActionFilter, auditSearch);
+                          fetchAuditLogs(1, val, auditActionFilter, auditSearch, auditLimit, auditPlatformFilter);
                         }}
                         style={{
                           padding: '8px 12px',
@@ -12317,13 +12320,44 @@ function Admin() {
                         }}
                       >
                         <option value="All">All Categories</option>
-                        <option value="Authentication">Authentication / Logins</option>
-                        <option value="Products">Products</option>
-                        <option value="Companies">Companies</option>
-                        <option value="Orders">Orders</option>
-                        <option value="Staff Management">Staff Management</option>
-                        <option value="Broadcasts">Broadcasts / News</option>
-                        <option value="Sync & Database">Sync & Database</option>
+                        <option value="AUTH">Authentication / KYC</option>
+                        <option value="ORDER">Orders</option>
+                        <option value="PRODUCT">Products</option>
+                        <option value="COMPANY">Companies</option>
+                        <option value="LEDGER">Ledger &amp; Payments</option>
+                        <option value="ADMIN_USER">Staff Management</option>
+                        <option value="NEWS">Broadcasts / News</option>
+                        <option value="SETTINGS">Settings / Maintenance</option>
+                        <option value="USER_SELF_DELETE">Self Account Delete</option>
+                        <option value="CAREER">Careers</option>
+                        <option value="ENQUIRY">Enquiries</option>
+                      </select>
+                    </div>
+
+                    {/* Platform Filter */}
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                      <span style={{ fontSize: '0.78rem', fontWeight: '600', color: 'var(--text-medium)' }}>Platform:</span>
+                      <select
+                        value={auditPlatformFilter}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          setAuditPlatformFilter(val);
+                          fetchAuditLogs(1, auditCategoryFilter, auditActionFilter, auditSearch, auditLimit, val);
+                        }}
+                        style={{
+                          padding: '8px 12px',
+                          fontSize: '0.82rem',
+                          borderRadius: '8px',
+                          border: '1px solid #cbd5e1',
+                          backgroundColor: '#fff',
+                          cursor: 'pointer'
+                        }}
+                      >
+                        <option value="All">All Platforms</option>
+                        <option value="mobile">Mobile App (All)</option>
+                        <option value="android_app">Android App</option>
+                        <option value="ios_app">iOS App</option>
+                        <option value="web">Website / Browser</option>
                       </select>
                     </div>
 
@@ -12335,7 +12369,7 @@ function Admin() {
                         onChange={(e) => {
                           const val = e.target.value;
                           setAuditActionFilter(val);
-                          fetchAuditLogs(1, auditCategoryFilter, val, auditSearch);
+                          fetchAuditLogs(1, auditCategoryFilter, val, auditSearch, auditLimit, auditPlatformFilter);
                         }}
                         style={{
                           padding: '8px 12px',
@@ -12349,32 +12383,47 @@ function Admin() {
                         <option value="All">All Actions</option>
                         <option value="LOGIN">LOGIN</option>
                         <option value="LOGIN_FAILED">LOGIN_FAILED</option>
+                        <option value="LOGIN_BLOCKED">LOGIN_BLOCKED</option>
+                        <option value="GOOGLE_LOGIN">GOOGLE_LOGIN</option>
+                        <option value="CHEMIST_REGISTERED">CHEMIST_REGISTERED</option>
+                        <option value="CHEMIST_APPROVED">CHEMIST_APPROVED</option>
+                        <option value="CHEMIST_REJECTED">CHEMIST_REJECTED</option>
+                        <option value="CHEMIST_DELETED">CHEMIST_DELETED</option>
+                        <option value="PROFILE_UPDATE">PROFILE_UPDATE</option>
+                        <option value="PASSWORD_CHANGE">PASSWORD_CHANGE</option>
+                        <option value="PASSWORD_RESET">PASSWORD_RESET</option>
+                        <option value="ORDER_CREATED">ORDER_CREATED</option>
+                        <option value="ORDER_CANCELLED">ORDER_CANCELLED</option>
+                        <option value="DELETE_ORDER">DELETE_ORDER</option>
                         <option value="CREATE">CREATE</option>
                         <option value="UPDATE">UPDATE</option>
                         <option value="DELETE">DELETE</option>
                         <option value="STATUS_CHANGE">STATUS_CHANGE</option>
                         <option value="BULK_IMPORT">BULK_IMPORT</option>
+                        <option value="BULK_MRP_UPDATE">BULK_MRP_UPDATE</option>
+                        <option value="EMAIL_REPLY">EMAIL_REPLY</option>
                       </select>
                     </div>
 
                     {/* Filter Button */}
                     <button
                       type="button"
-                      onClick={() => fetchAuditLogs(1, auditCategoryFilter, auditActionFilter, auditSearch)}
+                      onClick={() => fetchAuditLogs(1, auditCategoryFilter, auditActionFilter, auditSearch, auditLimit, auditPlatformFilter)}
                       className="btn btn-sm btn-primary"
                       style={{ padding: '8px 16px', fontSize: '0.82rem', gap: '4px' }}
                     >
                       <Filter size={13} /> Filter
                     </button>
 
-                    {(auditCategoryFilter !== 'All' || auditActionFilter !== 'All' || auditSearch) && (
+                    {(auditCategoryFilter !== 'All' || auditActionFilter !== 'All' || auditPlatformFilter !== 'All' || auditSearch) && (
                       <button
                         type="button"
                         onClick={() => {
                           setAuditCategoryFilter('All');
                           setAuditActionFilter('All');
+                          setAuditPlatformFilter('All');
                           setAuditSearch('');
-                          fetchAuditLogs(1, 'All', 'All', '');
+                          fetchAuditLogs(1, 'All', 'All', '', auditLimit, 'All');
                         }}
                         className="btn btn-sm btn-outline"
                         style={{ padding: '8px 12px', fontSize: '0.82rem', color: '#64748b' }}
@@ -12435,19 +12484,40 @@ function Admin() {
                                     hour12: true
                                   });
 
-                              const isFailed = log.status === 'FAILED' || log.action === 'LOGIN_FAILED';
-                              const isDelete = log.action === 'DELETE' || log.action === 'CLEAR_ALL';
-                              const isCreate = log.action === 'CREATE' || log.action === 'BULK_IMPORT';
+                              const isFailed = log.status === 'FAILED' || log.status === 'BLOCKED' || log.action === 'LOGIN_FAILED' || log.action === 'LOGIN_BLOCKED';
+                              const isDelete = log.action === 'DELETE' || log.action === 'DELETE_ORDER' || log.action === 'CHEMIST_DELETED' || log.action === 'ORDER_CANCELLED' || log.action === 'CLEAR_ALL';
+                              const isCreate = log.action === 'CREATE' || log.action === 'ORDER_CREATED' || log.action === 'CHEMIST_REGISTERED' || log.action === 'BULK_IMPORT';
+                              const isLogin = log.action === 'LOGIN' || log.action === 'GOOGLE_LOGIN' || log.action === 'CHEMIST_APPROVED';
+
+                              const rawRole = String(log.role || log.adminRole || '').toLowerCase();
+                              const roleBadge =
+                                rawRole === 'superadmin'
+                                  ? { label: 'SUPER ADMIN', bg: '#fef3c7', color: '#92400e' }
+                                  : rawRole === 'admin'
+                                  ? { label: 'STAFF ADMIN', bg: '#e0f2fe', color: '#0369a1' }
+                                  : rawRole === 'retailer' || rawRole === 'chemist' || rawRole === 'user'
+                                  ? { label: 'CHEMIST', bg: '#dcfce7', color: '#15803d' }
+                                  : { label: 'UNKNOWN', bg: '#f1f5f9', color: '#475569' };
+
+                              const rawPlatform = String(log.platform || '').toLowerCase();
+                              const deviceStr = String(log.device || '');
+                              const isAndroidApp = rawPlatform === 'android_app' || /android app/i.test(deviceStr);
+                              const isIosApp = rawPlatform === 'ios_app' || /ios app/i.test(deviceStr);
+                              const platformBadge = isAndroidApp
+                                ? { label: 'Android App', bg: '#ecfdf5', color: '#047857', border: '#a7f3d0' }
+                                : isIosApp
+                                ? { label: 'iOS App', bg: '#eef2ff', color: '#4338ca', border: '#c7d2fe' }
+                                : { label: 'Web', bg: '#f1f5f9', color: '#475569', border: '#e2e8f0' };
 
                               let actionBg = '#f1f5f9';
                               let actionColor = '#334155';
                               if (isFailed || isDelete) {
                                 actionBg = '#fee2e2';
                                 actionColor = '#b91c1c';
-                              } else if (isCreate || log.action === 'LOGIN') {
+                              } else if (isCreate || isLogin) {
                                 actionBg = '#dcfce7';
                                 actionColor = '#15803d';
-                              } else if (log.action === 'UPDATE' || log.action === 'STATUS_CHANGE') {
+                              } else if (log.action === 'UPDATE' || log.action === 'STATUS_CHANGE' || log.action === 'PROFILE_UPDATE' || log.action === 'PASSWORD_CHANGE' || log.action === 'PASSWORD_RESET') {
                                 actionBg = '#eff6ff';
                                 actionColor = '#1d4ed8';
                               }
@@ -12480,10 +12550,10 @@ function Admin() {
                                         borderRadius: '6px',
                                         display: 'inline-block',
                                         marginTop: '2px',
-                                        backgroundColor: log.adminRole === 'superadmin' ? '#fef3c7' : '#f1f5f9',
-                                        color: log.adminRole === 'superadmin' ? '#92400e' : '#475569'
+                                        backgroundColor: roleBadge.bg,
+                                        color: roleBadge.color
                                       }}>
-                                        {log.adminRole === 'superadmin' ? 'SUPER ADMIN' : 'STAFF ADMIN'}
+                                        {roleBadge.label}
                                       </span>
                                     </div>
                                   </td>
@@ -12517,7 +12587,7 @@ function Admin() {
                                         </div>
                                       )}
                                       <div style={{ fontSize: '0.76rem', color: '#475569', lineHeight: '1.3', marginTop: log.targetName ? '2px' : '0' }}>
-                                        {log.description}
+                                        {log.details || log.description || '—'}
                                       </div>
                                       {log.targetId && (
                                         <div style={{ fontSize: '0.68rem', color: '#94a3b8', fontFamily: 'monospace', marginTop: '2px' }}>
@@ -12555,8 +12625,21 @@ function Admin() {
                                           <Copy size={12} />
                                         </button>
                                       </div>
-                                      <div style={{ fontSize: '0.72rem', color: '#64748b', maxWidth: '180px', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                                        {log.device || 'Web Browser'}
+                                      <div style={{ display: 'flex', alignItems: 'center', gap: '5px', flexWrap: 'wrap' }}>
+                                        <span style={{
+                                          fontSize: '0.64rem',
+                                          fontWeight: '800',
+                                          padding: '1px 6px',
+                                          borderRadius: '6px',
+                                          backgroundColor: platformBadge.bg,
+                                          color: platformBadge.color,
+                                          border: `1px solid ${platformBadge.border}`,
+                                        }}>
+                                          {platformBadge.label}
+                                        </span>
+                                        <span style={{ fontSize: '0.72rem', color: '#64748b', maxWidth: '180px', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                                          {log.device || 'Web Browser'}
+                                        </span>
                                       </div>
                                     </div>
                                   </td>
@@ -12604,6 +12687,25 @@ function Admin() {
                                 hour12: true
                               });
 
+                          const mRole = String(log.role || log.adminRole || '').toLowerCase();
+                          const mRoleBadge =
+                            mRole === 'superadmin'
+                              ? { label: 'SUPER ADMIN', bg: '#fef3c7', color: '#92400e' }
+                              : mRole === 'admin'
+                              ? { label: 'STAFF ADMIN', bg: '#e0f2fe', color: '#0369a1' }
+                              : mRole === 'retailer' || mRole === 'chemist' || mRole === 'user'
+                              ? { label: 'CHEMIST', bg: '#dcfce7', color: '#15803d' }
+                              : { label: 'UNKNOWN', bg: '#f1f5f9', color: '#475569' };
+                          const mPlatform = String(log.platform || '').toLowerCase();
+                          const mDevStr = String(log.device || '');
+                          const mIsAndroid = mPlatform === 'android_app' || /android app/i.test(mDevStr);
+                          const mIsIos = mPlatform === 'ios_app' || /ios app/i.test(mDevStr);
+                          const mPlatformBadge = mIsAndroid
+                            ? { label: 'Android App', bg: '#ecfdf5', color: '#047857' }
+                            : mIsIos
+                            ? { label: 'iOS App', bg: '#eef2ff', color: '#4338ca' }
+                            : { label: 'Web', bg: '#f1f5f9', color: '#475569' };
+
                           return (
                             <div key={log._id} style={{
                               backgroundColor: '#ffffff',
@@ -12614,7 +12716,7 @@ function Admin() {
                               flexDirection: 'column',
                               gap: '8px'
                             }}>
-                              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px', flexWrap: 'wrap' }}>
                                 <span style={{ fontSize: '0.74rem', fontWeight: '800', fontFamily: 'monospace', color: '#0284c7' }}>
                                   {exactTimeStr}
                                 </span>
@@ -12623,15 +12725,27 @@ function Admin() {
                                   fontWeight: '800',
                                   padding: '2px 6px',
                                   borderRadius: '6px',
-                                  backgroundColor: log.status === 'FAILED' ? '#fee2e2' : '#dcfce7',
-                                  color: log.status === 'FAILED' ? '#b91c1c' : '#15803d'
+                                  backgroundColor: log.status === 'FAILED' || log.status === 'BLOCKED' ? '#fee2e2' : '#dcfce7',
+                                  color: log.status === 'FAILED' || log.status === 'BLOCKED' ? '#b91c1c' : '#15803d'
                                 }}>
                                   {log.action}
                                 </span>
                               </div>
 
                               <div style={{ fontWeight: '700', color: 'var(--text-dark)', fontSize: '0.86rem' }}>
-                                {log.description}
+                                {log.details || log.description || log.targetName || '—'}
+                              </div>
+
+                              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                                <span style={{ fontSize: '0.64rem', fontWeight: '800', padding: '1px 6px', borderRadius: '6px', backgroundColor: mRoleBadge.bg, color: mRoleBadge.color }}>
+                                  {mRoleBadge.label}
+                                </span>
+                                <span style={{ fontSize: '0.64rem', fontWeight: '800', padding: '1px 6px', borderRadius: '6px', backgroundColor: mPlatformBadge.bg, color: mPlatformBadge.color }}>
+                                  {mPlatformBadge.label}
+                                </span>
+                                <span style={{ fontSize: '0.7rem', color: '#64748b' }}>
+                                  {log.device || 'Web Browser'}
+                                </span>
                               </div>
 
                               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '0.74rem', color: '#64748b' }}>
@@ -12671,7 +12785,7 @@ function Admin() {
                             onChange={(e) => {
                               const newLim = parseInt(e.target.value, 10);
                               setAuditLimit(newLim);
-                              fetchAuditLogs(1, auditCategoryFilter, auditActionFilter, auditSearch, newLim);
+                              fetchAuditLogs(1, auditCategoryFilter, auditActionFilter, auditSearch, newLim, auditPlatformFilter);
                             }}
                             style={{
                               padding: '4px 8px',
@@ -12696,7 +12810,7 @@ function Admin() {
                         <button
                           type="button"
                           disabled={auditPage <= 1 || auditLoading}
-                          onClick={() => fetchAuditLogs(1, auditCategoryFilter, auditActionFilter, auditSearch, auditLimit)}
+                          onClick={() => fetchAuditLogs(1, auditCategoryFilter, auditActionFilter, auditSearch, auditLimit, auditPlatformFilter)}
                           className="btn btn-sm btn-outline"
                           title="First Page"
                           style={{ padding: '6px 10px', fontSize: '0.8rem', opacity: auditPage <= 1 ? 0.4 : 1 }}
@@ -12708,7 +12822,7 @@ function Admin() {
                         <button
                           type="button"
                           disabled={auditPage <= 1 || auditLoading}
-                          onClick={() => fetchAuditLogs(auditPage - 1, auditCategoryFilter, auditActionFilter, auditSearch, auditLimit)}
+                          onClick={() => fetchAuditLogs(auditPage - 1, auditCategoryFilter, auditActionFilter, auditSearch, auditLimit, auditPlatformFilter)}
                           className="btn btn-sm btn-outline"
                           style={{ padding: '6px 12px', fontSize: '0.8rem', gap: '4px', opacity: auditPage <= 1 ? 0.4 : 1 }}
                         >
@@ -12735,7 +12849,7 @@ function Admin() {
                                 key={item}
                                 type="button"
                                 disabled={auditLoading}
-                                onClick={() => fetchAuditLogs(item, auditCategoryFilter, auditActionFilter, auditSearch, auditLimit)}
+                                onClick={() => fetchAuditLogs(item, auditCategoryFilter, auditActionFilter, auditSearch, auditLimit, auditPlatformFilter)}
                                 style={{
                                   minWidth: '32px',
                                   height: '32px',
@@ -12759,7 +12873,7 @@ function Admin() {
                         <button
                           type="button"
                           disabled={auditPage >= auditTotalPages || auditLoading}
-                          onClick={() => fetchAuditLogs(auditPage + 1, auditCategoryFilter, auditActionFilter, auditSearch, auditLimit)}
+                          onClick={() => fetchAuditLogs(auditPage + 1, auditCategoryFilter, auditActionFilter, auditSearch, auditLimit, auditPlatformFilter)}
                           className="btn btn-sm btn-outline"
                           style={{ padding: '6px 12px', fontSize: '0.8rem', gap: '4px', opacity: auditPage >= auditTotalPages ? 0.4 : 1 }}
                         >
@@ -12770,7 +12884,7 @@ function Admin() {
                         <button
                           type="button"
                           disabled={auditPage >= auditTotalPages || auditLoading}
-                          onClick={() => fetchAuditLogs(auditTotalPages, auditCategoryFilter, auditActionFilter, auditSearch, auditLimit)}
+                          onClick={() => fetchAuditLogs(auditTotalPages, auditCategoryFilter, auditActionFilter, auditSearch, auditLimit, auditPlatformFilter)}
                           className="btn btn-sm btn-outline"
                           title="Last Page"
                           style={{ padding: '6px 10px', fontSize: '0.8rem', opacity: auditPage >= auditTotalPages ? 0.4 : 1 }}

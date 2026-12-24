@@ -755,6 +755,21 @@ router.post('/', optionalProtect, async (req, res) => {
     const whatsappMessage = generateWhatsAppOrderMessage(createdOrder);
     const whatsappUrl = buildWhatsAppUrl(destinationWhatsApp, whatsappMessage);
 
+    logAuditEvent({
+      req,
+      user: req.user || {
+        _id: createdOrder.user ? String(createdOrder.user) : '',
+        name: createdOrder.shopName || 'Chemist Guest',
+        email: createdOrder.retailerEmail || '',
+        role: 'retailer',
+      },
+      action: 'ORDER_CREATED',
+      category: 'ORDER',
+      targetId: String(createdOrder._id),
+      targetName: createdOrder.orderNumber,
+      details: `Order placed by ${createdOrder.shopName} (${createdOrder.retailerMobile || 'N/A'}) • ${Array.isArray(createdOrder.items) ? createdOrder.items.length : 0} item(s) • ₹${Number(createdOrder.grandTotal || 0).toLocaleString('en-IN')}`,
+    });
+
     res.status(201).json({
       success: true,
       order: createdOrder,
@@ -1051,6 +1066,16 @@ router.put('/:id/cancel', protect, async (req, res) => {
       console.warn('[Order Cancel] Email dispatch notice:', cancelMailErr.message);
     }
 
+    logAuditEvent({
+      req,
+      user: req.user,
+      action: 'ORDER_CANCELLED',
+      category: 'ORDER',
+      targetId: String(updatedOrder._id),
+      targetName: updatedOrder.orderNumber,
+      details: `Cancelled order ${updatedOrder.orderNumber} (${updatedOrder.shopName}) • ₹${Number(updatedOrder.grandTotal || 0).toLocaleString('en-IN')}`,
+    });
+
     res.json({
       success: true,
       message: 'Order cancelled successfully',
@@ -1096,12 +1121,13 @@ router.delete('/:id', protect, adminOnly, checkPermission('canManageOrders'), as
     await Order.deleteOne({ _id: order._id });
 
     logAuditEvent({
+      req,
       user: req.user,
       action: 'DELETE_ORDER',
-      entityType: 'Order',
-      entityId: String(order._id),
+      category: 'ORDER',
+      targetId: String(order._id),
+      targetName: order.orderNumber,
       details: `Deleted order ${order.orderNumber} (${order.shopName})`,
-      req,
     });
 
     res.json({ success: true, message: `Order ${order.orderNumber} deleted successfully` });
