@@ -1,0 +1,119 @@
+name: Build Unsigned iOS IPA
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-unsigned-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CI: "1"
+  EAS_BUILD_PLATFORM: "ios"
+  EXPO_PUBLIC_ENABLE_ADMIN: "false"
+  EXPO_PUBLIC_API_URL: "https://niyanshpharma.com/api"
+  EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID: "501693234114-63ap97lk8op6p12tioarj0nsqnv7b6ir.apps.googleusercontent.com"
+  EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID: "501693234114-ct6nqta4onbchrva331ki5ata23hpbbc.apps.googleusercontent.com"
+  EXPO_PUBLIC_GOOGLE_IOS_URL_SCHEME: "com.googleusercontent.apps.501693234114-ct6nqta4onbchrva331ki5ata23hpbbc"
+
+jobs:
+  build-unsigned-ipa:
+    name: Build Unsigned Release IPA
+    runs-on: macos-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout mobile-app branch
+        uses: actions/checkout@v4
+        with:
+          ref: mobile-app
+          fetch-depth: 1
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci --include=dev
+
+      - name: Generate iOS native project (Expo Prebuild)
+        run: |
+          npx expo prebuild --platform ios --non-interactive
+          grep -q "$EXPO_PUBLIC_GOOGLE_IOS_URL_SCHEME" ios/*/Info.plist || {
+            echo "::error::Expected iOS Google URL scheme not found in generated Info.plist"
+            exit 1
+          }
+          echo "Verified iOS Google URL scheme in Info.plist"
+
+      - name: Install CocoaPods dependencies
+        working-directory: ios
+        run: pod install
+
+      - name: Detect workspace and scheme
+        id: xcode_meta
+        run: |
+          WORKSPACE=$(find ios -maxdepth 1 -name "*.xcworkspace" | head -n 1)
+          if [ -z "$WORKSPACE" ]; then
+            echo "::error::No .xcworkspace found in ios/"
+            exit 1
+          fi
+          WORKSPACE_NAME=$(basename "$WORKSPACE")
+          SCHEME=$(xcodebuild -list -json -workspace "$WORKSPACE" | node -e "
+            const fs = require('fs');
+            const data = JSON.parse(fs.readFileSync(0, 'utf8'));
+            const schemes = (data.workspace && data.workspace.schemes) || [];
+            const base = process.argv[1].replace(/\.xcworkspace$/, '');
+            const picked = schemes.includes(base) ? base : schemes[0];
+            if (!picked) process.exit(1);
+            process.stdout.write(picked);
+          " "$WORKSPACE_NAME")
+          echo "workspace=$WORKSPACE" >> "$GITHUB_OUTPUT"
+          echo "scheme=$SCHEME" >> "$GITHUB_OUTPUT"
+          echo "Detected workspace: $WORKSPACE"
+          echo "Detected scheme: $SCHEME"
+
+      - name: Build unsigned Release .app
+        env:
+          NODE_BINARY: node
+        run: |
+          export NODE_BINARY="$(command -v node)"
+          echo "Using NODE_BINARY=$NODE_BINARY"
+          xcodebuild \
+            -workspace "${{ steps.xcode_meta.outputs.workspace }}" \
+            -scheme "${{ steps.xcode_meta.outputs.scheme }}" \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath ios/build \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            DEVELOPMENT_TEAM="" \
+            PROVISIONING_PROFILE_SPECIFIER="" \
+            build
+
+      - name: Package unsigned .ipa
+        run: |
+          APP_PATH=$(find ios/build/Build/Products/Release-iphoneos -maxdepth 1 -name "*.app" | head -n 1)
+          if [ -z "$APP_PATH" ]; then
+            echo "::error::No .app found in ios/build/Build/Products/Release-iphoneos"
+            exit 1
+          fi
+          APP_NAME=$(basename "$APP_PATH")
+          rm -rf ipa_staging niyansh-pharma-unsigned.ipa
+          mkdir -p ipa_staging/Payload
+          ditto "$APP_PATH" "ipa_staging/Payload/$APP_NAME"
+          (cd ipa_staging && zip -r -y "../niyansh-pharma-unsigned.ipa" Payload)
+          ls -lh niyansh-pharma-unsigned.ipa
+
+      - name: Upload unsigned IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: niyansh-pharma-unsigned-ipa
+          path: niyansh-pharma-unsigned.ipa
+          retention-days: 14
+          if-no-files-found: error
