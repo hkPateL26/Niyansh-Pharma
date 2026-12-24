@@ -1031,8 +1031,6 @@ router.post('/forgot-password', turnstileMiddleware(), async (req, res) => {
       console.error('Failed to send reset email:', mailErr.message);
     }
 
-    console.log(`[Forgot Password] OTP for ${user.email} (${user.phone || 'no phone'}): ${otp} (Email sent: ${emailSent})`);
-
     return res.json({
       success: true,
       message: `A 6-digit verification code has been dispatched to ${user.email}. Please check your inbox or spam folder.`,
