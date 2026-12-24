@@ -470,6 +470,9 @@ export default function ProfileScreen() {
   useEffect(() => {
     GoogleSignin.configure({
       webClientId: GOOGLE_WEB_CLIENT_ID,
+      iosClientId:
+        process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID ||
+        '501693234114-ct6nqta4onbchrva331ki5ata23hpbbc.apps.googleusercontent.com',
       offlineAccess: false,
     });
   }, []);

@@ -29,7 +29,7 @@ module.exports = ({ config }) => {
     if (pluginName === '@react-native-google-signin/google-signin' && isIosBuild && !hasIosGooglePlist) {
       const iosUrlScheme =
         process.env.EXPO_PUBLIC_GOOGLE_IOS_URL_SCHEME ||
-        'com.googleusercontent.apps.501693234114-niyansh-simulator-placeholder';
+        'com.googleusercontent.apps.501693234114-ct6nqta4onbchrva331ki5ata23hpbbc';
       return ['@react-native-google-signin/google-signin', { iosUrlScheme }];
     }
     return entry;
