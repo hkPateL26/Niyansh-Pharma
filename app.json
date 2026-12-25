@@ -3,13 +3,13 @@
     "name": "Niyansh Pharma",
     "slug": "niyansh-pharma",
     "scheme": "niyansh-pharma",
-    "version": "1.0.32",
+    "version": "1.0.33",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
     "ios": {
       "bundleIdentifier": "com.niyanshpharma.app",
-      "buildNumber": "33",
+      "buildNumber": "34",
       "supportsTablet": true,
       "usesAppleSignIn": true,
       "infoPlist": {
@@ -76,7 +76,7 @@
         "foregroundImage": "./assets/android-icon-foreground.png"
       },
       "predictiveBackGestureEnabled": false,
-      "versionCode": 33
+      "versionCode": 34
     },
     "web": {
       "favicon": "./assets/favicon.png"

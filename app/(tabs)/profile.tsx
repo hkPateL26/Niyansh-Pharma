@@ -356,7 +356,11 @@ export default function ProfileScreen() {
   const [appleLoading, setAppleLoading] = useState(false);
   const [appleAvailable, setAppleAvailable] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  const [showRegPassword, setShowRegPassword] = useState(false);
+  const [showForgotPassword, setShowForgotPassword] = useState(false);
   const [focusedLoginField, setFocusedLoginField] = useState<'email' | 'password' | null>(null);
+  const [loginTouched, setLoginTouched] = useState<{ email?: boolean; password?: boolean }>({});
+  const [regStep1Touched, setRegStep1Touched] = useState<Partial<Record<RegStep1ErrorKey, boolean>>>({});
   const [loginErrors, setLoginErrors] = useState<{ email?: string; password?: string }>({});
   const [forgotErrors, setForgotErrors] = useState<{ email?: string; otp?: string; newPassword?: string }>({});
   const [regStep1Errors, setRegStep1Errors] = useState<Partial<Record<RegStep1ErrorKey, string>>>({});
@@ -939,6 +943,20 @@ export default function ProfileScreen() {
   const loginIdKind = classifyLoginIdentifier(loginEmail);
   const isLoginIdValid = loginIdKind === 'mobile' || loginIdKind === 'email';
   const isLoginPwdValid = loginPassword.length >= 8;
+  const liveLoginEmailError =
+    loginErrors.email ||
+    (loginEmail.trim().length > 0 && loginIdKind === 'invalid'
+      ? 'Enter a valid email address or 10-digit mobile number.'
+      : loginTouched.email && loginIdKind === 'empty'
+        ? 'Please enter your email or 10-digit mobile number.'
+        : undefined);
+  const liveLoginPasswordError =
+    loginErrors.password ||
+    (loginTouched.password && loginPassword.length > 0 && loginPassword.length < 8
+      ? 'Password must be at least 8 characters.'
+      : undefined);
+  const validIconColor = isDark ? '#34D399' : '#059669';
+  const validBorderColor = isDark ? 'rgba(52,211,153,0.6)' : '#059669';
 
   const handleLogin = async () => {
     if (retryCountdown > 0) return;
@@ -1092,8 +1110,8 @@ export default function ProfileScreen() {
   };
 
   const handleForgotResetPassword = async () => {
-    if (newPassword.length < 6) {
-      setForgotErrors((prev) => ({ ...prev, newPassword: 'New password must be at least 6 characters.' }));
+    if (newPassword.length < 8) {
+      setForgotErrors((prev) => ({ ...prev, newPassword: 'New password must be at least 8 characters.' }));
       triggerLightHaptic();
       return;
     }
@@ -1394,6 +1412,49 @@ export default function ProfileScreen() {
     });
   };
 
+  const isRegCompanyValid = regForm.companyName.trim().length > 0;
+  const isRegNameValid = regForm.name.trim().length > 0;
+  const regPhoneDigits = regForm.phone.replace(/\D/g, '');
+  const isRegPhoneValid = regPhoneDigits.length === 10;
+  const regEmailTrim = regForm.email.trim();
+  const isRegEmailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(regEmailTrim);
+  const isRegPwdValid = regForm.password.length >= 8;
+  const isRegAddressValid = regForm.address.trim().length > 0;
+  const isRegCityValid = regForm.city.trim().length > 0;
+  const isRegStateValid = regForm.state.trim().length > 0;
+
+  const liveRegCompanyError =
+    regStep1Errors.companyName ||
+    (regStep1Touched.companyName && !isRegCompanyValid
+      ? 'Chemist / Medical Store Name is required.'
+      : undefined);
+  const liveRegNameError =
+    regStep1Errors.name ||
+    (regStep1Touched.name && !isRegNameValid
+      ? 'Contact Person Name is required.'
+      : undefined);
+  const liveRegPhoneError =
+    regStep1Errors.phone ||
+    (regPhoneDigits.length > 0 && regPhoneDigits.length < 10
+      ? 'Enter all 10 digits of your mobile number.'
+      : regStep1Touched.phone && regPhoneDigits.length === 0
+        ? 'Please enter a valid 10-digit mobile number.'
+        : undefined);
+  const liveRegEmailError =
+    regStep1Errors.email ||
+    (regEmailTrim.length > 0 && !isRegEmailValid
+      ? 'Please enter a valid email address.'
+      : regStep1Touched.email && regEmailTrim.length === 0
+        ? 'Email address is required.'
+        : undefined);
+  const liveRegPwdError =
+    regStep1Errors.password ||
+    (regForm.password.length > 0 && regForm.password.length < 8
+      ? 'Password must be at least 8 characters.'
+      : regStep1Touched.password && regForm.password.length === 0
+        ? 'Password must be at least 8 characters.'
+        : undefined);
+
   const handleNextRegStep = () => {
     const nextErrors: Partial<Record<RegStep1ErrorKey, string>> = {};
     if (!regForm.companyName.trim()) {
@@ -1412,8 +1473,8 @@ export default function ProfileScreen() {
     } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailTrim)) {
       nextErrors.email = 'Please enter a valid email address.';
     }
-    if (!googleId && !appleId && regForm.password.length < 6) {
-      nextErrors.password = 'Password must be at least 6 characters.';
+    if (!googleId && !appleId && regForm.password.length < 8) {
+      nextErrors.password = 'Password must be at least 8 characters.';
     }
 
     if (Object.keys(nextErrors).length > 0) {
@@ -1684,8 +1745,8 @@ export default function ProfileScreen() {
 
   const handleChangePassword = async () => {
     const nextErrors: { newPwd?: string; confirmPwd?: string } = {};
-    if (pwdNew.length < 6) {
-      nextErrors.newPwd = 'New password must be at least 6 characters.';
+    if (pwdNew.length < 8) {
+      nextErrors.newPwd = 'New password must be at least 8 characters.';
     }
     if (pwdNew !== pwdConfirm) {
       nextErrors.confirmPwd = 'Passwords do not match.';
@@ -2989,7 +3050,7 @@ export default function ProfileScreen() {
               >
                 <View>
                   <Text allowFontScaling={false} style={[styles.formLabel, { color: colors.textMedium }]}>
-                    {t('mobile.profile.newPassword', 'New Password (min 6 chars) *')}
+                    {`${t('mobile.profile.newPassword', 'New Password')} (min 8 chars) *`}
                   </Text>
                   <TextInput
                     value={pwdNew}
@@ -3009,7 +3070,7 @@ export default function ProfileScreen() {
                       changePwdErrors.newPwd ? { borderColor: '#DC2626' } : null,
                     ]}
                     secureTextEntry={!showPassword}
-                    placeholder={t('mobile.profile.newPassword', 'New Password')}
+                    placeholder="Min 8 characters"
                     placeholderTextColor={colors.textMuted}
                   />
                   <FieldError text={changePwdErrors.newPwd} />
@@ -3763,11 +3824,13 @@ export default function ProfileScreen() {
                         height: 52,
                         paddingHorizontal: 16,
                         borderWidth: focusedLoginField === 'email' ? 1.5 : 1,
-                        borderColor: loginErrors.email
+                        borderColor: liveLoginEmailError
                           ? '#DC2626'
-                          : focusedLoginField === 'email'
-                            ? isDark ? colors.teal : '#0A365C'
-                            : colors.border,
+                          : isLoginIdValid
+                            ? validBorderColor
+                            : focusedLoginField === 'email'
+                              ? isDark ? colors.teal : '#0A365C'
+                              : colors.border,
                       },
                     ]}
                   >
@@ -3778,7 +3841,10 @@ export default function ProfileScreen() {
                     <TextInput
                       value={loginEmail}
                       onFocus={() => setFocusedLoginField('email')}
-                      onBlur={() => setFocusedLoginField((curr) => (curr === 'email' ? null : curr))}
+                      onBlur={() => {
+                        setFocusedLoginField((curr) => (curr === 'email' ? null : curr));
+                        setLoginTouched((prev) => (prev.email ? prev : { ...prev, email: true }));
+                      }}
                       onChangeText={(v) => {
                         setLoginEmail(v);
                         if (loginErrors.email) setLoginErrors((prev) => ({ ...prev, email: undefined }));
@@ -3793,10 +3859,10 @@ export default function ProfileScreen() {
                       style={[styles.iconPillInput, { color: colors.text }]}
                     />
                     {isLoginIdValid ? (
-                      <CheckCircle2 color={isDark ? '#34D399' : '#059669'} size={18} />
+                      <CheckCircle2 color={validIconColor} size={18} />
                     ) : null}
                   </View>
-                  <FieldError text={loginErrors.email} />
+                  <FieldError text={liveLoginEmailError} />
                 </View>
                 <View>
                   <View
@@ -3808,10 +3874,10 @@ export default function ProfileScreen() {
                         height: 52,
                         paddingHorizontal: 16,
                         borderWidth: focusedLoginField === 'password' ? 1.5 : 1,
-                        borderColor: loginErrors.password
+                        borderColor: liveLoginPasswordError
                           ? '#DC2626'
-                          : isLoginPwdValid && focusedLoginField !== 'password'
-                            ? isDark ? 'rgba(52,211,153,0.6)' : '#059669'
+                          : isLoginPwdValid
+                            ? validBorderColor
                             : focusedLoginField === 'password'
                               ? isDark ? colors.teal : '#0A365C'
                               : colors.border,
@@ -3825,7 +3891,10 @@ export default function ProfileScreen() {
                     <TextInput
                       value={loginPassword}
                       onFocus={() => setFocusedLoginField('password')}
-                      onBlur={() => setFocusedLoginField((curr) => (curr === 'password' ? null : curr))}
+                      onBlur={() => {
+                        setFocusedLoginField((curr) => (curr === 'password' ? null : curr));
+                        setLoginTouched((prev) => (prev.password ? prev : { ...prev, password: true }));
+                      }}
                       onChangeText={(v) => {
                         setLoginPassword(v);
                         if (loginErrors.password) setLoginErrors((prev) => ({ ...prev, password: undefined }));
@@ -3839,7 +3908,7 @@ export default function ProfileScreen() {
                       style={[styles.iconPillInput, { color: colors.text }]}
                     />
                     {isLoginPwdValid ? (
-                      <CheckCircle2 color={isDark ? '#34D399' : '#059669'} size={18} />
+                      <CheckCircle2 color={validIconColor} size={18} />
                     ) : null}
                     <TouchableOpacity
                       onPress={() => {
@@ -3851,7 +3920,7 @@ export default function ProfileScreen() {
                       {showPassword ? <EyeOff color={colors.textMedium} size={18} /> : <Eye color={colors.textMedium} size={18} />}
                     </TouchableOpacity>
                   </View>
-                  <FieldError text={loginErrors.password} />
+                  <FieldError text={liveLoginPasswordError} />
                 </View>
 
                 <TouchableOpacity
@@ -4004,49 +4073,48 @@ export default function ProfileScreen() {
                     </TouchableOpacity>
                   ) : null}
 
-                  {bioStatus.available ? (
-                    <TouchableOpacity
-                      disabled={bioLoading}
-                      onPress={handleBiometricSignIn}
-                      activeOpacity={0.82}
+                  <TouchableOpacity
+                    disabled={bioLoading}
+                    onPress={handleBiometricSignIn}
+                    activeOpacity={0.82}
+                    accessibilityLabel={`${bioStatus.label} Sign In`}
+                    style={{
+                      flex: 1,
+                      minWidth: 0,
+                      height: 46,
+                      borderRadius: 12,
+                      borderWidth: 1,
+                      borderColor: colors.border,
+                      backgroundColor: colors.card,
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: isCompactAuth ? 4 : 6,
+                      paddingHorizontal: 8,
+                      opacity: bioLoading ? 0.7 : bioStatus.available ? 1 : 0.68,
+                    }}
+                  >
+                    {bioLoading ? (
+                      <ActivityIndicator size="small" color={colors.teal} />
+                    ) : (
+                      <Fingerprint color={isDark ? colors.teal : '#07223B'} size={17} strokeWidth={2} />
+                    )}
+                    <Text
+                      allowFontScaling={false}
+                      numberOfLines={1}
+                      adjustsFontSizeToFit
+                      minimumFontScale={0.78}
                       style={{
-                        flex: 1,
-                        minWidth: 0,
-                        height: 46,
-                        borderRadius: 12,
-                        borderWidth: 1,
-                        borderColor: colors.border,
-                        backgroundColor: colors.card,
-                        flexDirection: 'row',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        gap: isCompactAuth ? 4 : 6,
-                        paddingHorizontal: 8,
-                        opacity: bioLoading ? 0.7 : 1,
+                        fontFamily: FONT_BOLD,
+                        fontSize: isCompactAuth ? 11.5 : 12.5,
+                        color: colors.text,
+                        includeFontPadding: false,
+                        flexShrink: 1,
                       }}
                     >
-                      {bioLoading ? (
-                        <ActivityIndicator size="small" color={colors.teal} />
-                      ) : (
-                        <Fingerprint color={isDark ? colors.teal : '#07223B'} size={17} strokeWidth={2} />
-                      )}
-                      <Text
-                        allowFontScaling={false}
-                        numberOfLines={1}
-                        adjustsFontSizeToFit
-                        minimumFontScale={0.78}
-                        style={{
-                          fontFamily: FONT_BOLD,
-                          fontSize: isCompactAuth ? 11.5 : 12.5,
-                          color: colors.text,
-                          includeFontPadding: false,
-                          flexShrink: 1,
-                        }}
-                      >
-                        {bioStatus.label}
-                      </Text>
-                    </TouchableOpacity>
-                  ) : null}
+                      {bioStatus.label}
+                    </Text>
+                  </TouchableOpacity>
                 </View>
               </View>
             )}
@@ -4138,26 +4206,49 @@ export default function ProfileScreen() {
                   <>
                     <View>
                       <Text allowFontScaling={false} style={[styles.formLabel, { color: colors.textMedium }]}>
-                        {t('mobile.profile.newPassword', 'New Password (min 6 chars)')}
+                        {`${t('mobile.profile.newPassword', 'New Password')} (min 8 chars)`}
                       </Text>
-                      <TextInput
-                        value={newPassword}
-                        onChangeText={(v) => {
-                          setNewPassword(v);
-                          if (forgotErrors.newPassword) setForgotErrors((prev) => ({ ...prev, newPassword: undefined }));
-                        }}
-                        placeholder="••••••••••"
-                        secureTextEntry={true}
-                        placeholderTextColor={colors.textMuted}
-                        style={[
-                          styles.formInput,
-                          {
-                            backgroundColor: colors.surfaceAlt,
-                            borderColor: forgotErrors.newPassword ? '#DC2626' : colors.border,
-                            color: colors.text,
-                          },
-                        ]}
-                      />
+                      <View style={{ position: 'relative', justifyContent: 'center' }}>
+                        <TextInput
+                          value={newPassword}
+                          onChangeText={(v) => {
+                            setNewPassword(v);
+                            if (forgotErrors.newPassword) setForgotErrors((prev) => ({ ...prev, newPassword: undefined }));
+                          }}
+                          placeholder="Min 8 characters"
+                          secureTextEntry={!showForgotPassword}
+                          autoCapitalize="none"
+                          placeholderTextColor={colors.textMuted}
+                          style={[
+                            styles.formInput,
+                            {
+                              backgroundColor: colors.surfaceAlt,
+                              borderColor: forgotErrors.newPassword
+                                ? '#DC2626'
+                                : newPassword.length >= 8
+                                  ? validBorderColor
+                                  : colors.border,
+                              color: colors.text,
+                              paddingRight: newPassword.length >= 8 ? 68 : 44,
+                            },
+                          ]}
+                        />
+                        <View style={{ position: 'absolute', right: 12, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                          {newPassword.length >= 8 ? (
+                            <CheckCircle2 color={validIconColor} size={17} />
+                          ) : null}
+                          <TouchableOpacity
+                            hitSlop={8}
+                            onPress={() => {
+                              triggerSelectionHaptic();
+                              setShowForgotPassword((s) => !s);
+                            }}
+                            style={{ padding: 2 }}
+                          >
+                            {showForgotPassword ? <EyeOff color={colors.textMedium} size={18} /> : <Eye color={colors.textMedium} size={18} />}
+                          </TouchableOpacity>
+                        </View>
+                      </View>
                       <FieldError text={forgotErrors.newPassword} />
                     </View>
                     <TouchableOpacity
@@ -4395,23 +4486,37 @@ export default function ProfileScreen() {
                       <Text allowFontScaling={false} style={[styles.formLabel, { color: colors.textMedium }]}>
                         {t('mobile.profile.storeName', 'Chemist / Medical Store Name *')}
                       </Text>
-                      <TextInput
-                        value={regForm.companyName}
-                        onFocus={() => scrollAuthFieldIntoView(step1AnchorYRef.current.companyName)}
-                        onChangeText={(v) => {
-                          setRegForm({ ...regForm, companyName: v });
-                          clearRegStep1Error('companyName');
-                        }}
-                        placeholder="e.g. Aariv Medical Store"
-                        placeholderTextColor={colors.textMuted}
-                        autoCapitalize="words"
-                        style={[
-                          styles.formInput,
-                          { backgroundColor: colors.surfaceAlt, borderColor: colors.border, color: colors.text },
-                          regStep1Errors.companyName ? { borderColor: '#DC2626' } : null,
-                        ]}
-                      />
-                      <FieldError text={regStep1Errors.companyName} />
+                      <View style={{ position: 'relative', justifyContent: 'center' }}>
+                        <TextInput
+                          value={regForm.companyName}
+                          onFocus={() => scrollAuthFieldIntoView(step1AnchorYRef.current.companyName)}
+                          onBlur={() => setRegStep1Touched((prev) => (prev.companyName ? prev : { ...prev, companyName: true }))}
+                          onChangeText={(v) => {
+                            setRegForm({ ...regForm, companyName: v });
+                            clearRegStep1Error('companyName');
+                          }}
+                          placeholder="e.g. Aariv Medical Store"
+                          placeholderTextColor={colors.textMuted}
+                          autoCapitalize="words"
+                          style={[
+                            styles.formInput,
+                            {
+                              backgroundColor: colors.surfaceAlt,
+                              borderColor: liveRegCompanyError
+                                ? '#DC2626'
+                                : isRegCompanyValid
+                                  ? validBorderColor
+                                  : colors.border,
+                              color: colors.text,
+                              paddingRight: isRegCompanyValid ? 40 : 14,
+                            },
+                          ]}
+                        />
+                        {isRegCompanyValid ? (
+                          <CheckCircle2 color={validIconColor} size={17} style={{ position: 'absolute', right: 12 }} />
+                        ) : null}
+                      </View>
+                      <FieldError text={liveRegCompanyError} />
                     </View>
                     <View
                       onLayout={(e) => {
@@ -4421,23 +4526,37 @@ export default function ProfileScreen() {
                       <Text allowFontScaling={false} style={[styles.formLabel, { color: colors.textMedium }]}>
                         {t('mobile.profile.contactName', 'Contact Person Name *')}
                       </Text>
-                      <TextInput
-                        value={regForm.name}
-                        onFocus={() => scrollAuthFieldIntoView(step1AnchorYRef.current.name)}
-                        onChangeText={(v) => {
-                          setRegForm({ ...regForm, name: v });
-                          clearRegStep1Error('name');
-                        }}
-                        placeholder="e.g. Rajesh Patel"
-                        placeholderTextColor={colors.textMuted}
-                        autoCapitalize="words"
-                        style={[
-                          styles.formInput,
-                          { backgroundColor: colors.surfaceAlt, borderColor: colors.border, color: colors.text },
-                          regStep1Errors.name ? { borderColor: '#DC2626' } : null,
-                        ]}
-                      />
-                      <FieldError text={regStep1Errors.name} />
+                      <View style={{ position: 'relative', justifyContent: 'center' }}>
+                        <TextInput
+                          value={regForm.name}
+                          onFocus={() => scrollAuthFieldIntoView(step1AnchorYRef.current.name)}
+                          onBlur={() => setRegStep1Touched((prev) => (prev.name ? prev : { ...prev, name: true }))}
+                          onChangeText={(v) => {
+                            setRegForm({ ...regForm, name: v });
+                            clearRegStep1Error('name');
+                          }}
+                          placeholder="e.g. Rajesh Patel"
+                          placeholderTextColor={colors.textMuted}
+                          autoCapitalize="words"
+                          style={[
+                            styles.formInput,
+                            {
+                              backgroundColor: colors.surfaceAlt,
+                              borderColor: liveRegNameError
+                                ? '#DC2626'
+                                : isRegNameValid
+                                  ? validBorderColor
+                                  : colors.border,
+                              color: colors.text,
+                              paddingRight: isRegNameValid ? 40 : 14,
+                            },
+                          ]}
+                        />
+                        {isRegNameValid ? (
+                          <CheckCircle2 color={validIconColor} size={17} style={{ position: 'absolute', right: 12 }} />
+                        ) : null}
+                      </View>
+                      <FieldError text={liveRegNameError} />
                     </View>
                     <View
                       onLayout={(e) => {
@@ -4447,24 +4566,40 @@ export default function ProfileScreen() {
                       <Text allowFontScaling={false} style={[styles.formLabel, { color: colors.textMedium }]}>
                         {t('mobile.profile.mobile', '10-Digit Mobile Number *')}
                       </Text>
-                      <TextInput
-                        value={regForm.phone}
-                        onFocus={() => scrollAuthFieldIntoView(step1AnchorYRef.current.phone)}
-                        onChangeText={(v) => {
-                          setRegForm({ ...regForm, phone: v });
-                          clearRegStep1Error('phone');
-                        }}
-                        placeholder="98XXXXXXXX"
-                        keyboardType="phone-pad"
-                        placeholderTextColor={colors.textMuted}
-                        autoCapitalize="none"
-                        style={[
-                          styles.formInput,
-                          { backgroundColor: colors.surfaceAlt, borderColor: colors.border, color: colors.text },
-                          regStep1Errors.phone ? { borderColor: '#DC2626' } : null,
-                        ]}
-                      />
-                      <FieldError text={regStep1Errors.phone} />
+                      <View style={{ position: 'relative', justifyContent: 'center' }}>
+                        <TextInput
+                          value={regForm.phone}
+                          onFocus={() => scrollAuthFieldIntoView(step1AnchorYRef.current.phone)}
+                          onBlur={() => setRegStep1Touched((prev) => (prev.phone ? prev : { ...prev, phone: true }))}
+                          onChangeText={(v) => {
+                            const digitsOnly = v.replace(/\D/g, '').slice(0, 10);
+                            setRegForm({ ...regForm, phone: digitsOnly });
+                            clearRegStep1Error('phone');
+                          }}
+                          placeholder="98XXXXXXXX"
+                          keyboardType="phone-pad"
+                          maxLength={10}
+                          placeholderTextColor={colors.textMuted}
+                          autoCapitalize="none"
+                          style={[
+                            styles.formInput,
+                            {
+                              backgroundColor: colors.surfaceAlt,
+                              borderColor: liveRegPhoneError
+                                ? '#DC2626'
+                                : isRegPhoneValid
+                                  ? validBorderColor
+                                  : colors.border,
+                              color: colors.text,
+                              paddingRight: isRegPhoneValid ? 40 : 14,
+                            },
+                          ]}
+                        />
+                        {isRegPhoneValid ? (
+                          <CheckCircle2 color={validIconColor} size={17} style={{ position: 'absolute', right: 12 }} />
+                        ) : null}
+                      </View>
+                      <FieldError text={liveRegPhoneError} />
                     </View>
                     <View
                       onLayout={(e) => {
@@ -4474,23 +4609,39 @@ export default function ProfileScreen() {
                       <Text allowFontScaling={false} style={[styles.formLabel, { color: colors.textMedium }]}>
                         {t('mobile.profile.email', 'Email Address *')}
                       </Text>
-                      <TextInput
-                        value={regForm.email}
-                        onFocus={() => scrollAuthFieldIntoView(step1AnchorYRef.current.email)}
-                        onChangeText={(v) => {
-                          setRegForm({ ...regForm, email: v });
-                          clearRegStep1Error('email');
-                        }}
-                        placeholder="example@store.com"
-                        placeholderTextColor={colors.textMuted}
-                        autoCapitalize="none"
-                        style={[
-                          styles.formInput,
-                          { backgroundColor: colors.surfaceAlt, borderColor: colors.border, color: colors.text },
-                          regStep1Errors.email ? { borderColor: '#DC2626' } : null,
-                        ]}
-                      />
-                      <FieldError text={regStep1Errors.email} />
+                      <View style={{ position: 'relative', justifyContent: 'center' }}>
+                        <TextInput
+                          value={regForm.email}
+                          onFocus={() => scrollAuthFieldIntoView(step1AnchorYRef.current.email)}
+                          onBlur={() => setRegStep1Touched((prev) => (prev.email ? prev : { ...prev, email: true }))}
+                          onChangeText={(v) => {
+                            setRegForm({ ...regForm, email: v });
+                            clearRegStep1Error('email');
+                          }}
+                          placeholder="example@store.com"
+                          keyboardType="email-address"
+                          autoCorrect={false}
+                          placeholderTextColor={colors.textMuted}
+                          autoCapitalize="none"
+                          style={[
+                            styles.formInput,
+                            {
+                              backgroundColor: colors.surfaceAlt,
+                              borderColor: liveRegEmailError
+                                ? '#DC2626'
+                                : isRegEmailValid
+                                  ? validBorderColor
+                                  : colors.border,
+                              color: colors.text,
+                              paddingRight: isRegEmailValid ? 40 : 14,
+                            },
+                          ]}
+                        />
+                        {isRegEmailValid ? (
+                          <CheckCircle2 color={validIconColor} size={17} style={{ position: 'absolute', right: 12 }} />
+                        ) : null}
+                      </View>
+                      <FieldError text={liveRegEmailError} />
                     </View>
                     {!googleId && !appleId && (
                       <View
@@ -4499,26 +4650,52 @@ export default function ProfileScreen() {
                         }}
                       >
                         <Text allowFontScaling={false} style={[styles.formLabel, { color: colors.textMedium }]}>
-                          {t('mobile.profile.password', 'Password (min 6 chars) *')}
+                          {`${t('mobile.profile.password', 'Password')} (min 8 chars) *`}
                         </Text>
-                        <TextInput
-                          value={regForm.password}
-                          onFocus={() => scrollAuthFieldIntoView(step1AnchorYRef.current.password)}
-                          onChangeText={(v) => {
-                            setRegForm({ ...regForm, password: v });
-                            clearRegStep1Error('password');
-                          }}
-                          placeholder="Min 6 characters"
-                          secureTextEntry={true}
-                          placeholderTextColor={colors.textMuted}
-                          autoCapitalize="none"
-                          style={[
-                            styles.formInput,
-                            { backgroundColor: colors.surfaceAlt, borderColor: colors.border, color: colors.text },
-                            regStep1Errors.password ? { borderColor: '#DC2626' } : null,
-                          ]}
-                        />
-                        <FieldError text={regStep1Errors.password} />
+                        <View style={{ position: 'relative', justifyContent: 'center' }}>
+                          <TextInput
+                            value={regForm.password}
+                            onFocus={() => scrollAuthFieldIntoView(step1AnchorYRef.current.password)}
+                            onBlur={() => setRegStep1Touched((prev) => (prev.password ? prev : { ...prev, password: true }))}
+                            onChangeText={(v) => {
+                              setRegForm({ ...regForm, password: v });
+                              clearRegStep1Error('password');
+                            }}
+                            placeholder="Min 8 characters"
+                            secureTextEntry={!showRegPassword}
+                            placeholderTextColor={colors.textMuted}
+                            autoCapitalize="none"
+                            style={[
+                              styles.formInput,
+                              {
+                                backgroundColor: colors.surfaceAlt,
+                                borderColor: liveRegPwdError
+                                  ? '#DC2626'
+                                  : isRegPwdValid
+                                    ? validBorderColor
+                                    : colors.border,
+                                color: colors.text,
+                                paddingRight: isRegPwdValid ? 68 : 44,
+                              },
+                            ]}
+                          />
+                          <View style={{ position: 'absolute', right: 12, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                            {isRegPwdValid ? (
+                              <CheckCircle2 color={validIconColor} size={17} />
+                            ) : null}
+                            <TouchableOpacity
+                              hitSlop={8}
+                              onPress={() => {
+                                triggerSelectionHaptic();
+                                setShowRegPassword((s) => !s);
+                              }}
+                              style={{ padding: 2 }}
+                            >
+                              {showRegPassword ? <EyeOff color={colors.textMedium} size={18} /> : <Eye color={colors.textMedium} size={18} />}
+                            </TouchableOpacity>
+                          </View>
+                        </View>
+                        <FieldError text={liveRegPwdError} />
                       </View>
                     )}
                     <View
@@ -4529,15 +4706,28 @@ export default function ProfileScreen() {
                       <Text allowFontScaling={false} style={[styles.formLabel, { color: colors.textMedium }]}>
                         {t('mobile.profile.shopAddress', 'Shop Address')}
                       </Text>
-                      <TextInput
-                        value={regForm.address}
-                        onFocus={() => scrollAuthFieldIntoView(step1ExtraYRef.current.address)}
-                        onChangeText={(v) => setRegForm({ ...regForm, address: v })}
-                        placeholder="Shop / Godown address"
-                        placeholderTextColor={colors.textMuted}
-                        autoCapitalize="words"
-                        style={[styles.formInput, { backgroundColor: colors.surfaceAlt, borderColor: colors.border, color: colors.text }]}
-                      />
+                      <View style={{ position: 'relative', justifyContent: 'center' }}>
+                        <TextInput
+                          value={regForm.address}
+                          onFocus={() => scrollAuthFieldIntoView(step1ExtraYRef.current.address)}
+                          onChangeText={(v) => setRegForm({ ...regForm, address: v })}
+                          placeholder="Shop / Godown address"
+                          placeholderTextColor={colors.textMuted}
+                          autoCapitalize="words"
+                          style={[
+                            styles.formInput,
+                            {
+                              backgroundColor: colors.surfaceAlt,
+                              borderColor: colors.border,
+                              color: colors.text,
+                              paddingRight: isRegAddressValid ? 40 : 14,
+                            },
+                          ]}
+                        />
+                        {isRegAddressValid ? (
+                          <CheckCircle2 color={validIconColor} size={16} style={{ position: 'absolute', right: 12, opacity: 0.85 }} />
+                        ) : null}
+                      </View>
                     </View>
                     <View
                       onLayout={(e) => {
@@ -4563,13 +4753,24 @@ export default function ProfileScreen() {
                           autoCapitalize="none"
                           style={[
                             styles.formInput,
-                            { backgroundColor: colors.surfaceAlt, borderColor: colors.border, color: colors.text, paddingRight: regPinLoading ? 38 : 12 },
+                            {
+                              backgroundColor: colors.surfaceAlt,
+                              borderColor: regPinStatus === 'success' ? validBorderColor : colors.border,
+                              color: colors.text,
+                              paddingRight: regPinLoading || regPinStatus === 'success' ? 38 : 14,
+                            },
                           ]}
                         />
                         {regPinLoading ? (
                           <ActivityIndicator
                             size="small"
                             color={colors.teal}
+                            style={{ position: 'absolute', right: 12 }}
+                          />
+                        ) : regPinStatus === 'success' ? (
+                          <CheckCircle2
+                            color={validIconColor}
+                            size={17}
                             style={{ position: 'absolute', right: 12 }}
                           />
                         ) : null}
@@ -4622,29 +4823,55 @@ export default function ProfileScreen() {
                         <Text allowFontScaling={false} style={[styles.formLabel, { color: colors.textMedium }]}>
                           {t('mobile.profile.city', 'City / District')}
                         </Text>
-                        <TextInput
-                          value={regForm.city}
-                          onFocus={() => scrollAuthFieldIntoView(step1ExtraYRef.current.cityState)}
-                          onChangeText={(v) => setRegForm((prev) => ({ ...prev, city: v }))}
-                          placeholder="City / District"
-                          placeholderTextColor={colors.textMuted}
-                          autoCapitalize="words"
-                          style={[styles.formInput, { backgroundColor: colors.surfaceAlt, borderColor: colors.border, color: colors.text }]}
-                        />
+                        <View style={{ position: 'relative', justifyContent: 'center' }}>
+                          <TextInput
+                            value={regForm.city}
+                            onFocus={() => scrollAuthFieldIntoView(step1ExtraYRef.current.cityState)}
+                            onChangeText={(v) => setRegForm((prev) => ({ ...prev, city: v }))}
+                            placeholder="City / District"
+                            placeholderTextColor={colors.textMuted}
+                            autoCapitalize="words"
+                            style={[
+                              styles.formInput,
+                              {
+                                backgroundColor: colors.surfaceAlt,
+                                borderColor: colors.border,
+                                color: colors.text,
+                                paddingRight: isRegCityValid ? 34 : 14,
+                              },
+                            ]}
+                          />
+                          {isRegCityValid ? (
+                            <CheckCircle2 color={validIconColor} size={15} style={{ position: 'absolute', right: 10, opacity: 0.85 }} />
+                          ) : null}
+                        </View>
                       </View>
                       <View style={{ flex: 1 }}>
                         <Text allowFontScaling={false} style={[styles.formLabel, { color: colors.textMedium }]}>
                           {t('mobile.profile.state', 'State')}
                         </Text>
-                        <TextInput
-                          value={regForm.state}
-                          onFocus={() => scrollAuthFieldIntoView(step1ExtraYRef.current.cityState)}
-                          onChangeText={(v) => setRegForm((prev) => ({ ...prev, state: v }))}
-                          placeholder="State"
-                          placeholderTextColor={colors.textMuted}
-                          autoCapitalize="words"
-                          style={[styles.formInput, { backgroundColor: colors.surfaceAlt, borderColor: colors.border, color: colors.text }]}
-                        />
+                        <View style={{ position: 'relative', justifyContent: 'center' }}>
+                          <TextInput
+                            value={regForm.state}
+                            onFocus={() => scrollAuthFieldIntoView(step1ExtraYRef.current.cityState)}
+                            onChangeText={(v) => setRegForm((prev) => ({ ...prev, state: v }))}
+                            placeholder="State"
+                            placeholderTextColor={colors.textMuted}
+                            autoCapitalize="words"
+                            style={[
+                              styles.formInput,
+                              {
+                                backgroundColor: colors.surfaceAlt,
+                                borderColor: colors.border,
+                                color: colors.text,
+                                paddingRight: isRegStateValid ? 34 : 14,
+                              },
+                            ]}
+                          />
+                          {isRegStateValid ? (
+                            <CheckCircle2 color={validIconColor} size={15} style={{ position: 'absolute', right: 10, opacity: 0.85 }} />
+                          ) : null}
+                        </View>
                       </View>
                     </View>
 
