@@ -67,6 +67,8 @@ import {
   X,
   Share2,
   Fingerprint,
+  Info,
+  ChevronRight,
 } from 'lucide-react-native';
 import { apiClient } from '../../src/api/client';
 import { AuthUser, useAuth } from '../../src/context/AuthContext';
@@ -2755,6 +2757,23 @@ export default function ProfileScreen() {
                 </Text>
               </TouchableOpacity>
 
+              {/* About Niyansh Pharma */}
+              <TouchableOpacity
+                onPress={() => {
+                  triggerLightHaptic();
+                  router.push('/about');
+                }}
+                style={[styles.actionRowBtn, { borderColor: colors.border }]}
+              >
+                <View style={styles.prefLeft}>
+                  <Info color={colors.teal} size={18} />
+                  <Text allowFontScaling={false} style={[styles.prefText, { color: colors.text }]}>
+                    {t('mobile.profile.aboutUs', 'About Niyansh Pharma')}
+                  </Text>
+                </View>
+                <ChevronRight color={colors.textMuted} size={18} />
+              </TouchableOpacity>
+
               {/* Privacy Policy (In-App Modal) */}
               <TouchableOpacity
                 onPress={() => {
@@ -2884,9 +2903,18 @@ export default function ProfileScreen() {
             </TouchableOpacity>
           ) : null}
 
-          <Text allowFontScaling={false} style={styles.versionFooterText}>
-            Niyansh Pharma • v{appVersion} (Build {appBuildCode})
-          </Text>
+          <TouchableOpacity
+            onPress={() => {
+              triggerLightHaptic();
+              router.push('/about');
+            }}
+            activeOpacity={0.7}
+            accessibilityLabel="Open About Niyansh Pharma"
+          >
+            <Text allowFontScaling={false} style={[styles.versionFooterText, { color: colors.textMuted }]}>
+              Niyansh Pharma • v{appVersion} (Build {appBuildCode})
+            </Text>
+          </TouchableOpacity>
         </ScrollView>
 
         {/* ===== FULL-SCREEN SHEET MODALS (Above Tab Bar) ===== */}

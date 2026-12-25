@@ -222,6 +222,7 @@ function RootNavigator() {
           <Stack.Screen name="order/[id]" options={{ headerShown: false }} />
           <Stack.Screen name="admin/index" options={{ headerShown: false }} />
           <Stack.Screen name="ai-assistant" options={{ headerShown: false, animation: 'fade_from_bottom' }} />
+          <Stack.Screen name="about" options={{ headerShown: false }} />
           <Stack.Screen name="auth" options={{ headerShown: false, animation: 'fade' }} />
         </Stack>
       </BottomSheetModalProvider>
