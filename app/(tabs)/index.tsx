@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -38,8 +38,8 @@ import {
   Globe,
   Check,
   ChevronDown,
-  ShoppingCart,
   Zap,
+  X,
   Building2,
   Tag,
   FileText,
@@ -59,7 +59,7 @@ import { useAuth } from '../../src/context/AuthContext';
 import { useTheme } from '../../src/context/ThemeContext';
 import { SUPPORTED_LANGUAGES, useLanguage } from '../../src/context/LanguageContext';
 import { useCartStore } from '../../src/store/useCartStore';
-import { ProductLike } from '../../src/shared/pricing';
+import { cleanPharmaText, isNewProduct, ProductLike } from '../../src/shared/pricing';
 import { AnimatedButton, AnimatedPressCard } from '../../src/components/AnimatedPrimitives';
 import { HomeSkeleton, ProductCardSkeleton } from '../../src/components/Skeleton';
 import { ProProductCard } from '../../src/components/ProProductCard';
@@ -259,6 +259,18 @@ export default function HomeScreen() {
   const addToCart = useCartStore((s) => s.addToCart);
 
   const [searchQuery, setSearchQuery] = useState('');
+  const [debouncedHomeSearch, setDebouncedHomeSearch] = useState('');
+  const [searchFocused, setSearchFocused] = useState(false);
+
+  const authCacheKey = isAuthenticated ? String(user?._id || user?.phone || 'auth') : 'guest';
+
+  useEffect(() => {
+    const trimmed = searchQuery.trim();
+    const timer = setTimeout(() => {
+      setDebouncedHomeSearch((prev) => (prev === trimmed ? prev : trimmed));
+    }, 320);
+    return () => clearTimeout(timer);
+  }, [searchQuery]);
 
   const scrollY = useSharedValue(0);
   const scrollHandler = useAnimatedScrollHandler({
@@ -285,7 +297,7 @@ export default function HomeScreen() {
     isRefetching,
     refetch,
   } = useQuery({
-    queryKey: ['featured-products'],
+    queryKey: ['featured-products', authCacheKey],
     queryFn: async () => {
       const res = await apiClient.get('/products', { params: { featured: true, limit: 10 } });
       const list: ProductLike[] =
@@ -294,6 +306,27 @@ export default function HomeScreen() {
       const fb = await apiClient.get('/products', { params: { limit: 10 } });
       return (fb.data?.products || fb.data?.data || (Array.isArray(fb.data) ? fb.data : [])) as ProductLike[];
     },
+  });
+
+  const { data: newProducts = [], refetch: refetchNewProducts } = useQuery<ProductLike[]>({
+    queryKey: ['home-new-products', authCacheKey],
+    queryFn: async () => {
+      const res = await apiClient.get('/products', { params: { limit: 6 } });
+      return (res.data?.products || res.data?.data || (Array.isArray(res.data) ? res.data : [])) as ProductLike[];
+    },
+    staleTime: 5 * 60 * 1000,
+  });
+
+  const { data: searchSuggestions = [], isFetching: suggestionsLoading } = useQuery<ProductLike[]>({
+    queryKey: ['home-search-suggestions', authCacheKey, debouncedHomeSearch],
+    queryFn: async () => {
+      const res = await apiClient.get('/products', {
+        params: { search: debouncedHomeSearch, limit: 6 },
+      });
+      return (res.data?.products || res.data?.data || (Array.isArray(res.data) ? res.data : [])) as ProductLike[];
+    },
+    enabled: debouncedHomeSearch.length >= 2,
+    staleTime: 30 * 1000,
   });
 
   const { data: companies = [] } = useQuery({
@@ -509,24 +542,6 @@ export default function HomeScreen() {
             </TouchableOpacity>
 
             <TouchableOpacity
-              onPress={() => {
-                triggerLightHaptic();
-                router.push('/(tabs)/cart');
-              }}
-              activeOpacity={0.8}
-              style={[styles.cartIconBtn, isCompact && { width: 34, height: 34 }]}
-            >
-              <ShoppingCart color="#FFFFFF" size={isCompact ? 16 : 18} strokeWidth={2} />
-              {cartCount > 0 ? (
-                <View style={styles.cartBadge}>
-                  <Text allowFontScaling={false} style={styles.cartBadgeText}>
-                    {cartCount > 99 ? '99+' : cartCount}
-                  </Text>
-                </View>
-              ) : null}
-            </TouchableOpacity>
-
-            <TouchableOpacity
               onPress={openLanguageSheet}
               activeOpacity={0.8}
               style={[styles.langTriggerBtn, isCompact && { paddingHorizontal: 8, height: 34, gap: 3 }]}
@@ -557,6 +572,8 @@ export default function HomeScreen() {
             <TextInput
               value={searchQuery}
               onChangeText={setSearchQuery}
+              onFocus={() => setSearchFocused(true)}
+              onBlur={() => setTimeout(() => setSearchFocused(false), 180)}
               placeholder={
                 isCompact
                   ? t('mobile.home.searchPlaceholderShort', 'Search medicines...')
@@ -567,9 +584,22 @@ export default function HomeScreen() {
               returnKeyType="search"
               onSubmitEditing={() => {
                 triggerLightHaptic();
+                setSearchFocused(false);
                 router.push({ pathname: '/(tabs)/catalog', params: { q: searchQuery.trim() } });
               }}
             />
+            {searchQuery.length > 0 ? (
+              <TouchableOpacity
+                onPress={() => {
+                  triggerLightHaptic();
+                  setSearchQuery('');
+                  setDebouncedHomeSearch('');
+                }}
+                style={{ padding: 4 }}
+              >
+                <X color={colors.textMuted} size={15} />
+              </TouchableOpacity>
+            ) : null}
             <TouchableOpacity
               onPress={() => {
                 triggerLightHaptic();
@@ -598,6 +628,77 @@ export default function HomeScreen() {
             </Text>
           </TouchableOpacity>
         </View>
+
+        {/* Live Search Suggestions Dropdown */}
+        {searchFocused && debouncedHomeSearch.length >= 2 && (searchSuggestions.length > 0 || suggestionsLoading) ? (
+          <View
+            style={{
+              marginTop: 8,
+              borderRadius: 12,
+              backgroundColor: colors.card,
+              borderWidth: 1,
+              borderColor: colors.border,
+              overflow: 'hidden',
+            }}
+          >
+            {suggestionsLoading && searchSuggestions.length === 0 ? (
+              <Text allowFontScaling={false} style={{ padding: 12, fontFamily: FONT_REGULAR, fontSize: 12, color: colors.textMuted }}>
+                Searching "{debouncedHomeSearch}"...
+              </Text>
+            ) : (
+              <>
+                {searchSuggestions.slice(0, 5).map((sug, idx) => (
+                  <TouchableOpacity
+                    key={String(sug._id || idx)}
+                    activeOpacity={0.8}
+                    onPress={() => {
+                      triggerLightHaptic();
+                      setSearchFocused(false);
+                      if (sug._id) router.push(`/product/${sug._id}`);
+                    }}
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      gap: 10,
+                      paddingHorizontal: 12,
+                      paddingVertical: 10,
+                      borderBottomWidth: StyleSheet.hairlineWidth,
+                      borderBottomColor: colors.border,
+                    }}
+                  >
+                    <Search color={colors.teal} size={14} />
+                    <View style={{ flex: 1, minWidth: 0 }}>
+                      <Text allowFontScaling={false} numberOfLines={1} style={{ fontFamily: FONT_BOLD, fontSize: 12.5, color: colors.text }}>
+                        {sug.name}
+                      </Text>
+                      <Text allowFontScaling={false} numberOfLines={1} style={{ fontFamily: FONT_REGULAR, fontSize: 10.5, color: colors.textMuted }}>
+                        {cleanPharmaText(sug.company || sug.brand, 'Niyansh Pharma')}
+                        {sug.packing ? ` • ${sug.packing}` : ''}
+                      </Text>
+                    </View>
+                    {isNewProduct(sug) ? (
+                      <View style={{ backgroundColor: isDark ? '#0D9488' : '#059669', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 5 }}>
+                        <Text allowFontScaling={false} style={{ color: '#FFFFFF', fontFamily: FONT_BOLD, fontSize: 8.5 }}>NEW</Text>
+                      </View>
+                    ) : null}
+                  </TouchableOpacity>
+                ))}
+                <TouchableOpacity
+                  onPress={() => {
+                    triggerLightHaptic();
+                    setSearchFocused(false);
+                    router.push({ pathname: '/(tabs)/catalog', params: { q: searchQuery.trim() } });
+                  }}
+                  style={{ paddingHorizontal: 12, paddingVertical: 9, alignItems: 'center', backgroundColor: colors.surfaceAlt }}
+                >
+                  <Text allowFontScaling={false} style={{ fontFamily: FONT_BOLD, fontSize: 12, color: colors.teal }}>
+                    See all results for "{searchQuery.trim()}" →
+                  </Text>
+                </TouchableOpacity>
+              </>
+            )}
+          </View>
+        ) : null}
       </View>
 
       <Animated.ScrollView
@@ -613,7 +714,9 @@ export default function HomeScreen() {
             refreshing={isRefetching}
             onRefresh={() => {
               triggerLightHaptic();
-              refetch();
+              void refetch();
+              void refetchNewProducts();
+              if (isAuthenticated) void refetchLastOrder();
             }}
             tintColor={colors.teal}
           />
@@ -655,7 +758,7 @@ export default function HomeScreen() {
         </View>
 
         {/* Amazon / Flipkart-Style Animated Hero Slider */}
-        <HeroLaunchCarousel banners={heroBanners} />
+        <HeroLaunchCarousel banners={heroBanners} newProducts={newProducts} />
 
         {/* Slim 1-Tap Reorder Strip (logged-in chemists with past order only) */}
         {isAuthenticated && lastOrder ? (

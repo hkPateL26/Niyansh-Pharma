@@ -98,7 +98,8 @@ export function AnimatedSplash({
 
   const backdropOpacity = useSharedValue(1);
   const sceneOpacity = useSharedValue(1);
-  const sceneScale = useSharedValue(1);
+  // Subtle spring-scale entrance for the whole official logo assembly on launch
+  const sceneScale = useSharedValue(reducedMotion ? 1 : 0.88);
   const sceneShiftY = useSharedValue(0);
 
   // Twin brand ribbon draw offsets
@@ -171,8 +172,14 @@ export function AnimatedSplash({
 
     const fast = isAuthenticatedRef.current;
     const s = fast ? 0.62 : 1;
-    // Wait until native Android OS splash finishes handing off so user sees 100% of the animation!
-    const d0 = fast ? 160 : 320;
+    // Start smoothly right after native #07223B launch handoff (zero dead pause)
+    const d0 = fast ? 80 : 120;
+
+    // Gentle spring-scale entrance for the official logo assembly
+    sceneScale.value = withDelay(
+      d0,
+      withSpring(1, { damping: 14, stiffness: 165, mass: 0.82 })
+    );
 
     // 1) Twin Royal-Blue & Pharma-Green curved energy ribbons sweep across center
     trailOpacity.value = withDelay(

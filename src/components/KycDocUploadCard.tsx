@@ -454,8 +454,8 @@ const styles = StyleSheet.create({
   card: {
     borderRadius: 14,
     borderWidth: 1,
-    padding: 13,
-    gap: 10,
+    padding: 16,
+    gap: 12,
     shadowColor: '#0F172A',
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.04,
@@ -488,7 +488,7 @@ const styles = StyleSheet.create({
     includeFontPadding: false,
   },
   fieldGroup: {
-    gap: 5,
+    gap: 7,
   },
   inputLabel: {
     fontFamily: FONT_SEMIBOLD,
@@ -526,12 +526,12 @@ const styles = StyleSheet.create({
   emptyBox: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 11,
+    gap: 12,
     borderWidth: 1.5,
     borderStyle: 'dashed',
     borderRadius: 12,
-    paddingVertical: 12,
-    paddingHorizontal: 12,
+    paddingVertical: 14,
+    paddingHorizontal: 14,
   },
   uploadIconCircle: {
     width: 38,
@@ -702,11 +702,11 @@ const styles = StyleSheet.create({
   failedBox: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 11,
+    gap: 12,
     borderWidth: 1,
     borderRadius: 12,
-    paddingVertical: 11,
-    paddingHorizontal: 12,
+    paddingVertical: 13,
+    paddingHorizontal: 14,
   },
   failedTitle: {
     fontFamily: FONT_BOLD,

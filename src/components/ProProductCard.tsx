@@ -35,6 +35,7 @@ import {
   getEffectivePtr,
   getMarginPercent,
   getStockBoxCount,
+  isNewProduct,
   ProductLike,
 } from '../shared/pricing';
 import { AnimatedPressCard } from './AnimatedPrimitives';
@@ -96,6 +97,8 @@ export function ProProductCard({ item, width, variant = 'grid' }: ProProductCard
         user?.status === 'approved')
   );
   const showPtr = isApprovedChemist && item.ptrVisible !== false;
+  const isRestrictedPtr = isApprovedChemist && item.ptrVisible === false;
+  const isNew = isNewProduct(item);
 
   const ptr = getEffectivePtr(item);
   const mrp = getEffectiveMrp(item);
@@ -226,6 +229,22 @@ export function ProProductCard({ item, width, variant = 'grid' }: ProProductCard
           >
             <Text allowFontScaling={false} style={[styles.topBrandText, { color: colors.text }]} numberOfLines={1}>
               {rawBrand}
+            </Text>
+          </View>
+        )}
+
+        {/* Top-Right NEW Badge for recently added formulations */}
+        {isNew && (
+          <View
+            style={[
+              styles.topNewBadge,
+              {
+                backgroundColor: isDark ? '#0D9488' : '#059669',
+              },
+            ]}
+          >
+            <Text allowFontScaling={false} style={styles.topNewBadgeText}>
+              NEW
             </Text>
           </View>
         )}
@@ -367,6 +386,25 @@ export function ProProductCard({ item, width, variant = 'grid' }: ProProductCard
                 </View>
               </View>
             </>
+          ) : isRestrictedPtr ? (
+            <>
+              <View style={styles.rowBetween}>
+                <Text allowFontScaling={false} style={[styles.ptrValue, { color: colors.text }]} numberOfLines={1}>
+                  {t('mobile.product.mrp', 'MRP')}: {mrp > 0 ? formatCurrency(mrp, language) : 'Quote / N/A'}
+                </Text>
+                <View style={styles.stockInline}>
+                  {inStock ? <CheckCircle2 color="#059669" size={11} /> : <AlertTriangle color="#EF4444" size={11} />}
+                  <Text allowFontScaling={false} style={[styles.stockInlineText, { color: inStock ? '#059669' : '#EF4444' }]}>
+                    {inStock ? t('mobile.product.inStock', 'In Stock') : t('mobile.product.outOfStock', 'Out')}
+                  </Text>
+                </View>
+              </View>
+              <View style={[styles.loginDashedPill, { backgroundColor: colors.surfaceAlt, borderColor: colors.border }]}>
+                <Text allowFontScaling={false} style={[styles.loginDashedText, { color: colors.textMuted }]} numberOfLines={1}>
+                  Rate on Request • MRP Billing
+                </Text>
+              </View>
+            </>
           ) : (
             <>
               <View style={styles.rowBetween}>
@@ -449,7 +487,13 @@ export function ProProductCard({ item, width, variant = 'grid' }: ProProductCard
                 ) : (
                   <Plus color="#FFFFFF" size={12} strokeWidth={2.5} />
                 )}
-                <Text allowFontScaling={false} style={styles.addBtnText} numberOfLines={1}>
+                <Text
+                  allowFontScaling={false}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.78}
+                  style={styles.addBtnText}
+                  numberOfLines={1}
+                >
                   {!inStock
                     ? t('mobile.product.outOfStock', 'Out')
                     : justAdded
@@ -531,11 +575,26 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: 8,
     left: 8,
-    maxWidth: '76%',
+    maxWidth: '64%',
     paddingHorizontal: 6,
     paddingVertical: 2.5,
     borderRadius: 6,
     borderWidth: 1,
+  },
+  topNewBadge: {
+    position: 'absolute',
+    top: 8,
+    right: 8,
+    paddingHorizontal: 6,
+    paddingVertical: 2.5,
+    borderRadius: 6,
+  },
+  topNewBadgeText: {
+    color: '#FFFFFF',
+    fontFamily: FONT_BOLD,
+    fontSize: 8,
+    letterSpacing: 0.4,
+    includeFontPadding: false,
   },
   topBrandText: {
     fontFamily: FONT_BOLD,
@@ -706,7 +765,7 @@ const styles = StyleSheet.create({
     fontFamily: FONT_BOLD,
     fontSize: 11,
     includeFontPadding: false,
-    flexShrink: 0,
+    flexShrink: 1,
   },
   stepper: {
     flexDirection: 'row',

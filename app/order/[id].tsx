@@ -10,6 +10,8 @@ import {
   Platform,
   Linking,
   Modal,
+  TextInput,
+  KeyboardAvoidingView,
 } from 'react-native';
 import Animated, {
   Easing,
@@ -326,6 +328,8 @@ export default function OrderDetailScreen() {
   const addToCart = useCartStore((s) => s.addToCart);
 
   const [cancelling, setCancelling] = useState(false);
+  const [cancelModalVisible, setCancelModalVisible] = useState(false);
+  const [cancelReason, setCancelReason] = useState('');
   const [pdfLoading, setPdfLoading] = useState(false);
   const [copiedTrack, setCopiedTrack] = useState(false);
   const [copiedBilty, setCopiedBilty] = useState(false);
@@ -342,7 +346,7 @@ export default function OrderDetailScreen() {
       return (res.data?.order || res.data) as OrderRecord;
     },
     enabled: Boolean(id),
-    refetchInterval: isScreenFocused && Boolean(id) ? 15000 : false,
+    refetchInterval: false,
   });
 
   useFocusEffect(
@@ -635,39 +639,43 @@ export default function OrderDetailScreen() {
   const handleCancelOrder = () => {
     if (!order) return;
     triggerLightHaptic();
-    showDialog({
-      variant: 'danger',
-      icon: 'warning',
-      title: 'Cancel Wholesale Order?',
-      message: `Are you sure you want to cancel order #${order.orderNumber}? Unpaid ledger balance will be reversed.`,
-      cancelText: 'Keep Order',
-      confirmText: 'Yes, Cancel',
-      confirmDestructive: true,
-      onConfirm: async () => {
-        setCancelling(true);
-        showLoader('Cancelling order', 'Restoring stock & updating ledger');
-        try {
-          await apiClient.put(`/orders/${encodeURIComponent(order._id || order.orderNumber)}/cancel`);
-          triggerSuccessHaptic();
-          setSnackMsg('Order cancelled successfully.');
-          queryClient.invalidateQueries({ queryKey: ['order-detail', id] });
-          queryClient.invalidateQueries({ queryKey: ['chemist-orders'] });
-          queryClient.invalidateQueries({ queryKey: ['chemist-ledger'] });
-          refetch();
-        } catch (err: unknown) {
-          const e = err as { response?: { data?: { message?: string } }; message?: string };
-          Toast.show({
-            type: 'error',
-            text1: 'Cannot Cancel',
-            text2: e?.response?.data?.message || e?.message || 'Cancel failed.',
-            visibilityTime: 3000,
-          });
-        } finally {
-          hideLoader();
-          setCancelling(false);
-        }
-      },
-    });
+    setCancelReason('');
+    setCancelModalVisible(true);
+  };
+
+  const handleConfirmCancelOrder = async () => {
+    if (!order) return;
+    const trimmedReason = cancelReason.trim();
+    if (!trimmedReason) {
+      triggerLightHaptic();
+      return;
+    }
+    setCancelling(true);
+    showLoader('Cancelling order', 'Restoring stock & updating ledger');
+    try {
+      await apiClient.put(`/orders/${encodeURIComponent(order._id || order.orderNumber)}/cancel`, {
+        cancellationReason: trimmedReason,
+      });
+      setCancelModalVisible(false);
+      setCancelReason('');
+      triggerSuccessHaptic();
+      setSnackMsg('Order cancelled successfully.');
+      queryClient.invalidateQueries({ queryKey: ['order-detail', id] });
+      queryClient.invalidateQueries({ queryKey: ['chemist-orders'] });
+      queryClient.invalidateQueries({ queryKey: ['chemist-ledger'] });
+      refetch();
+    } catch (err: unknown) {
+      const e = err as { response?: { data?: { message?: string } }; message?: string };
+      Toast.show({
+        type: 'error',
+        text1: 'Cannot Cancel',
+        text2: e?.response?.data?.message || e?.message || 'Cancel failed.',
+        visibilityTime: 3000,
+      });
+    } finally {
+      hideLoader();
+      setCancelling(false);
+    }
   };
 
   const handleReorder = () => {
@@ -712,6 +720,7 @@ export default function OrderDetailScreen() {
   }
 
   const isCancelled = order.orderStatus === 'Cancelled';
+  const isDelivered = order.orderStatus === 'Delivered';
   const isDispatchedOrDelivered = ['Dispatched', 'Delivered'].includes(order.orderStatus);
   const stageIdx = Math.max(0, ORDER_STAGES.findIndex((s) => s.key === order.orderStatus));
   const dispatch = order.dispatchDetails || {};
@@ -748,7 +757,7 @@ export default function OrderDetailScreen() {
       </View>
 
       <ScrollView
-        contentContainerStyle={styles.body}
+        contentContainerStyle={[styles.body, { paddingBottom: Math.max(insets.bottom, 16) + 96 }]}
         showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl refreshing={isRefetching} onRefresh={() => { void refetch(); }} tintColor={colors.teal} />
@@ -760,9 +769,9 @@ export default function OrderDetailScreen() {
             <Text allowFontScaling={false} style={[styles.cardTitle, { color: colors.text }]}>
               {t('mobile.order.liveTimeline', 'Live Dispatch Timeline')}
             </Text>
-            <View style={[styles.livePill, { backgroundColor: isCancelled ? colors.dangerBg : colors.badgeTealBg }]}>
-              <Text allowFontScaling={false} style={{ color: isCancelled ? colors.danger : colors.teal, fontFamily: FONT_BOLD, fontSize: 10.5 }}>
-                {order.orderStatus}
+            <View style={[styles.livePill, { backgroundColor: isCancelled ? colors.dangerBg : isDelivered ? colors.successBg : colors.badgeTealBg }]}>
+              <Text allowFontScaling={false} style={{ color: isCancelled ? colors.danger : isDelivered ? colors.success : colors.teal, fontFamily: FONT_BOLD, fontSize: 10.5 }}>
+                {isDelivered ? 'Delivered • Completed' : order.orderStatus}
               </Text>
             </View>
           </View>
@@ -778,7 +787,8 @@ export default function OrderDetailScreen() {
             <View style={styles.timeline}>
               {ORDER_STAGES.map((stage, idx) => {
                 const done = idx <= stageIdx;
-                const active = idx === stageIdx;
+                const active = !isDelivered && idx === stageIdx;
+                const stageCompletedFinal = isDelivered && stage.key === 'Delivered';
                 return (
                   <View key={stage.key} style={styles.stageRow}>
                     <View style={styles.stageIndicatorCol}>
@@ -788,8 +798,8 @@ export default function OrderDetailScreen() {
                           style={[
                             styles.stageDot,
                             {
-                              backgroundColor: done ? colors.teal : colors.surfaceAlt,
-                              borderColor: done ? colors.teal : colors.border,
+                              backgroundColor: stageCompletedFinal ? colors.success : done ? colors.teal : colors.surfaceAlt,
+                              borderColor: stageCompletedFinal ? colors.success : done ? colors.teal : colors.border,
                             },
                           ]}
                         >
@@ -799,7 +809,7 @@ export default function OrderDetailScreen() {
                       {idx < ORDER_STAGES.length - 1 ? (
                         <AnimatedTimelineConnector
                           active={idx < stageIdx}
-                          activeColor={colors.teal}
+                          activeColor={isDelivered ? colors.success : colors.teal}
                           trackColor={colors.border}
                         />
                       ) : null}
@@ -810,12 +820,12 @@ export default function OrderDetailScreen() {
                         style={[
                           styles.stageTitle,
                           {
-                            color: active ? colors.teal : done ? colors.text : colors.textMuted,
-                            fontFamily: active ? FONT_BOLD : FONT_SEMIBOLD,
+                            color: stageCompletedFinal ? colors.success : active ? colors.teal : done ? colors.text : colors.textMuted,
+                            fontFamily: stageCompletedFinal || active ? FONT_BOLD : FONT_SEMIBOLD,
                           },
                         ]}
                       >
-                        {stage.key} {active ? '• Active' : ''}
+                        {stage.key} {stageCompletedFinal ? '• Completed' : active ? '• Active' : ''}
                       </Text>
                       <Text allowFontScaling={false} style={[styles.stageSub, { color: colors.textMuted }]}>
                         {stage.subtitle}
@@ -1127,6 +1137,139 @@ export default function OrderDetailScreen() {
             </TouchableOpacity>
           </View>
         </View>
+      </Modal>
+
+      {/* Mandatory Reason Order Cancellation Modal */}
+      <Modal
+        visible={cancelModalVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => {
+          if (!cancelling) setCancelModalVisible(false);
+        }}
+      >
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          style={{
+            flex: 1,
+            backgroundColor: 'rgba(7,34,59,0.58)',
+            justifyContent: 'center',
+            padding: 20,
+          }}
+        >
+          <View
+            style={{
+              backgroundColor: colors.card,
+              borderRadius: 18,
+              borderWidth: 1,
+              borderColor: colors.border,
+              padding: 18,
+              gap: 12,
+            }}
+          >
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+              <Text allowFontScaling={false} style={{ color: colors.text, fontFamily: FONT_BOLD, fontSize: 16 }}>
+                Cancel Order #{order.orderNumber}
+              </Text>
+              <TouchableOpacity
+                disabled={cancelling}
+                onPress={() => setCancelModalVisible(false)}
+                style={{ padding: 4 }}
+              >
+                <X color={colors.textMuted} size={18} />
+              </TouchableOpacity>
+            </View>
+            <Text allowFontScaling={false} style={{ color: colors.textMuted, fontFamily: FONT_REGULAR, fontSize: 12.5, lineHeight: 18 }}>
+              Please tell us why you are cancelling this booked order. Unpaid ledger balance and box stock will be reversed automatically.
+            </Text>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+              {['Ordered by mistake', 'Quantity change', 'Delayed dispatch', 'Price query'].map((preset) => (
+                <TouchableOpacity
+                  key={preset}
+                  onPress={() => {
+                    triggerLightHaptic();
+                    setCancelReason(preset);
+                  }}
+                  style={{
+                    paddingHorizontal: 10,
+                    paddingVertical: 5,
+                    borderRadius: 999,
+                    borderWidth: 1,
+                    borderColor: cancelReason === preset ? colors.danger : colors.border,
+                    backgroundColor: cancelReason === preset ? colors.dangerBg : colors.surfaceAlt,
+                  }}
+                >
+                  <Text
+                    allowFontScaling={false}
+                    style={{
+                      fontFamily: FONT_SEMIBOLD,
+                      fontSize: 11,
+                      color: cancelReason === preset ? colors.danger : colors.textMedium,
+                    }}
+                  >
+                    {preset}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+            <TextInput
+              value={cancelReason}
+              onChangeText={setCancelReason}
+              placeholder="Enter mandatory cancellation reason..."
+              placeholderTextColor={colors.textMuted}
+              multiline
+              maxLength={300}
+              style={{
+                minHeight: 84,
+                borderRadius: 12,
+                borderWidth: 1,
+                borderColor: cancelReason.trim() ? colors.border : isDark ? 'rgba(248,113,113,0.4)' : '#FECACA',
+                backgroundColor: colors.surfaceAlt,
+                color: colors.text,
+                fontFamily: FONT_REGULAR,
+                fontSize: 13,
+                padding: 12,
+                textAlignVertical: 'top',
+              }}
+            />
+            <View style={{ flexDirection: 'row', gap: 10, marginTop: 2 }}>
+              <TouchableOpacity
+                disabled={cancelling}
+                onPress={() => setCancelModalVisible(false)}
+                style={{
+                  flex: 1,
+                  height: 44,
+                  borderRadius: 11,
+                  borderWidth: 1,
+                  borderColor: colors.border,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <Text allowFontScaling={false} style={{ color: colors.text, fontFamily: FONT_BOLD, fontSize: 13 }}>
+                  Keep Order
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                disabled={!cancelReason.trim() || cancelling}
+                onPress={handleConfirmCancelOrder}
+                style={{
+                  flex: 1,
+                  height: 44,
+                  borderRadius: 11,
+                  backgroundColor: !cancelReason.trim() || cancelling ? colors.border : colors.danger,
+                  opacity: !cancelReason.trim() || cancelling ? 0.65 : 1,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <Text allowFontScaling={false} style={{ color: '#FFFFFF', fontFamily: FONT_BOLD, fontSize: 13 }}>
+                  {cancelling ? 'Cancelling...' : 'Confirm Cancel'}
+                </Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </KeyboardAvoidingView>
       </Modal>
 
       {snackMsg ? (

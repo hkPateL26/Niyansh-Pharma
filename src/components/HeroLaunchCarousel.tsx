@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Dimensions, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { StyleSheet, Text, TouchableOpacity, useWindowDimensions, View } from 'react-native';
 import Animated, {
   Easing,
   Extrapolation,
@@ -8,6 +8,7 @@ import Animated, {
   SharedValue,
   useAnimatedScrollHandler,
   useAnimatedStyle,
+  useReducedMotion,
   useSharedValue,
   withDelay,
   withTiming,
@@ -26,6 +27,7 @@ import {
   getEffectiveMrp,
   getEffectivePtr,
   getMarginPercent,
+  isNewProduct,
   ProductLike,
 } from '../shared/pricing';
 import { triggerLightHaptic } from '../utils/haptics';
@@ -34,7 +36,6 @@ const FONT_REGULAR = 'PlusJakartaSans_400Regular';
 const FONT_SEMIBOLD = 'PlusJakartaSans_600SemiBold';
 const FONT_BOLD = 'PlusJakartaSans_700Bold';
 
-const { width: WINDOW_WIDTH } = Dimensions.get('window');
 const SLIDE_GAP = 12;
 
 export interface HeroSlideBanner {
@@ -71,6 +72,7 @@ type UnifiedSlide =
 
 interface HeroLaunchCarouselProps {
   banners?: HeroSlideBanner[];
+  newProducts?: ProductLike[];
 }
 
 function ParallaxSlideWrapper({
@@ -253,15 +255,101 @@ function AnimatedBannerSlide({
   );
 }
 
+function NewLaunchSpotlightSlide({
+  product,
+  bannerHeight,
+  isApprovedChemist,
+  language,
+  onPress,
+}: {
+  product: ProductLike;
+  bannerHeight: number;
+  isApprovedChemist: boolean;
+  language: 'en' | 'gu' | 'hi';
+  onPress: () => void;
+}) {
+  const ptr = getEffectivePtr(product);
+  const mrp = getEffectiveMrp(product);
+  const margin = isApprovedChemist && product.ptrVisible !== false ? getMarginPercent(product) : 0;
+  const imgUri = resolveMediaUrl(cleanPharmaText(product.imageUrl, ''));
+  const comp = cleanPharmaText(product.company || product.brand, 'Niyansh Pharma');
+  const pack = cleanPharmaText(product.packing || product.form, 'Wholesale Pack');
+
+  return (
+    <TouchableOpacity activeOpacity={0.92} onPress={onPress}>
+      <LinearGradient
+        colors={['#07223B', '#0A365C', '#0F766E']}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 1 }}
+        style={[styles.splitCard, { height: bannerHeight }]}
+      >
+        <View style={styles.splitLeft}>
+          <View style={styles.glowAmberBadge}>
+            <Sparkles color="#FDE68A" size={10} />
+            <Text allowFontScaling={false} style={styles.glowAmberText}>
+              NEW LAUNCH
+            </Text>
+          </View>
+          <View style={{ gap: 2 }}>
+            <Text allowFontScaling={false} style={styles.splitTitle} numberOfLines={2}>
+              {product.name || 'New Formulation'}
+            </Text>
+            <Text allowFontScaling={false} style={styles.splitSub} numberOfLines={1}>
+              {comp} • {pack}
+            </Text>
+          </View>
+          <View style={styles.splitPriceRow}>
+            {isApprovedChemist && product.ptrVisible !== false && ptr > 0 ? (
+              <>
+                <Text allowFontScaling={false} style={styles.splitPrice}>
+                  PTR {formatCurrency(ptr, language)}
+                </Text>
+                {margin > 0 ? (
+                  <View style={styles.splitMarginPill}>
+                    <Text allowFontScaling={false} style={styles.splitMarginText}>
+                      {margin}% Margin
+                    </Text>
+                  </View>
+                ) : null}
+              </>
+            ) : mrp > 0 ? (
+              <Text allowFontScaling={false} style={styles.splitPrice}>
+                MRP {formatCurrency(mrp, language)}
+              </Text>
+            ) : null}
+          </View>
+          <View style={styles.splitCtaRow}>
+            <Text allowFontScaling={false} style={styles.splitCtaText}>
+              View Details
+            </Text>
+            <ArrowRight color="#2DD4BF" size={13} strokeWidth={2.5} />
+          </View>
+        </View>
+
+        <View style={styles.splitRightStage}>
+          {imgUri ? (
+            <Image source={{ uri: imgUri }} style={styles.splitImg} contentFit="contain" transition={180} />
+          ) : (
+            <Package color="#0A365C" size={40} strokeWidth={1.6} />
+          )}
+        </View>
+      </LinearGradient>
+    </TouchableOpacity>
+  );
+}
+
 export function HeroLaunchCarousel({
   banners = [],
+  newProducts = [],
 }: HeroLaunchCarouselProps) {
   const router = useRouter();
+  const { width: windowWidth } = useWindowDimensions();
+  const reducedMotion = useReducedMotion();
   const { colors, isDark } = useTheme();
   const { language, t } = useLanguage();
   const { user, isAuthenticated } = useAuth();
 
-  const slideWidth = Math.max(280, WINDOW_WIDTH - 32);
+  const slideWidth = Math.max(280, windowWidth - 32);
   const step = slideWidth + SLIDE_GAP;
   const bannerHeight = Math.max(176, Math.min(204, Math.round(slideWidth * 0.52)));
 
@@ -281,7 +369,7 @@ export function HeroLaunchCarousel({
   const slides: UnifiedSlide[] = useMemo(() => {
     const list: UnifiedSlide[] = [];
 
-    // Only Admin Hero Slider Banners
+    // 1. Admin Hero Slider Banners
     const activeBanners = Array.isArray(banners)
       ? banners.filter((b) => b && b.enabled !== false && typeof b.image === 'string' && b.image.trim().length > 0)
       : [];
@@ -293,7 +381,19 @@ export function HeroLaunchCarousel({
       });
     });
 
-    // Fallback banner only while loading / if no active banners exist
+    // 2. Surface up to 3 newly added products directly in the Hero Slider
+    const recent = (Array.isArray(newProducts) ? newProducts : [])
+      .filter((p) => p && p._id && (isNewProduct(p) || list.length === 0))
+      .slice(0, 3);
+    recent.forEach((p, idx) => {
+      list.push({
+        kind: 'spotlight',
+        key: `new-${p._id || idx}`,
+        product: p,
+      });
+    });
+
+    // Fallback banner only while loading / if no active banners or new products exist
     if (list.length === 0) {
       list.push({
         kind: 'banner',
@@ -309,7 +409,7 @@ export function HeroLaunchCarousel({
     }
 
     return list;
-  }, [banners, t]);
+  }, [banners, newProducts, t]);
 
   const scrollHandler = useAnimatedScrollHandler({
     onScroll: (e) => {
@@ -317,18 +417,18 @@ export function HeroLaunchCarousel({
     },
   });
 
-  // Auto-advance every 4 seconds (pauses while touching/dragging)
+  // Auto-advance every 4.5 seconds (pauses while touching/dragging or reduced motion)
   useEffect(() => {
-    if (slides.length <= 1 || isDragging) return;
+    if (slides.length <= 1 || isDragging || reducedMotion) return;
     const timer = setInterval(() => {
       setActiveIdx((prev) => {
         const next = (prev + 1) % slides.length;
         scrollRef.current?.scrollTo({ x: next * step, animated: true });
         return next;
       });
-    }, 4000);
+    }, 4500);
     return () => clearInterval(timer);
-  }, [isDragging, slides.length, step]);
+  }, [isDragging, reducedMotion, slides.length, step]);
 
   const navigateBanner = (b: HeroSlideBanner) => {
     triggerLightHaptic();
@@ -373,6 +473,22 @@ export function HeroLaunchCarousel({
         contentContainerStyle={{ gap: SLIDE_GAP }}
       >
         {slides.map((slide, idx) => {
+          if (slide.kind === 'spotlight' && slide.product) {
+            return (
+              <ParallaxSlideWrapper key={slide.key} index={idx} slideWidth={slideWidth} scrollX={scrollX}>
+                <NewLaunchSpotlightSlide
+                  product={slide.product}
+                  bannerHeight={bannerHeight}
+                  isApprovedChemist={isApprovedChemist}
+                  language={language}
+                  onPress={() => {
+                    triggerLightHaptic();
+                    if (slide.product?._id) router.push(`/product/${slide.product._id}`);
+                  }}
+                />
+              </ParallaxSlideWrapper>
+            );
+          }
           const b = slide.kind === 'banner' ? slide.banner : {};
           return (
             <ParallaxSlideWrapper key={slide.key} index={idx} slideWidth={slideWidth} scrollX={scrollX}>

@@ -42,6 +42,7 @@ export interface CartSummary {
   totalGstAmount: number;
   cgstAmount: number;
   sgstAmount: number;
+  discountAmount: number;
   grandTotal: number;
   totalMrp: number;
   savings: number;
@@ -81,7 +82,11 @@ function round2(val: unknown): number {
   return Math.round((Number(val) || 0) * 100) / 100;
 }
 
-export function computeCartSummary(cartItems: CartItemInput[] = [], user: unknown = null): CartSummary {
+export function computeCartSummary(
+  cartItems: CartItemInput[] = [],
+  user: unknown = null,
+  rawDiscountAmount = 0
+): CartSummary {
   let subtotal = 0;
   let totalGst = 0;
   let totalMrp = 0;
@@ -175,7 +180,8 @@ export function computeCartSummary(cartItems: CartItemInput[] = [], user: unknow
   const totalGstAmount = round2(totalGst);
   const cgstAmount = round2(totalGstAmount / 2);
   const sgstAmount = round2(totalGstAmount - cgstAmount);
-  const grandTotal = round2(taxableSubtotal + totalGstAmount);
+  const discountAmount = Math.max(0, Math.min(taxableSubtotal, round2(rawDiscountAmount)));
+  const grandTotal = Math.max(0, round2(taxableSubtotal + totalGstAmount - discountAmount));
   const savings = Math.max(0, round2(totalMrp - taxableSubtotal));
   const freeDeliveryUnlocked = taxableSubtotal >= FREE_DELIVERY_THRESHOLD;
   const remainingForFreeDelivery = Math.max(0, round2(FREE_DELIVERY_THRESHOLD - taxableSubtotal));
@@ -186,6 +192,7 @@ export function computeCartSummary(cartItems: CartItemInput[] = [], user: unknow
     totalGstAmount,
     cgstAmount,
     sgstAmount,
+    discountAmount,
     grandTotal,
     totalMrp: round2(totalMrp),
     savings,

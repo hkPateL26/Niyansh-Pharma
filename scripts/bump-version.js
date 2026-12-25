@@ -29,9 +29,11 @@ const nextCode = currentCode + 1;
 pkg.version = nextVersion;
 fs.writeFileSync(pkgPath, JSON.stringify(pkg, null, 2) + '\n', 'utf8');
 
-// 2. Update app.json
+// 2. Update app.json (keep iOS buildNumber synced with Android versionCode)
 appJson.expo = appJson.expo || {};
 appJson.expo.version = nextVersion;
+appJson.expo.ios = appJson.expo.ios || {};
+appJson.expo.ios.buildNumber = String(nextCode);
 appJson.expo.android = appJson.expo.android || {};
 appJson.expo.android.versionCode = nextCode;
 fs.writeFileSync(appJsonPath, JSON.stringify(appJson, null, 2) + '\n', 'utf8');

@@ -1115,15 +1115,34 @@ export default function CheckoutScreen() {
             </View>
 
             {gpsPin ? (
-              <TouchableOpacity
-                onPress={() => Linking.openURL(gpsPin.mapUrl)}
-                style={[styles.pinnedCoordsBar, { backgroundColor: colors.successBg }]}
-              >
-                <Text allowFontScaling={false} style={[styles.pinnedCoordsText, { color: colors.success }]}>
-                  📍 Pinned: {gpsPin.lat}, {gpsPin.lng} • View on Map
-                </Text>
-                <ExternalLink color={colors.success} size={13} />
-              </TouchableOpacity>
+              <View style={[styles.pinnedCoordsBar, { backgroundColor: colors.successBg, gap: 8 }]}>
+                <TouchableOpacity
+                  onPress={() => Linking.openURL(gpsPin.mapUrl)}
+                  style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6, minWidth: 0 }}
+                >
+                  <Text allowFontScaling={false} numberOfLines={1} style={[styles.pinnedCoordsText, { color: colors.success }]}>
+                    📍 Pinned: {gpsPin.lat}, {gpsPin.lng}
+                  </Text>
+                  <ExternalLink color={colors.success} size={13} />
+                </TouchableOpacity>
+                <TouchableOpacity
+                  onPress={() => {
+                    triggerLightHaptic();
+                    setMapModalOpen(true);
+                  }}
+                  style={{
+                    paddingHorizontal: 8,
+                    paddingVertical: 4,
+                    borderRadius: 6,
+                    borderWidth: 1,
+                    borderColor: colors.success,
+                  }}
+                >
+                  <Text allowFontScaling={false} style={{ color: colors.success, fontFamily: FONT_BOLD, fontSize: 10.5, includeFontPadding: false }}>
+                    Change Pin
+                  </Text>
+                </TouchableOpacity>
+              </View>
             ) : null}
 
             {addressSavedToast ? (
@@ -1290,6 +1309,9 @@ export default function CheckoutScreen() {
                 >
                   <Text
                     allowFontScaling={false}
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.8}
                     style={[
                       styles.creditPillText,
                       { color: !canSelectCredit ? colors.danger : colors.success },
@@ -1533,6 +1555,14 @@ export default function CheckoutScreen() {
                 </Text>
               </View>
             ) : null}
+            {summary.discountAmount > 0 ? (
+              <View style={styles.sumRow}>
+                <Text style={[styles.sumKey, { color: colors.success }]}>Discount</Text>
+                <Text allowFontScaling={false} style={[styles.sumVal, { color: colors.success }]}>
+                  -{formatCurrency(summary.discountAmount, language)}
+                </Text>
+              </View>
+            ) : null}
             <View style={[styles.sumDivider, { backgroundColor: colors.border }]} />
             <View style={styles.sumRow}>
               <Text allowFontScaling={false} style={[styles.grandKey, { color: colors.text }]}>Grand Total</Text>
@@ -1556,10 +1586,16 @@ export default function CheckoutScreen() {
           ) : (
             <>
               {paymentOption === 'online' ? <Lock color="#FFFFFF" size={17} /> : <CheckCircle2 color="#FFFFFF" size={18} />}
-              <Text allowFontScaling={false} style={styles.placeBtnText}>
+              <Text
+                allowFontScaling={false}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.76}
+                style={[styles.placeBtnText, { flexShrink: 1 }]}
+              >
                 {paymentOption === 'online'
                   ? `Pay ${formatCurrency(finalOrderTotal, language)} & Place Order`
-                  : `Confirm & Place Wholesale Order • ${formatCurrency(finalOrderTotal, language)}`}
+                  : `Confirm & Place Order • ${formatCurrency(finalOrderTotal, language)}`}
               </Text>
             </>
           )}
@@ -1645,7 +1681,7 @@ const styles = StyleSheet.create({
   chemistPillRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   miniInfoPill: { paddingHorizontal: 8, paddingVertical: 4, borderRadius: 6 },
   miniInfoText: { fontFamily: FONT_SEMIBOLD, fontSize: 10.5, includeFontPadding: false },
-  addrSectionTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  addrSectionTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 },
   mapPickBtn: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1654,6 +1690,7 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
     borderRadius: 8,
     borderWidth: 1,
+    flexShrink: 0,
   },
   mapPickText: { fontFamily: FONT_BOLD, fontSize: 11.5, includeFontPadding: false },
   savedCard: { width: 205, padding: 11, borderRadius: 12, gap: 5 },
@@ -1724,6 +1761,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    flexWrap: 'wrap',
     gap: 8,
   },
   creditPill: {
@@ -1731,8 +1769,10 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
     borderRadius: 8,
     borderWidth: 1,
+    maxWidth: '100%',
+    flexShrink: 1,
   },
-  creditPillText: { fontFamily: FONT_BOLD, fontSize: 11, includeFontPadding: false },
+  creditPillText: { fontFamily: FONT_BOLD, fontSize: 11, includeFontPadding: false, flexShrink: 1 },
   payCard: { padding: 12, borderRadius: 11 },
   holdAlert: {
     flexDirection: 'row',
@@ -1786,6 +1826,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 8,
     paddingVertical: 15,
+    paddingHorizontal: 14,
     borderRadius: 12,
   },
   placeBtnText: { color: '#FFFFFF', fontFamily: FONT_BOLD, fontSize: 14, includeFontPadding: false },

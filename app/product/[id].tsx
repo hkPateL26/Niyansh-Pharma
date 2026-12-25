@@ -96,7 +96,15 @@ export default function ProductDetailScreen() {
   const router = useRouter();
   const { colors, isDark } = useTheme();
   const { language, t } = useLanguage();
-  const { isAuthenticated } = useAuth();
+  const { user, isAuthenticated } = useAuth();
+  const isApprovedChemist = Boolean(
+    isAuthenticated &&
+      (user?.role === 'admin' ||
+        user?.role === 'superadmin' ||
+        user?.isApproved === true ||
+        user?.status === 'approved')
+  );
+  const authCacheKey = isAuthenticated ? String(user?._id || user?.phone || 'auth') : 'guest';
   const addToCart = useCartStore((s) => s.addToCart);
   const toggleFavorite = useFavoritesStore((s) => s.toggleFavorite);
   const favoriteProductIds = useFavoritesStore((s) => s.favoriteProductIds);
@@ -126,7 +134,7 @@ export default function ProductDetailScreen() {
   }, [justAdded]);
 
   const { data, isLoading, isError, refetch } = useQuery({
-    queryKey: ['product', id],
+    queryKey: ['product', id, authCacheKey],
     enabled: !!id,
     queryFn: async () => {
       const res = await apiClient.get<{
@@ -632,7 +640,7 @@ export default function ProductDetailScreen() {
           elevation={1}
           style={[styles.pricingCard, { backgroundColor: colors.card, borderColor: colors.border }]}
         >
-          {isAuthenticated ? (
+          {isApprovedChemist ? (
             <>
               <View style={styles.pricingGrid}>
                 <View style={styles.pricingCell}>
@@ -1072,7 +1080,7 @@ export default function ProductDetailScreen() {
           },
         ]}
       >
-        {isAuthenticated ? (
+        {isApprovedChemist ? (
           <>
             <View style={[styles.stepper, { backgroundColor: colors.surfaceAlt, borderColor: colors.border }]}>
               <TouchableOpacity
@@ -1120,7 +1128,7 @@ export default function ProductDetailScreen() {
               </TouchableOpacity>
             ) : null}
 
-            <Animated.View style={[{ flex: 1 }, addAnimStyle]}>
+            <Animated.View style={[{ flex: 1, minWidth: 0 }, addAnimStyle]}>
               <TouchableOpacity
                 activeOpacity={0.85}
                 disabled={!canAddToCart}
@@ -1142,7 +1150,13 @@ export default function ProductDetailScreen() {
                 ) : (
                   <ShoppingBag color="#FFFFFF" size={17} />
                 )}
-                <Text allowFontScaling={false} style={styles.addBtnText} numberOfLines={1}>
+                <Text
+                  allowFontScaling={false}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.76}
+                  style={[styles.addBtnText, { flexShrink: 1 }]}
+                  numberOfLines={1}
+                >
                   {!inStock
                     ? t('mobile.product.outOfStock', 'Out of Stock')
                     : !hasOrderPrice
@@ -1173,7 +1187,13 @@ export default function ProductDetailScreen() {
               style={[styles.addBtn, { backgroundColor: colors.btnPrimary }]}
             >
               <Lock color="#2DD4BF" size={16} />
-              <Text allowFontScaling={false} style={styles.addBtnText} numberOfLines={1}>
+              <Text
+                allowFontScaling={false}
+                adjustsFontSizeToFit
+                minimumFontScale={0.8}
+                style={[styles.addBtnText, { flexShrink: 1 }]}
+                numberOfLines={1}
+              >
                 {t('mobile.product.loginToOrder', 'Login for PTR & Order')}
               </Text>
             </TouchableOpacity>

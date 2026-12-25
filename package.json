@@ -1,6 +1,6 @@
 {
   "name": "niyansh-mobile",
-  "version": "1.0.31",
+  "version": "1.0.32",
   "main": "expo-router/entry",
   "dependencies": {
     "@expo-google-fonts/plus-jakarta-sans": "^0.4.2",

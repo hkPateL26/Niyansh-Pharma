@@ -12,6 +12,7 @@ import {
   TextInput,
   Modal as RNModal,
   Switch,
+  useWindowDimensions,
 } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import Constants from 'expo-constants';
@@ -153,6 +154,50 @@ function GoogleColorLogo({ size = 26 }: { size?: number }) {
       />
     </Svg>
   );
+}
+
+function AppleLogoMark({ size = 18, color = '#FFFFFF' }: { size?: number; color?: string }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Path
+        fill={color}
+        d="M17.05 20.28c-.98.95-2.05.8-3.08.35-1.09-.46-2.09-.48-3.24 0-1.44.62-2.2.44-3.06-.35C2.79 15.25 3.51 7.59 9.05 7.31c1.35.07 2.29.74 3.08.8 1.18-.24 2.31-.93 3.57-.84 1.51.12 2.65.72 3.4 1.8-3.12 1.87-2.38 5.98.48 7.13-.57 1.5-1.31 2.99-2.54 4.09zM12.03 7.25c-.15-2.23 1.66-4.07 3.74-4.25.29 2.58-2.34 4.5-3.74 4.25z"
+      />
+    </Svg>
+  );
+}
+
+const ALLOWED_KYC_MIME = new Set([
+  'image/jpeg',
+  'image/jpg',
+  'image/png',
+  'application/pdf',
+]);
+const ALLOWED_KYC_EXT = /\.(jpe?g|png|pdf)$/i;
+const BLOCKED_VIDEO_EXT = /\.(mp4|mov|m4v|avi|mkv|webm|3gp|wmv|flv|mpeg|mpg)$/i;
+
+function isAllowedKycFile(mimeType?: string | null, fileName?: string | null): boolean {
+  const mime = String(mimeType || '').trim().toLowerCase();
+  const name = String(fileName || '').trim().toLowerCase();
+  if (mime.startsWith('video/') || BLOCKED_VIDEO_EXT.test(name)) {
+    return false;
+  }
+  if (mime && ALLOWED_KYC_MIME.has(mime)) {
+    return true;
+  }
+  if (name && ALLOWED_KYC_EXT.test(name)) {
+    return true;
+  }
+  return false;
+}
+
+function classifyLoginIdentifier(raw: string): 'empty' | 'mobile' | 'email' | 'invalid' {
+  const trimmed = String(raw || '').trim();
+  if (!trimmed) return 'empty';
+  const strippedPhone = trimmed.replace(/[\s\-()]/g, '').replace(/^\+91/, '');
+  if (/^\d{10}$/.test(strippedPhone)) return 'mobile';
+  if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)) return 'email';
+  return 'invalid';
 }
 
 function AuthModeSwitch({
@@ -302,6 +347,8 @@ export default function ProfileScreen() {
   const { language, t, setLanguage } = useLanguage();
   const { showDialog } = useDialog();
   const { showLoader, hideLoader } = useLoading();
+  const { width: screenWidth } = useWindowDimensions();
+  const isCompactAuth = screenWidth < 380;
 
   // --- State ---
   const [loading, setLoading] = useState(false);
@@ -889,26 +936,40 @@ export default function ProfileScreen() {
   };
 
   // --- LOGIN ---
+  const loginIdKind = classifyLoginIdentifier(loginEmail);
+  const isLoginIdValid = loginIdKind === 'mobile' || loginIdKind === 'email';
+  const isLoginPwdValid = loginPassword.length >= 8;
+
   const handleLogin = async () => {
     if (retryCountdown > 0) return;
     const nextErrors: { email?: string; password?: string } = {};
-    if (!loginEmail.trim()) {
+    const idTrim = loginEmail.trim();
+    const idType = classifyLoginIdentifier(idTrim);
+    if (idType === 'empty') {
       nextErrors.email = 'Please enter your email or 10-digit mobile number.';
+    } else if (idType === 'invalid') {
+      nextErrors.email = 'Enter a valid email address or 10-digit mobile number.';
     }
     if (!loginPassword) {
       nextErrors.password = 'Please enter your password.';
+    } else if (loginPassword.length < 8) {
+      nextErrors.password = 'Password must be at least 8 characters.';
     }
     if (nextErrors.email || nextErrors.password) {
       setLoginErrors(nextErrors);
       triggerWarningHaptic();
       return;
     }
+    const normalizedIdentifier =
+      idType === 'mobile'
+        ? idTrim.replace(/[\s\-()]/g, '').replace(/^\+91/, '')
+        : idTrim;
     setLoginErrors({});
     setLoading(true);
     showLoader('Logging you in', 'Getting your wholesale desk ready');
     try {
       const res = await apiClient.post('/users/login', {
-        email: loginEmail.trim(),
+        email: normalizedIdentifier,
         password: loginPassword,
         portal: 'chemist',
       });
@@ -1117,6 +1178,17 @@ export default function ProfileScreen() {
       return;
     }
 
+    if (!isAllowedKycFile(mimeType, name)) {
+      triggerWarningHaptic();
+      Toast.show({
+        type: 'error',
+        text1: 'Unsupported file type',
+        text2: 'Please upload only JPG, PNG images or PDF files (no videos).',
+        visibilityTime: 3000,
+      });
+      return;
+    }
+
     setDocs((prev) => ({
       ...prev,
       [docKey]: {
@@ -1276,15 +1348,25 @@ export default function ProfileScreen() {
         },
         {
           label: 'Pick PDF / File',
-          subtitle: 'Browse saved PDF or image files',
+          subtitle: 'Browse saved PDF, JPG, or PNG files',
           icon: 'pdf',
           onPress: async () => {
             const result = await DocumentPicker.getDocumentAsync({
-              type: ['application/pdf', 'image/*'],
+              type: ['application/pdf', 'image/jpeg', 'image/png'],
               copyToCacheDirectory: true,
             });
             if (!result.canceled && result.assets[0]) {
               const asset = result.assets[0];
+              if (!isAllowedKycFile(asset.mimeType, asset.name)) {
+                triggerWarningHaptic();
+                Toast.show({
+                  type: 'error',
+                  text1: 'Unsupported file type',
+                  text2: 'Only JPG, PNG images and PDF documents are allowed.',
+                  visibilityTime: 3000,
+                });
+                return;
+              }
               await uploadFileToServer(
                 docKey,
                 asset.uri,
@@ -1968,6 +2050,16 @@ export default function ProfileScreen() {
     });
     if (!result.canceled && result.assets[0]) {
       const asset = result.assets[0];
+      if (String(asset.mimeType || '').toLowerCase().startsWith('video/') || BLOCKED_VIDEO_EXT.test(asset.fileName || asset.uri || '')) {
+        triggerWarningHaptic();
+        Toast.show({
+          type: 'error',
+          text1: 'Images only',
+          text2: 'Please choose a JPG or PNG photo (videos are not allowed).',
+          visibilityTime: 2500,
+        });
+        return;
+      }
       if (asset.base64) {
         const mime = asset.mimeType || 'image/jpeg';
         setRegForm((prev) => ({ ...prev, avatar: `data:${mime};base64,${asset.base64}` }));
@@ -2041,13 +2133,24 @@ export default function ProfileScreen() {
               </View>
             )}
           </View>
-          <View style={{ flex: 1, minWidth: 0 }}>
+          <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
             <Text allowFontScaling={false} style={styles.heroShopTitle} numberOfLines={2}>
               {user.companyName || user.shopName || 'Chemist Store'}
             </Text>
-            <Text allowFontScaling={false} style={styles.heroContact} numberOfLines={1}>
-              {user.name} • {user.email}
-            </Text>
+            {user.name ? (
+              <Text allowFontScaling={false} style={styles.heroContact} numberOfLines={1}>
+                {user.name}
+              </Text>
+            ) : null}
+            {user.email ? (
+              <Text
+                allowFontScaling={false}
+                style={[styles.heroContact, { marginTop: 0, color: '#E2E8F0', fontSize: 11.5 }]}
+                numberOfLines={2}
+              >
+                {user.email}
+              </Text>
+            ) : null}
             <View style={styles.heroMetaRow}>
               <Text allowFontScaling={false} style={styles.heroPhone}>
                 {user.phone || 'N/A'}
@@ -2062,12 +2165,6 @@ export default function ProfileScreen() {
               ) : null}
             </View>
           </View>
-          <TouchableOpacity onPress={openEditProfileModal} style={styles.heroEditBtn}>
-            <Pencil color="#FFFFFF" size={14} />
-            <Text allowFontScaling={false} style={styles.heroEditText}>
-              Edit
-            </Text>
-          </TouchableOpacity>
         </View>
       </View>
     );
@@ -2232,25 +2329,37 @@ export default function ProfileScreen() {
       if (creditStatus.mode === 'ACTIVE') {
         return (
           <Surface elevation={1} style={[styles.creditCard, { backgroundColor: colors.card, borderColor: colors.border, borderWidth: 1 }]}>
-            <View style={styles.creditTopRow}>
-              <View>
-                <Text allowFontScaling={false} style={[styles.creditLabel, { color: colors.textMuted }]}>
+            <View style={[styles.creditTopRow, { gap: 8, alignItems: 'flex-start' }]}>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text allowFontScaling={false} numberOfLines={1} style={[styles.creditLabel, { color: colors.textMuted }]}>
                   Credit Limit ({creditStatus.creditDays}-Day)
                 </Text>
-                <Text allowFontScaling={false} style={[styles.creditVal, { color: isDark ? '#2DD4BF' : '#0F766E' }]}>
+                <Text
+                  allowFontScaling={false}
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.75}
+                  style={[styles.creditVal, { color: isDark ? '#2DD4BF' : '#0F766E' }]}
+                >
                   {formatCurrency(creditStatus.creditLimit, language)}
                 </Text>
               </View>
-              <View style={{ alignItems: 'center' }}>
-                <Text allowFontScaling={false} style={[styles.creditLabel, { color: colors.textMuted }]}>
+              <View style={{ flex: 1, minWidth: 0, alignItems: 'center' }}>
+                <Text allowFontScaling={false} numberOfLines={1} style={[styles.creditLabel, { color: colors.textMuted }]}>
                   Available Credit
                 </Text>
-                <Text allowFontScaling={false} style={[styles.creditVal, { color: '#059669' }]}>
+                <Text
+                  allowFontScaling={false}
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.75}
+                  style={[styles.creditVal, { color: '#059669' }]}
+                >
                   {formatCurrency(creditStatus.availableCredit, language)}
                 </Text>
               </View>
-              <View style={{ alignItems: 'flex-end' }}>
-                <Text allowFontScaling={false} style={[styles.creditLabel, { color: colors.textMuted }]}>
+              <View style={{ alignItems: 'flex-end', flexShrink: 0 }}>
+                <Text allowFontScaling={false} numberOfLines={1} style={[styles.creditLabel, { color: colors.textMuted }]}>
                   Status
                 </Text>
                 <View style={{ backgroundColor: isDark ? 'rgba(5,150,105,0.2)' : '#DCFCE7', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, marginTop: 2 }}>
@@ -2351,12 +2460,30 @@ export default function ProfileScreen() {
         {/* ===== HERO HEADER ===== */}
         {heroHeader}
 
-        <ScrollView contentContainerStyle={styles.scrollBody} showsVerticalScrollIndicator={false}>
+        <ScrollView
+          contentContainerStyle={[
+            styles.scrollBody,
+            { paddingBottom: Math.max(insets.bottom, 12) + 98 },
+          ]}
+          showsVerticalScrollIndicator={false}
+        >
           {/* ===== CARD 1: Smart Credit / Prepaid Card ===== */}
           {renderCreditCard()}
 
           {/* ===== CARD 2: KYC Numbers & Documents (2x2 GRID) ===== */}
-          <Surface elevation={1} style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}> 
+          <Surface
+            elevation={1}
+            style={[
+              styles.card,
+              {
+                backgroundColor: colors.card,
+                borderColor: colors.border,
+                borderWidth: 1,
+                paddingTop: 18,
+                paddingBottom: 16,
+              },
+            ]}
+          > 
             <Text allowFontScaling={false} style={[styles.sectionTitle, { color: colors.text }]}>
               {t('mobile.profile.kycNumbersDocs', 'KYC Numbers & Documents')}
             </Text>
@@ -2409,7 +2536,19 @@ export default function ProfileScreen() {
           </Surface>
 
           {/* ===== CARD 3: ACCOUNT ACTIONS (GROUPED) ===== */}
-          <Surface elevation={1} style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}> 
+          <Surface
+            elevation={1}
+            style={[
+              styles.card,
+              {
+                backgroundColor: colors.card,
+                borderColor: colors.border,
+                borderWidth: 1,
+                paddingTop: 18,
+                paddingBottom: 12,
+              },
+            ]}
+          > 
             <Text allowFontScaling={false} style={[styles.sectionTitle, { color: colors.text }]}>
               {t('mobile.profile.accountActions', 'Account Actions')}
             </Text>
@@ -3541,7 +3680,7 @@ export default function ProfileScreen() {
             </View>
           </View>
         ) : authMode === 'rejected' ? (
-          <Surface elevation={1} style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}> 
+          <Surface elevation={1} style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border, borderWidth: 1, padding: 20, gap: 12, alignItems: 'center' }]}> 
             <View style={[styles.avatarCircle, { backgroundColor: isDark ? colors.dangerBg : '#FEE2E2' }]}>
               <AlertTriangle color="#DC2626" size={28} />
             </View>
@@ -3647,9 +3786,15 @@ export default function ProfileScreen() {
                       placeholder={t('mobile.profile.emailPlaceholder', 'Email or 10-digit Mobile')}
                       keyboardType="email-address"
                       autoCapitalize="none"
+                      autoCorrect={false}
+                      autoComplete="username"
+                      textContentType="username"
                       placeholderTextColor={colors.textMuted}
                       style={[styles.iconPillInput, { color: colors.text }]}
                     />
+                    {isLoginIdValid ? (
+                      <CheckCircle2 color={isDark ? '#34D399' : '#059669'} size={18} />
+                    ) : null}
                   </View>
                   <FieldError text={loginErrors.email} />
                 </View>
@@ -3665,9 +3810,11 @@ export default function ProfileScreen() {
                         borderWidth: focusedLoginField === 'password' ? 1.5 : 1,
                         borderColor: loginErrors.password
                           ? '#DC2626'
-                          : focusedLoginField === 'password'
-                            ? isDark ? colors.teal : '#0A365C'
-                            : colors.border,
+                          : isLoginPwdValid && focusedLoginField !== 'password'
+                            ? isDark ? 'rgba(52,211,153,0.6)' : '#059669'
+                            : focusedLoginField === 'password'
+                              ? isDark ? colors.teal : '#0A365C'
+                              : colors.border,
                       },
                     ]}
                   >
@@ -3683,12 +3830,17 @@ export default function ProfileScreen() {
                         setLoginPassword(v);
                         if (loginErrors.password) setLoginErrors((prev) => ({ ...prev, password: undefined }));
                       }}
-                      placeholder="Password"
+                      placeholder="Password (min 8 chars)"
                       secureTextEntry={!showPassword}
                       autoCapitalize="none"
+                      autoComplete="password"
+                      textContentType="password"
                       placeholderTextColor={colors.textMuted}
                       style={[styles.iconPillInput, { color: colors.text }]}
                     />
+                    {isLoginPwdValid ? (
+                      <CheckCircle2 color={isDark ? '#34D399' : '#059669'} size={18} />
+                    ) : null}
                     <TouchableOpacity
                       onPress={() => {
                         triggerSelectionHaptic();
@@ -3762,14 +3914,15 @@ export default function ProfileScreen() {
                   <View style={[styles.dividerLine, { backgroundColor: colors.border }]} />
                 </View>
 
-                <View style={{ flexDirection: 'row', gap: 12 }}>
+                <View style={{ flexDirection: 'row', gap: 8 }}>
                   <TouchableOpacity
                     disabled={googleLoading || !IS_GOOGLE_CONFIGURED}
                     onPress={() => handleGooglePress('login')}
                     activeOpacity={0.82}
                     style={{
                       flex: 1,
-                      height: 48,
+                      minWidth: 0,
+                      height: 46,
                       borderRadius: 12,
                       borderWidth: 1,
                       borderColor: colors.border,
@@ -3777,86 +3930,124 @@ export default function ProfileScreen() {
                       flexDirection: 'row',
                       alignItems: 'center',
                       justifyContent: 'center',
-                      gap: 8,
-                      paddingHorizontal: 12,
+                      gap: isCompactAuth ? 5 : 6,
+                      paddingHorizontal: 8,
                       opacity: IS_GOOGLE_CONFIGURED ? (googleLoading ? 0.7 : 1) : 0.5,
                     }}
                   >
                     {googleLoading ? (
                       <ActivityIndicator size="small" color={colors.teal} />
                     ) : (
-                      <GoogleColorLogo size={19} />
+                      <GoogleColorLogo size={17} />
                     )}
                     <Text
                       allowFontScaling={false}
                       numberOfLines={1}
+                      adjustsFontSizeToFit
+                      minimumFontScale={0.78}
                       style={{
                         fontFamily: FONT_BOLD,
-                        fontSize: 13.5,
+                        fontSize: isCompactAuth ? 11.5 : 12.5,
                         color: colors.text,
                         includeFontPadding: false,
+                        flexShrink: 1,
                       }}
                     >
                       Google
                     </Text>
                   </TouchableOpacity>
 
-                  <TouchableOpacity
-                    disabled={bioLoading}
-                    onPress={handleBiometricSignIn}
-                    activeOpacity={0.82}
-                    style={{
-                      flex: 1,
-                      height: 48,
-                      borderRadius: 12,
-                      borderWidth: 1,
-                      borderColor: colors.border,
-                      backgroundColor: colors.card,
-                      flexDirection: 'row',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      gap: 8,
-                      paddingHorizontal: 12,
-                      opacity: bioLoading ? 0.7 : 1,
-                    }}
-                  >
-                    {bioLoading ? (
-                      <ActivityIndicator size="small" color={colors.teal} />
-                    ) : (
-                      <Fingerprint color={isDark ? colors.teal : '#07223B'} size={19} strokeWidth={2} />
-                    )}
-                    <Text
-                      allowFontScaling={false}
-                      numberOfLines={1}
+                  {Platform.OS === 'ios' && appleAvailable ? (
+                    <TouchableOpacity
+                      disabled={appleLoading}
+                      onPress={() => {
+                        if (!appleLoading) void handleApplePress('login');
+                      }}
+                      activeOpacity={0.82}
+                      accessibilityLabel="Sign in with Apple"
                       style={{
-                        fontFamily: FONT_BOLD,
-                        fontSize: 13.5,
-                        color: colors.text,
-                        includeFontPadding: false,
+                        flex: 1,
+                        minWidth: 0,
+                        height: 46,
+                        borderRadius: 12,
+                        borderWidth: 1,
+                        borderColor: isDark ? '#FFFFFF' : '#000000',
+                        backgroundColor: isDark ? '#FFFFFF' : '#000000',
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: isCompactAuth ? 4 : 6,
+                        paddingHorizontal: 8,
+                        opacity: appleLoading ? 0.7 : 1,
                       }}
                     >
-                      {bioStatus.label}
-                    </Text>
-                  </TouchableOpacity>
-                </View>
+                      {appleLoading ? (
+                        <ActivityIndicator size="small" color={isDark ? '#07223B' : '#FFFFFF'} />
+                      ) : (
+                        <AppleLogoMark size={16} color={isDark ? '#07223B' : '#FFFFFF'} />
+                      )}
+                      <Text
+                        allowFontScaling={false}
+                        numberOfLines={1}
+                        adjustsFontSizeToFit
+                        minimumFontScale={0.78}
+                        style={{
+                          fontFamily: FONT_BOLD,
+                          fontSize: isCompactAuth ? 11.5 : 12.5,
+                          color: isDark ? '#07223B' : '#FFFFFF',
+                          includeFontPadding: false,
+                          flexShrink: 1,
+                        }}
+                      >
+                        Apple
+                      </Text>
+                    </TouchableOpacity>
+                  ) : null}
 
-                {Platform.OS === 'ios' && appleAvailable && (
-                  <AppleAuthentication.AppleAuthenticationButton
-                    buttonType={AppleAuthentication.AppleAuthenticationButtonType.SIGN_IN}
-                    buttonStyle={
-                      isDark
-                        ? AppleAuthentication.AppleAuthenticationButtonStyle.WHITE
-                        : AppleAuthentication.AppleAuthenticationButtonStyle.BLACK
-                    }
-                    cornerRadius={12}
-                    style={{ width: '100%', height: 48 }}
-                    onPress={() => {
-                      if (!appleLoading) {
-                        void handleApplePress('login');
-                      }
-                    }}
-                  />
-                )}
+                  {bioStatus.available ? (
+                    <TouchableOpacity
+                      disabled={bioLoading}
+                      onPress={handleBiometricSignIn}
+                      activeOpacity={0.82}
+                      style={{
+                        flex: 1,
+                        minWidth: 0,
+                        height: 46,
+                        borderRadius: 12,
+                        borderWidth: 1,
+                        borderColor: colors.border,
+                        backgroundColor: colors.card,
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: isCompactAuth ? 4 : 6,
+                        paddingHorizontal: 8,
+                        opacity: bioLoading ? 0.7 : 1,
+                      }}
+                    >
+                      {bioLoading ? (
+                        <ActivityIndicator size="small" color={colors.teal} />
+                      ) : (
+                        <Fingerprint color={isDark ? colors.teal : '#07223B'} size={17} strokeWidth={2} />
+                      )}
+                      <Text
+                        allowFontScaling={false}
+                        numberOfLines={1}
+                        adjustsFontSizeToFit
+                        minimumFontScale={0.78}
+                        style={{
+                          fontFamily: FONT_BOLD,
+                          fontSize: isCompactAuth ? 11.5 : 12.5,
+                          color: colors.text,
+                          includeFontPadding: false,
+                          flexShrink: 1,
+                        }}
+                      >
+                        {bioStatus.label}
+                      </Text>
+                    </TouchableOpacity>
+                  ) : null}
+                </View>
               </View>
             )}
 
@@ -4996,8 +5187,8 @@ const styles = StyleSheet.create({
     fontFamily: FONT_REGULAR,
     fontSize: 11,
     color: '#94A3B8',
-    marginTop: 18,
-    marginBottom: 12,
+    marginTop: 16,
+    marginBottom: 8,
   },
 
   /* ===== LOGGED-IN USER ===== */
@@ -5119,12 +5310,13 @@ const styles = StyleSheet.create({
   kycGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 8,
+    justifyContent: 'space-between',
+    gap: 10,
     paddingHorizontal: 16,
-    paddingBottom: 8,
+    paddingBottom: 6,
   },
   kycGridItem: {
-    width: '48%',
+    width: '48.2%',
     padding: 14,
     borderRadius: 14,
     borderWidth: StyleSheet.hairlineWidth,
@@ -5166,7 +5358,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingVertical: 11,
+    paddingVertical: 13,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
   prefLeft: { flexDirection: 'row', alignItems: 'center', gap: 10 },
@@ -5281,7 +5473,7 @@ const styles = StyleSheet.create({
   },
   metaList: { gap: 5 },
   metaRow: { fontFamily: FONT_REGULAR, fontSize: 12 },
-  sectionTitle: { fontFamily: FONT_BOLD, fontSize: 15, paddingHorizontal: 16, marginBottom: 8 },
+  sectionTitle: { fontFamily: FONT_BOLD, fontSize: 15, paddingHorizontal: 16, marginBottom: 12 },
   prefRow: {
     flexDirection: 'row',
     alignItems: 'center',

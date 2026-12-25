@@ -334,7 +334,7 @@ export default function LedgerScreen() {
       return (res.data?.orders || res.data?.data || (Array.isArray(res.data) ? res.data : [])) as OrderSummary[];
     },
     enabled: isAuthenticated,
-    refetchInterval: isScreenFocused && isAuthenticated ? 15000 : false,
+    refetchInterval: false,
   });
 
   const {
@@ -355,7 +355,7 @@ export default function LedgerScreen() {
       return res.data?.ledger as LedgerRecord;
     },
     enabled: isAuthenticated && mobileDigits.length === 10,
-    refetchInterval: isScreenFocused && isAuthenticated && mobileDigits.length === 10 ? 15000 : false,
+    refetchInterval: false,
   });
 
   const filteredOrders = useMemo(() => {
@@ -495,6 +495,15 @@ export default function LedgerScreen() {
       quality: 0.9,
     });
     if (picked.canceled || !picked.assets[0]) return;
+    const pickedAsset = picked.assets[0];
+    if (
+      String(pickedAsset.mimeType || '').toLowerCase().startsWith('video/') ||
+      /\.(mp4|mov|m4v|avi|mkv|webm|3gp)$/i.test(pickedAsset.fileName || pickedAsset.uri || '')
+    ) {
+      setPayFieldErrors((prev) => ({ ...prev, proof: 'Only JPG/PNG image screenshots are allowed (no videos).' }));
+      showToast('Videos are not allowed. Choose a JPG/PNG screenshot.', 'error');
+      return;
+    }
 
     setUploadingProof(true);
     setPayFieldErrors((prev) => ({ ...prev, proof: undefined }));
@@ -999,19 +1008,31 @@ export default function LedgerScreen() {
               </View>
 
               <View style={styles.walletMainGrid}>
-                <View style={{ flex: 1 }}>
-                  <Text allowFontScaling={false} style={styles.walletLabel}>
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Text allowFontScaling={false} numberOfLines={1} style={styles.walletLabel}>
                     {t('mobile.ledger.outstandingBalance', 'Outstanding Balance')}
                   </Text>
-                  <Text allowFontScaling={false} style={styles.walletBalanceVal}>
+                  <Text
+                    allowFontScaling={false}
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.75}
+                    style={styles.walletBalanceVal}
+                  >
                     {formatCurrency(outstanding, language)}
                   </Text>
                 </View>
-                <View style={{ flex: 1, alignItems: 'flex-end' }}>
-                  <Text allowFontScaling={false} style={styles.walletLabel}>
+                <View style={{ flex: 1, minWidth: 0, alignItems: 'flex-end' }}>
+                  <Text allowFontScaling={false} numberOfLines={1} style={styles.walletLabel}>
                     {creditLimit > 0 ? t('mobile.ledger.availableCredit', 'Available Credit') : 'Account Mode'}
                   </Text>
-                  <Text allowFontScaling={false} style={[styles.walletAvailVal, { color: creditLimit > 0 ? '#6EE7B7' : '#FDE68A' }]}>
+                  <Text
+                    allowFontScaling={false}
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.75}
+                    style={[styles.walletAvailVal, { color: creditLimit > 0 ? '#6EE7B7' : '#FDE68A' }]}
+                  >
                     {creditLimit > 0 ? formatCurrency(availableCredit, language) : 'Prepaid'}
                   </Text>
                 </View>

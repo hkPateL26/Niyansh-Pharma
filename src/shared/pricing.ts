@@ -46,6 +46,8 @@ export interface ProductLike {
   inStock?: boolean;
   stockQuantity?: number;
   featured?: boolean;
+  isNew?: boolean;
+  createdAt?: string;
   strength?: string;
   manufacturer?: string;
   prescriptionRequired?: boolean;
@@ -99,6 +101,16 @@ export function getEffectivePtr(product?: ProductLike | null): number {
   const rawPtr = Number(product.ptr);
   if (Number.isFinite(rawPtr) && rawPtr > 0) return roundCurrency(rawPtr);
   return 0;
+}
+
+export function isNewProduct(product?: ProductLike | null, maxAgeDays = 30): boolean {
+  if (!product || typeof product !== 'object') return false;
+  if (product.isNew === true) return true;
+  if (!product.createdAt) return false;
+  const createdMs = new Date(product.createdAt).getTime();
+  if (!Number.isFinite(createdMs) || createdMs <= 0) return false;
+  const ageDays = (Date.now() - createdMs) / 86400000;
+  return ageDays >= 0 && ageDays <= maxAgeDays;
 }
 
 /**

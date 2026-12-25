@@ -15,6 +15,7 @@ import Animated, {
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
+  withSpring,
   withTiming,
 } from 'react-native-reanimated';
 import { NavyWaveHeader } from './NavyWaveHeader';
@@ -149,9 +150,9 @@ export function AuthHeroShell({
       return;
     }
     heroHeight.value = withTiming(targetHeroH, { duration: 340, easing: HERO_EASE });
-    logoScale.value = withTiming(targetLogoScale, { duration: 340, easing: HERO_EASE });
-    logoTranslateX.value = withTiming(targetLogoTranslateX, { duration: 340, easing: HERO_EASE });
-    logoTranslateY.value = withTiming(targetLogoTranslateY, { duration: 340, easing: HERO_EASE });
+    logoScale.value = withSpring(targetLogoScale, { damping: 18, stiffness: 180, mass: 0.85 });
+    logoTranslateX.value = withSpring(targetLogoTranslateX, { damping: 18, stiffness: 180, mass: 0.85 });
+    logoTranslateY.value = withSpring(targetLogoTranslateY, { damping: 18, stiffness: 180, mass: 0.85 });
     morph.value = withTiming(nextTint, { duration: 280, easing: Easing.out(Easing.cubic) });
   }, [
     heroHeight,
@@ -167,15 +168,18 @@ export function AuthHeroShell({
     targetLogoTranslateY,
   ]);
 
-  // Smooth calm sheet settle once splash fades out (zero jump, zero text overlap)
+  // Smooth calm sheet & logo settle once splash fades out (zero jump, zero text overlap)
   useEffect(() => {
     if (!splashExiting) return;
     if (reducedMotion) {
       sheetShiftY.value = 0;
       return;
     }
-    sheetShiftY.value = withTiming(0, { duration: 300, easing: HERO_EASE });
-  }, [reducedMotion, sheetShiftY, splashExiting]);
+    sheetShiftY.value = withSpring(0, { damping: 20, stiffness: 200, mass: 0.85 });
+    if (!isCompact) {
+      logoScale.value = withSpring(1, { damping: 16, stiffness: 185, mass: 0.82 });
+    }
+  }, [isCompact, logoScale, reducedMotion, sheetShiftY, splashExiting]);
 
   // Subtle title transition on Login <-> KYC Register <-> Forgot
   useEffect(() => {

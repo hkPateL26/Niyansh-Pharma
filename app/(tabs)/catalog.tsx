@@ -33,6 +33,7 @@ import {
   LayoutGrid,
   List,
   Star,
+  Sparkles,
 } from 'lucide-react-native';
 import { useCartStore } from '../../src/store/useCartStore';
 import { useFavoritesStore } from '../../src/store/useFavoritesStore';
@@ -46,12 +47,14 @@ import {
   getEffectiveMrp,
   getEffectivePtr,
   getMarginPercent,
+  isNewProduct,
   ProductLike,
 } from '../../src/shared/pricing';
 import { CatalogSkeleton } from '../../src/components/Skeleton';
 import { ProProductCard } from '../../src/components/ProProductCard';
 import { FloatingCartBar } from '../../src/components/FloatingCartBar';
 import { NavyWaveHeader, useSafeHeaderTop } from '../../src/components/NavyWaveHeader';
+import { TypewriterText } from '../../src/components/TypewriterText';
 import { triggerLightHaptic, triggerSelectionHaptic } from '../../src/utils/haptics';
 
 const FONT_REGULAR = 'PlusJakartaSans_400Regular';
@@ -67,12 +70,14 @@ export default function CatalogScreen() {
   const params = useLocalSearchParams<{ q?: string; form?: string; company?: string }>();
   const { colors, isDark } = useTheme();
   const { language, t } = useLanguage();
-  const { isAuthenticated } = useAuth();
+  const { user, isAuthenticated } = useAuth();
+  const authCacheKey = isAuthenticated ? String(user?._id || user?.phone || 'auth') : 'guest';
   const cartCount = useCartStore((s) => s.items.length);
   const favoriteProductIds = useFavoritesStore((s) => s.favoriteProductIds);
 
   const [searchInput, setSearchInput] = useState(params.q ? String(params.q) : '');
-  const [debouncedSearch, setDebouncedSearch] = useState(params.q ? String(params.q) : '');
+  const [debouncedSearch, setDebouncedSearch] = useState(params.q ? String(params.q).trim() : '');
+  const [searchFocused, setSearchFocused] = useState(false);
   const [selectedForm, setSelectedForm] = useState<string>(params.form ? String(params.form) : 'All');
   const [selectedCompany, setSelectedCompany] = useState<string>(params.company ? String(params.company) : '');
   const [selectedCategory, setSelectedCategory] = useState<string>('');
@@ -87,8 +92,9 @@ export default function CatalogScreen() {
   useEffect(() => {
     if (params.q !== undefined) {
       const q = String(params.q);
-      setSearchInput(q);
-      setDebouncedSearch(q);
+      const qTrim = q.trim();
+      setSearchInput((prev) => (prev === q ? prev : q));
+      setDebouncedSearch((prev) => (prev === qTrim ? prev : qTrim));
     }
     if (params.form !== undefined) {
       setSelectedForm(String(params.form) || 'All');
@@ -99,11 +105,13 @@ export default function CatalogScreen() {
   }, [params.q, params.form, params.company]);
 
   useEffect(() => {
+    const trimmed = searchInput.trim();
+    if (trimmed === debouncedSearch) return;
     const timer = setTimeout(() => {
-      setDebouncedSearch(searchInput.trim());
+      setDebouncedSearch(trimmed);
     }, 350);
     return () => clearTimeout(timer);
-  }, [searchInput]);
+  }, [searchInput, debouncedSearch]);
 
   const { data: metaFilters } = useQuery({
     queryKey: ['product-meta-filters'],
@@ -130,10 +138,11 @@ export default function CatalogScreen() {
   const {
     data: productsData,
     isLoading,
+    isFetching,
     isRefetching,
     refetch,
   } = useQuery({
-    queryKey: ['catalog-products', debouncedSearch, selectedForm, selectedCompany, selectedCategory, inStockOnly, schemesOnly, favoritesOnly],
+    queryKey: ['catalog-products', authCacheKey, debouncedSearch, selectedForm, selectedCompany, selectedCategory, inStockOnly, schemesOnly, favoritesOnly],
     queryFn: async () => {
       const queryParams: Record<string, string | number | boolean> = { limit: schemesOnly || favoritesOnly ? 200 : 60 };
       if (debouncedSearch) queryParams.search = debouncedSearch;
@@ -150,6 +159,8 @@ export default function CatalogScreen() {
         total: Number(res.data?.total || list.length),
       };
     },
+    placeholderData: (prev) => prev,
+    staleTime: 30 * 1000,
   });
 
   const rawProducts = productsData?.products || [];
@@ -252,16 +263,23 @@ export default function CatalogScreen() {
             <TextInput
               value={searchInput}
               onChangeText={setSearchInput}
+              onFocus={() => setSearchFocused(true)}
+              onBlur={() => setTimeout(() => setSearchFocused(false), 180)}
               placeholder={t('mobile.catalog.searchPlaceholder', 'Search name, salt, company...')}
               placeholderTextColor={colors.textMuted}
               style={[styles.searchInput, { color: colors.text }]}
               returnKeyType="search"
+              onSubmitEditing={() => setSearchFocused(false)}
             />
+            {isFetching && debouncedSearch.length >= 2 ? (
+              <ActivityIndicator size="small" color={colors.teal} />
+            ) : null}
             {searchInput.length > 0 ? (
               <TouchableOpacity
                 onPress={() => {
                   triggerLightHaptic();
                   setSearchInput('');
+                  setDebouncedSearch('');
                 }}
               >
                 <X color={colors.textMuted} size={16} />
@@ -287,6 +305,56 @@ export default function CatalogScreen() {
             ) : null}
           </TouchableOpacity>
         </View>
+
+        {/* Live Search Suggestions List (reuses single debounced query — zero duplicate requests) */}
+        {searchFocused && debouncedSearch.length >= 2 && products.length > 0 ? (
+          <View
+            style={{
+              borderRadius: 12,
+              backgroundColor: colors.card,
+              borderWidth: 1,
+              borderColor: colors.border,
+              overflow: 'hidden',
+            }}
+          >
+            {products.slice(0, 5).map((sug, idx) => (
+              <TouchableOpacity
+                key={`sug-${String(sug._id || idx)}`}
+                activeOpacity={0.8}
+                onPress={() => {
+                  triggerLightHaptic();
+                  setSearchFocused(false);
+                  if (sug._id) router.push(`/product/${sug._id}`);
+                }}
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 9,
+                  paddingHorizontal: 12,
+                  paddingVertical: 9,
+                  borderBottomWidth: idx < Math.min(4, products.length - 1) ? StyleSheet.hairlineWidth : 0,
+                  borderBottomColor: colors.border,
+                }}
+              >
+                <Search color={colors.teal} size={13} />
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Text allowFontScaling={false} numberOfLines={1} style={{ fontFamily: FONT_BOLD, fontSize: 12, color: colors.text }}>
+                    {sug.name}
+                  </Text>
+                  <Text allowFontScaling={false} numberOfLines={1} style={{ fontFamily: FONT_REGULAR, fontSize: 10.5, color: colors.textMuted }}>
+                    {cleanPharmaText(sug.company || sug.brand, 'Niyansh Pharma')}
+                    {sug.packing ? ` • ${sug.packing}` : ''}
+                  </Text>
+                </View>
+                {isNewProduct(sug) ? (
+                  <View style={{ backgroundColor: isDark ? '#0D9488' : '#059669', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 5 }}>
+                    <Text allowFontScaling={false} style={{ color: '#FFFFFF', fontFamily: FONT_BOLD, fontSize: 8.5 }}>NEW</Text>
+                  </View>
+                ) : null}
+              </TouchableOpacity>
+            ))}
+          </View>
+        ) : null}
 
         {/* Quick Form & Trade Schemes Chips */}
         <ScrollView
@@ -372,6 +440,38 @@ export default function CatalogScreen() {
           })}
         </ScrollView>
       </View>
+
+      {/* Typewriter Search Summary Reveal */}
+      {debouncedSearch.length >= 2 && !isLoading && products.length > 0 ? (
+        <View
+          style={{
+            marginHorizontal: 12,
+            marginTop: 10,
+            marginBottom: 2,
+            paddingHorizontal: 12,
+            paddingVertical: 8,
+            borderRadius: 10,
+            borderWidth: 1,
+            backgroundColor: colors.badgeTealBg,
+            borderColor: isDark ? 'rgba(45,212,191,0.35)' : '#99F6E4',
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 8,
+          }}
+        >
+          <Sparkles color={colors.teal} size={14} />
+          <TypewriterText
+            text={`Found ${productsData?.total ?? products.length} matching formulation${(productsData?.total ?? products.length) === 1 ? '' : 's'} for "${debouncedSearch}". Pull down to sync latest stock.`}
+            style={{
+              flex: 1,
+              fontFamily: FONT_SEMIBOLD,
+              fontSize: 11.5,
+              color: colors.text,
+              lineHeight: 16,
+            }}
+          />
+        </View>
+      ) : null}
 
       {/* Catalog Grid */}
       {isLoading && products.length === 0 ? (

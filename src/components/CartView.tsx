@@ -626,16 +626,20 @@ export function CartView({ isTab = false }: { isTab?: boolean }) {
               {
                 backgroundColor: colors.surface,
                 borderTopColor: colors.border,
+                gap: 10,
                 paddingBottom: isTab ? Math.max(insets.bottom, 10) + 84 : Math.max(insets.bottom, 12),
               },
             ]}
           >
-            <View>
+            <View style={{ flexShrink: 0 }}>
               <Text allowFontScaling={false} style={[styles.bottomLabel, { color: colors.textMuted }]}>
                 {t('mobile.cart.grandTotal', 'Grand Total')}
               </Text>
               <Animated.Text
                 allowFontScaling={false}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.8}
                 style={[styles.bottomTotal, { color: colors.text }, grandTotalAnim]}
               >
                 {formatCurrency(summary.grandTotal, language)}
@@ -645,9 +649,15 @@ export function CartView({ isTab = false }: { isTab?: boolean }) {
             {isAuthenticated ? (
               <AnimatedButton
                 onPress={() => router.push('/checkout')}
-                style={[styles.checkoutBtn, { backgroundColor: colors.teal }]}
+                style={[styles.checkoutBtn, { backgroundColor: colors.teal, flex: 1, minWidth: 0, maxWidth: 230 }]}
               >
-                <Text allowFontScaling={false} style={styles.checkoutBtnText}>
+                <Text
+                  allowFontScaling={false}
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.78}
+                  style={[styles.checkoutBtnText, { flexShrink: 1 }]}
+                >
                   {t('mobile.cart.proceedCheckout', 'Proceed to Checkout')}
                 </Text>
                 <ArrowRight color="#FFFFFF" size={16} />
@@ -655,10 +665,16 @@ export function CartView({ isTab = false }: { isTab?: boolean }) {
             ) : (
               <AnimatedButton
                 onPress={() => router.push('/(tabs)/profile')}
-                style={[styles.checkoutBtn, { backgroundColor: colors.btnPrimary }]}
+                style={[styles.checkoutBtn, { backgroundColor: colors.btnPrimary, flex: 1, minWidth: 0, maxWidth: 230 }]}
               >
                 <Lock color="#2dd4bf" size={15} />
-                <Text allowFontScaling={false} style={styles.checkoutBtnText}>
+                <Text
+                  allowFontScaling={false}
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.78}
+                  style={[styles.checkoutBtnText, { flexShrink: 1 }]}
+                >
                   {t('mobile.cart.loginToCheckout', 'Login to Checkout')}
                 </Text>
               </AnimatedButton>
