@@ -22,7 +22,7 @@ env:
 jobs:
   build-unsigned-ipa:
     name: Build Unsigned Release IPA
-    runs-on: macos-latest
+    runs-on: macos-13
     timeout-minutes: 45
 
     steps:
