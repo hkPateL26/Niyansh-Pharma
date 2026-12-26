@@ -22,7 +22,7 @@ env:
 jobs:
   build-unsigned-ipa:
     name: Build Unsigned Release IPA
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 45
 
     steps:
@@ -49,6 +49,89 @@ jobs:
             exit 1
           }
           echo "Verified iOS Google URL scheme in Info.plist"
+
+      - name: Select Xcode 26.x
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "Available Xcode bundles in /Applications:"
+          ls -ld /Applications/Xcode*.app || true
+
+          best_26_4_app=""
+          best_26_4_ver=""
+          best_26_4_score=-1
+          best_26_app=""
+          best_26_ver=""
+          best_26_score=-1
+          best_ge26_app=""
+          best_ge26_ver=""
+          best_ge26_score=-1
+
+          shopt -s nullglob
+          for app in /Applications/Xcode*.app; do
+            [ -d "$app/Contents/Developer" ] || continue
+            plist="$app/Contents/Info.plist"
+            [ -f "$plist" ] || continue
+            ver=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$plist" 2>/dev/null || true)
+            if [ -z "$ver" ]; then
+              echo "Skipping $app (unable to read CFBundleShortVersionString)"
+              continue
+            fi
+            echo "Found: $app (version $ver)"
+            IFS='.' read -r raw_major raw_minor raw_patch <<< "$ver"
+            major=$(echo "${raw_major:-0}" | sed 's/[^0-9].*//')
+            minor=$(echo "${raw_minor:-0}" | sed 's/[^0-9].*//')
+            patch=$(echo "${raw_patch:-0}" | sed 's/[^0-9].*//')
+            major=${major:-0}
+            minor=${minor:-0}
+            patch=${patch:-0}
+            score=$(( major * 1000000 + minor * 1000 + patch ))
+            is_symlink=0
+            [ -L "$app" ] && is_symlink=1
+
+            if [ "$major" -eq 26 ] && [ "$minor" -ge 4 ]; then
+              if [ "$score" -gt "$best_26_4_score" ] || { [ "$score" -eq "$best_26_4_score" ] && [ "$is_symlink" -eq 0 ]; }; then
+                best_26_4_app="$app"
+                best_26_4_ver="$ver"
+                best_26_4_score="$score"
+              fi
+            fi
+
+            if [ "$major" -eq 26 ]; then
+              if [ "$score" -gt "$best_26_score" ] || { [ "$score" -eq "$best_26_score" ] && [ "$is_symlink" -eq 0 ]; }; then
+                best_26_app="$app"
+                best_26_ver="$ver"
+                best_26_score="$score"
+              fi
+            fi
+
+            if [ "$major" -ge 26 ]; then
+              if [ "$score" -gt "$best_ge26_score" ] || { [ "$score" -eq "$best_ge26_score" ] && [ "$is_symlink" -eq 0 ]; }; then
+                best_ge26_app="$app"
+                best_ge26_ver="$ver"
+                best_ge26_score="$score"
+              fi
+            fi
+          done
+
+          if [ -n "$best_26_4_app" ]; then
+            SELECTED_XCODE="$best_26_4_app"
+            SELECTED_VER="$best_26_4_ver"
+          elif [ -n "$best_26_app" ]; then
+            SELECTED_XCODE="$best_26_app"
+            SELECTED_VER="$best_26_ver"
+          elif [ -n "$best_ge26_app" ]; then
+            SELECTED_XCODE="$best_ge26_app"
+            SELECTED_VER="$best_ge26_ver"
+          else
+            echo "::error::No Xcode >= 26 installation found in /Applications"
+            exit 1
+          fi
+
+          echo "Selected Xcode: $SELECTED_XCODE (version $SELECTED_VER)"
+          sudo xcode-select -s "$SELECTED_XCODE/Contents/Developer"
+          xcodebuild -version
+          swift --version
 
       - name: Install CocoaPods dependencies
         working-directory: ios
