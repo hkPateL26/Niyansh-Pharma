@@ -22,79 +22,68 @@ export default function ForgotPasswordModal({
   const [isLoading, setIsLoading] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
 
-  // Sample registered accounts for validation simulation (or connects to API)
-  const registeredSampleRecords = [
-    'shihorahita863@gmail.com',
-    '8668139528',
-    'admin@niyanshpharma.com',
-    '9316566894',
-    'retailer@gmail.com',
-  ];
+  const classifyIdentifier = (raw) => {
+    const clean = (raw || '').trim();
+    if (!clean) return 'empty';
+    if (clean.includes('@')) {
+      return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean) ? 'email' : 'invalid';
+    }
+    const stripped = clean.replace(/[\s\-()]/g, '').replace(/^\+91/, '');
+    return /^\d{10}$/.test(stripped) ? 'mobile' : 'invalid';
+  };
+  const identifierKind = classifyIdentifier(emailOrPhone);
+  const isIdentifierValid = identifierKind === 'email' || identifierKind === 'mobile';
 
   if (!isOpen) return null;
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    const cleanInput = emailOrPhone.trim().toLowerCase();
+    const cleanInput = emailOrPhone.trim();
 
     if (!cleanInput) {
       setError(t('forgotPassword.errMissingInput', 'Please provide your registered email address or mobile number.'));
       return;
     }
-    if (!cleanInput.includes('@')) {
-      const numericOnly = cleanInput.replace(/\D/g, '');
-      if (numericOnly.length !== 10) {
-        setError(t('forgotPassword.errPhoneDigits', 'Phone number must contain exactly 10 numeric digits.'));
-        return;
-      }
+    const kind = classifyIdentifier(cleanInput);
+    if (kind === 'invalid') {
+      setError(
+        cleanInput.includes('@')
+          ? t('forgotPassword.errEmailValid', 'Please enter a valid email address.')
+          : t('forgotPassword.errPhoneDigits', 'Phone number must contain exactly 10 numeric digits.')
+      );
+      return;
     }
+
+    const normalized =
+      kind === 'mobile'
+        ? cleanInput.replace(/[\s\-()]/g, '').replace(/^\+91/, '')
+        : cleanInput.toLowerCase();
 
     setError('');
     setIsLoading(true);
 
     try {
-      // 1. First attempt to call the real backend endpoint if available
-      let responseSuccess = false;
-      let responseData = null;
-
-      try {
-        const res = await fetch('/api/users/forgot-password', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email: cleanInput }),
-        });
-        responseData = await res.json();
-        if (res.ok && responseData.success) {
-          responseSuccess = true;
-        }
-      } catch {
-        // Fallback to local simulation if offline or standalone demo
-      }
-
-      // 2. Local verification simulation if not connected to server
-      if (!responseSuccess) {
-        // Check if matches sample records or matches typical email/phone formats
-        const isMatched = registeredSampleRecords.some(
-          (rec) => rec.toLowerCase() === cleanInput || cleanInput.replace(/[^0-9]/g, '') === rec
-        );
-
-        if (!isMatched && !cleanInput.includes('@example.com')) {
-          setError(
+      const res = await fetch('/api/users/forgot-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: normalized }),
+      });
+      const responseData = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setError(
+          responseData?.message ||
             t('forgotPassword.errNoAccount', 'No registered Chemist account found with this email or phone. Please verify your details or register a new store.')
-          );
-          setIsLoading(false);
-          return;
-        }
+        );
+        return;
       }
 
-      // 3. Success state
       setIsSuccess(true);
       if (onCodeSent) {
-        onCodeSent(cleanInput, responseData?.otp);
+        onCodeSent(responseData?.email || normalized);
       }
     } catch {
       setError(
-        t('forgotPassword.errNoAccount', 'No registered Chemist account found with this email or phone. Please verify your details or register a new store.')
+        t('forgotPassword.errNetwork', 'Could not reach the server. Please check your connection and try again.')
       );
     } finally {
       setIsLoading(false);
@@ -249,9 +238,25 @@ export default function ForgotPasswordModal({
                       if (error) setError('');
                     }}
                     placeholder={t('forgotPassword.emailPlaceholder', 'Enter email or 10-digit mobile number')}
-                    className="w-full border border-slate-300 focus:border-blue-600 focus:ring-2 focus:ring-blue-100 rounded-xl py-3 px-3.5 pl-10 text-slate-800 placeholder:text-slate-400 text-sm transition outline-none"
+                    className={`w-full rounded-xl py-3 px-3.5 pl-10 pr-10 text-slate-800 placeholder:text-slate-400 text-sm transition outline-none border ${
+                      error || (emailOrPhone.trim() && identifierKind === 'invalid')
+                        ? 'border-red-500 focus:border-red-600 focus:ring-2 focus:ring-red-100'
+                        : isIdentifierValid
+                          ? 'border-emerald-600 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100'
+                          : 'border-slate-300 focus:border-blue-600 focus:ring-2 focus:ring-blue-100'
+                    }`}
                   />
+                  {isIdentifierValid && (
+                    <CheckCircle2 className="w-4 h-4 text-emerald-600 absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  )}
                 </div>
+                {emailOrPhone.trim() && identifierKind === 'invalid' && !error && (
+                  <p className="mt-1 text-xs text-red-600 font-medium">
+                    {emailOrPhone.includes('@')
+                      ? t('forgotPassword.errEmailValid', 'Please enter a valid email address.')
+                      : t('forgotPassword.errPhoneDigits', 'Phone number must contain exactly 10 numeric digits.')}
+                  </p>
+                )}
               </div>
 
               {/* Primary Action Button */}

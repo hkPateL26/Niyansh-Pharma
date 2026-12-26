@@ -10,6 +10,8 @@ import { useLanguage } from '../context/LanguageContext';
 import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
 import { openOrFocusChemistPortalTab } from '../utils/portalTab';
 import TurnstileWidget from './TurnstileWidget';
+import PasswordChecklist from './PasswordChecklist';
+import { validatePassword } from '../utils/passwordValidation';
 import { sanitizePincode, usePincodeLookup } from '../utils/pincodeLookup';
 
 const MAX_DOC_SIZE_MB = 5; // Maximum document upload size in MB
@@ -425,9 +427,12 @@ function AuthModal({ isOpen, onClose, onSuccess }) {
       setError(t('auth.errEmailValid', 'A valid business email address is required.'));
       return;
     }
-    if (!formData.googleId && (!formData.password || formData.password.length < 6)) {
-      setError(t('auth.errPassword6', 'Password is required and must be at least 6 characters.'));
-      return;
+    if (!formData.googleId) {
+      const pwdCheck = validatePassword(formData.password || '', false);
+      if (!pwdCheck.valid) {
+        setError(pwdCheck.message);
+        return;
+      }
     }
     setRegisterStep(2);
     setError('');
@@ -571,11 +576,14 @@ function AuthModal({ isOpen, onClose, onSuccess }) {
         setLoading(false);
         return;
       }
-      if (!formData.googleId && (!formData.password || formData.password.length < 6)) {
-        setError(t('auth.errPassword6', 'Password is required and must be at least 6 characters.'));
-        setRegisterStep(1);
-        setLoading(false);
-        return;
+      if (!formData.googleId) {
+        const pwdCheck = validatePassword(formData.password || '', false);
+        if (!pwdCheck.valid) {
+          setError(pwdCheck.message);
+          setRegisterStep(1);
+          setLoading(false);
+          return;
+        }
       }
 
       // If user somehow triggers submit while on Step 1, advance to Step 2
@@ -721,9 +729,14 @@ function AuthModal({ isOpen, onClose, onSuccess }) {
       setError(t('auth.errForgotEmailPhone', 'Please enter your registered email address or phone number'));
       return;
     }
-    if (!identifier.includes('@')) {
-      const cleanP = identifier.replace(/\D/g, '');
-      if (cleanP.length !== 10) {
+    if (identifier.includes('@')) {
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(identifier)) {
+        setError(t('auth.errEmailValid', 'Please enter a valid email address.'));
+        return;
+      }
+    } else {
+      const cleanP = identifier.replace(/[\s\-()]/g, '').replace(/^\+91/, '');
+      if (!/^\d{10}$/.test(cleanP)) {
         setError(t('auth.errForgotPhone10', 'Phone number must contain exactly 10 numeric digits.'));
         return;
       }
@@ -782,8 +795,9 @@ function AuthModal({ isOpen, onClose, onSuccess }) {
       return;
     }
 
-    if (!resetData.newPassword || resetData.newPassword.length < 6) {
-      setError(t('auth.errNewPass6', 'New password must be at least 6 characters long'));
+    const resetPwdCheck = validatePassword(resetData.newPassword || '', false);
+    if (!resetPwdCheck.valid) {
+      setError(resetPwdCheck.message);
       return;
     }
 
@@ -818,20 +832,14 @@ function AuthModal({ isOpen, onClose, onSuccess }) {
         throw new Error(data.message || 'Failed to reset password');
       }
 
-      setAuthMode('forgot-success');
-      
-      // Auto login user on successful reset
-      setTimeout(() => {
-        if (data.token) {
-          onSuccess(data);
-          openOrFocusChemistPortalTab({
-            navigate,
-            targetPath: '/dashboard',
-            navigateIfAlreadyOpen: true,
-          });
-        }
-        handleModalClose();
-      }, 2200);
+      setResetData({ otp: '', newPassword: '', confirmPassword: '' });
+      setShowNewPassword(false);
+      setShowConfirmPassword(false);
+      setFormData((prev) => ({ ...prev, email: forgotEmail.toLowerCase().trim(), password: '' }));
+      setAuthMode('login');
+      setInfoMessage('Password updated — please log in with your new password.');
+      setError('');
+      refreshTurnstile();
 
     } catch (err) {
       setError(err.message);
@@ -1533,7 +1541,7 @@ function AuthModal({ isOpen, onClose, onSuccess }) {
                 {!formData.googleId && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
                   <label style={{ fontSize: '0.82rem', fontWeight: '700', color: 'var(--text-dark)' }}>
-                    {t('auth.passwordLabel', 'Account Password')} <span style={{ color: '#ef4444' }}>* (Minimum 6 characters)</span>
+                    {t('auth.passwordLabel', 'Account Password')} <span style={{ color: '#ef4444' }}>* (Min 8 chars, strong)</span>
                   </label>
                   <div style={{ position: 'relative' }}>
                     <Lock size={16} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-light)' }} />
@@ -1542,10 +1550,17 @@ function AuthModal({ isOpen, onClose, onSuccess }) {
                       autoComplete="new-password"
                       name="password" 
                       required 
+                      minLength={8}
                       value={formData.password || ''} 
                       onChange={handleChange}
-                      placeholder="••••••••"
-                      style={{ width: '100%', padding: '9px 40px 9px 36px', borderRadius: '7px', border: '1px solid var(--border-light)', fontSize: '0.86rem' }}
+                      placeholder="Strong password (min 8 chars)"
+                      style={{
+                        width: '100%',
+                        padding: '9px 40px 9px 36px',
+                        borderRadius: '7px',
+                        border: `1px solid ${validatePassword(formData.password || '', false).valid ? '#059669' : 'var(--border-light)'}`,
+                        fontSize: '0.86rem',
+                      }}
                     />
                     <button
                       type="button"
@@ -1560,6 +1575,7 @@ function AuthModal({ isOpen, onClose, onSuccess }) {
                       {showLoginPassword ? <EyeOff size={16} /> : <Eye size={16} />}
                     </button>
                   </div>
+                  <PasswordChecklist password={formData.password || ''} />
                 </div>
                 )}
 
@@ -1666,6 +1682,7 @@ function AuthModal({ isOpen, onClose, onSuccess }) {
                 <button 
                   type="button" 
                   onClick={handleProceedToStep2}
+                  disabled={!formData.googleId && !validatePassword(formData.password || '', false).valid}
                   className="btn btn-primary"
                   style={{
                     width: '100%',
@@ -1677,7 +1694,9 @@ function AuthModal({ isOpen, onClose, onSuccess }) {
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    gap: '8px'
+                    gap: '8px',
+                    opacity: !formData.googleId && !validatePassword(formData.password || '', false).valid ? 0.55 : 1,
+                    cursor: !formData.googleId && !validatePassword(formData.password || '', false).valid ? 'not-allowed' : 'pointer',
                   }}
                 >
                   <span>Continue to Licenses & KYC ➔</span>
@@ -2000,11 +2019,48 @@ function AuthModal({ isOpen, onClose, onSuccess }) {
                     type="text" 
                     required 
                     value={forgotEmail} 
-                    onChange={(e) => setForgotEmail(e.target.value)}
+                    onChange={(e) => {
+                      setForgotEmail(e.target.value);
+                      if (error) setError('');
+                    }}
                     placeholder="e.g. store@gmail.com or 98250xxxxx"
-                    style={{ width: '100%', padding: '10px 10px 10px 38px', borderRadius: '6px', border: '1px solid var(--border-light)', fontSize: '0.9rem' }}
+                    style={{
+                      width: '100%',
+                      padding: '10px 36px 10px 38px',
+                      borderRadius: '6px',
+                      border: `1px solid ${
+                        (() => {
+                          const v = (forgotEmail || '').trim();
+                          if (!v) return 'var(--border-light)';
+                          if (v.includes('@')) return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v) ? '#059669' : '#dc2626';
+                          return /^\d{10}$/.test(v.replace(/[\s\-()]/g, '').replace(/^\+91/, '')) ? '#059669' : '#dc2626';
+                        })()
+                      }`,
+                      fontSize: '0.9rem',
+                    }}
                   />
+                  {(() => {
+                    const v = (forgotEmail || '').trim();
+                    const ok = v && (v.includes('@')
+                      ? /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)
+                      : /^\d{10}$/.test(v.replace(/[\s\-()]/g, '').replace(/^\+91/, '')));
+                    return ok ? (
+                      <CheckCircle2 size={16} color="#059669" style={{ position: 'absolute', right: '11px', top: '50%', transform: 'translateY(-50%)' }} />
+                    ) : null;
+                  })()}
                 </div>
+                {(() => {
+                  const v = (forgotEmail || '').trim();
+                  if (!v) return null;
+                  const ok = v.includes('@')
+                    ? /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)
+                    : /^\d{10}$/.test(v.replace(/[\s\-()]/g, '').replace(/^\+91/, ''));
+                  return ok ? null : (
+                    <span style={{ fontSize: '0.76rem', color: '#dc2626', fontWeight: 500 }}>
+                      Enter a valid email address or 10-digit mobile number.
+                    </span>
+                  );
+                })()}
               </div>
 
               {/* Turnstile Widget for forgot-password (single-use token) */}
@@ -2160,12 +2216,18 @@ function AuthModal({ isOpen, onClose, onSuccess }) {
                   <input 
                     type={showNewPassword ? 'text' : 'password'} 
                     name="newPassword" 
+                    autoComplete="new-password"
                     required 
-                    minLength={6}
+                    minLength={8}
                     value={resetData.newPassword} 
                     onChange={handleResetChange}
-                    placeholder="At least 6 characters"
-                    style={{ width: '100%', padding: '10px 40px 10px 38px', borderRadius: '6px', border: '1px solid var(--border-light)' }}
+                    placeholder="Strong password (min 8 chars)"
+                    style={{
+                      width: '100%',
+                      padding: '10px 40px 10px 38px',
+                      borderRadius: '6px',
+                      border: `1px solid ${validatePassword(resetData.newPassword || '', false).valid ? '#059669' : 'var(--border-light)'}`,
+                    }}
                   />
                   <button
                     type="button"
@@ -2181,6 +2243,7 @@ function AuthModal({ isOpen, onClose, onSuccess }) {
                     {showNewPassword ? <EyeOff size={16} /> : <Eye size={16} />}
                   </button>
                 </div>
+                <PasswordChecklist password={resetData.newPassword || ''} />
               </div>
 
               {/* Confirm New Password */}
@@ -2193,12 +2256,24 @@ function AuthModal({ isOpen, onClose, onSuccess }) {
                   <input 
                     type={showConfirmPassword ? 'text' : 'password'} 
                     name="confirmPassword" 
+                    autoComplete="new-password"
                     required 
-                    minLength={6}
+                    minLength={8}
                     value={resetData.confirmPassword} 
                     onChange={handleResetChange}
                     placeholder="Re-enter new password"
-                    style={{ width: '100%', padding: '10px 40px 10px 38px', borderRadius: '6px', border: '1px solid var(--border-light)' }}
+                    style={{
+                      width: '100%',
+                      padding: '10px 40px 10px 38px',
+                      borderRadius: '6px',
+                      border: `1px solid ${
+                        resetData.confirmPassword
+                          ? resetData.newPassword === resetData.confirmPassword
+                            ? '#059669'
+                            : '#dc2626'
+                          : 'var(--border-light)'
+                      }`,
+                    }}
                   />
                   <button
                     type="button"
@@ -2233,7 +2308,12 @@ function AuthModal({ isOpen, onClose, onSuccess }) {
 
               <button 
                 type="submit" 
-                disabled={loading || retryCountdown > 0}
+                disabled={
+                  loading ||
+                  retryCountdown > 0 ||
+                  !validatePassword(resetData.newPassword || '', false).valid ||
+                  resetData.newPassword !== resetData.confirmPassword
+                }
                 className="btn btn-primary"
                 style={{ width: '100%', padding: '12px', borderRadius: '6px', fontWeight: '700', marginTop: '6px' }}
               >
@@ -2241,7 +2321,7 @@ function AuthModal({ isOpen, onClose, onSuccess }) {
                   ? 'Updating Password...' 
                   : retryCountdown > 0 
                   ? `Retry in ${retryCountdown}s...`
-                  : 'Reset Password & Sign In'}
+                  : 'Reset Password'}
               </button>
             </form>
           </div>
@@ -2263,10 +2343,10 @@ function AuthModal({ isOpen, onClose, onSuccess }) {
               Password Reset Successful!
             </h3>
             <p style={{ fontSize: '0.88rem', color: 'var(--text-medium)', lineHeight: '1.5', marginBottom: '20px' }}>
-              Your account password has been updated successfully. You are being securely signed into your wholesale account.
+              Your account password has been updated successfully. Please log in with your new password.
             </p>
             <div style={{ fontSize: '0.8rem', color: 'var(--text-light)' }}>
-              Redirecting to wholesale portal...
+              Redirecting to login...
             </div>
           </div>
         )}

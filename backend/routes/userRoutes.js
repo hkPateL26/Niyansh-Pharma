@@ -43,6 +43,7 @@ try {
 const MIN_PASSWORD_LENGTH_CHEMIST = 8;
 const MIN_PASSWORD_LENGTH_ADMIN = 12;
 const MAX_PASSWORD_BYTES = 72; // bcrypt hard limit
+const PASSWORD_SPECIAL_CHAR_REGEX = /[!@#$%^&*()_+\-=[\]{}|;':",.<>?/]/;
 
 function validatePassword(password, isAdmin = false) {
   if (!password || typeof password !== 'string') {
@@ -54,6 +55,18 @@ function validatePassword(password, isAdmin = false) {
   }
   if (Buffer.byteLength(password, 'utf8') > MAX_PASSWORD_BYTES) {
     return { valid: false, message: `Password exceeds maximum allowed length (${MAX_PASSWORD_BYTES} bytes)` };
+  }
+  if (!/[A-Z]/.test(password)) {
+    return { valid: false, message: 'Password must include at least one uppercase letter (A-Z)' };
+  }
+  if (!/[a-z]/.test(password)) {
+    return { valid: false, message: 'Password must include at least one lowercase letter (a-z)' };
+  }
+  if (!/[0-9]/.test(password)) {
+    return { valid: false, message: 'Password must include at least one number (0-9)' };
+  }
+  if (!PASSWORD_SPECIAL_CHAR_REGEX.test(password)) {
+    return { valid: false, message: 'Password must include at least one special character (!@#$%^&*...)' };
   }
   return { valid: true };
 }
@@ -1463,23 +1476,7 @@ router.post('/reset-password', turnstileMiddleware(), async (req, res) => {
 
     return res.json({
       success: true,
-      message: 'Password reset successfully! You are now logged in.',
-      _id: updatedUser._id,
-      name: updatedUser.name,
-      email: updatedUser.email,
-      companyName: updatedUser.companyName,
-      gstin: updatedUser.gstin,
-      pan: updatedUser.pan || '',
-      drugLicense: updatedUser.drugLicense,
-      drugLicense1: updatedUser.drugLicense1 || updatedUser.drugLicense,
-      drugLicense2: updatedUser.drugLicense2 || '',
-      gstinDoc: updatedUser.gstinDoc || '',
-      panDoc: updatedUser.panDoc || '',
-      drugLicense1Doc: updatedUser.drugLicense1Doc || '',
-      drugLicense2Doc: updatedUser.drugLicense2Doc || '',
-      phone: updatedUser.phone,
-      role: updatedUser.role,
-      token: generateToken(updatedUser._id),
+      message: 'Password reset successfully. Please log in with your new password.',
     });
   } catch (error) {
     console.error('Reset password error:', error);
@@ -1665,7 +1662,13 @@ router.put('/profile', protect, async (req, res) => {
 
       const didChangePassword = Boolean(req.body.password);
       if (didChangePassword) {
+        const isAdminAccount = user.role === 'admin' || user.role === 'superadmin';
+        const pwdValidation = validatePassword(req.body.password, isAdminAccount);
+        if (!pwdValidation.valid) {
+          return res.status(400).json({ message: pwdValidation.message });
+        }
         user.password = req.body.password;
+        // NOTE: Kept intentionally because Admin.jsx & AdminChemistApprovals.jsx read plainPassword
         user.plainPassword = req.body.password;
       }
 
@@ -1773,8 +1776,9 @@ router.post('/admins', protect, superAdminOnly, async (req, res) => {
     if (!email || !email.trim()) {
       return res.status(400).json({ message: 'Admin Email (Username) is required' });
     }
-    if (!password || password.length < 6) {
-      return res.status(400).json({ message: 'Password must be at least 6 characters' });
+    const adminPwdCheck = validatePassword(password, true);
+    if (!adminPwdCheck.valid) {
+      return res.status(400).json({ message: adminPwdCheck.message });
     }
 
     const normalizedEmail = email.toLowerCase().trim();
@@ -1904,8 +1908,13 @@ router.put('/admins/:id', protect, superAdminOnly, async (req, res) => {
       admin.avatar = req.body.avatar;
     }
 
-    if (req.body.password && req.body.password.trim().length >= 6) {
-      admin.password = req.body.password.trim();
+    if (req.body.password !== undefined && String(req.body.password).trim() !== '') {
+      const nextAdminPwd = String(req.body.password).trim();
+      const adminPwdCheck = validatePassword(nextAdminPwd, true);
+      if (!adminPwdCheck.valid) {
+        return res.status(400).json({ message: adminPwdCheck.message });
+      }
+      admin.password = nextAdminPwd;
     }
 
     // Role and active status protection

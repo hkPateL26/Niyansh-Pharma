@@ -17,6 +17,8 @@ import {
 } from 'lucide-react';
 import { broadcastLiveEvent, SYNC_EVENTS } from '../utils/liveSync';
 import { translateServerMessage } from '../utils/i18nErrors';
+import { validatePassword } from '../utils/passwordValidation';
+import PasswordChecklist from '../components/PasswordChecklist';
 import { useLanguage } from '../context/LanguageContext';
 import usePageSeo from '../hooks/usePageSeo';
 import { useIdleAutoLogout } from '../hooks/useIdleAutoLogout';
@@ -2386,9 +2388,12 @@ function Admin() {
       showToast('Admin email (username) is required', 'error');
       return;
     }
-    if (!editingAdmin && (!adminFormPassword || adminFormPassword.length < 6)) {
-      showToast('Password must be at least 6 characters', 'error');
-      return;
+    if (!editingAdmin || adminFormPassword.trim()) {
+      const pwdCheck = validatePassword(adminFormPassword.trim(), true);
+      if (!pwdCheck.valid) {
+        showToast(pwdCheck.message, 'error');
+        return;
+      }
     }
 
     setIsSavingAdmin(true);
@@ -2568,9 +2573,12 @@ function Admin() {
       showToast('New passwords do not match!', 'error');
       return;
     }
-    if (profilePassword && profilePassword.length < 6) {
-      showToast('Password must be at least 6 characters', 'error');
-      return;
+    if (profilePassword) {
+      const pwdCheck = validatePassword(profilePassword.trim(), true);
+      if (!pwdCheck.valid) {
+        showToast(pwdCheck.message, 'error');
+        return;
+      }
     }
 
     setIsSavingProfile(true);
@@ -17814,7 +17822,8 @@ function Admin() {
                     <div style={{ position: 'relative' }}>
                       <input 
                         type={showSubAdminFormPassword ? 'text' : 'password'}
-                        placeholder={editingAdmin ? 'Leave blank to keep unchanged' : 'Min 6 characters'}
+                        autoComplete="new-password"
+                        placeholder={editingAdmin ? 'Leave blank to keep unchanged' : 'Min 12 chars, strong'}
                         value={adminFormPassword}
                         onChange={(e) => setAdminFormPassword(e.target.value)}
                         style={{ width: '100%', padding: '10px 42px 10px 14px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '0.9rem', fontFamily: 'monospace', boxSizing: 'border-box' }}
@@ -17842,6 +17851,9 @@ function Admin() {
                         {showSubAdminFormPassword ? <EyeOff size={16} /> : <Eye size={16} />}
                       </button>
                     </div>
+                    {(!editingAdmin || adminFormPassword) && (
+                      <PasswordChecklist password={adminFormPassword} isAdmin={true} />
+                    )}
                     <span style={{ fontSize: '0.72rem', color: '#64748b' }}>
                       SuperAdmin can always view or change this password later.
                     </span>
@@ -18231,6 +18243,7 @@ function Admin() {
                       <div style={{ position: 'relative' }}>
                         <input 
                           type={showProfilePassword ? 'text' : 'password'}
+                          autoComplete="new-password"
                           placeholder="Leave blank to keep current"
                           value={profilePassword}
                           onChange={(e) => setProfilePassword(e.target.value)}
@@ -18258,6 +18271,9 @@ function Admin() {
                           {showProfilePassword ? <EyeOff size={16} /> : <Eye size={16} />}
                         </button>
                       </div>
+                      {profilePassword && (
+                        <PasswordChecklist password={profilePassword} isAdmin={true} />
+                      )}
                     </div>
 
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
@@ -18265,6 +18281,7 @@ function Admin() {
                       <div style={{ position: 'relative' }}>
                         <input 
                           type={showProfileConfirmPassword ? 'text' : 'password'}
+                          autoComplete="new-password"
                           placeholder="Retype new password"
                           value={profileConfirmPassword}
                           onChange={(e) => setProfileConfirmPassword(e.target.value)}
