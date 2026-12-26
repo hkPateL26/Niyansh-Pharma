@@ -219,7 +219,7 @@ export function AuthHeroShell({
   const showHeading = mode === 'login' || mode === 'register' || mode === 'forgot';
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { backgroundColor: colors.surface }]}>
       {/* Dynamic proportional NavyWaveHeader (#07223B <-> #0A365C) */}
       <Animated.View style={[styles.hero, heroAnimStyle]}>
         <NavyWaveHeader animateSway fadeIn secondaryTintOpacity={morph} />

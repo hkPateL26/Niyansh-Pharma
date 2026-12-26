@@ -757,7 +757,7 @@ export default function OrderDetailScreen() {
       </View>
 
       <ScrollView
-        contentContainerStyle={[styles.body, { paddingBottom: Math.max(insets.bottom, 16) + 96 }]}
+        contentContainerStyle={[styles.body, { paddingBottom: Math.max(insets.bottom, 16) + 84 }]}
         showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl refreshing={isRefetching} onRefresh={() => { void refetch(); }} tintColor={colors.teal} />
@@ -996,6 +996,24 @@ export default function OrderDetailScreen() {
             <ShieldCheck color={colors.teal} size={14} />
           </View>
         </Surface>
+
+        {order.orderStatus === 'Booked' ? (
+          <View style={styles.cancelBtnContainer}>
+            <TouchableOpacity
+              onPress={handleCancelOrder}
+              disabled={cancelling}
+              style={[styles.cancelBtn, { borderColor: colors.danger, backgroundColor: colors.dangerBg }]}
+            >
+              {cancelling ? (
+                <ActivityIndicator color={colors.danger} />
+              ) : (
+                <Text allowFontScaling={false} style={{ color: colors.danger, fontFamily: FONT_BOLD, fontSize: 13.5 }}>
+                  Cancel Order
+                </Text>
+              )}
+            </TouchableOpacity>
+          </View>
+        ) : null}
       </ScrollView>
 
       {/* Sticky Bottom Action Bar (Single Full-Width Tax Invoice Button) */}
@@ -1026,24 +1044,6 @@ export default function OrderDetailScreen() {
           </Text>
         </AnimatedButton>
       </View>
-
-      {order.orderStatus === 'Booked' ? (
-        <View style={styles.cancelBtnContainer}>
-          <TouchableOpacity
-            onPress={handleCancelOrder}
-            disabled={cancelling}
-            style={[styles.cancelBtn, { borderColor: colors.danger, backgroundColor: colors.dangerBg }]}
-          >
-            {cancelling ? (
-              <ActivityIndicator color={colors.danger} />
-            ) : (
-              <Text allowFontScaling={false} style={{ color: colors.danger, fontFamily: FONT_BOLD, fontSize: 13.5 }}>
-                Cancel Order
-              </Text>
-            )}
-          </TouchableOpacity>
-        </View>
-      ) : null}
 
       {/* Clean Full-Screen Invoice Modal (Single Header + Single Bottom Export Bar) */}
       <Modal
@@ -1462,7 +1462,7 @@ const styles = StyleSheet.create({
   },
   stickyBtnText: { color: '#FFFFFF', fontFamily: FONT_BOLD, fontSize: 13.5, includeFontPadding: false },
   stickyBtnTextSecondary: { fontFamily: FONT_BOLD, fontSize: 13.5, includeFontPadding: false },
-  cancelBtnContainer: { paddingHorizontal: 14, paddingBottom: 12 },
+  cancelBtnContainer: { paddingTop: 2, paddingBottom: 6 },
   cancelBtn: {
     paddingVertical: 13,
     borderRadius: 12,

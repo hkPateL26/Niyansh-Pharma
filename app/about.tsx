@@ -42,28 +42,6 @@ const FONT_REGULAR = 'PlusJakartaSans_400Regular';
 const FONT_SEMIBOLD = 'PlusJakartaSans_600SemiBold';
 const FONT_BOLD = 'PlusJakartaSans_700Bold';
 
-const SEEDED_BRANDS = [
-  'Abbott',
-  'Alkem',
-  'Aristo',
-  'Biochem',
-  'Cipla',
-  'Daxia Healthcare',
-  'Dr. Morepen',
-  'Glenmark',
-  'Healing Pharma',
-  'Intas',
-  'Ipca',
-  'Leeford Healthcare',
-  'Lupin',
-  'Macleods',
-  'Mankind',
-  'Sun Pharma',
-  'Torrent',
-  'Troikaa Pharmaceuticals',
-  'Zydus Cadila',
-];
-
 const DEFAULT_CONTACT = {
   hubAddress:
     'Block no. 52B, Panchayat Nagar-3, Ram Park Main Road, University Rd, Rajkot, Gujarat - 360005.',
@@ -83,42 +61,6 @@ const STATUTORY_LICENSES = [
   { key: 'fssai', label: 'FSSAI License', value: '20726030000567', copyValue: '20726030000567' },
 ] as const;
 
-function isMedicineOrProduct(name: unknown): boolean {
-  if (!name || typeof name !== 'string') return true;
-  const clean = name.trim();
-  if (clean.length < 2 || clean.length > 32) return true;
-  if (
-    /\b(tab|tablets?|cap|capsules?|inj|injection|syp|syrup|drop|drops|cream|gel|soap|susp|lotion|solution|powder|spray|wash|vial|amp|mouthwash|pads?|diaper|bandage)\b/i.test(
-      clean
-    )
-  ) {
-    return true;
-  }
-  if (/\b\d+\s*(ml|gm|mg|mcg|iu|dt|sr|er|cr|pr|xl|ds|od|md)\b/i.test(clean)) return true;
-  if (/\d+\/\d+|\(\d+/i.test(clean)) return true;
-  if (/\d/.test(clean)) return true;
-  return false;
-}
-
-function mergeBrandList(companies: unknown[]): string[] {
-  const brandMap = new Map<string, string>();
-  const add = (raw: unknown) => {
-    if (isMedicineOrProduct(raw)) return;
-    const clean = String(raw).trim();
-    const lower = clean.toLowerCase();
-    if (!brandMap.has(lower)) {
-      const formatted =
-        clean === clean.toUpperCase() && clean.length > 3
-          ? clean.charAt(0).toUpperCase() + clean.slice(1).toLowerCase()
-          : clean;
-      brandMap.set(lower, formatted);
-    }
-  };
-  SEEDED_BRANDS.forEach(add);
-  companies.forEach(add);
-  return Array.from(brandMap.values()).filter(Boolean).sort((a, b) => a.localeCompare(b));
-}
-
 function phoneToDialUri(phone: string): string {
   const cleaned = phone.replace(/[^\d+]/g, '');
   return `tel:${cleaned}`;
@@ -137,7 +79,6 @@ export default function AboutScreen() {
 
   const [productsCount, setProductsCount] = useState(500);
   const [companiesCount, setCompaniesCount] = useState(15);
-  const [brandsList, setBrandsList] = useState<string[]>(SEEDED_BRANDS);
   const [contact, setContact] = useState(DEFAULT_CONTACT);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
@@ -165,8 +106,6 @@ export default function AboutScreen() {
         const companies = filtersRes.value?.data?.companies;
         if (Array.isArray(companies) && companies.length > 0) {
           setCompaniesCount(companies.length);
-          const merged = mergeBrandList(companies);
-          if (merged.length > 0) setBrandsList(merged);
         }
       }
       if (contactRes.status === 'fulfilled') {
@@ -762,33 +701,6 @@ export default function AboutScreen() {
             </View>
           </View>
 
-          {/* Partner Brands Network */}
-          <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
-            <Text allowFontScaling={false} style={[styles.sectionTitle, { color: colors.text }]}>
-              Our Brand Network
-            </Text>
-            <Text allowFontScaling={false} style={[styles.cardSubtitle, { color: colors.textMuted, marginBottom: 14 }]}>
-              Authorised distribution partner for India&apos;s most trusted pharmaceutical
-              manufacturers.
-            </Text>
-            <View style={styles.brandsWrap}>
-              {brandsList.slice(0, 36).map((brand) => (
-                <View
-                  key={brand}
-                  style={[
-                    styles.brandPill,
-                    { backgroundColor: colors.surfaceAlt, borderColor: colors.border },
-                  ]}
-                >
-                  <Building2 color={colors.teal} size={12} />
-                  <Text allowFontScaling={false} style={[styles.brandPillText, { color: colors.text }]}>
-                    {brand}
-                  </Text>
-                </View>
-              ))}
-            </View>
-          </View>
-
           {/* Footer */}
           <View style={styles.footer}>
             <Text allowFontScaling={false} style={[styles.footerLine, { color: colors.textMuted }]}>
@@ -1142,24 +1054,6 @@ const styles = StyleSheet.create({
   infraIndexText: {
     fontFamily: FONT_BOLD,
     fontSize: 13.5,
-  },
-  brandsWrap: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-  },
-  brandPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 999,
-    borderWidth: 1,
-  },
-  brandPillText: {
-    fontFamily: FONT_SEMIBOLD,
-    fontSize: 11.5,
   },
   footer: {
     alignItems: 'center',

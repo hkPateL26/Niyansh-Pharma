@@ -88,6 +88,8 @@ import Animated, {
 } from 'react-native-reanimated';
 import { triggerLightHaptic, triggerSelectionHaptic, triggerSuccessHaptic, triggerWarningHaptic } from '../../src/utils/haptics';
 import { AuthHeroShell } from '../../src/components/AuthHeroShell';
+import { PasswordChecklist } from '../../src/components/PasswordChecklist';
+import { IOS_PASSWORD_RULES, validatePassword } from '../../src/shared/passwordValidation';
 import { NavyWaveHeader } from '../../src/components/NavyWaveHeader';
 import { AnimatedButton } from '../../src/components/AnimatedPrimitives';
 import { CreditLimitBar } from '../../src/components/CreditLimitBar';
@@ -360,11 +362,15 @@ export default function ProfileScreen() {
   const [showPassword, setShowPassword] = useState(false);
   const [showRegPassword, setShowRegPassword] = useState(false);
   const [showForgotPassword, setShowForgotPassword] = useState(false);
+  const [showForgotConfirmPassword, setShowForgotConfirmPassword] = useState(false);
+  const [showChangePassword, setShowChangePassword] = useState(false);
+  const [showChangeConfirmPassword, setShowChangeConfirmPassword] = useState(false);
   const [focusedLoginField, setFocusedLoginField] = useState<'email' | 'password' | null>(null);
   const [loginTouched, setLoginTouched] = useState<{ email?: boolean; password?: boolean }>({});
+  const [forgotTouched, setForgotTouched] = useState<{ email?: boolean; otp?: boolean; newPassword?: boolean; confirmPassword?: boolean }>({});
   const [regStep1Touched, setRegStep1Touched] = useState<Partial<Record<RegStep1ErrorKey, boolean>>>({});
   const [loginErrors, setLoginErrors] = useState<{ email?: string; password?: string }>({});
-  const [forgotErrors, setForgotErrors] = useState<{ email?: string; otp?: string; newPassword?: string }>({});
+  const [forgotErrors, setForgotErrors] = useState<{ email?: string; otp?: string; newPassword?: string; confirmPassword?: string }>({});
   const [regStep1Errors, setRegStep1Errors] = useState<Partial<Record<RegStep1ErrorKey, string>>>({});
   const [editProfileErrors, setEditProfileErrors] = useState<{ name?: string; phone?: string }>({});
   const [changePwdErrors, setChangePwdErrors] = useState<{ newPwd?: string; confirmPwd?: string }>({});
@@ -406,8 +412,10 @@ export default function ProfileScreen() {
 
   // Forgot Password State
   const [forgotEmail, setForgotEmail] = useState('');
+  const [forgotResolvedEmail, setForgotResolvedEmail] = useState('');
   const [forgotOtp, setForgotOtp] = useState('');
   const [newPassword, setNewPassword] = useState('');
+  const [forgotConfirmPassword, setForgotConfirmPassword] = useState('');
   const [forgotStep, setForgotStep] = useState(1);
   const [otpRetryCountdown, setOtpRetryCountdown] = useState(0);
 
@@ -1028,22 +1036,70 @@ export default function ProfileScreen() {
   };
 
   // --- FORGOT PASSWORD (3-STEP OTP) ---
+  const forgotIdKind = classifyLoginIdentifier(forgotEmail);
+  const isForgotIdValid = forgotIdKind === 'mobile' || forgotIdKind === 'email';
+  const liveForgotEmailError =
+    forgotErrors.email ||
+    (forgotEmail.trim().length > 0 && forgotIdKind === 'invalid'
+      ? 'Enter a valid email address or 10-digit mobile number.'
+      : forgotTouched.email && forgotIdKind === 'empty'
+        ? 'Please enter your registered email or 10-digit mobile number.'
+        : undefined);
+  const forgotOtpDigits = forgotOtp.replace(/\D/g, '');
+  const isForgotOtpValid = forgotOtpDigits.length === 6;
+  const liveForgotOtpError =
+    forgotErrors.otp ||
+    (forgotOtpDigits.length > 0 && forgotOtpDigits.length < 6
+      ? 'Enter all 6 digits of the verification code.'
+      : forgotTouched.otp && forgotOtpDigits.length === 0
+        ? 'Please enter the 6-digit verification code.'
+        : undefined);
+  const forgotPwdCheck = validatePassword(newPassword, false);
+  const isForgotPwdValid = forgotPwdCheck.valid;
+  const isForgotConfirmValid =
+    forgotConfirmPassword.length > 0 && newPassword === forgotConfirmPassword;
+  const liveForgotPwdError =
+    forgotErrors.newPassword ||
+    (forgotTouched.newPassword && newPassword.length > 0 && !forgotPwdCheck.valid
+      ? forgotPwdCheck.message
+      : undefined);
+  const liveForgotConfirmError =
+    forgotErrors.confirmPassword ||
+    (forgotConfirmPassword.length > 0 && newPassword !== forgotConfirmPassword
+      ? 'Passwords do not match.'
+      : forgotTouched.confirmPassword && forgotConfirmPassword.length === 0
+        ? 'Please confirm your new password.'
+        : undefined);
+
   const handleForgotSendOtp = async () => {
-    const emailTrim = forgotEmail.trim();
-    if (!emailTrim) {
-      setForgotErrors((prev) => ({ ...prev, email: 'Please enter your registered email address.' }));
+    const idTrim = forgotEmail.trim();
+    const idType = classifyLoginIdentifier(idTrim);
+    if (idType === 'empty') {
+      setForgotErrors((prev) => ({
+        ...prev,
+        email: 'Please enter your registered email or 10-digit mobile number.',
+      }));
       triggerLightHaptic();
       return;
     }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailTrim)) {
-      setForgotErrors((prev) => ({ ...prev, email: 'Please enter a valid email address.' }));
+    if (idType === 'invalid') {
+      setForgotErrors((prev) => ({
+        ...prev,
+        email: 'Enter a valid email address or 10-digit mobile number.',
+      }));
       triggerLightHaptic();
       return;
     }
+    const normalizedIdentifier =
+      idType === 'mobile'
+        ? idTrim.replace(/[\s\-()]/g, '').replace(/^\+91/, '')
+        : idTrim.toLowerCase();
     setForgotErrors((prev) => ({ ...prev, email: undefined }));
     setLoading(true);
     try {
-      const res = await apiClient.post('/users/forgot-password', { email: emailTrim });
+      const res = await apiClient.post('/users/forgot-password', { email: normalizedIdentifier });
+      const resolvedEmail = String(res.data?.email || normalizedIdentifier).trim().toLowerCase();
+      setForgotResolvedEmail(resolvedEmail);
       triggerSuccessHaptic();
       Toast.show({
         type: 'success',
@@ -1056,7 +1112,7 @@ export default function ProfileScreen() {
       Toast.show({
         type: 'error',
         text1: 'Could not send OTP',
-        text2: extractApiError(err, 'Please check your email and try again.'),
+        text2: extractApiError(err, 'Please check your email or mobile and try again.'),
         visibilityTime: 3000,
       });
     } finally {
@@ -1066,23 +1122,25 @@ export default function ProfileScreen() {
 
   const handleForgotVerifyOtp = async () => {
     if (otpRetryCountdown > 0) return;
-    if (!forgotOtp.trim()) {
-      setForgotErrors((prev) => ({ ...prev, otp: 'Please enter the verification code.' }));
+    const cleanOtp = forgotOtp.replace(/\D/g, '');
+    if (cleanOtp.length !== 6) {
+      setForgotErrors((prev) => ({ ...prev, otp: 'Please enter the 6-digit verification code.' }));
       triggerLightHaptic();
       return;
     }
+    const targetEmail = (forgotResolvedEmail || forgotEmail).trim().toLowerCase();
     setForgotErrors((prev) => ({ ...prev, otp: undefined }));
     setLoading(true);
     try {
       await apiClient.post('/users/verify-reset-code', {
-        email: forgotEmail.trim(),
-        otp: forgotOtp.trim(),
+        email: targetEmail,
+        otp: cleanOtp,
       });
       triggerSuccessHaptic();
       Toast.show({
         type: 'success',
         text1: 'OTP verified',
-        text2: 'Enter your new password below.',
+        text2: 'Create your new password below.',
         visibilityTime: 2500,
       });
       setForgotStep(3);
@@ -1112,32 +1170,46 @@ export default function ProfileScreen() {
   };
 
   const handleForgotResetPassword = async () => {
-    if (newPassword.length < 8) {
-      setForgotErrors((prev) => ({ ...prev, newPassword: 'New password must be at least 8 characters.' }));
+    const pwdCheck = validatePassword(newPassword, false);
+    const nextErrs: { newPassword?: string; confirmPassword?: string } = {};
+    if (!pwdCheck.valid) {
+      nextErrs.newPassword = pwdCheck.message;
+    }
+    if (newPassword !== forgotConfirmPassword) {
+      nextErrs.confirmPassword = 'Passwords do not match.';
+    }
+    if (nextErrs.newPassword || nextErrs.confirmPassword) {
+      setForgotErrors((prev) => ({ ...prev, ...nextErrs }));
       triggerLightHaptic();
       return;
     }
-    setForgotErrors((prev) => ({ ...prev, newPassword: undefined }));
+    const targetEmail = (forgotResolvedEmail || forgotEmail).trim().toLowerCase();
+    const cleanOtp = forgotOtp.replace(/\D/g, '');
+    setForgotErrors({});
     setLoading(true);
     try {
-      const res = await apiClient.post('/users/reset-password', {
-        email: forgotEmail.trim(),
-        otp: forgotOtp.trim(),
+      await apiClient.post('/users/reset-password', {
+        email: targetEmail,
+        otp: cleanOtp,
         newPassword,
       });
       triggerSuccessHaptic();
-      if (res.data?.token) {
-        await signIn(res.data as AuthUser);
-        router.replace('/(tabs)');
-      } else {
-        setAuthMode('login');
-        Toast.show({
-          type: 'success',
-          text1: 'Password updated',
-          text2: 'Please sign in with your new password.',
-          visibilityTime: 3000,
-        });
-      }
+      setLoginEmail(targetEmail);
+      setLoginPassword('');
+      setForgotOtp('');
+      setNewPassword('');
+      setForgotConfirmPassword('');
+      setForgotResolvedEmail('');
+      setForgotTouched({});
+      setForgotErrors({});
+      setForgotStep(1);
+      setAuthMode('login');
+      Toast.show({
+        type: 'success',
+        text1: 'Password updated — please log in',
+        text2: 'Sign in using your new password.',
+        visibilityTime: 3500,
+      });
     } catch (err) {
       Toast.show({
         type: 'error',
@@ -1420,7 +1492,14 @@ export default function ProfileScreen() {
   const isRegPhoneValid = regPhoneDigits.length === 10;
   const regEmailTrim = regForm.email.trim();
   const isRegEmailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(regEmailTrim);
-  const isRegPwdValid = regForm.password.length >= 8;
+  const regPwdCheck = validatePassword(regForm.password, false);
+  const isRegPwdValid = regPwdCheck.valid;
+  const isRegStep1AllValid =
+    isRegCompanyValid &&
+    isRegNameValid &&
+    isRegPhoneValid &&
+    isRegEmailValid &&
+    (Boolean(googleId || appleId) || isRegPwdValid);
   const isRegAddressValid = regForm.address.trim().length > 0;
   const isRegCityValid = regForm.city.trim().length > 0;
   const isRegStateValid = regForm.state.trim().length > 0;
@@ -1451,10 +1530,10 @@ export default function ProfileScreen() {
         : undefined);
   const liveRegPwdError =
     regStep1Errors.password ||
-    (regForm.password.length > 0 && regForm.password.length < 8
-      ? 'Password must be at least 8 characters.'
+    (regForm.password.length > 0 && !regPwdCheck.valid
+      ? regPwdCheck.message
       : regStep1Touched.password && regForm.password.length === 0
-        ? 'Password must be at least 8 characters.'
+        ? 'Password is required.'
         : undefined);
 
   const handleNextRegStep = () => {
@@ -1475,8 +1554,11 @@ export default function ProfileScreen() {
     } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailTrim)) {
       nextErrors.email = 'Please enter a valid email address.';
     }
-    if (!googleId && !appleId && regForm.password.length < 8) {
-      nextErrors.password = 'Password must be at least 8 characters.';
+    if (!googleId && !appleId) {
+      const regCheck = validatePassword(regForm.password, false);
+      if (!regCheck.valid) {
+        nextErrors.password = regCheck.message;
+      }
     }
 
     if (Object.keys(nextErrors).length > 0) {
@@ -1745,10 +1827,13 @@ export default function ProfileScreen() {
     }
   };
 
+  const changePwdCheck = validatePassword(pwdNew, false);
+  const isChangePwdReady = changePwdCheck.valid && pwdNew === pwdConfirm;
+
   const handleChangePassword = async () => {
     const nextErrors: { newPwd?: string; confirmPwd?: string } = {};
-    if (pwdNew.length < 8) {
-      nextErrors.newPwd = 'New password must be at least 8 characters.';
+    if (!changePwdCheck.valid) {
+      nextErrors.newPwd = changePwdCheck.message;
     }
     if (pwdNew !== pwdConfirm) {
       nextErrors.confirmPwd = 'Passwords do not match.';
@@ -2526,7 +2611,7 @@ export default function ProfileScreen() {
         <ScrollView
           contentContainerStyle={[
             styles.scrollBody,
-            { paddingBottom: Math.max(insets.bottom, 12) + 98 },
+            { paddingBottom: 64 + Math.max(insets.bottom, 10) + 16 },
           ]}
           showsVerticalScrollIndicator={false}
         >
@@ -3078,50 +3163,111 @@ export default function ProfileScreen() {
               >
                 <View>
                   <Text allowFontScaling={false} style={[styles.formLabel, { color: colors.textMedium }]}>
-                    {`${t('mobile.profile.newPassword', 'New Password')} (min 8 chars) *`}
+                    {`${t('mobile.profile.newPassword', 'New Password')} *`}
                   </Text>
-                  <TextInput
-                    value={pwdNew}
-                    onChangeText={(v) => {
-                      setPwdNew(v);
-                      if (changePwdErrors.newPwd || changePwdErrors.confirmPwd) {
-                        setChangePwdErrors((prev) => ({
-                          ...prev,
-                          newPwd: undefined,
-                          confirmPwd: v === pwdConfirm ? undefined : prev.confirmPwd,
-                        }));
-                      }
-                    }}
-                    style={[
-                      styles.formInput,
-                      { backgroundColor: colors.surfaceAlt, borderColor: colors.border, color: colors.text },
-                      changePwdErrors.newPwd ? { borderColor: '#DC2626' } : null,
-                    ]}
-                    secureTextEntry={!showPassword}
-                    placeholder="Min 8 characters"
-                    placeholderTextColor={colors.textMuted}
-                  />
+                  <View style={{ position: 'relative', justifyContent: 'center' }}>
+                    <TextInput
+                      value={pwdNew}
+                      onChangeText={(v) => {
+                        setPwdNew(v);
+                        if (changePwdErrors.newPwd || changePwdErrors.confirmPwd) {
+                          setChangePwdErrors((prev) => ({
+                            ...prev,
+                            newPwd: undefined,
+                            confirmPwd: v === pwdConfirm ? undefined : prev.confirmPwd,
+                          }));
+                        }
+                      }}
+                      style={[
+                        styles.formInput,
+                        {
+                          backgroundColor: colors.surfaceAlt,
+                          borderColor: changePwdErrors.newPwd
+                            ? '#DC2626'
+                            : changePwdCheck.valid
+                              ? validBorderColor
+                              : colors.border,
+                          color: colors.text,
+                          paddingRight: changePwdCheck.valid ? 68 : 44,
+                        },
+                      ]}
+                      secureTextEntry={!showChangePassword}
+                      textContentType="newPassword"
+                      autoComplete="new-password"
+                      autoCapitalize="none"
+                      autoCorrect={false}
+                      passwordRules={IOS_PASSWORD_RULES}
+                      placeholder="Strong password (min 8 chars)"
+                      placeholderTextColor={colors.textMuted}
+                    />
+                    <View style={{ position: 'absolute', right: 12, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                      {changePwdCheck.valid ? (
+                        <CheckCircle2 color={validIconColor} size={17} />
+                      ) : null}
+                      <TouchableOpacity
+                        hitSlop={8}
+                        onPress={() => {
+                          triggerSelectionHaptic();
+                          setShowChangePassword((s) => !s);
+                        }}
+                        style={{ padding: 2 }}
+                      >
+                        {showChangePassword ? <EyeOff color={colors.textMedium} size={18} /> : <Eye color={colors.textMedium} size={18} />}
+                      </TouchableOpacity>
+                    </View>
+                  </View>
+                  <PasswordChecklist password={pwdNew} />
                   <FieldError text={changePwdErrors.newPwd} />
                 </View>
                 <View>
                   <Text allowFontScaling={false} style={[styles.formLabel, { color: colors.textMedium }]}>
                     {t('mobile.profile.confirmPassword', 'Confirm New Password *')}
                   </Text>
-                  <TextInput
-                    value={pwdConfirm}
-                    onChangeText={(v) => {
-                      setPwdConfirm(v);
-                      if (changePwdErrors.confirmPwd) setChangePwdErrors((prev) => ({ ...prev, confirmPwd: undefined }));
-                    }}
-                    style={[
-                      styles.formInput,
-                      { backgroundColor: colors.surfaceAlt, borderColor: colors.border, color: colors.text },
-                      changePwdErrors.confirmPwd ? { borderColor: '#DC2626' } : null,
-                    ]}
-                    secureTextEntry={!showPassword}
-                    placeholder={t('mobile.profile.confirmPassword', 'Confirm New Password')}
-                    placeholderTextColor={colors.textMuted}
-                  />
+                  <View style={{ position: 'relative', justifyContent: 'center' }}>
+                    <TextInput
+                      value={pwdConfirm}
+                      onChangeText={(v) => {
+                        setPwdConfirm(v);
+                        if (changePwdErrors.confirmPwd) setChangePwdErrors((prev) => ({ ...prev, confirmPwd: undefined }));
+                      }}
+                      style={[
+                        styles.formInput,
+                        {
+                          backgroundColor: colors.surfaceAlt,
+                          borderColor: changePwdErrors.confirmPwd
+                            ? '#DC2626'
+                            : pwdConfirm.length > 0 && pwdNew === pwdConfirm
+                              ? validBorderColor
+                              : colors.border,
+                          color: colors.text,
+                          paddingRight: pwdConfirm.length > 0 && pwdNew === pwdConfirm ? 68 : 44,
+                        },
+                      ]}
+                      secureTextEntry={!showChangeConfirmPassword}
+                      textContentType="newPassword"
+                      autoComplete="new-password"
+                      autoCapitalize="none"
+                      autoCorrect={false}
+                      passwordRules={IOS_PASSWORD_RULES}
+                      placeholder={t('mobile.profile.confirmPassword', 'Confirm New Password')}
+                      placeholderTextColor={colors.textMuted}
+                    />
+                    <View style={{ position: 'absolute', right: 12, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                      {pwdConfirm.length > 0 && pwdNew === pwdConfirm ? (
+                        <CheckCircle2 color={validIconColor} size={17} />
+                      ) : null}
+                      <TouchableOpacity
+                        hitSlop={8}
+                        onPress={() => {
+                          triggerSelectionHaptic();
+                          setShowChangeConfirmPassword((s) => !s);
+                        }}
+                        style={{ padding: 2 }}
+                      >
+                        {showChangeConfirmPassword ? <EyeOff color={colors.textMedium} size={18} /> : <Eye color={colors.textMedium} size={18} />}
+                      </TouchableOpacity>
+                    </View>
+                  </View>
                   <FieldError text={changePwdErrors.confirmPwd} />
                 </View>
               </ScrollView>
@@ -3135,9 +3281,16 @@ export default function ProfileScreen() {
                   </Text>
                 </TouchableOpacity>
                 <TouchableOpacity
-                  disabled={savingPassword}
+                  disabled={savingPassword || !isChangePwdReady}
                   onPress={handleChangePassword}
-                  style={[styles.primaryBtn, { flex: 1, backgroundColor: colors.btnPrimary }]}
+                  style={[
+                    styles.primaryBtn,
+                    {
+                      flex: 1,
+                      backgroundColor: colors.btnPrimary,
+                      opacity: savingPassword || !isChangePwdReady ? 0.55 : 1,
+                    },
+                  ]}
                 >
                   {savingPassword ? (
                     <ActivityIndicator color="#FFFFFF" />
@@ -3388,7 +3541,7 @@ export default function ProfileScreen() {
   // --- LOGGED OUT: LOGIN / REGISTER / FORGOT PASSWORD ---
   return (
     <KeyboardAvoidingView
-      style={[styles.screen, { backgroundColor: '#07223B' }]}
+      style={[styles.screen, { backgroundColor: colors.surface }]}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
       <AuthHeroShell mode={authMode} hasLoggedInBefore={hasLoggedInBefore}>
@@ -3396,10 +3549,17 @@ export default function ProfileScreen() {
         ref={authScrollRef}
         keyboardDismissMode="interactive"
         contentContainerStyle={{
-          flexGrow: 1,
-          justifyContent: 'space-between',
+          flexGrow: keyboardHeight > 0 ? 0 : 1,
+          justifyContent: keyboardHeight > 0 ? 'flex-start' : 'space-between',
           paddingTop: 0,
-          paddingBottom: keyboardHeight > 0 ? keyboardHeight + 68 : Math.max(insets.bottom, 24),
+          paddingBottom:
+            Platform.OS === 'ios'
+              ? keyboardHeight > 0
+                ? 24
+                : Math.max(insets.bottom, 24)
+              : keyboardHeight > 0
+                ? keyboardHeight + 24
+                : Math.max(insets.bottom, 24),
         }}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
@@ -4157,33 +4317,51 @@ export default function ProfileScreen() {
                   <>
                     <View>
                       <Text allowFontScaling={false} style={[styles.formLabel, { color: colors.textMedium }]}>
-                        {t('mobile.profile.registerEmail', 'Registered Email Address')}
+                        {t('mobile.profile.registerEmail', 'Registered Email or 10-digit Mobile')}
                       </Text>
-                      <TextInput
-                        value={forgotEmail}
-                        onChangeText={(v) => {
-                          setForgotEmail(v);
-                          if (forgotErrors.email) setForgotErrors((prev) => ({ ...prev, email: undefined }));
-                        }}
-                        placeholder={t('mobile.profile.emailPlaceholder', 'Enter email')}
-                        keyboardType="email-address"
-                        autoCapitalize="none"
-                        placeholderTextColor={colors.textMuted}
-                        style={[
-                          styles.formInput,
-                          {
-                            backgroundColor: colors.surfaceAlt,
-                            borderColor: forgotErrors.email ? '#DC2626' : colors.border,
-                            color: colors.text,
-                          },
-                        ]}
-                      />
-                      <FieldError text={forgotErrors.email} />
+                      <View style={{ position: 'relative', justifyContent: 'center' }}>
+                        <TextInput
+                          value={forgotEmail}
+                          onBlur={() => setForgotTouched((prev) => (prev.email ? prev : { ...prev, email: true }))}
+                          onChangeText={(v) => {
+                            setForgotEmail(v);
+                            if (forgotErrors.email) setForgotErrors((prev) => ({ ...prev, email: undefined }));
+                          }}
+                          placeholder="Email or 10-digit Mobile"
+                          keyboardType="email-address"
+                          autoCapitalize="none"
+                          autoCorrect={false}
+                          placeholderTextColor={colors.textMuted}
+                          style={[
+                            styles.formInput,
+                            {
+                              backgroundColor: colors.surfaceAlt,
+                              borderColor: liveForgotEmailError
+                                ? '#DC2626'
+                                : isForgotIdValid
+                                  ? validBorderColor
+                                  : colors.border,
+                              color: colors.text,
+                              paddingRight: isForgotIdValid ? 40 : 14,
+                            },
+                          ]}
+                        />
+                        {isForgotIdValid ? (
+                          <CheckCircle2 color={validIconColor} size={17} style={{ position: 'absolute', right: 12 }} />
+                        ) : null}
+                      </View>
+                      <FieldError text={liveForgotEmailError} />
                     </View>
                     <TouchableOpacity
-                      disabled={loading}
+                      disabled={loading || !isForgotIdValid}
                       onPress={handleForgotSendOtp}
-                      style={[styles.primaryBtn, { backgroundColor: colors.btnPrimary }]}
+                      style={[
+                        styles.primaryBtn,
+                        {
+                          backgroundColor: colors.btnPrimary,
+                          opacity: loading || !isForgotIdValid ? 0.55 : 1,
+                        },
+                      ]}
                     >
                       {loading ? <ActivityIndicator color="#FFFFFF" /> : <Text allowFontScaling={false} style={styles.primaryBtnText}>Send Email OTP</Text>}
                     </TouchableOpacity>
@@ -4195,30 +4373,53 @@ export default function ProfileScreen() {
                       <Text allowFontScaling={false} style={[styles.formLabel, { color: colors.textMedium }]}>
                         {t('mobile.profile.enterOtp', 'Enter 6-digit OTP')}
                       </Text>
-                      <TextInput
-                        value={forgotOtp}
-                        onChangeText={(v) => {
-                          setForgotOtp(v);
-                          if (forgotErrors.otp) setForgotErrors((prev) => ({ ...prev, otp: undefined }));
-                        }}
-                        placeholder="••••••"
-                        keyboardType="number-pad"
-                        placeholderTextColor={colors.textMuted}
-                        style={[
-                          styles.formInput,
-                          {
-                            backgroundColor: colors.surfaceAlt,
-                            borderColor: forgotErrors.otp ? '#DC2626' : colors.border,
-                            color: colors.text,
-                          },
-                        ]}
-                      />
-                      <FieldError text={forgotErrors.otp} />
+                      <View style={{ position: 'relative', justifyContent: 'center' }}>
+                        <TextInput
+                          value={forgotOtp}
+                          onBlur={() => setForgotTouched((prev) => (prev.otp ? prev : { ...prev, otp: true }))}
+                          onChangeText={(v) => {
+                            const digitsOnly = v.replace(/\D/g, '').slice(0, 6);
+                            setForgotOtp(digitsOnly);
+                            if (forgotErrors.otp) setForgotErrors((prev) => ({ ...prev, otp: undefined }));
+                          }}
+                          placeholder="6-digit code"
+                          keyboardType="number-pad"
+                          maxLength={6}
+                          textContentType="oneTimeCode"
+                          autoComplete="one-time-code"
+                          placeholderTextColor={colors.textMuted}
+                          style={[
+                            styles.formInput,
+                            {
+                              backgroundColor: colors.surfaceAlt,
+                              borderColor: liveForgotOtpError
+                                ? '#DC2626'
+                                : isForgotOtpValid
+                                  ? validBorderColor
+                                  : colors.border,
+                              color: colors.text,
+                              paddingRight: isForgotOtpValid ? 40 : 14,
+                              letterSpacing: forgotOtp.length > 0 ? 4 : 0,
+                              fontFamily: forgotOtp.length > 0 ? FONT_BOLD : FONT_REGULAR,
+                            },
+                          ]}
+                        />
+                        {isForgotOtpValid ? (
+                          <CheckCircle2 color={validIconColor} size={17} style={{ position: 'absolute', right: 12 }} />
+                        ) : null}
+                      </View>
+                      <FieldError text={liveForgotOtpError} />
                     </View>
                     <TouchableOpacity
-                      disabled={loading || otpRetryCountdown > 0}
+                      disabled={loading || otpRetryCountdown > 0 || !isForgotOtpValid}
                       onPress={handleForgotVerifyOtp}
-                      style={[styles.primaryBtn, { backgroundColor: otpRetryCountdown > 0 ? colors.border : colors.btnPrimary }]}
+                      style={[
+                        styles.primaryBtn,
+                        {
+                          backgroundColor: otpRetryCountdown > 0 ? colors.border : colors.btnPrimary,
+                          opacity: loading || !isForgotOtpValid ? 0.55 : 1,
+                        },
+                      ]}
                     >
                       {loading ? <ActivityIndicator color="#FFFFFF" /> : otpRetryCountdown > 0 ? (
                         <Text allowFontScaling={false} style={styles.primaryBtnText}>
@@ -4234,35 +4435,46 @@ export default function ProfileScreen() {
                   <>
                     <View>
                       <Text allowFontScaling={false} style={[styles.formLabel, { color: colors.textMedium }]}>
-                        {`${t('mobile.profile.newPassword', 'New Password')} (min 8 chars)`}
+                        {`${t('mobile.profile.newPassword', 'New Password')} *`}
                       </Text>
                       <View style={{ position: 'relative', justifyContent: 'center' }}>
                         <TextInput
                           value={newPassword}
+                          onBlur={() => setForgotTouched((prev) => (prev.newPassword ? prev : { ...prev, newPassword: true }))}
                           onChangeText={(v) => {
                             setNewPassword(v);
-                            if (forgotErrors.newPassword) setForgotErrors((prev) => ({ ...prev, newPassword: undefined }));
+                            if (forgotErrors.newPassword || forgotErrors.confirmPassword) {
+                              setForgotErrors((prev) => ({
+                                ...prev,
+                                newPassword: undefined,
+                                confirmPassword: v === forgotConfirmPassword ? undefined : prev.confirmPassword,
+                              }));
+                            }
                           }}
-                          placeholder="Min 8 characters"
+                          placeholder="Strong password (min 8 chars)"
                           secureTextEntry={!showForgotPassword}
+                          textContentType="newPassword"
+                          autoComplete="new-password"
                           autoCapitalize="none"
+                          autoCorrect={false}
+                          passwordRules={IOS_PASSWORD_RULES}
                           placeholderTextColor={colors.textMuted}
                           style={[
                             styles.formInput,
                             {
                               backgroundColor: colors.surfaceAlt,
-                              borderColor: forgotErrors.newPassword
+                              borderColor: liveForgotPwdError
                                 ? '#DC2626'
-                                : newPassword.length >= 8
+                                : isForgotPwdValid
                                   ? validBorderColor
                                   : colors.border,
                               color: colors.text,
-                              paddingRight: newPassword.length >= 8 ? 68 : 44,
+                              paddingRight: isForgotPwdValid ? 68 : 44,
                             },
                           ]}
                         />
                         <View style={{ position: 'absolute', right: 12, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                          {newPassword.length >= 8 ? (
+                          {isForgotPwdValid ? (
                             <CheckCircle2 color={validIconColor} size={17} />
                           ) : null}
                           <TouchableOpacity
@@ -4277,14 +4489,75 @@ export default function ProfileScreen() {
                           </TouchableOpacity>
                         </View>
                       </View>
-                      <FieldError text={forgotErrors.newPassword} />
+                      <PasswordChecklist password={newPassword} />
+                      <FieldError text={liveForgotPwdError} />
+                    </View>
+                    <View>
+                      <Text allowFontScaling={false} style={[styles.formLabel, { color: colors.textMedium }]}>
+                        {t('mobile.profile.confirmPassword', 'Confirm New Password *')}
+                      </Text>
+                      <View style={{ position: 'relative', justifyContent: 'center' }}>
+                        <TextInput
+                          value={forgotConfirmPassword}
+                          onBlur={() => setForgotTouched((prev) => (prev.confirmPassword ? prev : { ...prev, confirmPassword: true }))}
+                          onChangeText={(v) => {
+                            setForgotConfirmPassword(v);
+                            if (forgotErrors.confirmPassword) {
+                              setForgotErrors((prev) => ({ ...prev, confirmPassword: undefined }));
+                            }
+                          }}
+                          placeholder="Re-enter new password"
+                          secureTextEntry={!showForgotConfirmPassword}
+                          textContentType="newPassword"
+                          autoComplete="new-password"
+                          autoCapitalize="none"
+                          autoCorrect={false}
+                          passwordRules={IOS_PASSWORD_RULES}
+                          placeholderTextColor={colors.textMuted}
+                          style={[
+                            styles.formInput,
+                            {
+                              backgroundColor: colors.surfaceAlt,
+                              borderColor: liveForgotConfirmError
+                                ? '#DC2626'
+                                : isForgotConfirmValid
+                                  ? validBorderColor
+                                  : colors.border,
+                              color: colors.text,
+                              paddingRight: isForgotConfirmValid ? 68 : 44,
+                            },
+                          ]}
+                        />
+                        <View style={{ position: 'absolute', right: 12, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                          {isForgotConfirmValid ? (
+                            <CheckCircle2 color={validIconColor} size={17} />
+                          ) : null}
+                          <TouchableOpacity
+                            hitSlop={8}
+                            onPress={() => {
+                              triggerSelectionHaptic();
+                              setShowForgotConfirmPassword((s) => !s);
+                            }}
+                            style={{ padding: 2 }}
+                          >
+                            {showForgotConfirmPassword ? <EyeOff color={colors.textMedium} size={18} /> : <Eye color={colors.textMedium} size={18} />}
+                          </TouchableOpacity>
+                        </View>
+                      </View>
+                      <FieldError text={liveForgotConfirmError} />
                     </View>
                     <TouchableOpacity
-                      disabled={loading}
+                      disabled={loading || !isForgotPwdValid || !isForgotConfirmValid}
                       onPress={handleForgotResetPassword}
-                      style={[styles.primaryBtn, { backgroundColor: colors.btnPrimary }]}
+                      style={[
+                        styles.primaryBtn,
+                        {
+                          backgroundColor: colors.btnPrimary,
+                          opacity: loading || !isForgotPwdValid || !isForgotConfirmValid ? 0.55 : 1,
+                        },
+                      ]}
                     >
-                      {loading ? <ActivityIndicator color="#FFFFFF" /> : <Text allowFontScaling={false} style={styles.primaryBtnText}>Reset &amp; Sign In</Text>}
+                      {loading ? <ActivityIndicator color="#FFFFFF" /> : <Text allowFontScaling={false} style={styles.primaryBtnText}>Reset Password</Text>}
                     </TouchableOpacity>
                   </>
                 )}
@@ -4408,38 +4681,98 @@ export default function ProfileScreen() {
                   <>
                     {!googleId && !appleId ? (
                       <>
-                        <TouchableOpacity
-                          disabled={googleLoading}
-                          onPress={() => handleGooglePress('register')}
-                          activeOpacity={0.85}
-                          style={[styles.googleBtnReg, { backgroundColor: colors.card, borderColor: colors.border }]}
-                        >
-                          {googleLoading ? (
-                            <ActivityIndicator size="small" color={colors.teal} />
-                          ) : (
-                            <GoogleColorLogo size={19} />
-                          )}
-                          <Text allowFontScaling={false} style={[styles.googleBtnTextReg, { color: colors.text }]}>
-                            Register with Google
-                          </Text>
-                        </TouchableOpacity>
-                        {Platform.OS === 'ios' && appleAvailable && (
-                          <AppleAuthentication.AppleAuthenticationButton
-                            buttonType={AppleAuthentication.AppleAuthenticationButtonType.SIGN_UP}
-                            buttonStyle={
-                              isDark
-                                ? AppleAuthentication.AppleAuthenticationButtonStyle.WHITE
-                                : AppleAuthentication.AppleAuthenticationButtonStyle.BLACK
-                            }
-                            cornerRadius={12}
-                            style={{ width: '100%', height: 48 }}
-                            onPress={() => {
-                              if (!appleLoading) {
-                                void handleApplePress('register');
-                              }
+                        <View style={{ flexDirection: 'row', gap: 10 }}>
+                          <TouchableOpacity
+                            disabled={googleLoading}
+                            onPress={() => handleGooglePress('register')}
+                            activeOpacity={0.82}
+                            accessibilityLabel="Register with Google"
+                            style={{
+                              flex: 1,
+                              minWidth: 0,
+                              height: 46,
+                              borderRadius: 12,
+                              borderWidth: 1,
+                              borderColor: colors.border,
+                              backgroundColor: colors.card,
+                              flexDirection: 'row',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              gap: 6,
+                              paddingHorizontal: 8,
+                              opacity: googleLoading ? 0.7 : 1,
                             }}
-                          />
-                        )}
+                          >
+                            {googleLoading ? (
+                              <ActivityIndicator size="small" color={colors.teal} />
+                            ) : (
+                              <GoogleColorLogo size={17} />
+                            )}
+                            <Text
+                              allowFontScaling={false}
+                              numberOfLines={1}
+                              adjustsFontSizeToFit
+                              minimumFontScale={0.78}
+                              style={{
+                                fontFamily: FONT_BOLD,
+                                fontSize: isCompactAuth ? 12 : 13,
+                                color: colors.text,
+                                includeFontPadding: false,
+                                flexShrink: 1,
+                              }}
+                            >
+                              Google
+                            </Text>
+                          </TouchableOpacity>
+                          {Platform.OS === 'ios' && appleAvailable ? (
+                            <TouchableOpacity
+                              disabled={appleLoading}
+                              onPress={() => {
+                                if (!appleLoading) {
+                                  void handleApplePress('register');
+                                }
+                              }}
+                              activeOpacity={0.82}
+                              accessibilityLabel="Sign up with Apple"
+                              style={{
+                                flex: 1,
+                                minWidth: 0,
+                                height: 46,
+                                borderRadius: 12,
+                                borderWidth: 1,
+                                borderColor: isDark ? '#FFFFFF' : '#000000',
+                                backgroundColor: isDark ? '#FFFFFF' : '#000000',
+                                flexDirection: 'row',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                gap: 6,
+                                paddingHorizontal: 8,
+                                opacity: appleLoading ? 0.7 : 1,
+                              }}
+                            >
+                              {appleLoading ? (
+                                <ActivityIndicator size="small" color={isDark ? '#07223B' : '#FFFFFF'} />
+                              ) : (
+                                <AppleLogoMark size={16} color={isDark ? '#07223B' : '#FFFFFF'} />
+                              )}
+                              <Text
+                                allowFontScaling={false}
+                                numberOfLines={1}
+                                adjustsFontSizeToFit
+                                minimumFontScale={0.78}
+                                style={{
+                                  fontFamily: FONT_BOLD,
+                                  fontSize: isCompactAuth ? 12 : 13,
+                                  color: isDark ? '#07223B' : '#FFFFFF',
+                                  includeFontPadding: false,
+                                  flexShrink: 1,
+                                }}
+                              >
+                                Apple
+                              </Text>
+                            </TouchableOpacity>
+                          ) : null}
+                        </View>
                         <View style={styles.dividerRowReg}>
                           <View style={[styles.dividerLine, { backgroundColor: colors.border }]} />
                           <Text allowFontScaling={false} style={[styles.dividerTextReg, { color: colors.textMuted }]}>
@@ -4678,7 +5011,7 @@ export default function ProfileScreen() {
                         }}
                       >
                         <Text allowFontScaling={false} style={[styles.formLabel, { color: colors.textMedium }]}>
-                          {`${t('mobile.profile.password', 'Password')} (min 8 chars) *`}
+                          {`${t('mobile.profile.password', 'Password')} *`}
                         </Text>
                         <View style={{ position: 'relative', justifyContent: 'center' }}>
                           <TextInput
@@ -4689,8 +5022,12 @@ export default function ProfileScreen() {
                               setRegForm({ ...regForm, password: v });
                               clearRegStep1Error('password');
                             }}
-                            placeholder="Min 8 characters"
+                            placeholder="Strong password (min 8 chars)"
                             secureTextEntry={!showRegPassword}
+                            textContentType="newPassword"
+                            autoComplete="new-password"
+                            autoCorrect={false}
+                            passwordRules={IOS_PASSWORD_RULES}
                             placeholderTextColor={colors.textMuted}
                             autoCapitalize="none"
                             style={[
@@ -4723,6 +5060,7 @@ export default function ProfileScreen() {
                             </TouchableOpacity>
                           </View>
                         </View>
+                        <PasswordChecklist password={regForm.password} />
                         <FieldError text={liveRegPwdError} />
                       </View>
                     )}
@@ -4904,6 +5242,7 @@ export default function ProfileScreen() {
                     </View>
 
                     <TouchableOpacity
+                      disabled={!isRegStep1AllValid}
                       onPress={handleNextRegStep}
                       activeOpacity={0.86}
                       style={[
@@ -4914,6 +5253,7 @@ export default function ProfileScreen() {
                           borderRadius: 14,
                           marginTop: 12,
                           marginBottom: 4,
+                          opacity: isRegStep1AllValid ? 1 : 0.55,
                         },
                       ]}
                     >

@@ -816,7 +816,7 @@ export default function LedgerScreen() {
             </View>
           ) : (
             <ScrollView
-              contentContainerStyle={styles.listBody}
+              contentContainerStyle={[styles.listBody, { paddingBottom: 64 + Math.max(insets.bottom, 10) + 16 }]}
               refreshControl={
                 <RefreshControl refreshing={ordersRefetching} onRefresh={() => { refetchOrders(); }} tintColor={colors.teal} />
               }
@@ -963,7 +963,7 @@ export default function LedgerScreen() {
           <LedgerSkeleton variant="ledger" rowCount={4} />
         ) : (
           <ScrollView
-            contentContainerStyle={styles.listBody}
+            contentContainerStyle={[styles.listBody, { paddingBottom: 64 + Math.max(insets.bottom, 10) + 16 }]}
             refreshControl={
               <RefreshControl refreshing={ledgerRefetching} onRefresh={() => { void refreshUserProfile(); void refetchLedger(); }} tintColor={colors.teal} />
             }
@@ -1152,7 +1152,7 @@ export default function LedgerScreen() {
           </View>
 
           <ScrollView
-            contentContainerStyle={styles.listBody}
+            contentContainerStyle={[styles.listBody, { paddingBottom: 64 + Math.max(insets.bottom, 10) + 16 }]}
             refreshControl={
               <RefreshControl refreshing={ledgerRefetching} onRefresh={() => { refetchLedger(); }} tintColor={colors.teal} />
             }

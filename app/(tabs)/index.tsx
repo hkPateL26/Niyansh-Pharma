@@ -707,7 +707,7 @@ export default function HomeScreen() {
         showsVerticalScrollIndicator={false}
         contentContainerStyle={[
           styles.scrollContent,
-          { paddingBottom: cartCount > 0 ? 156 : 108 },
+          { paddingBottom: 64 + Math.max(insets.bottom, 10) + (cartCount > 0 ? 64 : 16) },
         ]}
         refreshControl={
           <RefreshControl

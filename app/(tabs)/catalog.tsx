@@ -519,7 +519,7 @@ export default function CatalogScreen() {
             numColumns={viewMode === 'grid' ? 2 : 1}
             keyExtractor={(item, idx) => String(item._id || idx)}
             renderItem={renderItem}
-            contentContainerStyle={[styles.listContent, { paddingBottom: cartCount > 0 ? 156 : 108 }]}
+            contentContainerStyle={[styles.listContent, { paddingBottom: 64 + Math.max(insets.bottom, 10) + (cartCount > 0 ? 64 : 16) }]}
             onRefresh={() => {
               triggerLightHaptic();
               refetch();

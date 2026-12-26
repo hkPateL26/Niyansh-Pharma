@@ -845,7 +845,7 @@ export default function AdminConsoleScreen() {
           </ScrollView>
 
           <ScrollView
-            contentContainerStyle={styles.scrollBody}
+            contentContainerStyle={[styles.scrollBody, { paddingBottom: Math.max(insets.bottom, 16) + 16 }]}
             refreshControl={<RefreshControl refreshing={loadingData} onRefresh={() => fetchTabData('kyc')} tintColor={colors.teal} />}
           >
             {filteredChemists.length === 0 ? (
@@ -965,7 +965,7 @@ export default function AdminConsoleScreen() {
               </ScrollView>
 
               <ScrollView
-                contentContainerStyle={styles.scrollBody}
+                contentContainerStyle={[styles.scrollBody, { paddingBottom: Math.max(insets.bottom, 16) + 16 }]}
                 refreshControl={<RefreshControl refreshing={loadingData} onRefresh={() => fetchTabData('orders')} tintColor={colors.teal} />}
               >
                 {filteredOrders.length === 0 ? (
@@ -1039,7 +1039,7 @@ export default function AdminConsoleScreen() {
             </View>
           ) : (
             <ScrollView
-              contentContainerStyle={styles.scrollBody}
+              contentContainerStyle={[styles.scrollBody, { paddingBottom: Math.max(insets.bottom, 16) + 16 }]}
               refreshControl={<RefreshControl refreshing={loadingData} onRefresh={() => fetchTabData('payments')} tintColor={colors.teal} />}
             >
               {pendingPayments.length === 0 ? (

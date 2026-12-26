@@ -627,7 +627,7 @@ export function CartView({ isTab = false }: { isTab?: boolean }) {
                 backgroundColor: colors.surface,
                 borderTopColor: colors.border,
                 gap: 10,
-                paddingBottom: isTab ? Math.max(insets.bottom, 10) + 84 : Math.max(insets.bottom, 12),
+                paddingBottom: isTab ? Math.max(insets.bottom, 10) + 72 : Math.max(insets.bottom, 12),
               },
             ]}
           >
