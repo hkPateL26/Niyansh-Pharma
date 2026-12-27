@@ -13,6 +13,7 @@ import {
   Image,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { getTabDockTotalHeight } from '../../src/utils/tabDock';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -707,7 +708,7 @@ export default function HomeScreen() {
         showsVerticalScrollIndicator={false}
         contentContainerStyle={[
           styles.scrollContent,
-          { paddingBottom: 64 + Math.max(insets.bottom, 10) + (cartCount > 0 ? 64 : 16) },
+          { paddingBottom: getTabDockTotalHeight(insets.bottom) + (cartCount > 0 ? 64 : 16) },
         ]}
         refreshControl={
           <RefreshControl

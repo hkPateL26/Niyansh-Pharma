@@ -10,6 +10,7 @@ import {
   Switch,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { getTabDockTotalHeight } from '../../src/utils/tabDock';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { FlashList } from '@shopify/flash-list';
@@ -519,7 +520,7 @@ export default function CatalogScreen() {
             numColumns={viewMode === 'grid' ? 2 : 1}
             keyExtractor={(item, idx) => String(item._id || idx)}
             renderItem={renderItem}
-            contentContainerStyle={[styles.listContent, { paddingBottom: 64 + Math.max(insets.bottom, 10) + (cartCount > 0 ? 64 : 16) }]}
+            contentContainerStyle={[styles.listContent, { paddingBottom: getTabDockTotalHeight(insets.bottom) + (cartCount > 0 ? 64 : 16) }]}
             onRefresh={() => {
               triggerLightHaptic();
               refetch();

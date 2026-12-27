@@ -15,6 +15,11 @@ import { useTheme } from '../../src/context/ThemeContext';
 import { useLanguage } from '../../src/context/LanguageContext';
 import { useCartStore } from '../../src/store/useCartStore';
 import { haptics } from '../../src/utils/haptics';
+import {
+  TAB_DOCK_HEIGHT,
+  TAB_DOCK_HORIZONTAL_MARGIN,
+  getTabDockBottomMargin,
+} from '../../src/utils/tabDock';
 
 type TabBarProps = Parameters<NonNullable<React.ComponentProps<typeof Tabs>['tabBar']>>[0];
 
@@ -132,7 +137,7 @@ function FloatingPillTabBar({ state, descriptors, emitter, navigateToTab, insets
   const { isDark } = useTheme();
   const reducedMotion = useReducedMotion();
   const cartCount = useCartStore((s) => s.items.reduce((acc, it) => acc + (it.quantity || 0), 0));
-  const bottomMargin = Math.max(insets.bottom, 10);
+  const bottomMargin = getTabDockBottomMargin(insets.bottom);
   const dockOpacity = useSharedValue(reducedMotion ? 1 : 0);
   const dockTranslateY = useSharedValue(reducedMotion ? 0 : 16);
 
@@ -160,7 +165,7 @@ function FloatingPillTabBar({ state, descriptors, emitter, navigateToTab, insets
         style={[
           styles.dock,
           {
-            marginHorizontal: 14,
+            marginHorizontal: TAB_DOCK_HORIZONTAL_MARGIN,
             marginBottom: bottomMargin,
             backgroundColor: isDark ? '#0C1727' : '#FFFFFF',
             borderColor: isDark ? 'rgba(148, 163, 184, 0.16)' : 'rgba(7, 34, 59, 0.08)',
@@ -264,8 +269,8 @@ const styles = StyleSheet.create({
     backgroundColor: 'transparent',
   },
   dock: {
-    height: 64,
-    borderRadius: 28,
+    height: TAB_DOCK_HEIGHT,
+    borderRadius: TAB_DOCK_HEIGHT / 2,
     borderWidth: 1,
     flexDirection: 'row',
     alignItems: 'center',
@@ -278,9 +283,10 @@ const styles = StyleSheet.create({
   },
   tabBtn: {
     flex: 1,
+    minHeight: 48,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 5,
+    paddingVertical: 4,
     gap: 2,
   },
   iconSlot: {

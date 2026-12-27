@@ -22,6 +22,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { getTabDockTotalHeight } from '../../src/utils/tabDock';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -816,7 +817,7 @@ export default function LedgerScreen() {
             </View>
           ) : (
             <ScrollView
-              contentContainerStyle={[styles.listBody, { paddingBottom: 64 + Math.max(insets.bottom, 10) + 16 }]}
+              contentContainerStyle={[styles.listBody, { paddingBottom: getTabDockTotalHeight(insets.bottom) + 16 }]}
               refreshControl={
                 <RefreshControl refreshing={ordersRefetching} onRefresh={() => { refetchOrders(); }} tintColor={colors.teal} />
               }
@@ -963,7 +964,7 @@ export default function LedgerScreen() {
           <LedgerSkeleton variant="ledger" rowCount={4} />
         ) : (
           <ScrollView
-            contentContainerStyle={[styles.listBody, { paddingBottom: 64 + Math.max(insets.bottom, 10) + 16 }]}
+            contentContainerStyle={[styles.listBody, { paddingBottom: getTabDockTotalHeight(insets.bottom) + 16 }]}
             refreshControl={
               <RefreshControl refreshing={ledgerRefetching} onRefresh={() => { void refreshUserProfile(); void refetchLedger(); }} tintColor={colors.teal} />
             }
@@ -1152,7 +1153,7 @@ export default function LedgerScreen() {
           </View>
 
           <ScrollView
-            contentContainerStyle={[styles.listBody, { paddingBottom: 64 + Math.max(insets.bottom, 10) + 16 }]}
+            contentContainerStyle={[styles.listBody, { paddingBottom: getTabDockTotalHeight(insets.bottom) + 16 }]}
             refreshControl={
               <RefreshControl refreshing={ledgerRefetching} onRefresh={() => { refetchLedger(); }} tintColor={colors.teal} />
             }

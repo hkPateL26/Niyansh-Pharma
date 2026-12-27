@@ -17,6 +17,7 @@ import {
 import Svg, { Path } from 'react-native-svg';
 import Constants from 'expo-constants';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { getTabDockTotalHeight } from '../../src/utils/tabDock';
 import { useFocusEffect, useRouter } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Image } from 'expo-image';
@@ -2611,7 +2612,7 @@ export default function ProfileScreen() {
         <ScrollView
           contentContainerStyle={[
             styles.scrollBody,
-            { paddingBottom: 64 + Math.max(insets.bottom, 10) + 16 },
+            { paddingBottom: getTabDockTotalHeight(insets.bottom) + 16 },
           ]}
           showsVerticalScrollIndicator={false}
         >
