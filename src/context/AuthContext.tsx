@@ -129,11 +129,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const signOut = useCallback(async (options?: { skipPushUnregister?: boolean }) => {
     const activeToken =
       token || (await SecureStore.getItemAsync(TOKEN_SECURE_KEY).catch(() => null)) || undefined;
-    if (!options?.skipPushUnregister) {
-      await unregisterPushTokenAsync(activeToken);
-    } else {
-      await unregisterPushTokenAsync(undefined, { skipServer: true });
-    }
     userRef.current = null;
     setUser(null);
     setLedgerSnapshot(null);
@@ -142,6 +137,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       SecureStore.deleteItemAsync(TOKEN_SECURE_KEY),
       AsyncStorage.removeItem(USER_STORAGE_KEY),
     ]);
+    if (!options?.skipPushUnregister) {
+      void unregisterPushTokenAsync(activeToken);
+    } else {
+      void unregisterPushTokenAsync(undefined, { skipServer: true });
+    }
   }, [token]);
 
   useEffect(() => {

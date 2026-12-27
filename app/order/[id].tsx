@@ -31,8 +31,13 @@ import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import * as Clipboard from 'expo-clipboard';
 import * as FileSystem from 'expo-file-system';
-import { documentDirectory } from 'expo-file-system/legacy';
-import { StorageAccessFramework } from 'expo-file-system/legacy';
+import {
+  documentDirectory,
+  StorageAccessFramework,
+  readAsStringAsync,
+  writeAsStringAsync,
+  EncodingType,
+} from 'expo-file-system/legacy';
 import { Surface } from 'react-native-paper';
 import { WebView } from 'react-native-webview';
 import {
@@ -68,6 +73,7 @@ import { OrderDetailSkeleton } from '../../src/components/Skeleton';
 import { NavyWaveHeader } from '../../src/components/NavyWaveHeader';
 import { triggerLightHaptic, triggerSuccessHaptic } from '../../src/utils/haptics';
 import { buildWholesaleInvoiceHtml, generateWholesaleInvoiceCsv } from '../../src/utils/invoiceTemplate';
+import { getTabDockBottomMargin } from '../../src/utils/tabDock';
 
 const FONT_REGULAR = 'PlusJakartaSans_400Regular';
 const FONT_SEMIBOLD = 'PlusJakartaSans_600SemiBold';
@@ -131,7 +137,12 @@ interface OrderRecord {
   paymentMethod?: string;
   paymentStatus?: string;
   paymentRef?: string;
+  paidAmount?: number;
   orderStatus: string;
+  cancelledBy?: string;
+  cancelledByName?: string;
+  cancelledAt?: string;
+  cancellationReason?: string;
   subTotal?: number;
   gstAmount?: number;
   grandTotal?: number;
@@ -428,6 +439,10 @@ export default function OrderDetailScreen() {
       paymentStatus: ord.paymentStatus || 'Pending',
       billType: ord.paymentMethod || 'Credit',
       orderStatus: ord.orderStatus,
+      cancelledBy: ord.cancelledBy || '',
+      cancelledByName: ord.cancelledByName || '',
+      cancelledAt: ord.cancelledAt || '',
+      cancellationReason: ord.cancellationReason || '',
       dispatchMode: dMode,
       transportName: tName,
       lrOrTrackingNo: lrNo,
@@ -483,6 +498,24 @@ export default function OrderDetailScreen() {
     }
   };
 
+  const saveBinaryFileViaSAF = async (sourceUri: string, filename: string, mimeType: string): Promise<boolean> => {
+    if (Platform.OS !== 'android') return false;
+    try {
+      const permission = await StorageAccessFramework.requestDirectoryPermissionsAsync();
+      if (!permission.granted) return false;
+      const base64Data = await readAsStringAsync(sourceUri, { encoding: EncodingType.Base64 });
+      const fileUri = await StorageAccessFramework.createFileAsync(
+        permission.directoryUri,
+        filename,
+        mimeType
+      );
+      await writeAsStringAsync(fileUri, base64Data, { encoding: EncodingType.Base64 });
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
   const handleDownloadPdf = async () => {
     if (!invoiceHtml) return;
     triggerLightHaptic();
@@ -490,7 +523,7 @@ export default function OrderDetailScreen() {
     try {
       const { uri } = await Print.printToFileAsync({ html: invoiceHtml, base64: false });
       const filename = `Invoice_${order?.orderNumber?.replace(/[^a-zA-Z0-9]/g, '_')}_${Date.now()}.pdf`;
-      const saved = await saveFileViaSAF(invoiceHtml, filename, 'application/pdf');
+      const saved = await saveBinaryFileViaSAF(uri, filename, 'application/pdf');
       if (!saved && (await Sharing.isAvailableAsync())) {
         await Sharing.shareAsync(uri, {
           mimeType: 'application/pdf',
@@ -719,9 +752,15 @@ export default function OrderDetailScreen() {
     );
   }
 
-  const isCancelled = order.orderStatus === 'Cancelled';
+  const isCancelled = String(order.orderStatus || '').trim().toLowerCase() === 'cancelled';
   const isDelivered = order.orderStatus === 'Delivered';
   const isDispatchedOrDelivered = ['Dispatched', 'Delivered'].includes(order.orderStatus);
+  const cancelActor = String(order.cancelledByName || order.cancelledBy || '').trim();
+  const cancelReasonText = String(order.cancellationReason || '').trim();
+  const cancelDateLabel = order.cancelledAt ? formatDateTime(order.cancelledAt, language) : '';
+  const wasPaidBeforeCancel =
+    Number(order.paidAmount || 0) > 0 ||
+    String(order.paymentStatus || '').toLowerCase().includes('paid');
   const stageIdx = Math.max(0, ORDER_STAGES.findIndex((s) => s.key === order.orderStatus));
   const dispatch = order.dispatchDetails || {};
   const mode = dispatch.mode || (order.courierName ? 'courier' : order.lrNumber ? 'transport' : '');
@@ -757,7 +796,7 @@ export default function OrderDetailScreen() {
       </View>
 
       <ScrollView
-        contentContainerStyle={[styles.body, { paddingBottom: Math.max(insets.bottom, 16) + 84 }]}
+        contentContainerStyle={[styles.body, { paddingBottom: getTabDockBottomMargin(insets.bottom) + 78 }]}
         showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl refreshing={isRefetching} onRefresh={() => { void refetch(); }} tintColor={colors.teal} />
@@ -777,11 +816,23 @@ export default function OrderDetailScreen() {
           </View>
 
           {isCancelled ? (
-            <View style={[styles.cancelBanner, { backgroundColor: colors.dangerBg }]}>
-              <XCircle color={colors.danger} size={18} />
-              <Text allowFontScaling={false} style={{ color: colors.danger, fontFamily: FONT_BOLD, fontSize: 13 }}>
-                This wholesale order was cancelled.
-              </Text>
+            <View style={[styles.cancelBanner, { backgroundColor: colors.dangerBg, flexDirection: 'column', alignItems: 'flex-start', gap: 6 }]}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                <XCircle color={colors.danger} size={18} />
+                <Text allowFontScaling={false} style={{ color: colors.danger, fontFamily: FONT_BOLD, fontSize: 13 }}>
+                  This wholesale order was cancelled.
+                </Text>
+              </View>
+              {cancelReasonText ? (
+                <Text allowFontScaling={false} style={{ color: colors.danger, fontFamily: FONT_SEMIBOLD, fontSize: 12, paddingLeft: 26 }}>
+                  Reason: {cancelReasonText}
+                </Text>
+              ) : null}
+              {(cancelActor || cancelDateLabel) ? (
+                <Text allowFontScaling={false} style={{ color: colors.textMedium, fontFamily: FONT_REGULAR, fontSize: 11.5, paddingLeft: 26 }}>
+                  {[cancelActor ? `Cancelled by ${cancelActor}` : '', cancelDateLabel].filter(Boolean).join(' • ')}
+                </Text>
+              ) : null}
             </View>
           ) : (
             <View style={styles.timeline}>
@@ -850,7 +901,34 @@ export default function OrderDetailScreen() {
             {order.orderStatus === 'Dispatched' ? <LiveTransitBadge /> : null}
           </View>
 
-          {isDispatchedOrDelivered && mode ? (
+          {isCancelled ? (
+            <View
+              style={[
+                styles.awaitingNote,
+                {
+                  backgroundColor: colors.dangerBg,
+                  borderColor: isDark ? 'rgba(239,68,68,0.4)' : '#FECACA',
+                  flexDirection: 'column',
+                  alignItems: 'flex-start',
+                  gap: 5,
+                },
+              ]}
+            >
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                <XCircle color={colors.danger} size={16} />
+                <Text allowFontScaling={false} style={{ color: colors.danger, fontFamily: FONT_BOLD, fontSize: 12.5, flex: 1 }}>
+                  Dispatch Cancelled — Order was not shipped from Rajkot Hub
+                </Text>
+              </View>
+              {(cancelReasonText || cancelActor || cancelDateLabel) ? (
+                <Text allowFontScaling={false} style={{ color: colors.textMedium, fontFamily: FONT_REGULAR, fontSize: 11.5, paddingLeft: 24 }}>
+                  {[cancelReasonText ? `Reason: ${cancelReasonText}` : '', cancelActor ? `By ${cancelActor}` : '', cancelDateLabel]
+                    .filter(Boolean)
+                    .join(' • ')}
+                </Text>
+              ) : null}
+            </View>
+          ) : isDispatchedOrDelivered && mode ? (
             <>
               <ModeBadge mode={mode} />
               {mode === 'transport' && (
@@ -988,9 +1066,20 @@ export default function OrderDetailScreen() {
 
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 2 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-              <CreditCard color={colors.textMuted} size={14} />
-              <Text allowFontScaling={false} style={{ fontFamily: FONT_SEMIBOLD, fontSize: 12, color: colors.textMuted }}>
-                {order.paymentMethod || 'Credit'} • {order.paymentStatus}
+              <CreditCard color={isCancelled ? colors.danger : colors.textMuted} size={14} />
+              <Text
+                allowFontScaling={false}
+                style={{
+                  fontFamily: FONT_SEMIBOLD,
+                  fontSize: 12,
+                  color: isCancelled ? (wasPaidBeforeCancel ? '#D97706' : colors.danger) : colors.textMuted,
+                }}
+              >
+                {isCancelled
+                  ? wasPaidBeforeCancel
+                    ? 'Paid • Refund Review'
+                    : 'Cancelled • Reversed from Ledger'
+                  : `${order.paymentMethod || 'Credit'} • ${order.paymentStatus}`}
               </Text>
             </View>
             <ShieldCheck color={colors.teal} size={14} />
@@ -1023,13 +1112,14 @@ export default function OrderDetailScreen() {
           {
             backgroundColor: colors.surface,
             borderTopColor: colors.border,
-            paddingBottom: Math.max(insets.bottom, 12) + 12,
+            paddingBottom: getTabDockBottomMargin(insets.bottom),
           },
         ]}
       >
         <AnimatedButton
           onPress={openInvoiceModal}
           disabled={pdfLoading}
+          containerStyle={{ flex: 1 }}
           style={[styles.stickyBtnPrimary, { backgroundColor: colors.btnPrimary }]}
         >
           {pdfLoading ? <ActivityIndicator color="#FFFFFF" size="small" /> : <FileText color="#FFFFFF" size={16} />}
@@ -1440,7 +1530,7 @@ const styles = StyleSheet.create({
     elevation: 8,
   },
   stickyBtnPrimary: {
-    flex: 1,
+    width: '100%',
     height: 50,
     flexDirection: 'row',
     alignItems: 'center',

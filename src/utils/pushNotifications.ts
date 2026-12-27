@@ -135,16 +135,17 @@ export async function unregisterPushTokenAsync(
   if (Platform.OS === 'web') return;
   try {
     const savedToken = (await AsyncStorage.getItem(FCM_TOKEN_STORAGE_KEY).catch(() => null)) || '';
+    await AsyncStorage.removeItem(FCM_TOKEN_STORAGE_KEY).catch(() => {});
+    tokenRegistered = false;
     if (!options?.skipServer && savedToken && authToken) {
-      await apiClient
+      void apiClient
         .delete('/users/push-token', {
           data: { token: savedToken },
           headers: { Authorization: `Bearer ${authToken}` },
+          timeout: 3000,
         })
         .catch(() => {});
     }
-    await AsyncStorage.removeItem(FCM_TOKEN_STORAGE_KEY).catch(() => {});
-    tokenRegistered = false;
   } catch {
     // Non-blocking cleanup
   }

@@ -13,6 +13,7 @@ interface AnimatedPressProps {
   onPress?: () => void;
   disabled?: boolean;
   style?: StyleProp<ViewStyle>;
+  containerStyle?: StyleProp<ViewStyle>;
   haptic?: boolean;
 }
 
@@ -24,6 +25,7 @@ export function AnimatedPressCard({
   onPress,
   disabled = false,
   style,
+  containerStyle,
   haptic = true,
 }: AnimatedPressProps) {
   const scale = useSharedValue(1);
@@ -37,6 +39,7 @@ export function AnimatedPressCard({
   return (
     <Pressable
       disabled={disabled}
+      style={containerStyle}
       onPressIn={() => {
         scale.value = withTiming(0.97, { duration: 90 });
         opacity.value = withTiming(0.92, { duration: 90 });

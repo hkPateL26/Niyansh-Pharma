@@ -1,6 +1,7 @@
 import React from 'react';
 import {
   Modal,
+  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -179,7 +180,14 @@ export function AppDialogModal({ visible, config, onClose }: AppDialogModalProps
     const cb = config.onConfirm;
     onClose();
     if (cb) {
-      void cb();
+      const run = () => {
+        void cb();
+      };
+      if (Platform.OS === 'ios') {
+        setTimeout(run, 180);
+      } else {
+        requestAnimationFrame(run);
+      }
     }
   };
 

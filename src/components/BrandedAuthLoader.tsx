@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { Modal, StyleSheet, Text, View } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
 import { Image } from 'expo-image';
 import { StatusBar } from 'expo-status-bar';
 import Svg, { Circle } from 'react-native-svg';
@@ -70,6 +70,8 @@ export function BrandedAuthLoader({
   const { isDark } = useTheme();
   const reducedMotion = useReducedMotion();
   const [mounted, setMounted] = useState(visible);
+  const wasMountedRef = useRef(visible);
+  const unmountTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const overlayOpacity = useSharedValue(0);
   const outerRotate = useSharedValue(0);
@@ -77,7 +79,13 @@ export function BrandedAuthLoader({
   const markScale = useSharedValue(1);
 
   useEffect(() => {
+    if (unmountTimerRef.current) {
+      clearTimeout(unmountTimerRef.current);
+      unmountTimerRef.current = null;
+    }
+
     if (visible) {
+      wasMountedRef.current = true;
       setMounted(true);
       overlayOpacity.value = withTiming(1, { duration: 200, easing: Easing.out(Easing.cubic) });
 
@@ -109,7 +117,7 @@ export function BrandedAuthLoader({
         -1,
         false
       );
-    } else if (mounted) {
+    } else if (wasMountedRef.current) {
       cancelAnimation(outerRotate);
       cancelAnimation(innerRotate);
       cancelAnimation(markScale);
@@ -122,14 +130,23 @@ export function BrandedAuthLoader({
           }
         }
       );
+      unmountTimerRef.current = setTimeout(() => {
+        wasMountedRef.current = false;
+        setMounted(false);
+        unmountTimerRef.current = null;
+      }, 260);
     }
 
     return () => {
       cancelAnimation(outerRotate);
       cancelAnimation(innerRotate);
       cancelAnimation(markScale);
+      if (unmountTimerRef.current) {
+        clearTimeout(unmountTimerRef.current);
+        unmountTimerRef.current = null;
+      }
     };
-  }, [innerRotate, markScale, mounted, outerRotate, overlayOpacity, reducedMotion, visible]);
+  }, [innerRotate, markScale, outerRotate, overlayOpacity, reducedMotion, visible]);
 
   const overlayStyle = useAnimatedStyle(() => ({
     opacity: overlayOpacity.value,
@@ -156,11 +173,18 @@ export function BrandedAuthLoader({
   const subtitleColor = isDark ? '#94A3B8' : '#64748B';
 
   return (
-    <Modal visible={mounted} transparent animationType="none" statusBarTranslucent>
-      <Animated.View style={[styles.fullscreen, { backgroundColor: bgColor }, overlayStyle]}>
-        <StatusBar style={isDark ? 'light' : 'dark'} />
+    <Animated.View
+      pointerEvents={visible ? 'auto' : 'none'}
+      style={[
+        StyleSheet.absoluteFill,
+        styles.fullscreen,
+        { backgroundColor: bgColor, zIndex: 99999, elevation: 99999 },
+        overlayStyle,
+      ]}
+    >
+      {visible ? <StatusBar style={isDark ? 'light' : 'dark'} /> : null}
 
-        <View style={styles.ringStage}>
+      <View style={styles.ringStage}>
           {/* Outer rotating Teal arc ring (72dp) */}
           <Animated.View style={[styles.ringOuter, outerRingStyle]}>
             <Svg width={72} height={72} viewBox="0 0 72 72">
@@ -220,13 +244,12 @@ export function BrandedAuthLoader({
           </Text>
         ) : null}
 
-        <View style={styles.dotsRow}>
-          <PulsingDot delay={0} color="#0D9488" active={visible} reduced={reducedMotion} />
-          <PulsingDot delay={160} color="#0D9488" active={visible} reduced={reducedMotion} />
-          <PulsingDot delay={320} color={innerArcColor} active={visible} reduced={reducedMotion} />
-        </View>
-      </Animated.View>
-    </Modal>
+      <View style={styles.dotsRow}>
+        <PulsingDot delay={0} color="#0D9488" active={visible} reduced={reducedMotion} />
+        <PulsingDot delay={160} color="#0D9488" active={visible} reduced={reducedMotion} />
+        <PulsingDot delay={320} color={innerArcColor} active={visible} reduced={reducedMotion} />
+      </View>
+    </Animated.View>
   );
 }
 

@@ -58,6 +58,10 @@ export interface InvoicePayload {
   billType?: string;
   paymentStatus?: string;
   orderStatus?: string;
+  cancelledBy?: string;
+  cancelledByName?: string;
+  cancelledAt?: string;
+  cancellationReason?: string;
   dispatchMode?: string;
   transportName?: string;
   lrOrTrackingNo?: string;
@@ -189,6 +193,10 @@ export function buildWholesaleInvoiceHtml(payload: InvoicePayload): string {
     billType = 'Credit',
     paymentStatus = 'Pending',
     orderStatus = '',
+    cancelledBy = '',
+    cancelledByName = '',
+    cancelledAt = '',
+    cancellationReason = '',
     dispatchMode = '',
     transportName = '',
     lrOrTrackingNo = '',
@@ -333,6 +341,7 @@ export function buildWholesaleInvoiceHtml(payload: InvoicePayload): string {
     `Taxable: Rs.${computedTaxable.toFixed(2)}`,
     `SGST: Rs.${sgst.toFixed(2)} | CGST: Rs.${cgst.toFixed(2)}`,
     `*Grand Total: Rs.${roundedGrand.toFixed(2)}*`,
+    ...(String(orderStatus || '').trim().toLowerCase() === 'cancelled' ? [`Status: CANCELLED (Not Dispatched)`] : []),
   ];
   const waUrl = waPhone
     ? `https://wa.me/${waPhone}?text=${encodeURIComponent(waLines.join('\n'))}`
@@ -340,7 +349,20 @@ export function buildWholesaleInvoiceHtml(payload: InvoicePayload): string {
 
   const resolvedBillType = billType || (String(paymentStatus).toLowerCase().includes('paid') ? 'Paid' : 'Credit');
   const fullAddress = [deliveryAddress, city, pincode].filter(Boolean).join(', ') || address;
-  const isDispatched = ['Dispatched', 'Delivered'].includes(String(orderStatus || ''));
+  const isCancelled = String(orderStatus || '').trim().toLowerCase() === 'cancelled';
+  const cancelActor = String(cancelledByName || cancelledBy || '').trim();
+  const cancelReasonText = String(cancellationReason || '').trim();
+  const cancelDateObj = cancelledAt ? new Date(cancelledAt) : null;
+  const cancelDateLabel =
+    cancelDateObj && !Number.isNaN(cancelDateObj.getTime())
+      ? formatFullDateTime(cancelDateObj)
+      : '';
+  const cancelMetaParts = [
+    cancelReasonText ? `Reason: ${cancelReasonText}` : '',
+    cancelActor ? `Cancelled By: ${cancelActor}` : '',
+    cancelDateLabel ? `Date: ${cancelDateLabel}` : '',
+  ].filter(Boolean);
+  const isDispatched = !isCancelled && ['Dispatched', 'Delivered'].includes(String(orderStatus || ''));
   const hasRealDispatch = isDispatched && Boolean(dispatchMode || transportName || lrOrTrackingNo);
 
   return `<!DOCTYPE html>
@@ -443,6 +465,45 @@ export function buildWholesaleInvoiceHtml(payload: InvoicePayload): string {
       padding: 4px 9px;
       border-radius: 4px;
       margin-bottom: 5px;
+    }
+    .tax-badge-cancelled {
+      background: #DC2626;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+    .cancelled-watermark {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%) rotate(-28deg);
+      font-size: 56px;
+      font-weight: 900;
+      letter-spacing: 10px;
+      text-transform: uppercase;
+      color: rgba(220, 38, 38, 0.16);
+      border: 6px double rgba(220, 38, 38, 0.22);
+      border-radius: 10px;
+      padding: 10px 26px;
+      white-space: nowrap;
+      pointer-events: none;
+      user-select: none;
+      z-index: 20;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+    .cancelled-strip {
+      background: #FEF2F2;
+      border-bottom: 1.5px solid #DC2626;
+      color: #991B1B;
+      font-size: 9.2px;
+      font-weight: 700;
+      padding: 6px 12px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px 12px;
+      align-items: center;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
     }
     .inv-meta-line {
       font-size: 9px;
@@ -630,13 +691,25 @@ export function buildWholesaleInvoiceHtml(payload: InvoicePayload): string {
     }
     @media print {
       @page { size: A4 portrait; margin: 10mm; }
-      body { background: #FFFFFF; padding: 0; }
+      body {
+        background: #FFFFFF;
+        padding: 0;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
       .sheet { border: 1px solid #CBD5E1; }
+      .cancelled-watermark,
+      .tax-badge-cancelled,
+      .cancelled-strip {
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
     }
   </style>
 </head>
 <body>
   <img class="watermark" src="${logoSrc}" alt="" />
+  ${isCancelled ? '<div class="cancelled-watermark">CANCELLED</div>' : ''}
   <div class="sheet">
     <div class="corp-header">
       <div class="corp-brand">
@@ -650,13 +723,18 @@ export function buildWholesaleInvoiceHtml(payload: InvoicePayload): string {
       </div>
 
       <div class="inv-badge-col">
-        <div class="tax-badge">TAX INVOICE</div>
+        <div class="tax-badge${isCancelled ? ' tax-badge-cancelled' : ''}">${isCancelled ? 'CANCELLED INVOICE' : 'TAX INVOICE'}</div>
         <div class="inv-meta-line">Invoice No: <strong>${escapeHtml(safeOrderNo)}</strong></div>
         <div class="inv-meta-line">Date: <strong>${escapeHtml(shortDate)}</strong></div>
-        <div class="inv-meta-line">Payment Terms: <strong>${escapeHtml(resolvedBillType)}</strong></div>
-        <div class="inv-meta-line" style="color:#64748B;">Original for Recipient</div>
+        <div class="inv-meta-line">Payment Terms: <strong>${escapeHtml(isCancelled ? 'Cancelled' : resolvedBillType)}</strong></div>
+        <div class="inv-meta-line" style="color:${isCancelled ? '#B91C1C' : '#64748B'};">${isCancelled ? 'Void — Not Valid for Dispatch' : 'Original for Recipient'}</div>
       </div>
     </div>
+    ${isCancelled ? `
+    <div class="cancelled-strip">
+      <span><strong>ORDER CANCELLED — NOT DISPATCHED</strong></span>
+      ${cancelMetaParts.length ? `<span>${escapeHtml(cancelMetaParts.join('  •  '))}</span>` : ''}
+    </div>` : ''}
 
     <div class="party-dispatch-grid">
       <div class="grid-box grid-box-left">
@@ -670,7 +748,9 @@ export function buildWholesaleInvoiceHtml(payload: InvoicePayload): string {
 
       <div class="grid-box">
         <div class="box-label">Dispatch &amp; Transport</div>
-        ${hasRealDispatch ? `
+        ${isCancelled ? `
+          <div class="meta-row" style="color:#B91C1C;"><strong>Dispatch Status:</strong> Cancelled (Not Dispatched)</div>
+        ` : hasRealDispatch ? `
           ${dispatchMode ? `<div class="meta-row"><strong>Mode:</strong> ${escapeHtml(dispatchMode)}</div>` : ''}
           ${transportName ? `<div class="meta-row"><strong>Transport / Courier:</strong> ${escapeHtml(transportName)}</div>` : ''}
           ${lrOrTrackingNo ? `<div class="meta-row"><strong>LR / Bilty / Tracking:</strong> ${escapeHtml(lrOrTrackingNo)}</div>` : ''}
