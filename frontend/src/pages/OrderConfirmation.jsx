@@ -128,6 +128,11 @@ export default function OrderConfirmation() {
       grandTotal: order.grandTotal || 0,
       totalSchemeBonusUnits: (order.items || []).reduce((s, it) => s + (Number(it.bonusUnits) || 0), 0),
       paymentStatus: order.paymentStatus || 'Pending',
+      orderStatus: order.orderStatus || '',
+      cancelledBy: order.cancelledBy || '',
+      cancelledByName: order.cancelledByName || '',
+      cancelledAt: order.cancelledAt || '',
+      cancellationReason: order.cancellationReason || '',
       trackingId: order.trackingId || '',
       dispatchDetails: order.dispatchDetails || null
     });

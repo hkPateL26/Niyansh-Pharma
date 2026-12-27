@@ -1001,6 +1001,15 @@ router.put('/:id/cancel', protect, async (req, res) => {
     }
 
     order.orderStatus = 'Cancelled';
+    const prevPayStatus = String(order.paymentStatus || '').trim().toLowerCase();
+    const paidAmtNow = Math.max(0, Number(order.paidAmount || 0));
+    const isUnpaidOrPending =
+      paidAmtNow === 0 &&
+      !prevPayStatus.includes('paid') &&
+      !prevPayStatus.includes('partial');
+    if (isUnpaidOrPending) {
+      order.paymentStatus = 'Cancelled';
+    }
     order.cancelledBy = isAdmin ? 'Admin' : 'Chemist';
     order.cancelledByName =
       req.user?.name || req.user?.companyName || req.user?.email || (isAdmin ? 'Admin' : 'Chemist');

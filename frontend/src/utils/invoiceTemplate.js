@@ -80,9 +80,27 @@ export function buildWholesaleInvoiceHtml({
   totalGstAmount = 0,
   grandTotal = 0,
   paymentStatus = 'Pending',
+  orderStatus = '',
+  cancelledBy = '',
+  cancelledByName = '',
+  cancelledAt = '',
+  cancellationReason = '',
   language = 'en'
 }) {
   const safeOrderNo = invoiceNumber || `DB-T/${Date.now().toString().slice(-4)}`;
+  const isCancelled = String(orderStatus || '').trim().toLowerCase() === 'cancelled';
+  const cancelActor = String(cancelledByName || cancelledBy || '').trim();
+  const cancelReasonText = String(cancellationReason || '').trim();
+  const cancelDateObj = cancelledAt ? new Date(cancelledAt) : null;
+  const cancelDateLabel =
+    cancelDateObj && !Number.isNaN(cancelDateObj.getTime())
+      ? formatFullDateTime(cancelDateObj)
+      : '';
+  const cancelMetaParts = [
+    cancelReasonText ? `Reason: ${cancelReasonText}` : '',
+    cancelActor ? `Cancelled By: ${cancelActor}` : '',
+    cancelDateLabel ? `Date: ${cancelDateLabel}` : ''
+  ].filter(Boolean);
   const dateObj = invoiceDate ? new Date(invoiceDate) : new Date();
   const validDate = Number.isNaN(dateObj.getTime()) ? new Date() : dateObj;
   const shortDate = formatShortDate(validDate);
@@ -278,11 +296,62 @@ export function buildWholesaleInvoiceHtml({
     .btn-wa { background: #16a34a; color: #ffffff; }
     .btn-close { background: #e2e8f0; color: #1e293b; }
     .sheet {
+      position: relative;
       max-width: 980px;
       margin: 0 auto;
       background: #ffffff;
       border: 1.5px solid #000000;
       padding: 0;
+      overflow: hidden;
+    }
+    .cancelled-watermark {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%) rotate(-28deg);
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      font-size: 76px;
+      font-weight: 900;
+      letter-spacing: 12px;
+      text-transform: uppercase;
+      color: rgba(220, 38, 38, 0.16);
+      border: 6px double rgba(220, 38, 38, 0.22);
+      border-radius: 10px;
+      padding: 10px 30px;
+      white-space: nowrap;
+      pointer-events: none;
+      user-select: none;
+      z-index: 20;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+    .cancelled-badge {
+      display: inline-block;
+      background: #dc2626;
+      color: #ffffff;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.7px;
+      padding: 2px 7px;
+      border-radius: 3px;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+    .cancelled-strip {
+      background: #fef2f2;
+      border-bottom: 1.5px solid #dc2626;
+      color: #991b1b;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 5px 10px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px 14px;
+      align-items: center;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
     }
     .header-grid {
       display: grid;
@@ -488,9 +557,20 @@ export function buildWholesaleInvoiceHtml({
     }
     @media print {
       @page { size: A4 portrait; margin: 8mm; }
-      body { background: #ffffff; padding: 0; }
+      body {
+        background: #ffffff;
+        padding: 0;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
       .toolbar { display: none !important; }
-      .sheet { border: 1.5px solid #000000; }
+      .sheet { border: 1.5px solid #000000; overflow: visible; }
+      .cancelled-watermark,
+      .cancelled-badge,
+      .cancelled-strip {
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
     }
   </style>
 </head>
@@ -504,6 +584,7 @@ export function buildWholesaleInvoiceHtml({
     </div>
   </div>
 
+  ${isCancelled ? '<div class="cancelled-watermark">CANCELLED</div>' : ''}
   <div class="sheet">
     <div class="header-grid">
       <div class="header-left">
@@ -519,8 +600,8 @@ export function buildWholesaleInvoiceHtml({
       <div class="header-center">
         <div style="width:100%;">
           <div class="inv-title-row">
-            <span>GST Tax Invoice</span>
-            <span>${escapeHtml(resolvedBillType)}</span>
+            <span>${isCancelled ? '<span class="cancelled-badge">CANCELLED INVOICE</span>' : 'GST Tax Invoice'}</span>
+            <span>${escapeHtml(isCancelled ? 'VOID' : resolvedBillType)}</span>
           </div>
           <div class="bill-row">
             <span>Bill # ${escapeHtml(safeOrderNo)}</span>
@@ -545,6 +626,11 @@ export function buildWholesaleInvoiceHtml({
         <div class="meta-row">PAN.. ${escapeHtml(pan || '')} &nbsp;&nbsp;&nbsp;&nbsp; State Code: ${escapeHtml(stateCode || '')}</div>
       </div>
     </div>
+    ${isCancelled ? `
+    <div class="cancelled-strip">
+      <span><strong>CANCELLED (NOT DISPATCHED)</strong></span>
+      ${cancelMetaParts.length ? `<span>${escapeHtml(cancelMetaParts.join('  •  '))}</span>` : ''}
+    </div>` : ''}
 
     <div class="table-wrap">
       <table class="items-table">
@@ -808,8 +894,27 @@ export async function downloadWholesaleInvoicePdf(invoicePayload = {}) {
     taxableSubtotal = 0,
     totalGstAmount = 0,
     grandTotal = 0,
-    paymentStatus = 'Pending'
+    paymentStatus = 'Pending',
+    orderStatus = '',
+    cancelledBy = '',
+    cancelledByName = '',
+    cancelledAt = '',
+    cancellationReason = ''
   } = invoicePayload;
+  const isCancelled = String(orderStatus || '').trim().toLowerCase() === 'cancelled';
+  const cancelActor = String(cancelledByName || cancelledBy || '').trim();
+  const cancelReasonText = String(cancellationReason || '').trim();
+  const cancelDateObj = cancelledAt ? new Date(cancelledAt) : null;
+  const cancelDateLabel =
+    cancelDateObj && !Number.isNaN(cancelDateObj.getTime())
+      ? formatFullDateTime(cancelDateObj)
+      : '';
+  const cancelMetaParts = [
+    'CANCELLED (NOT DISPATCHED)',
+    cancelReasonText ? `Reason: ${cancelReasonText}` : '',
+    cancelActor ? `By: ${cancelActor}` : '',
+    cancelDateLabel ? `On: ${cancelDateLabel}` : ''
+  ].filter(Boolean);
 
   const [{ jsPDF }, autoTableMod, qrMod] = await Promise.all([
     import('jspdf'),
@@ -950,9 +1055,21 @@ export async function downloadWholesaleInvoicePdf(invoicePayload = {}) {
   // Header Center
   const cX = margin + col1W;
   doc.setFont('times', 'bold');
-  doc.setFontSize(8.5);
-  doc.text('GST Tax Invoice', cX + 2, headerY + 4.2);
-  doc.text(String(resolvedBillType), cX + col2W - 2, headerY + 4.2, { align: 'right' });
+  if (isCancelled) {
+    doc.setFillColor(220, 38, 38);
+    doc.rect(cX + 2, headerY + 1.4, 29, 4.4, 'F');
+    doc.setTextColor(255, 255, 255);
+    doc.setFontSize(6.8);
+    doc.text('CANCELLED INVOICE', cX + 16.5, headerY + 4.4, { align: 'center' });
+    doc.setTextColor(220, 38, 38);
+    doc.setFontSize(7.8);
+    doc.text('VOID', cX + col2W - 2, headerY + 4.4, { align: 'right' });
+    doc.setTextColor(0, 0, 0);
+  } else {
+    doc.setFontSize(8.5);
+    doc.text('GST Tax Invoice', cX + 2, headerY + 4.2);
+    doc.text(String(resolvedBillType), cX + col2W - 2, headerY + 4.2, { align: 'right' });
+  }
   doc.setFontSize(7.6);
   doc.text(`Bill # ${safeOrderNo}`, cX + 2, headerY + 8.0);
   doc.text(shortDate, cX + col2W - 2, headerY + 8.0, { align: 'right' });
@@ -984,9 +1101,26 @@ export async function downloadWholesaleInvoicePdf(invoicePayload = {}) {
   doc.text(`D.L.NO: ${drugLicense || ''}`, rX + 2, rY + 4.8);
   doc.text(`PAN.. ${pan || ''}   State Code: ${stateCode || ''}`, rX + 2, rY + 8.1);
 
+  let tableStartY = headerY + headerH;
+  if (isCancelled) {
+    const cancelStripText = doc.splitTextToSize(cancelMetaParts.join('  •  '), contentW - 4);
+    const cancelBarH = Math.max(6, cancelStripText.length * 3.4 + 2.6);
+    doc.setFillColor(254, 242, 242);
+    doc.setDrawColor(220, 38, 38);
+    doc.setLineWidth(0.35);
+    doc.rect(margin, tableStartY, contentW, cancelBarH, 'FD');
+    doc.setTextColor(153, 27, 27);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(7.0);
+    doc.text(cancelStripText, margin + 2, tableStartY + 4.1);
+    doc.setTextColor(0, 0, 0);
+    doc.setDrawColor(0);
+    tableStartY += cancelBarH;
+  }
+
   // Items Table
   autoTable(doc, {
-    startY: headerY + headerH,
+    startY: tableStartY,
     margin: { left: margin, right: margin },
     tableWidth: contentW,
     head: [['Sr.', 'HSN', 'Product', 'Pack', 'Mfg', 'Qty', 'FQ', 'MRP', 'Batch', 'Exp.', 'Rate', 'Disc', 'Taxable', 'GST%', 'Amount']],
@@ -1145,6 +1279,28 @@ export async function downloadWholesaleInvoicePdf(invoicePayload = {}) {
   doc.setFont('times', 'bold');
   doc.text('Page 1 of 1', margin + 144, curY + 13.5);
   doc.text('Authorized Signatory', margin + contentW - 2, curY + 13.5, { align: 'right' });
+
+  if (isCancelled) {
+    const totalPages = typeof doc.getNumberOfPages === 'function' ? doc.getNumberOfPages() : 1;
+    const pageH = doc.internal.pageSize.getHeight();
+    for (let p = 1; p <= totalPages; p += 1) {
+      doc.setPage(p);
+      doc.saveGraphicsState();
+      if (typeof doc.GState === 'function') {
+        doc.setGState(new doc.GState({ opacity: 0.16 }));
+        doc.setTextColor(220, 38, 38);
+      } else {
+        doc.setTextColor(240, 196, 196);
+      }
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(66);
+      doc.text('CANCELLED', pageW / 2 + 8, pageH / 2 + 22, {
+        align: 'center',
+        angle: 30
+      });
+      doc.restoreGraphicsState();
+    }
+  }
 
   doc.save(`Niyansh_Pharma_Invoice_${safeFileNo}.pdf`);
   return true;

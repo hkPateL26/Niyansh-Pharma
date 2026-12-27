@@ -72,7 +72,10 @@ export function AnimatedOrderTracker({ order, compact = false }) {
   const [copiedId, setCopiedId] = useState(false);
 
   const status = order?.orderStatus || 'Booked';
-  const isCancelled = status === 'Cancelled';
+  const isCancelled = String(status).trim().toLowerCase() === 'cancelled';
+  const cancelledByLabel = order?.cancelledByName || order?.cancelledBy || '';
+  const cancelledAtLabel = order?.cancelledAt ? formatDate(order.cancelledAt) : '';
+  const cancellationReason = String(order?.cancellationReason || '').trim();
   const activeIdx = resolveStageIndex(status);
   const progressRatio = activeIdx / (TRACK_STAGES.length - 1);
   const progressPct = Math.round(progressRatio * 100);
@@ -293,12 +296,36 @@ export function AnimatedOrderTracker({ order, compact = false }) {
             fontSize: '0.86rem',
             fontWeight: '700',
             display: 'flex',
-            alignItems: 'center',
-            gap: '8px',
+            flexDirection: 'column',
+            gap: '6px',
           }}
         >
-          <XCircle size={18} style={{ flexShrink: 0 }} />
-          <span>This wholesale order was cancelled before dispatch.</span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <XCircle size={18} style={{ flexShrink: 0 }} />
+            <span>This wholesale order was cancelled before dispatch.</span>
+          </div>
+          {(cancellationReason || cancelledByLabel || cancelledAtLabel) && (
+            <div
+              style={{
+                paddingLeft: '26px',
+                fontSize: '0.78rem',
+                fontWeight: '600',
+                color: '#b91c1c',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '2px',
+              }}
+            >
+              {cancellationReason && <span>Reason: {cancellationReason}</span>}
+              {(cancelledByLabel || cancelledAtLabel) && (
+                <span>
+                  {[cancelledByLabel ? `Cancelled by: ${cancelledByLabel}` : '', cancelledAtLabel ? `On: ${cancelledAtLabel}` : '']
+                    .filter(Boolean)
+                    .join(' • ')}
+                </span>
+              )}
+            </div>
+          )}
         </div>
       ) : (
         <>

@@ -1370,6 +1370,11 @@ export default function RetailerDashboard({ reorderToCart }) {
                                 totalGstAmount: order.gstAmount || 0,
                                 grandTotal: order.grandTotal || 0,
                                 paymentStatus: order.paymentStatus || 'Pending',
+                                orderStatus: order.orderStatus || '',
+                                cancelledBy: order.cancelledBy || '',
+                                cancelledByName: order.cancelledByName || '',
+                                cancelledAt: order.cancelledAt || '',
+                                cancellationReason: order.cancellationReason || '',
                                 trackingId: order.trackingId || '',
                                 dispatchDetails: order.dispatchDetails || null
                               })}
@@ -1406,7 +1411,12 @@ export default function RetailerDashboard({ reorderToCart }) {
                                 taxableSubtotal: order.subTotal || 0,
                                 totalGstAmount: order.gstAmount || 0,
                                 grandTotal: order.grandTotal || 0,
-                                paymentStatus: order.paymentStatus || 'Pending'
+                                paymentStatus: order.paymentStatus || 'Pending',
+                                orderStatus: order.orderStatus || '',
+                                cancelledBy: order.cancelledBy || '',
+                                cancelledByName: order.cancelledByName || '',
+                                cancelledAt: order.cancelledAt || '',
+                                cancellationReason: order.cancellationReason || ''
                               })}
                               style={{
                                 backgroundColor: '#eff6ff',
