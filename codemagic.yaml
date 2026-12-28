@@ -1,0 +1,189 @@
+# Codemagic workflow for building an unsigned iOS Release .ipa on Mac mini M2.
+# Manual trigger only (no automatic push webhooks) — in Codemagic UI, click
+# "Start new build", select branch "mobile-app", and choose "Build Unsigned iOS IPA".
+
+workflows:
+  ios-unsigned-ipa:
+    name: Build Unsigned iOS IPA
+    instance_type: mac_mini_m2
+    max_build_duration: 45
+
+    environment:
+      node: 22
+      xcode: 26.4
+      cocoapods: default
+      vars:
+        CI: "1"
+        EAS_BUILD_PLATFORM: "ios"
+        EXPO_PUBLIC_ENABLE_ADMIN: "false"
+        EXPO_PUBLIC_API_URL: "https://niyanshpharma.com/api"
+        EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID: "501693234114-63ap97lk8op6p12tioarj0nsqnv7b6ir.apps.googleusercontent.com"
+        EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID: "501693234114-ct6nqta4onbchrva331ki5ata23hpbbc.apps.googleusercontent.com"
+        EXPO_PUBLIC_GOOGLE_IOS_URL_SCHEME: "com.googleusercontent.apps.501693234114-ct6nqta4onbchrva331ki5ata23hpbbc"
+
+    scripts:
+      - name: Install dependencies
+        script: |
+          npm ci --include=dev
+
+      - name: Generate iOS native project (Expo Prebuild)
+        script: |
+          #!/usr/bin/env bash
+          set -euo pipefail
+          npx expo prebuild --platform ios --non-interactive --clean
+          grep -q "$EXPO_PUBLIC_GOOGLE_IOS_URL_SCHEME" ios/*/Info.plist || {
+            echo "ERROR: Expected iOS Google URL scheme not found in generated Info.plist"
+            exit 1
+          }
+          echo "Verified iOS Google URL scheme in Info.plist"
+
+      - name: Select Xcode >= 26.4 (prefer 26.x)
+        script: |
+          #!/usr/bin/env bash
+          set -euo pipefail
+          echo "Available Xcode bundles in /Applications:"
+          ls -ld /Applications/Xcode*.app || true
+
+          best_26_4_app=""
+          best_26_4_ver=""
+          best_26_4_score=-1
+          best_26_app=""
+          best_26_ver=""
+          best_26_score=-1
+          best_ge26_app=""
+          best_ge26_ver=""
+          best_ge26_score=-1
+
+          shopt -s nullglob
+          for app in /Applications/Xcode*.app; do
+            [ -d "$app/Contents/Developer" ] || continue
+            plist="$app/Contents/Info.plist"
+            [ -f "$plist" ] || continue
+            ver=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$plist" 2>/dev/null || true)
+            if [ -z "$ver" ]; then
+              echo "Skipping $app (unable to read CFBundleShortVersionString)"
+              continue
+            fi
+            echo "Found: $app (version $ver)"
+            IFS='.' read -r raw_major raw_minor raw_patch <<< "$ver"
+            major=$(echo "${raw_major:-0}" | sed 's/[^0-9].*//')
+            minor=$(echo "${raw_minor:-0}" | sed 's/[^0-9].*//')
+            patch=$(echo "${raw_patch:-0}" | sed 's/[^0-9].*//')
+            major=${major:-0}
+            minor=${minor:-0}
+            patch=${patch:-0}
+            score=$(( major * 1000000 + minor * 1000 + patch ))
+            is_symlink=0
+            [ -L "$app" ] && is_symlink=1
+
+            if [ "$major" -eq 26 ] && [ "$minor" -ge 4 ]; then
+              if [ "$score" -gt "$best_26_4_score" ] || { [ "$score" -eq "$best_26_4_score" ] && [ "$is_symlink" -eq 0 ]; }; then
+                best_26_4_app="$app"
+                best_26_4_ver="$ver"
+                best_26_4_score="$score"
+              fi
+            fi
+
+            if [ "$major" -eq 26 ]; then
+              if [ "$score" -gt "$best_26_score" ] || { [ "$score" -eq "$best_26_score" ] && [ "$is_symlink" -eq 0 ]; }; then
+                best_26_app="$app"
+                best_26_ver="$ver"
+                best_26_score="$score"
+              fi
+            fi
+
+            if [ "$major" -ge 26 ]; then
+              if [ "$score" -gt "$best_ge26_score" ] || { [ "$score" -eq "$best_ge26_score" ] && [ "$is_symlink" -eq 0 ]; }; then
+                best_ge26_app="$app"
+                best_ge26_ver="$ver"
+                best_ge26_score="$score"
+              fi
+            fi
+          done
+
+          if [ -n "$best_26_4_app" ]; then
+            SELECTED_XCODE="$best_26_4_app"
+            SELECTED_VER="$best_26_4_ver"
+          elif [ -n "$best_26_app" ]; then
+            SELECTED_XCODE="$best_26_app"
+            SELECTED_VER="$best_26_ver"
+          elif [ -n "$best_ge26_app" ]; then
+            SELECTED_XCODE="$best_ge26_app"
+            SELECTED_VER="$best_ge26_ver"
+          else
+            echo "ERROR: No Xcode >= 26 installation found in /Applications"
+            exit 1
+          fi
+
+          echo "Selected Xcode: $SELECTED_XCODE (version $SELECTED_VER)"
+          CURRENT_XCODE=$(xcode-select -p 2>/dev/null || true)
+          if [ "$CURRENT_XCODE" != "$SELECTED_XCODE/Contents/Developer" ]; then
+            sudo xcode-select -s "$SELECTED_XCODE/Contents/Developer"
+          fi
+          xcodebuild -version
+          swift --version
+
+      - name: Install CocoaPods dependencies
+        script: |
+          #!/usr/bin/env bash
+          set -euo pipefail
+          cd ios
+          pod install
+
+      - name: Build unsigned Release .app
+        script: |
+          #!/usr/bin/env bash
+          set -euo pipefail
+          export NODE_BINARY="$(command -v node)"
+          echo "Using NODE_BINARY=$NODE_BINARY"
+
+          WORKSPACE=$(find ios -maxdepth 1 -name "*.xcworkspace" | head -n 1)
+          if [ -z "$WORKSPACE" ]; then
+            echo "ERROR: No .xcworkspace found in ios/"
+            exit 1
+          fi
+          WORKSPACE_NAME=$(basename "$WORKSPACE")
+          SCHEME=$(xcodebuild -list -json -workspace "$WORKSPACE" | node -e "
+            const fs = require('fs');
+            const data = JSON.parse(fs.readFileSync(0, 'utf8'));
+            const schemes = (data.workspace && data.workspace.schemes) || [];
+            const base = process.argv[1].replace(/\.xcworkspace$/, '');
+            const picked = schemes.includes(base) ? base : schemes[0];
+            if (!picked) process.exit(1);
+            process.stdout.write(picked);
+          " "$WORKSPACE_NAME")
+
+          echo "Detected workspace: $WORKSPACE"
+          echo "Detected scheme: $SCHEME"
+
+          xcodebuild \
+            -workspace "$WORKSPACE" \
+            -scheme "$SCHEME" \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath ios/build \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            DEVELOPMENT_TEAM="" \
+            PROVISIONING_PROFILE_SPECIFIER="" \
+            build
+
+      - name: Package unsigned .ipa
+        script: |
+          #!/usr/bin/env bash
+          set -euo pipefail
+          APP_PATH=$(find ios/build/Build/Products/Release-iphoneos -maxdepth 1 -name "*.app" | head -n 1)
+          if [ -z "$APP_PATH" ]; then
+            echo "ERROR: No .app found in ios/build/Build/Products/Release-iphoneos"
+            exit 1
+          fi
+          APP_NAME=$(basename "$APP_PATH")
+          rm -rf ipa_staging build/niyansh-pharma-unsigned.ipa
+          mkdir -p ipa_staging/Payload build
+          ditto "$APP_PATH" "ipa_staging/Payload/$APP_NAME"
+          (cd ipa_staging && zip -r -y "../build/niyansh-pharma-unsigned.ipa" Payload)
+          ls -lh build/niyansh-pharma-unsigned.ipa
+
+    artifacts:
+      - build/niyansh-pharma-unsigned.ipa
